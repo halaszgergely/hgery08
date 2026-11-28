@@ -24,8 +24,17 @@
   const shape = p => SH[p.s];
   const fits = (b, sh, cx, cy) => sh.c.every(([dx, dy]) => { const X = cx + dx, Y = cy + dy; return X >= 0 && Y >= 0 && X < N && Y < N && !b[Y * N + X]; });
   const anyFit = (b, sh) => { for (let y = 0; y <= N - sh.h; y++) for (let X = 0; X <= N - sh.w; X++) if (fits(b, sh, X, y)) return true; return false; };
-  function refill() { // legalább egy elem férjen be (de nem mindig mind)
-    for (let t = 0; t < 30; t++) { const tr = [newPiece(), newPiece(), newPiece()]; if (tr.some(p => anyFit(S.b, shape(p))) || t === 29) { S.tray = tr; return; } } }
+  /* segítő adagolás: legalább kettő lerakható, és ha lehet sort üríteni, legyen köztük olyan, ami üríti */
+  const fullLines = b => { let n = 0; for (let k = 0; k < N; k++) { let r = true, c = true; for (let j = 0; j < N; j++) { if (!b[k * N + j]) r = false; if (!b[j * N + k]) c = false; } n += r + c; } return n; };
+  function bestSpot(b, sh) { let bs = null, bl = -1; for (let y = 0; y <= N - sh.h; y++) for (let X = 0; X <= N - sh.w; X++) { if (!fits(b, sh, X, y)) continue; const nb = b.slice(); for (const [dx, dy] of sh.c) nb[(y + dy) * N + X + dx] = 1; const l = fullLines(nb); if (l > bl) { bl = l; bs = { X, y, l, nb }; } } return bs; }
+  const clearLines = nb => { const rows = [], cols = []; for (let k = 0; k < N; k++) { let r = true, c = true; for (let j = 0; j < N; j++) { if (!nb[k * N + j]) r = false; if (!nb[j * N + k]) c = false; } if (r) rows.push(k); if (c) cols.push(k); } rows.forEach(r => { for (let j = 0; j < N; j++) nb[r * N + j] = 0; }); cols.forEach(c => { for (let j = 0; j < N; j++) nb[j * N + c] = 0; }); return nb; };
+  function allPlaceable(b, tr) { for (const o of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) { let nb = b.slice(), ok = true; for (const i of o) { const sp = bestSpot(nb, shape(tr[i])); if (!sp) { ok = false; break; } nb = clearLines(sp.nb); } if (ok) return true; } return false; }
+  function refill() {
+    const canClear = SH.some(sh => { const sp = bestSpot(S.b, sh); return sp && sp.l > 0; }); let best = null, bsc = -1;
+    for (let t = 0; t < 60; t++) { const tr = [newPiece(), newPiece(), newPiece()], fit = tr.filter(p => anyFit(S.b, shape(p))).length, clr = tr.some(p => { const sp = bestSpot(S.b, shape(p)); return sp && sp.l > 0; });
+      const all = fit === 3 && allPlaceable(S.b, tr), sc = Math.min(fit, 3) * 10 + (clr ? 15 : 0) + (all ? 20 : 0) + Math.random() * 4;
+      if (fit >= 2 && (clr || !canClear) && (all || Math.random() < .35)) { S.tray = tr; return; } if (sc > bsc) { bsc = sc; best = tr; } }
+    S.tray = best; }
   function save() { store.set(KS, S); }
   function load() { const s = store.get(KS, null); if (s && Array.isArray(s.b) && s.b.length === N * N && Array.isArray(s.tray) && !s.over) { S = s; return true; } return false; }
   /* ---------- hang ---------- */
