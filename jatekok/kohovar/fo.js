@@ -2,19 +2,19 @@
 // ResearchDialog, DatabaseDialog, SettingsMenuDialog, CustomGameDialog, PausedDialog, HudFragment, PlacementFragment),
 // kampány, egyéni játék, kutatás, irányítás, mentés.
 // A Mindustry (Anuke) alapján: https://store.steampowered.com/app/1127400/Mindustry/
-import { TS, ITEMS, ITEM_IDS, ITEM_PL, LIQUIDS, BLOCKS, CATS, BUILD_ORDER, UNITS, TECH, LEGACY_SIZE, FREE_OPTS, FREE_DEF, MAPS, freeSector, freeRanked } from './adat.js?v=202611282048';
-import { FW, installFramework, loadAddon } from './keret.js?v=202611282048';
-import { World, PLAYER, isPow, genFor, prepContent } from './vilag.js?v=202611282048';
-import { makeTerrain, render, drawB, ghostOf, minimap, drawUnit, loadAtlas, spr, sprSize, icoCss, drawLanding } from './rajz.js?v=202611282048';
-import { MODS, MOD_SECTORS, MOD_PLANETS, MOD_MAPS, loadMods, builtinList, localMods, saveLocalMod, deleteLocalMod, modPrefs, setModPrefs, readZip } from './modok.js?v=202611282048';
-import { JS } from './jsapi.js?v=202611282048';
-import { initCloud, changed as cloudChanged, push as cloudPush, flush as cloudFlush } from './felho.js?v=202611282048';
-import { MP, initMp, canMp, listRooms, createRoom, joinRoomId, leave as mpLeave, inviteLink, roster, hostStart, hostEnd, hostTick, hostSend, guestFrame } from './mp.js?v=202611282048';
-import { ISN, LSN, SN, SECSPR } from './kepadat.js?v=202611282048';
-import { SECTORS, GRID, GRIDS, TXT, PLANETS, TECH_ROOT, loadMap, sectorFor, contentOf, textsFor, addModSectors } from './kampany.js?v=202611282048';
-import { putSlot, getSlot, delSlot } from './mentes.js?v=202611282048';
-import { toWorld } from './msav.js?v=202611282048';
-import { Story } from './logika.js?v=202611282048';
+import { TS, ITEMS, ITEM_IDS, ITEM_PL, LIQUIDS, BLOCKS, CATS, BUILD_ORDER, UNITS, TECH, LEGACY_SIZE, FREE_OPTS, FREE_DEF, MAPS, freeSector, freeRanked } from './adat.js?v=202611282255';
+import { FW, installFramework, loadAddon } from './keret.js?v=202611282255';
+import { World, PLAYER, isPow, genFor, prepContent } from './vilag.js?v=202611282255';
+import { makeTerrain, render, drawB, ghostOf, minimap, drawUnit, loadAtlas, spr, sprSize, icoCss, drawLanding } from './rajz.js?v=202611282255';
+import { MODS, MOD_SECTORS, MOD_PLANETS, MOD_MAPS, loadMods, builtinList, localMods, saveLocalMod, deleteLocalMod, modPrefs, setModPrefs, readZip } from './modok.js?v=202611282255';
+import { JS } from './jsapi.js?v=202611282255';
+import { initCloud, changed as cloudChanged, push as cloudPush, flush as cloudFlush } from './felho.js?v=202611282255';
+import { MP, initMp, canMp, listRooms, createRoom, joinRoomId, leave as mpLeave, inviteLink, roster, hostStart, hostEnd, hostTick, hostSend, guestFrame } from './mp.js?v=202611282255';
+import { ISN, LSN, SN, SECSPR } from './kepadat.js?v=202611282255';
+import { SECTORS, GRID, GRIDS, TXT, PLANETS, TECH_ROOT, loadMap, sectorFor, contentOf, textsFor, addModSectors } from './kampany.js?v=202611282255';
+import { putSlot, getSlot, delSlot } from './mentes.js?v=202611282255';
+import { toWorld } from './msav.js?v=202611282255';
+import { Story } from './logika.js?v=202611282255';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], cv = $('#c'), g = cv.getContext('2d');
 const KEY = 'kohovar_v1', GAME = 'kohovar', INFRAME = window.top !== window;
@@ -185,15 +185,27 @@ function drawPlanet() {
   }
 }
 const THREAT = s => { const d = s.diff || 0; return d < 3 ? 'Alacsony' : d < 5 ? 'Közepes' : d < 7 ? 'Magas' : d < 9 ? 'Extrém' : 'Irtózatos'; };
+// egy szektor megnyitásának feltételei: [{n: név, mit: 'Elfoglalni' | 'Kutatás' | 'Megszerezni', ok}]
+function secReqs(s) {
+  const node = secNode(s); if (!node) return s.mod && !s.p.alwaysUnlocked ? [{ n: (SECTORS.find(q => q.id === 'groundZero') || { n: 'Ground Zero' }).n, mit: 'Elfoglalni', ok: !!S.cap.groundZero, sec: 'groundZero' }] : [];
+  const ids = [...new Set([node.req, ...[].concat(node.need || [])].filter(Boolean))], out = [];
+  for (const id of ids) { const t = NODE[id]; if (t) out.push({ n: nName(t), mit: t.k === 's' ? 'Elfoglalni' : t.k === 'b' || t.k === 'u' ? 'Kutatás' : 'Megszerezni', ok: nDone(t), sec: t.k === 's' ? t.key : null });
+    else if (id.startsWith('s:')) { const q = SECTORS.find(x => x.id === id.slice(2)); out.push({ n: q ? q.n : id.slice(2), mit: 'Elfoglalni', ok: !!S.cap[id.slice(2)], sec: id.slice(2) }); }
+    else out.push({ n: BLOCKS[id] ? BLOCKS[id].n : id, mit: 'Kutatás', ok: S.research.includes(id) }); }
+  return out;
+}
+const reqRows = l => l.map(r => `<div class="rq ${r.ok ? 'ok' : 'bad'}">${ic(r.ok ? 'ok' : 'cancel', 'xs')}<span class="lg">${r.mit}:</span> ${esc(r.n)}</div>`).join('');
+// a bolygó következő szektorai: zárt, de az előfeltétel-szektorai már játszhatók
+function nextSecs() { return SECTORS.filter(s => onP(s) && secState(s) === 'lock').map(s => ({ s, r: secReqs(s) })).filter(o => o.r.length && o.r.every(r => !r.sec || r.ok || secState(SECTORS.find(q => q.id === r.sec) || { id: r.sec, p: {} }) !== 'lock')); }
 function planetInfo() {
   const s = SECTORS.find(q => q.id === psel); if (!s) return; const st = secState(s), run = S.runs[s.id], node = secNode(s);
   let h = `<div class="nm">${esc(s.n)}</div><div class="lg">${mtext(s.d)}</div>`;
   h += `<div class="row">${st === 'cap' ? '<span class="acc">Elfoglalva</span>' : st === 'lock' ? `<span class="lg">${ic('lock', 'xs')} Zárva</span>` : run ? `<span>Hullám: ${run.wave}${s.win ? '/' + s.win : ''}</span>` : '<span class="lg">Felderítetlen</span>'}</div>`;
   h += `<div class="row"><span class="lg">Ellenállás:</span><span>${THREAT(s)}</span></div><div class="row"><span class="lg">Cél:</span>${s.win ? s.win + ' hullám túlélése' : 'Az ellenséges bázis elpusztítása'}</div>`;
-  if (st === 'lock' && node) { const miss = [node.req, ...node.need].filter(n => n && NODE[n] && !nDone(NODE[n])); if (miss.length) h += `<div class="row bad" style="font-size:14px">Előbb: ${miss.map(n => esc(nName(NODE[n]))).join(', ')}</div>`; }
+  if (st === 'lock') { const l = secReqs(s); if (l.length) h += `<div class="acc" style="margin-top:8px">Megnyitásához</div>${reqRows(l)}`; }
   if (run && st !== 'lock') h += `<div class="row" style="margin-top:8px"><button class="b np-button sm" id="pRestart" style="width:100%">${ic('refresh', 's')}Újrakezdés</button></div>`;
   $('#pinfo').hidden = false; $('#pinfo').innerHTML = h;
-  $('#pbank').innerHTML = `<div class="acc" style="margin-bottom:4px">Raktár</div>${bankHtml()}`;
+  const nx = nextSecs(); $('#pbank').innerHTML = `<div class="acc" style="margin-bottom:4px">Raktár</div>${bankHtml()}` + (nx.length ? `<div class="acc" style="margin:10px 0 2px">Következő szektorok</div>` + nx.map(o => `<div class="nsec${o.s.id === psel ? ' on' : ''}" data-sec="${o.s.id}"><div class="nn">${esc(o.s.n)}</div>${reqRows(o.r)}</div>`).join('') : '');
   $('#pGo').disabled = st === 'lock'; $('#pGo').querySelector('span').textContent = run ? 'Folytatás' : st === 'cap' ? 'Újra' : 'Kilövés';
 }
 $('#pcv').onpointerdown = e => { PV.drag = { x: e.clientX, y: e.clientY, yaw: PV.yaw, pitch: PV.pitch, m: 0 }; PV.ty = null; };
@@ -205,7 +217,7 @@ $('#pcv').onclick = e => {
   if (best) { psel = best; focusSec(best); planetInfo(); }
 };
 $('#pinfo').onclick = e => { const b = e.target.closest('#pRestart'); if (!b) return; if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.innerHTML = `${ic('warning', 's')}Biztos? A mentés elvész`; return; } delete S.runs[psel]; persist(); start(SECTORS.find(s => s.id === psel), null); };
-$('#planet').addEventListener('click', e => { const b = e.target.closest('[data-pl]'); if (!b) return; pcur = b.dataset.pl; psel = null; showPlanet(); });
+$('#planet').addEventListener('click', e => { const q = e.target.closest('[data-sec]'); if (q) { psel = q.dataset.sec; focusSec(psel); planetInfo(); return; } const b = e.target.closest('[data-pl]'); if (!b) return; pcur = b.dataset.pl; psel = null; showPlanet(); });
 $('#pGo').onclick = () => { const s = SECTORS.find(q => q.id === psel); if (!s || secState(s) === 'lock') return; start(s, S.runs[s.id] || null); };
 $('#pTree').onclick = () => showTech();
 
