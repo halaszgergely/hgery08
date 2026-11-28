@@ -1,10 +1,10 @@
 // Kohóvár – a világ szimulációja: térképgenerálás, épületek, szállítás, folyadékok, áram, tornyok, egységek, hullámok, építés, felfedezés.
-import { genMapSerpulo } from './terkep.js?v=202611282255';
-import { FW } from './keret.js?v=202611282255';
-import { toWorld } from './msav.js?v=202611282255';
-import { TS, ITEMS, ITEM_IDS, LIQUIDS, STATUS, FLOORS, WALLS, WALL_SAND, WALL_DROP, BIO, BLOCKS, UNITS, waveUnits } from './adat.js?v=202611282255';
-import { SN } from './kepadat.js?v=202611282255';
-import { BCM, FOGB, FOGU } from './epitesido.js?v=202611282255';
+import { genMapSerpulo } from './terkep.js?v=202611282330';
+import { FW } from './keret.js?v=202611282330';
+import { toWorld } from './msav.js?v=202611282330';
+import { TS, ITEMS, ITEM_IDS, LIQUIDS, STATUS, FLOORS, WALLS, WALL_SAND, WALL_DROP, BIO, BLOCKS, UNITS, waveUnits } from './adat.js?v=202611282330';
+import { SN } from './kepadat.js?v=202611282330';
+import { BCM, FOGB, FOGU } from './epitesido.js?v=202611282330';
 
 export const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
 const NX = [1, 0, -1, 0, 1, 1, -1, -1], NY = [0, 1, 0, -1, 1, -1, 1, -1];
@@ -424,7 +424,8 @@ export class World {
   cancelAt(x, y) { const n = this.plans.length; this.plans = this.plans.filter(p => { const hit = x >= p.x && y >= p.y && x < p.x + p.B.s && y < p.y + p.B.s; if (hit) { p.done = 1; for (const k in p.paid) this.addCore(k, p.paid[k], 1); } return !hit; }); return n !== this.plans.length; }
   finishPlan(p) {
     p.done = 1;
-    if (p.brk) { if (!p.b.dead) { if (p.b.team === PLAYER) for (const k in p.B.cost) this.addCore(k, Math.floor(p.B.cost[k] * this.rm('buildCostMultiplier') * this.rm('deconstructRefundMultiplier', REFUND)), 1); this.remB(p.b); } return; }
+    if (p.brk) { if (!p.b.dead) { // Mindustry ConstructBlock.deconstruct: a saját és a gazdátlan (rom) épület bontása is visszaadja a költség deconstructRefundMultiplier-szeresét, de csak a már feloldott anyagokból
+      if (p.b.team === PLAYER || p.b.team === DERELICT) for (const k in p.B.cost) if (!this.itemOk || this.itemOk(k)) this.addCore(k, Math.round(p.B.cost[k] * this.rm('buildCostMultiplier') * this.rm('deconstructRefundMultiplier', REFUND)), 1); this.remB(p.b); } return; }
     if (p.B.type === 'core' && this.zoneOk(p.B, p.x, p.y) && !(p.x <= this.core.x && p.y <= this.core.y && p.x + p.B.s >= this.core.x + this.core.B.s && p.y + p.B.s >= this.core.y + this.core.B.s)) { this.clearFor(p); const nc = this.addB(p.t, p.x, p.y, 0); this.capV = -1; this.stats.built++; this.stats.placed[nc.t] = (this.stats.placed[nc.t] || 0) + 1; this.captureNet(nc); return; }   // új mellékmag a magzónán (a küldetés BuildCount-célja is számolja)
     if (p.B.type === 'core') {
       const old = this.core, items = old.items; this.remB(old); const nb = this.addB(p.t, p.x, p.y, 0); nb.items = items; this.core = nb; if (this.netLog) this.netLog.push(['core', nb.t, nb.x, nb.y]);
