@@ -19,11 +19,12 @@ export class Latas {
     { const K = J.kulsoNy, z = J.sz[K.sz]; F.push(K.x - KFED, z.padlo, z.padlo + .62, K.x + KFED, z.padlo, z.padlo + .62); }
   }
   /* ex, ey: a szem helye a hajó helyi koordinátájában; kint: a szem a hajótesten kívül van (búvár, periszkóp) */
-  szamol(J, ex, ey, kint, falNelkul) {
-    this.falak(J); if (falNelkul) { this.F.length = 0; this.V.length = 0; } const F = this.F, V = this.V, H = J.hajo, L = J.L, sz = [], P = this.poly; P.length = 0; this.kintLat = kint; this.ex = H.x + ex; this.ey = H.y + ey;
+  szamol(J, ex, ey, kint, iv) {   // iv: [kezdőszög, ív] – ha van, csak ebben a szögtartományban lát (periszkóp)
+    this.falak(J); const F = this.F, V = this.V, H = J.hajo, L = J.L, sz = [], P = this.poly; P.length = 0; this.kintLat = kint; this.ex = H.x + ex; this.ey = H.y + ey;
     for (let i = 0; i < F.length; i += 3) for (const y of [F[i + 1], F[i + 2]]) { const a = Math.atan2(y - ey, F[i] - ex); sz.push(a - .0012, a, a + .0012); }
     for (let i = 0; i < V.length; i += 3) for (const x of [V[i + 1], V[i + 2]]) { const a = Math.atan2(V[i] - ey, x - ex); sz.push(a - .0012, a, a + .0012); }
-    const n = kint ? 320 : 72; for (let i = 0; i < n; i++) sz.push(-Math.PI + (i + .5) / n * Math.PI * 2); sz.sort((a, b) => a - b);
+    const n = kint ? 320 : 72; for (let i = 0; i < n; i++) sz.push(-Math.PI + (i + .5) / n * Math.PI * 2);
+    if (iv) { const K = Math.PI * 2, u = sz.map(a => (((a - iv[0]) % K) + K) % K).filter(v => v > 0 && v < iv[1]); u.push(0, iv[1]); u.sort((a, b) => a - b); sz.length = 0; for (const v of u) sz.push(iv[0] + v); P.push(this.ex, this.ey); } else sz.sort((a, b) => a - b);
     for (const a of sz) { const dx = Math.cos(a), dy = Math.sin(a); let t = TAVOL, fal = false;
       if (dx > 1e-9 || dx < -1e-9) for (let i = 0; i < F.length; i += 3) { const tt = (F[i] - ex) / dx; if (tt > 1e-4 && tt < t) { const y = ey + dy * tt; if (y >= F[i + 1] - 1e-6 && y <= F[i + 2] + 1e-6) { t = tt; fal = true; } } }
       if (dy > 1e-9 || dy < -1e-9) for (let i = 0; i < V.length; i += 3) { const tt = (V[i] - ey) / dy; if (tt > 1e-4 && tt < t) { const x = ex + dx * tt; if (x >= V[i + 1] - 1e-6 && x <= V[i + 2] + 1e-6) { t = tt; fal = true; } } }

@@ -26,6 +26,9 @@ export class Szint {
       const ro = this.roncs, dr = Math.hypot((x - ro.x) / 1.5, y - ro.y) / 13 - 1; v = Math.min(v, dr + (n1(x * .08, y * .08) - .5) * .3);                       // a roncs ürege
       const ak = Math.hypot(x - (rp[0] + 2), (y - (rp[1] + ro.y) / 2) / 2.2) / 7 - 1; v = Math.min(v, ak);                                                            // akna a roncshoz
       if (ty <= 1 || ty >= H - 1 || tx <= 0 || tx >= W) v = 1; D[ty * (W + 1) + tx] = v; }
+    if (sz.tukor) {   // a sekélyebb állomás felé: ugyanaz a járat tükrözve, hogy a hajó most is balról jobbra haladjon
+      const W1 = W + 1; for (let ty = 0; ty <= H; ty++) { const o = ty * W1; for (let a = 0, b = W; a < b; a++, b--) { const t = D[o + a]; D[o + a] = D[o + b]; D[o + b] = t; } }
+      for (const p of ut) p[0] = wm - p[0]; ut.reverse(); this.kezd = ut[0]; this.cel = ut[ut.length - 1]; this.roncs.x = wm - this.roncs.x; }
     this.lenyek = sz.leny.map(([t, f]) => ({ t, x: ut[Math.floor(f * (ut.length - 1))][0], kesz: 0 }));
   }
   // sűrűség egy pontban (bilineáris): > 0 szikla

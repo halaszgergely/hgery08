@@ -32,6 +32,7 @@ export class Hang {
       case 'leny': this.hang('sine', 1500, 1480, .25, .16); setTimeout(() => this.hang('sine', 1500, 1480, .35, .16), 230); break;
       case 'szikra': this.zajH('highpass', 3200, .5, .09, .16); break;
       case 'elpusztult': this.hang('sawtooth', 120, 30, 1.0, .2, 400); break;
+      case 'kuldetes': this.hang('sine', ev.bukott ? 330 : 660, ev.bukott ? 220 : 660, .2, .12); setTimeout(() => this.hang('sine', ev.bukott ? 220 : 990, ev.bukott ? 180 : 990, .35, .12), 160); break;
       case 'gyogy': this.hang('sine', 660, 660, .15, .1); setTimeout(() => this.hang('sine', 880, 880, .25, .1), 120); break;
       case 'hibas': this.hang('square', 120, 110, .16, .08); break;
       case 'becsap': this.zajH('lowpass', 500, .5, .2, .15); break;

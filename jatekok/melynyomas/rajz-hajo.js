@@ -1,5 +1,5 @@
 /* MÉLYNYOMÁS – a tengeralattjáró rajza. Minden méterben készül (a rajzvászon léptéke 1 egység = 1 m). */
-import { CW, DH, TEST, LOVEG_HELY, FENYSZORO } from './adat.js?v=202611291400';
+import { CW, DH, TEST, LOVEG_HELY, FENYSZORO } from './adat.js?v=202611291433';
 
 export const HX0 = -3.2, HY0 = -3.2, HW = 33, HH = 15.2;        // az előre megrajzolt rétegek helyi kerete (m)
 const mkRnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -152,3 +152,6 @@ export function kup(c, x, y, ir, fel, R, col, al) {   // csúcs: (x, y), irány:
     k.putImageData(im, 0, 0); }
   if (al <= .004) return; const h = R * Math.tan(fel); c.save(); c.translate(x, y); c.rotate(ir); c.globalAlpha = al > 1 ? 1 : al; c.drawImage(s, 0, -h, R, h * 2); c.restore(); c.globalAlpha = 1;
 }
+
+// szállítmány a raktárban (küldetés): három leszíjazott láda
+export function rajzRakomany(c, r, ep) { const p = r.padlo - .09; for (let k = 0; k < 3; k++) { const x = r.x + .95 + (k % 2) * .78 + (k === 2 ? -.39 : 0), y = p - (k === 2 ? .62 : 0); c.fillStyle = ep > 0 ? '#7a6238' : '#3a3428'; rr(c, x, y - .6, .72, .6, .04); c.fill(); c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = .03; c.stroke(); c.fillStyle = ep > 0 ? '#c9a12c' : '#5a5030'; c.fillRect(x + .12, y - .6, .08, .6); c.fillRect(x + .52, y - .6, .08, .6); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(x + .04, y - .56, .64, .04); } }

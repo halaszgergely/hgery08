@@ -1,21 +1,23 @@
 /* MÉLYNYOMÁS – szimuláció (DOM nélkül, node-ban is fut). Méter, másodperc, kW.
    A hajón belül minden a hajó helyi koordinátájában van; a hajón kívül világkoordinátában. */
-import { CW, DH, SZOBAK, AJTOK, LETRAK, KULSO_NYILAS, TEST, LOVEG_HELY, GEPEK, FOGYASZTAS, REAKTOR_MAX, LEGENYSEG, LENY, SZAKASZ, ROPPANAS } from './adat.js?v=202611291400';
-import { Szint } from './szint.js?v=202611291400';
+import { CW, DH, SZOBAK, AJTOK, LETRAK, KULSO_NYILAS, TEST, LOVEG_HELY, GEPEK, FOGYASZTAS, REAKTOR_MAX, LEGENYSEG, LENY, SZAKASZ, ROPPANAS } from './adat.js?v=202611291433';
+import { Szint } from './szint.js?v=202611291433';
+import { kiegeszit } from './terkep.js?v=202611291433';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sgn = Math.sign, rnd = Math.random;
 export const MAGAS = 1.75;                      // egy ember magassága
 const AJTO_M = 2.1, SEB = 3.2, MASZ = 2.3, USZ = 2.0, KINT_USZ = 2.7;
 export const BALL_SEM = 0.5;                    // ennyire telt ballasztnál lebeg a hajó
+export const LOVEG_IV = [Math.PI - .45, Math.PI + .9];   // a löveg forgási tartománya: kezdőszög és ív (lefelé nem fordul); a periszkóp is ennyit lát
 
 export function ujAllas() {
-  return { v: 1, szakasz: 0, penz: 300, seed: Math.floor(Math.random() * 1e6), keszlet: { rud: 2, loszer: 2, porolto: 1, elsoseg: 2, buvar: 2, lada: 0 }, gep: {}, rud: [100, 100], akku: 2400, loszer: 8,
-    legeny: LEGENYSEG.map(l => ({ ...l, hp: 100, el: 1 })), olt: 0, lada: 0 };
+  return kiegeszit({ v: 1, szakasz: 0, penz: 300, seed: Math.floor(Math.random() * 1e6), keszlet: { rud: 2, loszer: 2, porolto: 1, elsoseg: 2, buvar: 2, lada: 0 }, gep: {}, rud: [100, 100], akku: 2400, loszer: 8,
+    legeny: LEGENYSEG.map(l => ({ ...l, hp: 100, el: 1 })), olt: 0, lada: 0 });
 }
 
 export class Jatek {
   constructor(allas) {
-    this.A = allas || ujAllas(); const A = this.A; this.esem = []; this.ido = 0; this.vege = null;
+    this.A = kiegeszit(allas || ujAllas()); const A = this.A, F = this.fejl = A.fejl; this.esem = []; this.ido = 0; this.vege = null; this.roppanas = ROPPANAS + 60 * F.test; this.szonarTav = 120 + 40 * F.szonar;
     // helyiségek
     this.sz = SZOBAK.map((s, i) => ({ i, id: s.id, n: s.n, c: s.c, d: s.d, cw: s.w, ball: !!s.ball, x: s.c * CW + .18, y: s.d * DH + .25, w: s.w * CW - .36, h: DH - .45, viz: 0, o2: 1, feny: 1 }));
     for (const r of this.sz) { r.padlo = r.y + r.h; r.cap = r.w * r.h; }
@@ -25,7 +27,7 @@ export class Jatek {
     this.letra = LETRAK.map(([f, a, x, zs]) => ({ f: idx(f), a: idx(a), x, ny: 0, zarva: false, zs: !!zs, t: 0 }));
     this.kulsoNy = { sz: idx(KULSO_NYILAS.szoba), x: KULSO_NYILAS.x, ny: 0 }; this.zsilip = 'szaraz';
     this.gep = {}; for (const g of GEPEK) { const r = this.sz[idx(g.sz)]; this.gep[g.id] = { ...g, szoba: r.i, x: r.x + g.x, y: r.padlo, all: A.gep[g.id] ?? 1 }; }
-    this.R = { ki: 40, cel: 40, auto: 1, rud: [...A.rud], ho: 40, tul: 0 }; this.akku = { t: A.akku, max: 3000 }; if (this.akku.t > this.akku.max) this.akku.t = this.akku.max;
+    this.R = { ki: 40, cel: 40, auto: 1, rud: [...A.rud], ho: 40, tul: 0 }; this.akku = { t: A.akku, max: 3000 * (1 + .5 * F.akku) }; if (this.akku.t > this.akku.max) this.akku.t = this.akku.max;
     this.megsz = { hajtomu: 1, szivattyu: 1, oxigen: 1, vilagitas: 1, loveg: 1, szonar: 1 };
     this.nav = { vx: 0, vy: 0, auto: 0, ui: 0, dokk: 0, bint: 0 }; this.loveg = { szog: -Math.PI / 2, toltes: 1, loszer: A.loszer, cel: null, tuz: 0 };
     this.lek = []; this.tuz = []; this.targy = []; this.leny = []; this.lov = []; this.ell = 1; this.terheles = 0;
@@ -36,13 +38,20 @@ export class Jatek {
       parancs: { 'Gépész': 'reaktor', 'Szerelő': 'javit', 'Lövész': 'loveg' }[l.szerep] || 'var', gep: null, lep: 0, munka: 0, be: { x: 0, y: 0, munka: 0, targy: 0 }, ut: null }));
     this.en = 0; this.be = { x: 0, y: 0, munka: 0, targy: 0, cx: 0, cy: 0, tuz: 0 };
     this.hajo = { x: 0, y: 0, vx: 0, vy: 0, raz: 0, utk: 0 };
-    this.ujSzakasz(A.szakasz);
+    this.ujSzakasz();
   }
 
-  ujSzakasz(i) {
-    const S = this.szak = SZAKASZ[i], L = this.L = new Szint(S, this.A.seed + i * 977); this.hajo.x = L.kezd[0] - 12; this.hajo.y = L.kezd[1] - 4.6; this.hajo.vx = this.hajo.vy = 0; this.utI = 0;
+  ujSzakasz() {
+    const A = this.A, S = this.szak = A.jarat, L = this.L = new Szint(S, S.seed); this.hajo.x = L.kezd[0] - 12; this.hajo.y = L.kezd[1] - 4.6; this.hajo.vx = this.hajo.vy = 0; this.utI = 0;
     for (const r of this.sz) if (r.ball) r.viz = r.cap * BALL_SEM;
-    this.lada = { all: 'roncs', x: L.roncs.x, y: L.roncs.y }; this.vadasz = { kell: S.leny.filter(l => l[0] === 'harcsa').length, megvan: 0 };
+    // az elfogadott küldetések alakítják a pályát: roncs adattárolóval, lelőhelyek, jeladó, vezérpéldány, rajok
+    this.kuld = (A.kuldetes || []).map(k => ({ ...k, kesz: false, bukott: false, db: 0 })); const van = t => this.kuld.some(k => k.t === t), utX = f => L.ut[Math.floor(f * (L.ut.length - 1))];
+    const felszin = f => { const p = utX(f); let y = p[1]; while (y < L.H * 2 - 4 && L.s(p[0], y) < -.03) y += .4; return [p[0], y - .6]; };
+    this.lada = { all: van('roncs') ? 'roncs' : 'nincs', x: L.roncs.x, y: L.roncs.y }; this.kint = []; this.rakomany = 1;
+    if (van('asvany')) for (const f of [.3, .52, .74]) { const [x, y] = felszin(f); this.kint.push({ t: 'asvany', x, y, m: 1 }); }
+    if (van('jelado')) { const [x, y] = felszin(.56); this.kint.push({ t: 'jelado', x, y, m: 1 }); }
+    if (van('vadasz')) L.lenyek.push({ t: 'harcsa', x: utX(.6)[0], kesz: 0, fo: 1 });
+    if (van('raj')) for (const f of [.24, .47, .72]) L.lenyek.push({ t: 'fogas', x: utX(f)[0], kesz: 0 });
   }
   get melyseg() { return this.L.melyseg + this.hajo.y + 4.5; }
   ev(t, o = {}) { this.esem.push({ t, ...o }); }
@@ -55,7 +64,7 @@ export class Jatek {
   lekHely(b) { const r = this.sz[b.sz]; return b.old === 'b' ? [r.x, r.y + b.p * r.h] : b.old === 'j' ? [r.x + r.w, r.y + b.p * r.h] : b.old === 'f' ? [r.x + b.p * r.w, r.y] : [r.x + b.p * r.w, r.padlo]; }
   // lék a hajó egy helyi pontjához legközelebbi külső falon
   lekPontnal(lx, ly, m) {
-    let best = null, bd = 1e9; for (const r of this.sz) { if (r.ball) continue; const K = r.kulso, jel = [];   // a ballaszttartály kettős falú, nem lékel
+    m *= 1 - .15 * this.fejl.test; let best = null, bd = 1e9; for (const r of this.sz) { if (r.ball) continue; const K = r.kulso, jel = [];   // a ballaszttartály kettős falú, nem lékel
       if (K.b) jel.push(['b', r.x, clamp(ly, r.y + .3, r.padlo - .3)]); if (K.j) jel.push(['j', r.x + r.w, clamp(ly, r.y + .3, r.padlo - .3)]);
       for (const c of K.f) jel.push(['f', clamp(lx, Math.max(r.x + .3, c * CW + .3), Math.min(r.x + r.w - .3, (c + 1) * CW - .3)), r.y]);
       for (const c of K.l) jel.push(['l', clamp(lx, Math.max(r.x + .3, c * CW + .3), Math.min(r.x + r.w - .3, (c + 1) * CW - .3)), r.padlo]);
@@ -126,7 +135,11 @@ export class Jatek {
   }
   gepKozel(e) { let best = null, bd = 1.2; for (const k in this.gep) { const g = this.gep[k]; if (g.szoba !== e.szoba) continue; const d = Math.abs(g.x - e.x); if (d < bd) { bd = d; best = g; } } return best; }
   cselekszik(e, dt) {
-    e.munka = 0; if (e.eszm || e.szoba < 0 || e.mod === 'maszik') return; const b = e.be;
+    e.munka = 0; const b = e.be;
+    if (e.szoba < 0) {   // kint: mintavétel a lelőhelyen, a jeladó javítása
+      if (b.munka && !e.eszm) for (const o of this.kint) if (o.m > 0 && Math.hypot(o.x - e.x, o.y - (e.y - .8)) < 2.8) { e.munka = 3; e.munkaO = o; o.m -= dt / (o.t === 'jelado' ? 6 : 3.5); if (o.m <= 0) { o.m = 0; this.ev(o.t === 'jelado' ? 'berak' : 'felvesz'); const k = this.kuld.find(k => k.t === o.t); if (k) k.db++; } break; }
+      return; }
+    if (e.eszm || e.mod === 'maszik') return;
     if (b.munka) { const k = this.kozelben(e), gy = e.szerep === 'Szerelő' ? 1.6 : e.szerep === 'Gépész' ? 1.25 : 1;
       if (k) { e.gep = null; e.munka = k.t === 'tuz' ? 2 : 1; e.munkaO = k; const x = k.t === 'lek' ? this.lekHely(k.o)[0] : k.o.x; if (Math.abs(x - e.x) > .2) e.arc = sgn(x - e.x);
         if (k.t === 'lek') { k.o.m -= dt * .05 * gy; if (k.o.m <= 0) { this.lek.splice(this.lek.indexOf(k.o), 1); this.ev('hegesztve'); } }
@@ -160,7 +173,7 @@ export class Jatek {
     // zsilip
     const r = this.sz[this.kulsoNy.sz], K = this.kulsoNy, be = this.letra.find(L => L.zs);
     if (this.zsilip === 'araszt') { if (be.ny < .05) { r.viz = Math.min(r.cap, r.viz + 5 * dt); if (r.viz >= r.cap * .98) { K.ny = Math.min(1, K.ny + dt * 2); if (K.ny >= 1) this.zsilip = 'nyitva'; } } }
-    else if (this.zsilip === 'urit') { K.ny = Math.max(0, K.ny - dt * 2); if (K.ny <= 0) { const p = this.tap('szivattyu', 'fenek'); r.viz = Math.max(0, r.viz - 2.6 * dt * p); this.zsFogy = p > 0 ? 1 : 0; if (r.viz <= .01) { this.zsilip = 'szaraz'; be.zarva = false; this.zsFogy = 0; } } }
+    else if (this.zsilip === 'urit') { K.ny = Math.max(0, K.ny - dt * 2); if (K.ny <= 0) { const p = this.tap('szivattyu', 'fenek'); r.viz = Math.max(0, r.viz - 2.6 * (1 + .35 * this.fejl.szivattyu) * dt * p); this.zsFogy = p > 0 ? 1 : 0; if (r.viz <= .01) { this.zsilip = 'szaraz'; be.zarva = false; this.zsFogy = 0; } } }
     else this.zsFogy = 0;
     if (this.zsilip === 'nyitva') r.viz = r.cap;
   }
@@ -179,7 +192,7 @@ export class Jatek {
     const max = REAKTOR_MAX * (rudak === 2 ? 1 : rudak === 1 ? .6 : 0) * (.3 + .7 * G.reaktor.all); this.R.autoOk = autoOk;
     if (autoOk) R.cel = L * 1.04 + (this.akku.t < this.akku.max * .95 ? 18 : 0);
     const cel = Math.min(max, R.cel); R.ki += clamp(cel - R.ki, -30 * dt, 30 * dt); if (R.ki < 0) R.ki = 0;
-    const fogy = R.ki / REAKTOR_MAX * .26 * dt; for (let i = 0; i < 2; i++) if (R.rud[i] > 0) R.rud[i] = Math.max(0, R.rud[i] - fogy / Math.max(1, rudak));
+    const fogy = R.ki / REAKTOR_MAX * .26 * (1 - .2 * this.fejl.reaktor) * dt; for (let i = 0; i < 2; i++) if (R.rud[i] > 0) R.rud[i] = Math.max(0, R.rud[i] - fogy / Math.max(1, rudak));
     R.ho += ((20 + R.ki / REAKTOR_MAX * 62 + (1 - G.reaktor.all) * 45 + (R.ki > L * 1.5 + 25 ? 25 : 0)) - R.ho) * Math.min(1, dt * .4);
     if (R.ho > 100) { G.reaktor.all = Math.max(0, G.reaktor.all - .02 * dt); if (rnd() < dt * .08) this.gyullad(G.reaktor.szoba, G.reaktor.x); }
     // ellátás: reaktor + akkumulátor
@@ -192,7 +205,7 @@ export class Jatek {
     // elektromos berendezések a víz alatt tönkremennek
     for (const k in G) { const g = G[k]; if (g.el && this.szint_(this.sz[g.szoba]) > 1.0 && !this.sz[g.szoba].ball && g.t !== 'fenek') g.all = Math.max(0, g.all - .018 * dt); }
     // löveg töltése, oxigén
-    if (this.loveg.toltes < 1) this.loveg.toltes = Math.min(1, this.loveg.toltes + dt / 1.3 * this.tap('loveg', 'lovpult'));
+    if (this.loveg.toltes < 1) this.loveg.toltes = Math.min(1, this.loveg.toltes + dt / 1.3 * (1 + .3 * this.fejl.loveg) * this.tap('loveg', 'lovpult'));
     const ox = this.tap('oxigen', 'oxigen');
     for (const r of this.sz) { if (r.ball) continue; const leg = Math.max(.5, r.cap - r.viz); let fo = 0; for (const e of this.em) if (e.el && e.szoba === r.i && !e.ruha) fo++; r.o2 = clamp(r.o2 + (ox * .035 - fo * .11 / leg) * dt, 0, 1); }
   }
@@ -211,11 +224,11 @@ export class Jatek {
     for (const r of S) if (r.viz > r.cap) { let t = r.viz - r.cap; r.viz = r.cap; for (const d of this.ajto) { if (d.ny < .1 || (d.a !== r.i && d.b !== r.i)) continue; const o = S[d.a === r.i ? d.b : d.a], v = Math.min(t, o.cap - o.viz); o.viz += v; t -= v; } }
     // fenékszivattyú: a lakott helyiségekből (a ballaszt és a nyitott zsilip nem)
     const p = this.tap('szivattyu', 'fenek'); let ossz = 0; for (const r of S) if (!r.ball && !(r.i === this.kulsoNy.sz && this.zsilip !== 'szaraz')) ossz += r.viz; this.fenekKell = ossz > .05;
-    if (ossz > 0 && p > 0) { const el = Math.min(ossz, .75 * p * dt); for (const r of S) if (!r.ball && !(r.i === this.kulsoNy.sz && this.zsilip !== 'szaraz')) r.viz -= el * r.viz / ossz; }
+    if (ossz > 0 && p > 0) { const el = Math.min(ossz, .75 * (1 + .35 * this.fejl.szivattyu) * p * dt); for (const r of S) if (!r.ball && !(r.i === this.kulsoNy.sz && this.zsilip !== 'szaraz')) r.viz -= el * r.viz / ossz; }
     for (const r of S) if (r.viz < 0) r.viz = 0;
     // ballaszt: a navigáció a kívánt függőleges sebességhez tölt vagy ürít
     const N = this.nav, H = this.hajo, kiv = N.celVy ?? 0; N.bint = clamp(N.bint + (kiv - H.vy) * .5 * dt, -.6, .6); const celT = clamp(BALL_SEM + (kiv - H.vy) * .35 + N.bint, .03, .97); let megy = 0;
-    for (const id of ['hbsz', 'ebsz']) { const g = this.gep[id], r = S[g.szoba], pp = this.tap('szivattyu', id), kul = celT * r.cap - r.viz; if (Math.abs(kul) > .05 && pp > 0) { r.viz = clamp(r.viz + clamp(kul, -2.4 * pp * dt, 2.4 * pp * dt), 0, r.cap); megy++; } }
+    for (const id of ['hbsz', 'ebsz']) { const g = this.gep[id], r = S[g.szoba], pp = this.tap('szivattyu', id), kul = celT * r.cap - r.viz; if (Math.abs(kul) > .05 && pp > 0) { r.viz = clamp(r.viz + clamp(kul, -2.4 * (1 + .25 * this.fejl.szivattyu) * pp * dt, 2.4 * (1 + .25 * this.fejl.szivattyu) * pp * dt), 0, r.cap); megy++; } }
     this.ballMegy = megy;
   }
   // a semlegeshez képest mennyivel több víz van a hajóban (m²): ettől süllyed
@@ -231,7 +244,7 @@ export class Jatek {
   /* ---------- életjelek ---------- */
   elet(dt) {
     for (const e of this.em) { if (!e.el) continue; let levego;
-      if (e.szoba < 0) { levego = false; if (!e.ruha) e.hp -= (6 + this.melyseg / 25) * dt; else if (this.melyseg > ROPPANAS + 20) e.hp -= 5 * dt; }
+      if (e.szoba < 0) { levego = false; if (!e.ruha) e.hp -= (6 + this.melyseg / 25) * dt; else if (this.melyseg > this.roppanas + 20) e.hp -= 5 * dt; }
       else { const r = this.sz[e.szoba], fejY = e.y - (e.mod === 'uszik' ? .5 : MAGAS - .15); levego = fejY < this.vizY(r) - .02 && r.o2 > .22; }
       if (e.ruha) { if (!levego) { e.tank -= dt; if (e.tank <= 0) { e.tank = 0; e.ox -= 100 / 30 * dt; } else e.ox = Math.min(100, e.ox + 30 * dt); } else { e.ox = Math.min(100, e.ox + 30 * dt); if (e.szoba >= 0) e.tank = Math.min(300, e.tank + 6 * dt); } }
       else if (levego) e.ox = Math.min(100, e.ox + 28 * dt); else e.ox -= 100 / 38 * dt;
@@ -251,7 +264,7 @@ export class Jatek {
       const s = veg < 26 ? 0 : veg < 80 ? .35 : .75 * clamp(1 - (Math.abs(hiba) - 3) / 8, .3, 1); kx = s; ky = clamp((Math.max(0, H.vx) * (c[1] - cy) / dx + hiba * .14) / 2.6, -1, 1); if (veg < 26) ky = clamp((L.cel[1] - cy) / 6, -1, 1); }
     if (this.gep.navpult.all < .15 || this.ell < .15) { kx = 0; ky = 0; }      // áram vagy pult nélkül nincs kormányzás
     const pe = this.tap('hajtomu', 'hajtomu'); this.tolo = kx; N.celVy = ky * 2.6;
-    H.vx += (1.7 * kx * pe - .12 * H.vx - .03 * H.vx * Math.abs(H.vx)) * dt; H.vy += (.25 * this.tobblet() - .5 * H.vy - .15 * H.vy * Math.abs(H.vy)) * dt;
+    H.vx += (1.7 * (1 + .15 * this.fejl.hajtomu) * kx * pe - .12 * H.vx - .03 * H.vx * Math.abs(H.vx)) * dt; H.vy += (.25 * this.tobblet() - .5 * H.vy - .15 * H.vy * Math.abs(H.vy)) * dt;
     H.x += H.vx * dt; H.y += H.vy * dt; H.raz = Math.max(0, H.raz - dt * 2.5); H.utk = Math.max(0, H.utk - dt);
     // ütközés a sziklával: kitolás a felszín normálisa mentén
     for (let it = 0; it < 3; it++) { let px = 0, py = 0, n = 0, mely = 0, hx = 0, hy = 0; for (const p of this.kor) { const s = L.s(H.x + p[0], H.y + p[1]); if (s > 0) { const nn = L.n(H.x + p[0], H.y + p[1]); px += nn[0]; py += nn[1]; n++; if (s > mely) { mely = s; hx = p[0]; hy = p[1]; } } }
@@ -259,21 +272,21 @@ export class Jatek {
       if (vn < 0) { const rug = -vn > 1.1 ? 1.25 : 1; H.vx -= rug * vn * nx; H.vy -= rug * vn * ny; if (-vn > 1.1 && H.utk <= 0) { H.utk = .6; H.raz = Math.min(1, -vn * .35); this.lekPontnal(hx, hy, Math.min(.7, (-vn - .8) * .22)); this.ev('utkozes', { e: -vn }); for (const e of this.em) if (e.el && e.szoba >= 0 && -vn > 2.2) e.hp -= (-vn - 2) * 4; } } }
     // a kintiek a hajóval együtt sodródnak, ha kapaszkodnak? – nem: a hajón kívül mindenki maga úszik
     // roppanási mélység
-    if (this.melyseg > ROPPANAS) { this.ropT = (this.ropT || 0) + dt * (1 + (this.melyseg - ROPPANAS) / 30); if (this.ropT > 6) { this.ropT = 0; const p = this.kor[Math.floor(rnd() * this.kor.length)]; this.lekPontnal(p[0], p[1], .15 + rnd() * .2); this.ev('nyomas'); } if (this.melyseg > ROPPANAS + 70) this.vege = 'roppanas'; }
+    if (this.melyseg > this.roppanas) { this.ropT = (this.ropT || 0) + dt * (1 + (this.melyseg - this.roppanas) / 30); if (this.ropT > 6) { this.ropT = 0; const p = this.kor[Math.floor(rnd() * this.kor.length)]; this.lekPontnal(p[0], p[1], .15 + rnd() * .2); this.ev('nyomas'); } if (this.melyseg > this.roppanas + 70) this.vege = 'roppanas'; }
   }
 
   /* ---------- élőlények ---------- */
   lenyek(dt) {
     const H = this.hajo, L = this.L, kx = H.x + 12.8, ky = H.y + 4.5;
     for (const t of L.lenyek) if (!t.kesz && kx + 70 > t.x) { t.kesz = 1; const D = LENY[t.t], n = t.t === 'fogas' ? 6 : 1, i = L.utIndex(t.x + 55, ky, this.utI), p = L.ut[Math.min(L.ut.length - 1, i)];
-      for (let k = 0; k < n; k++) this.leny.push({ t: t.t, x: p[0] + (rnd() - .5) * 8, y: p[1] + (rnd() - .5) * 10, vx: 0, vy: 0, hp: D.hp, all: 'kozelit', ido: 2 + rnd() * 4, szog: rnd() * 6.28, fazis: rnd() * 6, nyom: [] }); this.ev('leny', { l: t.t }); }
+      for (let k = 0; k < n; k++) this.leny.push({ t: t.t, fo: t.fo ? 1 : 0, x: p[0] + (rnd() - .5) * 8, y: p[1] + (rnd() - .5) * 10, vx: 0, vy: 0, hp: t.fo ? Math.round(D.hp * 2.4) : D.hp, all: 'kozelit', ido: 2 + rnd() * 4, szog: rnd() * 6.28, fazis: rnd() * 6, nyom: [] }); this.ev('leny', { l: t.t }); }
     for (let i = this.leny.length - 1; i >= 0; i--) { const c = this.leny[i], D = LENY[c.t]; c.ido -= dt; c.fazis += dt * (2 + Math.hypot(c.vx, c.vy) * .5);
       if (c.all === 'halott') { c.vy += (-.6 - c.vy) * dt; c.vx *= 1 - dt; c.x += c.vx * dt; c.y += c.vy * dt; if (c.ido < 0) this.leny.splice(i, 1); continue; }
       let cx, cy, seb = D.seb; const buvar = this.em.find(e => e.el && e.szoba < 0 && Math.hypot(e.x - c.x, e.y - c.y) < 16);
       if (buvar) { cx = buvar.x; cy = buvar.y - .8; if (Math.hypot(cx - c.x, cy - c.y) < D.r + .6 && c.ido < 0) { buvar.hp -= D.kar; c.ido = 1.1; this.ev('harap', { x: c.x, y: c.y }); } }
       else if (c.all === 'kozelit') { c.szog += dt * .5; cx = kx + Math.cos(c.szog) * 24; cy = ky + Math.sin(c.szog) * 12 - 3; seb *= .7; if (c.ido < 0) { c.all = 'tamad'; const p = this.kor[Math.floor(rnd() * this.kor.length)]; c.p = p; c.ido = 7; } }
       else if (c.all === 'tamad') { cx = H.x + c.p[0]; cy = H.y + c.p[1]; seb *= 1.35; const d = Math.hypot(cx - c.x, cy - c.y);
-        if (d < D.r * .6 + .7 || this.bent(c.x - H.x, c.y - H.y)) { if (c.t !== 'fogas' || rnd() < .5) this.lekPontnal(c.p[0], c.p[1], D.harap * (.7 + rnd() * .6)); H.raz = Math.max(H.raz, D.r * .28); if (c.t === 'harcsa') { H.vx += c.vx * .12; H.vy += c.vy * .12; } this.ev('tamadas', { l: c.t, x: c.x, y: c.y }); c.all = 'tavol'; c.ido = 2.5 + rnd() * 2; c.vx *= -.6; c.vy *= -.6; } else if (c.ido < 0) { c.all = 'kozelit'; c.ido = 3; } }
+        if (d < D.r * .6 + .7 || this.bent(c.x - H.x, c.y - H.y)) { if (c.t !== 'fogas' || rnd() < .5) this.lekPontnal(c.p[0], c.p[1], D.harap * (c.fo ? 1.3 : 1) * (.7 + rnd() * .6)); H.raz = Math.max(H.raz, D.r * .28); if (c.t === 'harcsa') { H.vx += c.vx * .12; H.vy += c.vy * .12; } this.ev('tamadas', { l: c.t, x: c.x, y: c.y }); c.all = 'tavol'; c.ido = 2.5 + rnd() * 2; c.vx *= -.6; c.vy *= -.6; } else if (c.ido < 0) { c.all = 'kozelit'; c.ido = 3; } }
       else { cx = c.x + (c.x - kx); cy = c.y + (c.y - ky); if (c.ido < 0) { c.all = 'kozelit'; c.ido = 2 + rnd() * 5; } }
       let dx = cx - c.x, dy = cy - c.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
       const s = L.s(c.x + c.vx * .6, c.y + c.vy * .6); if (s > -.12) { const n = L.n(c.x, c.y); dx += n[0] * 1.6; dy += n[1] * 1.6; }
@@ -293,21 +306,26 @@ export class Jatek {
   lovedekek(dt) {
     for (let i = this.lov.length - 1; i >= 0; i--) { const p = this.lov[i]; p.t -= dt; let vege = p.t < 0;
       for (let k = 0; k < 3 && !vege; k++) { p.x += p.vx * dt / 3; p.y += p.vy * dt / 3; if (this.L.s(p.x, p.y) > 0) { vege = true; this.ev('becsap', { x: p.x, y: p.y }); break; }
-        for (const c of this.leny) if (c.all !== 'halott' && Math.hypot(c.x - p.x, c.y - p.y) < LENY[c.t].r + .5) { c.hp--; vege = true; this.ev('talalat', { x: p.x, y: p.y }); c.vx += p.vx * .03; c.vy += p.vy * .03; if (c.all === 'tamad') { c.all = 'tavol'; c.ido = 2; }
-          if (c.hp <= 0) { c.all = 'halott'; c.ido = 7; this.A.olt++; if (c.t === 'harcsa') this.vadasz.megvan++; this.ev('elpusztult', { l: c.t }); } break; } }
+        for (const c of this.leny) if (c.all !== 'halott' && Math.hypot(c.x - p.x, c.y - p.y) < LENY[c.t].r * (c.fo ? 1.4 : 1) + .5) { c.hp--; vege = true; this.ev('talalat', { x: p.x, y: p.y }); c.vx += p.vx * .03; c.vy += p.vy * .03; if (c.all === 'tamad') { c.all = 'tavol'; c.ido = 2; }
+          if (c.hp <= 0) { c.all = 'halott'; c.ido = 7; this.A.olt++; for (const k of this.kuld) { if (k.t === 'vadasz' && c.fo) k.db = 1; if (k.t === 'raj' && c.t === 'fogas') k.db++; } this.ev('elpusztult', { l: c.t, fo: c.fo }); } break; } }
       if (vege) this.lov.splice(i, 1); }
   }
 
   /* ---------- küldetés ---------- */
-  kuldetes() { const H = this.hajo, L = this.L, d = Math.hypot(L.cel[0] - (H.x + 12.8), L.cel[1] - (H.y + 4.5)); this.nav.tav = d; this.nav.dokk = d < 34 && Math.hypot(H.vx, H.vy) < 1.6 ? 1 : 0; }
+  kuldetes(dt) { const H = this.hajo, L = this.L, d = Math.hypot(L.cel[0] - (H.x + 12.8), L.cel[1] - (H.y + 4.5)); this.nav.tav = d; this.nav.dokk = d < 34 && Math.hypot(H.vx, H.vy) < 1.6 ? 1 : 0;
+    for (const k of this.kuld) { if (k.bukott) continue;
+      if (k.t === 'szallit') { if (this.szint_(this.sz[0]) > .8) { this.rakomany -= dt / 20; if (this.rakomany <= 0) { k.bukott = true; this.ev('kuldetes', { cim: k.cim, bukott: 1 }); } } continue; }      // a rakomány a raktárban áll: ha sokáig vízben van, odavész
+      const kesz = k.t === 'roncs' ? this.lada.all === 'kesz' : k.t === 'jelado' ? k.db >= 1 : k.t === 'vadasz' ? k.db >= 1 : k.db >= k.kell; if (kesz && !k.kesz) { k.kesz = true; this.ev('kuldetes', { cim: k.cim }); } } }
+  // egy küldetés állása a kijelzőhöz
+  kuldAll(k) { return k.bukott ? '✕' : k.kesz ? '✓' : k.t === 'szallit' ? Math.round(this.rakomany * 100) + '%' : k.kell ? k.db + '/' + k.kell : k.t === 'roncs' && this.lada.all !== 'roncs' && this.lada.all !== 'nincs' ? '…' : ''; }
   dokkol() { if (!this.nav.dokk || this.em.some(e => e.el && e.szoba < 0)) return false; this.vege = 'dokk'; return true; }
   // a szakasz elszámolása és az állás frissítése a következő szakaszhoz
   elszamol() {
-    const A = this.A, S = this.szak, tetel = [['Delivery: ' + S.ig, S.dij]]; if (this.lada.all === 'kesz') tetel.push(['Data core from the wreck', 300]); if (this.vadasz.kell && this.vadasz.megvan >= this.vadasz.kell) tetel.push(['Ironmaw bounty', 250]);
+    const A = this.A, S = this.szak, tetel = [['Courier pay: ' + S.ig, S.dij]]; for (const k of this.kuld) { if (k.t === 'szallit') k.kesz = !k.bukott; tetel.push([(k.kesz ? '' : 'Failed – ') + k.cim, k.kesz ? k.dij : 0]); }
     A.penz += tetel.reduce((s, t) => s + t[1], 0); for (const k in this.gep) A.gep[k] = this.gep[k].all; A.rud = [...this.R.rud]; A.akku = this.akku.t; A.loszer = this.loveg.loszer;
     for (const e of this.em) { const l = A.legeny[e.i]; l.hp = e.el ? Math.max(40, e.hp) : 0; l.el = e.el; if (e.ruha) A.keszlet.buvar++; if (e.kez && e.kez !== 'lada') A.keszlet[e.kez]++; }
     for (const t of this.targy) if (t.t !== 'lada') A.keszlet[t.t]++;
-    A.szakasz++; return tetel;
+    A.szakasz++; A.jaratok = (A.jaratok || 0) + 1; A.terkep.hely = S.igId; if (!A.terkep.latott.includes(S.igId)) A.terkep.latott.push(S.igId); A.kuldetes = []; A.jarat = null; return tetel;
   }
 
   /* ---------- a társak ---------- */
