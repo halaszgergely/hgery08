@@ -57,6 +57,7 @@ button.fo:hover:not(:disabled) { background: #b4f3fa; }
 .gsor { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .gsor button { flex: 1; }
 #panel input[type=range] { width: 100%; accent-color: var(--c); }
+@media (min-width: 721px) and (min-height: 521px) { #panel.panel-nav { width: 390px; } }
 #szonar { width: 100%; aspect-ratio: 1; display: block; position: static; border-radius: 50%; margin-bottom: 8px; background: #021a14; height: auto; }
 .rajzolat { position: relative; width: 100%; aspect-ratio: 23 / 10.5; margin-bottom: 4px; }
 .rajzolat .hely { position: absolute; border: 1px solid rgba(127, 227, 238, .45); background: rgba(127, 227, 238, .06); overflow: hidden; font-size: 9px; padding: 1px 3px; letter-spacing: .02em; line-height: 1.1; }

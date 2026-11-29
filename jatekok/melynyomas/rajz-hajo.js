@@ -1,5 +1,5 @@
 /* MÉLYNYOMÁS – a tengeralattjáró rajza. Minden méterben készül (a rajzvászon léptéke 1 egység = 1 m). */
-import { CW, DH, TEST, LOVEG_HELY, FENYSZORO } from './adat.js?v=202611291137';
+import { CW, DH, TEST, LOVEG_HELY, FENYSZORO } from './adat.js?v=202611291400';
 
 export const HX0 = -3.2, HY0 = -3.2, HW = 33, HH = 15.2;        // az előre megrajzolt rétegek helyi kerete (m)
 const mkRnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -32,9 +32,9 @@ export function epitKulso(pr) {
   c.restore();
   testUt(c); c.lineWidth = .3; c.strokeStyle = '#0c1115'; c.stroke(); c.lineWidth = .08; c.strokeStyle = lg(c, 0, -.6, 0, 9.6, [[0, 'rgba(210,232,245,.55)'], [.5, 'rgba(120,150,170,.15)'], [1, 'rgba(0,0,0,.5)']]); c.stroke();
   // lövegtalp, fényszóróházak
-  c.fillStyle = '#222c33'; rr(c, LOVEG_HELY[0] - 1.1, -.85, 2.2, .45, .15); c.fill(); c.stroke();
+  c.fillStyle = '#222c33'; rr(c, LOVEG_HELY[0] - 1.1, -.85, 2.2, .45, .15); c.fill(); c.strokeStyle = '#0c1115'; c.lineWidth = .06; c.stroke();
   for (const [fx, fy] of FENYSZORO) { c.fillStyle = '#1a2228'; rr(c, fx - .25, fy - .22, .6, .44, .12); c.fill(); }
-  c.font = '700 .62px "Bahnschrift","Arial Narrow",sans-serif'; c.fillStyle = 'rgba(225,232,236,.6)'; c.fillText('K-17', 22.72, 6.33); c.font = '600 .3px "Bahnschrift","Arial Narrow",sans-serif'; c.fillStyle = 'rgba(225,232,236,.38)'; c.fillText('KECSEGE', -.35, 6.3);
+  c.font = '700 .62px "Bahnschrift","Arial Narrow",sans-serif'; c.fillStyle = 'rgba(225,232,236,.6)'; c.fillText('K-17', 22.72, 6.33); c.font = '600 .3px "Bahnschrift","Arial Narrow",sans-serif'; c.fillStyle = 'rgba(225,232,236,.38)'; c.fillText('PILGRIM', -.35, 6.3);
   return cv;
 }
 

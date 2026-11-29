@@ -1,7 +1,7 @@
 /* MÉLYNYOMÁS – a külvilág rajza: víz, sziklafal (előre kiszámolt csempékben), állomások, roncs, élőlények. */
-import { TS } from './szint.js?v=202611291137';
-import { LENY } from './adat.js?v=202611291137';
-import { rr, folt as foltS } from './rajz-hajo.js?v=202611291137';
+import { TS } from './szint.js?v=202611291400';
+import { LENY } from './adat.js?v=202611291400';
+import { rr, folt as foltS } from './rajz-hajo.js?v=202611291400';
 
 export const CS = 48, PR = 16, N = CS * PR;                 // egy szikladarab mérete (m), felbontása (képpont/m)
 const mkRnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -14,58 +14,118 @@ function zajCsempe(seed) {   // 256×256-os, ismételhető zaj
 }
 export const szoveg = (c, s, x, y, m, st = '700', igaz = 'left') => { c.save(); c.translate(x, y); c.scale(m / 100, m / 100); c.font = st + ' 100px "Bahnschrift","DIN Condensed","Arial Narrow",sans-serif'; c.textAlign = igaz; c.fillText(s, 0, 0); c.restore(); };
 
+/* a négy szakasz négy tája: a szikla, az üledék, a bevonat, az erek és a növényzet színei, a víz árnyalata */
+export const TAJ = [
+  { k: [92, 102, 116], k2: [84, 110, 114], u: [158, 132, 94], m: [58, 128, 90], er: [150, 172, 182], erF: 0, n: ['#2f7a4e', '#49a468', '#d9824a', '#c95a7a', '#3f8f6a', '#d8c9a0', '#cfd3c8'], kr: ['#5fb8c9', '#b8ecf2'], fs: '150,255,225', viz: [[16, 74, 92], [5, 30, 44]],
+    padlo: ['hinar', 'hinar', 'hinar', 'cso', 'legyezo', 'bimbo', 'tuske'], plafon: ['inda', 'inda', 'tuske', 'bimbo'], fal: ['polc', 'kagylo', 'hinar', 'kristaly'] },
+  { k: [120, 98, 86], k2: [100, 86, 94], u: [172, 124, 82], m: [156, 88, 60], er: [228, 152, 72], erF: 0, n: ['#8a5a3a', '#b97a4a', '#e0b060', '#d85a48', '#a06a4a', '#e8d8b0', '#e0d6c4'], kr: ['#d99a3a', '#ffe0a0'], fs: '255,195,115', viz: [[30, 72, 68], [8, 27, 29]],
+    padlo: ['cso', 'cso', 'legyezo', 'legyezo', 'tuske', 'kristaly', 'hinar'], plafon: ['tuske', 'tuske', 'inda', 'kagylo'], fal: ['polc', 'polc', 'kagylo', 'kristaly'] },
+  { k: [94, 90, 124], k2: [114, 92, 132], u: [132, 122, 154], m: [92, 72, 156], er: [196, 126, 255], erF: 1, n: ['#3f5fae', '#6a8ae0', '#b07ae0', '#e070c0', '#5a6ad0', '#c8c0e8', '#d8d0f0'], kr: ['#9a5cf0', '#e8c8ff'], fs: '205,155,255', viz: [[26, 42, 98], [6, 10, 36]],
+    padlo: ['kristaly', 'kristaly', 'bimbo', 'legyezo', 'tuske', 'cso'], plafon: ['kristaly', 'inda', 'tuske', 'bimbo'], fal: ['kristaly', 'polc', 'kagylo'] },
+  { k: [72, 74, 88], k2: [58, 60, 74], u: [98, 92, 98], m: [124, 52, 46], er: [255, 112, 52], erF: 1, n: ['#6a2a2a', '#a04038', '#e8e8f0', '#f0f0ff', '#803a3a', '#d0c8c8', '#e0e0e8'], kr: ['#e04a3a', '#ffc0a0'], fs: '255,125,85', viz: [[14, 27, 54], [2, 5, 13]],
+    padlo: ['tuske', 'tuske', 'bimbo', 'legyezo', 'kristaly', 'cso'], plafon: ['tuske', 'tuske', 'inda', 'kristaly'], fal: ['kristaly', 'kagylo', 'tuske'] }
+];
+function sejtCsempe(seed) {   // ismételhető sejtes zaj: a tömbök közti repedés (E) és a tömb saját árnyalata (R)
+  const R = mkRnd(seed), G = 8, cs = 256 / G, px = new Float32Array(G * G), py = new Float32Array(G * G), pr = new Float32Array(G * G), E = new Float32Array(65536), Rv = new Float32Array(65536);
+  for (let i = 0; i < G * G; i++) { px[i] = R(); py[i] = R(); pr[i] = R(); }
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const gx = Math.floor(x / cs), gy = Math.floor(y / cs); let d1 = 1e9, d2 = 1e9, r1 = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = gx + i, cy = gy + j, k = ((cy + G) % G) * G + (cx + G) % G, dx = (cx + px[k]) * cs - x, dy = (cy + py[k]) * cs - y, d = dx * dx + dy * dy; if (d < d1) { d2 = d1; d1 = d; r1 = pr[k]; } else if (d < d2) d2 = d; }
+    E[y * 256 + x] = (Math.sqrt(d2) - Math.sqrt(d1)) / cs; Rv[y * 256 + x] = r1; }
+  return [E, Rv];
+}
+
 export class Vilag {
-  constructor(L) {
-    this.L = L; this.ch = new Map(); this.T = zajCsempe(L.seed % 9973 + 5); this.V = new Float32Array((N + 2) * (N + 2)); this.ora = 0;
+  constructor(L, taj = 0) {
+    this.L = L; this.B = TAJ[taj % TAJ.length]; this.ch = new Map(); this.T = zajCsempe(L.seed % 9973 + 5); [this.WE, this.WR] = sejtCsempe(L.seed % 6131 + 11); this.V = new Float32Array((N + 2) * (N + 2)); this.ora = 0; this.lathato = [];
     const R = mkRnd(L.seed % 7919 + 3); this.ho = Array.from({ length: 150 }, () => [R(), R(), .25 + R() * .75, R()]);
     // háttérfal: távoli, sötét sziklaalakok ismételhető csempén
-    const f = this.fal = document.createElement('canvas'); f.width = f.height = 512; const fc = f.getContext('2d'), T = this.T, im = fc.createImageData(512, 512);
-    for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { const a = T[((y >> 1) << 8) | (x >> 1)], b = T[(((y * 2) & 255) << 8) | ((x * 2) & 255)], v = a + (b - .5) * .25, i = (y * 512 + x) * 4, k = clamp((v - .47) * 9, 0, 1); im.data[i] = 9 + b * 14; im.data[i + 1] = 22 + b * 22; im.data[i + 2] = 30 + b * 26; im.data[i + 3] = k * 150; }
+    const f = this.fal = document.createElement('canvas'); f.width = f.height = 512; const fc = f.getContext('2d'), T = this.T, im = fc.createImageData(512, 512), vz = this.B.viz[0];
+    for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { const a = T[((y >> 1) << 8) | (x >> 1)], b = T[(((y * 2) & 255) << 8) | ((x * 2) & 255)], e = this.WE[((y & 255) << 8) | (x & 255)], v = a + (b - .5) * .25, i = (y * 512 + x) * 4, k = clamp((v - .47) * 9, 0, 1), s = (.5 + b * .7) * (e < .05 ? .6 : 1); im.data[i] = vz[0] * .6 * s; im.data[i + 1] = vz[1] * .42 * s; im.data[i + 2] = vz[2] * .42 * s; im.data[i + 3] = k * 165; }
     fc.putImageData(im, 0, 0);
   }
-  /* egy szikladarab kiszámítása képpontonként: sűrűség → felszíni sáv, megvilágítás, rétegek, üledék, moha */
+  /* egy szikladarab kiszámítása képpontonként: tömbök és repedések, rétegek, erek, felszíni sáv megvilágítással, üledék és bevonat; közben kijelöli a növényzet és a kristályok helyét */
   epit(cx, cy) {
-    const L = this.L, D = L.d, LW = L.W, LH = L.H, W1 = LW + 1, V = this.V, S = N + 2, T = this.T; let mn = 9, mx = -9;
+    const L = this.L, D = L.d, LW = L.W, LH = L.H, W1 = LW + 1, V = this.V, S = N + 2, T = this.T, WE = this.WE, WR = this.WR, B = this.B, K = B.k, K2 = B.k2, U = B.u, M = B.m, ER = B.er; let mn = 9, mx = -9;
     for (let j = 0; j < S; j++) { const fy = (cy * CS + (j - .5) / PR) / TS, y0 = Math.floor(fy), ty = fy - y0, sor = j * S;
       for (let i = 0; i < S; i++) { const fx = (cx * CS + (i - .5) / PR) / TS, x0 = Math.floor(fx); let v = 1;
         if (x0 >= 0 && y0 >= 0 && x0 < LW && y0 < LH) { const tx = fx - x0, k = y0 * W1 + x0; v = (D[k] * (1 - tx) + D[k + 1] * tx) * (1 - ty) + (D[k + W1] * (1 - tx) + D[k + W1 + 1] * tx) * ty; }
         V[sor + i] = v; if (v < mn) mn = v; if (v > mx) mx = v; } }
-    const ch = { h: this.ora, cv: null, tomor: mn > .95, ures: mx < -.01, feny: [] }; if (ch.tomor || ch.ures) return ch;
+    const ch = { h: this.ora, cx, cy, cv: null, mem: null, tomor: mn > .95, ures: mx < -.01, feny: [], disz: [] }; if (ch.tomor || ch.ures) return ch;
     const cv = ch.cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), im = c.createImageData(N, N), px = im.data;
-    for (let j = 0; j < N; j++) { const gy = cy * N + j, wy = cy * CS + j / PR, sor = (j + 1) * S + 1, cyf = gy / 8, cy0 = Math.floor(cyf), cty = cyf - cy0, r0 = (cy0 & 255) << 8, r1 = ((cy0 + 1) & 255) << 8, fr = (gy & 255) << 8;
+    for (let j = 0; j < N; j++) { const gy = cy * N + j, wy = cy * CS + j / PR, sor = (j + 1) * S + 1, cyf = gy / 8, cy0 = Math.floor(cyf), cty = cyf - cy0, r0 = (cy0 & 255) << 8, r1 = ((cy0 + 1) & 255) << 8, fr = (gy & 255) << 8, fr2 = ((gy >> 2) & 255) << 8;
       for (let i = 0; i < N; i++) { const v = V[sor + i]; if (v < -.004) continue;
         const gx = cx * N + i, gxd = V[sor + i + 1] - V[sor + i - 1], gyd = V[sor + i + S] - V[sor + i - S], gl = Math.hypot(gxd, gyd) || 1e-6, nx = -gxd / gl, ny = -gyd / gl;
         const fine = T[fr | (gx & 255)], cxf = gx / 8, cx0 = Math.floor(cxf), ctx_ = cxf - cx0, a0 = cx0 & 255, a1 = (cx0 + 1) & 255, co = (T[r0 | a0] * (1 - ctx_) + T[r0 | a1] * ctx_) * (1 - cty) + (T[r1 | a0] * (1 - ctx_) + T[r1 | a1] * ctx_) * cty;
-        const e = v < .16 ? 1 - v / .16 : 0, lam = Math.max(0, -.3 * nx - .95 * ny), also = Math.max(0, ny);
-        const szem = (((gx * 73856093) ^ (gy * 19349663)) >>> 0) % 251 / 251, reteg = Math.sin(wy * 2.1 + co * 11 + fine * 2.5), god = fine < .36 ? (.36 - fine) * 3.2 : 0;
-        let br = .36 + co * .26 + (fine - .5) * .5 + (szem - .5) * .13 - god; br += e * (.18 + .62 * lam - .12 * also) + (reteg > .55 ? .07 : reteg < -.7 ? -.06 : 0) * (1 - e * .6);
-        if (v < .035) br *= .5 + v / .07;
-        const uled = e * lam * clamp(co * 2.2 - .5, 0, 1), moha = e * clamp((co - .56) * 7, 0, 1) * (1 - lam * .6);
-        let r = (92 + 66 * uled - 34 * moha) * br, g = (102 + 30 * uled + 26 * moha) * br, b = (116 - 22 * uled - 22 * moha) * br;
-        const mely = clamp((v - .22) / .6, 0, 1), m2 = mely * mely; r = r * (1 - m2) + 9 * m2; g = g * (1 - m2) + 11 * m2; b = b * (1 - m2) + 14 * m2;
+        const ed = WE[fr | (gx & 255)], tomb = WR[fr | (gx & 255)], i2 = fr2 | ((gx >> 2) & 255), ed2 = WE[i2], tomb2 = WR[i2];
+        const e = v < .16 ? 1 - v / .16 : 0, lam = Math.max(0, -.3 * nx - .95 * ny), also = Math.max(0, ny), h = ((gx * 73856093) ^ (gy * 19349663)) >>> 0, szem = h % 251 / 251;
+        const reteg = Math.sin(wy * 1.9 + co * 12 + tomb2 * 2.5), sav = reteg > .35 ? 1 : 0;
+        let br = .33 + co * .2 + (fine - .5) * .3 + (szem - .5) * .12 + (tomb - .5) * .2 + (tomb2 - .5) * .12; br += e * (.18 + .62 * lam - .12 * also) + (sav ? .05 : -.03) * (1 - e * .6);
+        if (ed < .075) br *= .5 + ed / .15; if (ed2 < .02) br *= .78; if (v < .035) br *= .5 + v / .07; else if (v < .06 && lam > .25) br += .16 * lam;
+        const uled = e * lam * clamp(co * 2.2 - .5, 0, 1), moha = e * clamp((co - .56) * 7, 0, 1) * (1 - lam * .6), er = ed2 > .02 && ed2 < .05 && co + tomb2 * .4 > .72 ? 1 - Math.abs(ed2 - .035) / .015 : 0, s2 = sav * .5 * (1 - uled - moha), s1 = 1 - uled - moha - s2;
+        let r = (K[0] * s1 + K2[0] * s2 + U[0] * uled + M[0] * moha) * br, g = (K[1] * s1 + K2[1] * s2 + U[1] * uled + M[1] * moha) * br, b = (K[2] * s1 + K2[2] * s2 + U[2] * uled + M[2] * moha) * br;
+        if (er > 0) { const w = er * (B.erF ? .85 : .6); r += (ER[0] * (B.erF ? 1 : .8) - r) * w; g += (ER[1] * (B.erF ? 1 : .8) - g) * w; b += (ER[2] * (B.erF ? 1 : .8) - b) * w; }
+        const mely = clamp((v - .24) / .62, 0, 1), m2 = mely * mely * (er > 0 && B.erF ? .55 : 1); r = r * (1 - m2) + 9 * m2; g = g * (1 - m2) + 11 * m2; b = b * (1 - m2) + 14 * m2;
         const k = (j * N + i) * 4; px[k] = r; px[k + 1] = g; px[k + 2] = b; px[k + 3] = clamp(v * 260 + .5, 0, 1) * 255;
-        if (v > .004 && v < .03 && ((gx * 7349 + gy * 9151) % 6007) === 0 && ch.feny.length < 16) ch.feny.push([cx * CS + i / PR + nx * .3, wy + ny * .3, .5 + fine]);
+        if (v > 0 && v < .014) { const wx = cx * CS + i / PR; if (h % 61 === 0 && ch.disz.length < 130) this.ujDisz(ch, wx, wy, nx, ny, (h >>> 8) % 1000 / 1000, (h >>> 18) % 1000 / 1000); else if (h % 4801 === 0 && ch.feny.length < 40) ch.feny.push([wx + nx * .3, wy + ny * .3, .5 + fine, B.fs]); }
+        else if (er > .8 && B.erF && v < .5 && h % 1499 === 0 && ch.feny.length < 40) ch.feny.push([cx * CS + i / PR, wy, .7, ER.join(',')]);
       } }
-    c.putImageData(im, 0, 0); return ch;
+    c.putImageData(im, 0, 0);
+    // emlékkép: kicsinyített, kivilágosított változat – ez marad meg halványan, ha a szikla kikerül a látómezőből
+    const mc = ch.mem = document.createElement('canvas'); mc.width = mc.height = CS * 2; const m = mc.getContext('2d'); m.drawImage(cv, 0, 0, CS * 2, CS * 2); m.globalCompositeOperation = 'source-atop'; m.fillStyle = 'rgba(120,150,172,.42)'; m.fillRect(0, 0, CS * 2, CS * 2);
+    return ch;
   }
-  // a látható szikladarabok kirajzolása (világkoordinátás vásznon); képkockánként legfeljebb egy új darab készül
-  szikla(c, x0, y0, x1, y1, elore) {
-    const a = Math.floor(x0 / CS), b = Math.floor(y0 / CS), a1 = Math.floor(x1 / CS), b1 = Math.floor(y1 / CS); let epult = this.ch.size ? 0 : -99; this.ora++; this.lathato = [];
+  ujDisz(ch, x, y, nx, ny, h, g) {
+    const B = this.B, lista = ny < -.45 ? B.padlo : ny > .45 ? B.plafon : B.fal, t = lista[Math.floor(h * lista.length) % lista.length], d = { t, x, y, a: Math.atan2(nx, -ny), h: (h * 7.31) % 1, g, f: ny > .45 ? 1 : 0 };
+    ch.disz.push(d); if (ch.feny.length >= 40) return;
+    if (t === 'bimbo') { const l = .5 + d.h * .9; ch.feny.push([x + nx * l, y + ny * l, .55, B.fs]); } else if (t === 'kristaly' && (B.erF || g > .6)) ch.feny.push([x + nx * .6, y + ny * .6, .8, B.erF ? B.er.join(',') : B.fs]);
+  }
+  // a látható szikladarabok összegyűjtése; képkockánként legfeljebb egy új darab készül
+  elokeszit(x0, y0, x1, y1, elore) {
+    const a = Math.floor(x0 / CS), b = Math.floor(y0 / CS), a1 = Math.floor(x1 / CS), b1 = Math.floor(y1 / CS); let epult = this.ch.size ? 0 : -99; this.ora++; const Lh = this.lathato; Lh.length = 0; this.hiany = [];
     for (let cy = b; cy <= b1; cy++) for (let cx = a; cx <= a1; cx++) { const k = cx + ',' + cy; let ch = this.ch.get(k);
-      if (!ch) { if (epult >= 1) { c.fillStyle = '#090b0e'; c.fillRect(cx * CS, cy * CS, CS, CS); continue; } ch = this.epit(cx, cy); this.ch.set(k, ch); epult++; }
-      ch.h = this.ora; if (ch.ures) continue; if (ch.tomor) { c.fillStyle = '#090b0e'; c.fillRect(cx * CS - .02, cy * CS - .02, CS + .04, CS + .04); continue; }
-      c.drawImage(ch.cv, cx * CS, cy * CS, CS + .03, CS + .03); this.lathato.push(ch); }
+      if (!ch) { if (epult >= 1) { this.hiany.push(cx, cy); continue; } ch = this.epit(cx, cy); this.ch.set(k, ch); epult++; }
+      ch.h = this.ora; Lh.push(ch); }
     if (epult <= 0 && elore) { const cx = Math.floor((elore[0]) / CS), cy = Math.floor(elore[1] / CS), k = cx + ',' + cy; if (!this.ch.has(k)) this.ch.set(k, this.epit(cx, cy)); }
-    if (this.ch.size > 26) { let rk = null, rh = 1e18; for (const [k, ch] of this.ch) if (ch.h < rh) { rh = ch.h; rk = k; } this.ch.delete(rk); }
+    if (this.ch.size > 30) { let rk = null, rh = 1e18; for (const [k, ch] of this.ch) if (ch.h < rh) { rh = ch.h; rk = k; } this.ch.delete(rk); }
   }
+  szikla(c) {
+    for (let i = 0; i < this.hiany.length; i += 2) { c.fillStyle = '#090b0e'; c.fillRect(this.hiany[i] * CS, this.hiany[i + 1] * CS, CS, CS); }
+    for (const ch of this.lathato) { if (ch.ures) continue; if (ch.tomor) { c.fillStyle = '#090b0e'; c.fillRect(ch.cx * CS - .02, ch.cy * CS - .02, CS + .04, CS + .04); } else c.drawImage(ch.cv, ch.cx * CS, ch.cy * CS, CS + .03, CS + .03); }
+  }
+  // növényzet, kristályok, cseppkövek: a szikla mögé rajzolva a tövük eltűnik a falban
+  diszek(c, t, x0, y0, x1, y1) { const B = this.B; c.lineCap = 'round'; c.lineJoin = 'round'; for (const ch of this.lathato) for (const d of ch.disz) if (d.x > x0 - 6 && d.x < x1 + 6 && d.y > y0 - 6 && d.y < y1 + 6) rajzDisz(c, d, t, B); }
   // víz, távoli fal, fénypászmák, lebegő üledék (képernyő-koordinátában)
   hatter(c, cam, z, W, H, melyseg, t) {
-    const m = clamp(melyseg / 420, 0, 1), g = c.createLinearGradient(0, 0, 0, H), mix = (a, b) => Math.round(a + (b - a) * m);
-    g.addColorStop(0, `rgb(${mix(16, 3)},${mix(74, 16)},${mix(92, 24)})`); g.addColorStop(1, `rgb(${mix(5, 1)},${mix(30, 5)},${mix(44, 9)})`); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const m = clamp(melyseg / 420, 0, 1), g = c.createLinearGradient(0, 0, 0, H), [f, a] = this.B.viz, mix = (v, k) => Math.round(v * (1 - m * k));
+    g.addColorStop(0, `rgb(${mix(f[0], .8)},${mix(f[1], .78)},${mix(f[2], .74)})`); g.addColorStop(1, `rgb(${mix(a[0], .8)},${mix(a[1], .82)},${mix(a[2], .8)})`); c.fillStyle = g; c.fillRect(0, 0, W, H);
     const p = c.createPattern(this.fal, 'repeat'), s = z * .09; p.setTransform(new DOMMatrix([s, 0, 0, s, W / 2 - cam.x * z * .55, H / 2 - cam.y * z * .55])); c.globalAlpha = .75 - m * .25; c.fillStyle = p; c.fillRect(0, 0, W, H); c.globalAlpha = 1;
-    if (melyseg < 260) { c.globalCompositeOperation = 'lighter'; const a = (1 - melyseg / 260) * .07; for (let i = 0; i < 7; i++) { const x = ((i * 377 + 90 - cam.x * z * .3) % (W + 800) + W + 800) % (W + 800) - 400, w = 60 + (i * 53) % 120, sz = Math.sin(t * .2 + i) * 30; const gg = c.createLinearGradient(0, 0, 0, H); gg.addColorStop(0, `rgba(150,230,255,${a})`); gg.addColorStop(1, 'rgba(150,230,255,0)'); c.fillStyle = gg; c.beginPath(); c.moveTo(x, -10); c.lineTo(x + w, -10); c.lineTo(x + w - 260 + sz, H); c.lineTo(x - 300 + sz, H); c.closePath(); c.fill(); } c.globalCompositeOperation = 'source-over'; }
+    if (melyseg < 260) { c.globalCompositeOperation = 'lighter'; const al = (1 - melyseg / 260) * .07; for (let i = 0; i < 7; i++) { const x = ((i * 377 + 90 - cam.x * z * .3) % (W + 800) + W + 800) % (W + 800) - 400, w = 60 + (i * 53) % 120, sz = Math.sin(t * .2 + i) * 30; const gg = c.createLinearGradient(0, 0, 0, H); gg.addColorStop(0, `rgba(150,230,255,${al})`); gg.addColorStop(1, 'rgba(150,230,255,0)'); c.fillStyle = gg; c.beginPath(); c.moveTo(x, -10); c.lineTo(x + w, -10); c.lineTo(x + w - 260 + sz, H); c.lineTo(x - 300 + sz, H); c.closePath(); c.fill(); } c.globalCompositeOperation = 'source-over'; }
     for (const [u, v, par, h] of this.ho) { const x = (((u * W * 1.3 - cam.x * z * par * .5 + Math.sin(t * .3 + h * 9) * 14) % W) + W) % W, y = (((v * H * 1.3 - cam.y * z * par * .5 + t * 5 * par) % H) + H) % H, r = (.6 + par * 1.5) * z / 40; c.fillStyle = `rgba(190,225,235,${.05 + par * .2})`; c.fillRect(x, y, r, r); }
   }
+}
+/* egy dísz kirajzolása: az origó a sziklafelszínen van, a „felfelé” (–y) a fal kifelé mutató iránya */
+function rajzDisz(c, d, t, B) {
+  const n = B.n, h = d.h, g = d.g, leng = Math.sin(t * 1.05 + d.x * .37 + d.y * .21), kd = `rgb(${B.k[0] * .34 | 0},${B.k[1] * .34 | 0},${B.k[2] * .36 | 0})`, kl = `rgb(${B.k[0] * .8 | 0},${B.k[1] * .8 | 0},${B.k[2] * .82 | 0})`;
+  c.save(); c.translate(d.x, d.y); c.rotate(d.a);
+  switch (d.t) {
+    case 'hinar': { const db = 2 + Math.floor(g * 3); for (let k = 0; k < db; k++) { const o = (k - (db - 1) / 2) * .24, l = (1.5 + h * 3.6) * (.65 + ((k * 37 + 3) % 10) / 28), s = Math.sin(t * 1.05 + d.x * .37 + k * 1.3) * l * .1 * (d.f ? -1 : 1);
+        c.strokeStyle = n[0]; c.lineWidth = .13; c.beginPath(); c.moveTo(o, .25); c.bezierCurveTo(o + s * .2, -l * .4, o + s * 1.2, -l * .7, o + s * 1.6, -l); c.stroke();
+        c.fillStyle = n[1]; for (let j = 1; j <= 4; j++) { const q = j / 5, y = -l * q, x = o + s * 1.6 * q * q, ir = j % 2 ? 1 : -1; c.beginPath(); c.ellipse(x + ir * .17, y - .05, .2, .065, -ir * .55 + s * .2, 0, 7); c.fill(); } } break; }
+    case 'cso': { const db = 3 + Math.floor(g * 3); for (let k = 0; k < db; k++) { const x = (k - (db - 1) / 2) * .25 + ((k * 13) % 5 - 2) * .02, m = .35 + ((k * 53 + (h * 97 | 0)) % 10) / 10 * .95, w = .09 + ((k * 7) % 3) * .02; c.fillStyle = n[2]; rr(c, x - w, -m, w * 2, m + .25, .05); c.fill(); c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(x + w * .3, -m + .05, w * .7, m); c.fillStyle = '#0c0e10'; c.beginPath(); c.ellipse(x, -m + .01, w * .75, .04, 0, 0, 7); c.fill(); if (k % 2) { c.strokeStyle = n[3]; c.lineWidth = .025; for (let j = -2; j <= 2; j++) { c.beginPath(); c.moveTo(x, -m); c.lineTo(x + j * .06 + leng * .02, -m - .16 - (j & 1) * .04); c.stroke(); } } } break; }
+    case 'legyezo': { const R = .8 + h * 1.15, sz = .78, fd = leng * .05; c.fillStyle = n[3]; c.globalAlpha = .24; c.beginPath(); c.moveTo(0, .15); c.arc(0, 0, R, -Math.PI / 2 - sz + fd, -Math.PI / 2 + sz + fd); c.closePath(); c.fill(); c.globalAlpha = 1; c.strokeStyle = n[3]; c.lineWidth = .05;
+      for (let k = -3; k <= 3; k++) { const a = -Math.PI / 2 + k * sz / 3.2 + fd, l = R * (.82 + ((k + 7) * 31 % 10) / 55); c.beginPath(); c.moveTo(0, .15); c.quadraticCurveTo(Math.cos(a) * l * .5 + k * .03, Math.sin(a) * l * .5, Math.cos(a) * l, Math.sin(a) * l); c.stroke(); }
+      c.lineWidth = .028; for (const q of [.45, .72]) { c.beginPath(); c.arc(0, 0, R * q, -Math.PI / 2 - sz * .9 + fd, -Math.PI / 2 + sz * .9 + fd); c.stroke(); } break; }
+    case 'kristaly': { const db = 3 + Math.floor(g * 2.4); for (let k = 0; k < db; k++) { const a = (k - (db - 1) / 2) * .44 + (h - .5) * .35, l = .55 + ((k * 71 + (g * 97 | 0)) % 10) / 10 * 1.25, w = .13 + l * .09; c.save(); c.rotate(a);
+        c.fillStyle = B.kr[0]; c.beginPath(); c.moveTo(-w, .2); c.lineTo(-w * .7, -l * .72); c.lineTo(0, -l); c.lineTo(w * .7, -l * .72); c.lineTo(w, .2); c.closePath(); c.fill();
+        c.fillStyle = B.kr[1]; c.globalAlpha = .5; c.beginPath(); c.moveTo(0, .2); c.lineTo(0, -l); c.lineTo(w * .7, -l * .72); c.lineTo(w, .2); c.closePath(); c.fill(); c.globalAlpha = 1; c.restore(); } break; }
+    case 'bimbo': { const l = .5 + h * .9, s = leng * .12; c.strokeStyle = n[0]; c.lineWidth = .06; c.beginPath(); c.moveTo(0, .2); c.quadraticCurveTo(s * .3, -l * .6, s, -l); c.stroke(); c.fillStyle = `rgb(${B.fs})`; c.beginPath(); c.arc(s, -l, .13 + g * .09, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.arc(s - .04, -l - .04, .04, 0, 7); c.fill(); break; }
+    case 'tuske': { const w = .32 + g * .5, l = (d.f ? 1.1 : .7) + h * (d.f ? 2.8 : 1.9), d0 = (g - .5) * .5; c.fillStyle = kd; c.beginPath(); c.moveTo(-w, .35); c.lineTo(d0, -l); c.lineTo(w, .35); c.closePath(); c.fill(); c.fillStyle = kl; c.globalAlpha = .55; c.beginPath(); c.moveTo(-w * .2, .35); c.lineTo(d0, -l); c.lineTo(-w, .35); c.closePath(); c.fill(); c.globalAlpha = 1;
+      if (g > .5) { c.fillStyle = kd; c.beginPath(); c.moveTo(w * .5, .35); c.lineTo(w * 1.3 + d0, -l * .45); c.lineTo(w * 1.9, .35); c.closePath(); c.fill(); } break; }
+    case 'inda': { const db = 3 + Math.floor(g * 3); c.lineWidth = .05; for (let k = 0; k < db; k++) { const o = (k - (db - 1) / 2) * .22, l = 1 + ((k * 29 + (h * 97 | 0)) % 10) / 10 * 3.1, s = Math.sin(t * .9 + d.x * .4 + k * 1.7) * l * .09; c.strokeStyle = n[4]; c.beginPath(); c.moveTo(o, .2); c.quadraticCurveTo(o - s * .4, -l * .55, o + s, -l); c.stroke(); c.fillStyle = `rgb(${B.fs})`; c.beginPath(); c.arc(o + s, -l, .055, 0, 7); c.fill(); } break; }
+    case 'polc': { const db = 2 + Math.floor(g * 2); for (let k = 0; k < db; k++) { const o = (k - (db - 1) / 2) * .55, w = .26 + ((k * 17 + (h * 97 | 0)) % 10) / 40, m = .2 + h * .16; c.fillStyle = n[5]; c.beginPath(); c.ellipse(o, .05, w, m, 0, Math.PI, Math.PI * 2); c.fill(); c.fillStyle = n[2]; c.globalAlpha = .55; c.beginPath(); c.ellipse(o, .05, w * .7, m * .55, 0, Math.PI, Math.PI * 2); c.fill(); c.globalAlpha = 1; } break; }
+    case 'kagylo': { const db = 5 + Math.floor(g * 4); for (let k = 0; k < db; k++) { const o = ((k * 47 + (h * 97 | 0)) % 20 - 10) * .06, r = .06 + (k * 13 % 5) * .015, y = -.02 - (k * 7 % 3) * .05; c.fillStyle = n[6]; c.beginPath(); c.arc(o, y, r, 0, 7); c.fill(); c.fillStyle = 'rgba(0,0,0,.45)'; c.beginPath(); c.arc(o, y, r * .4, 0, 7); c.fill(); } break; }
+  }
+  c.restore();
 }
 
 /* ----- állomás: a járat mennyezetébe horgonyzott telep ----- */

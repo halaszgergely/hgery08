@@ -1,7 +1,7 @@
 /* MÉLYNYOMÁS – szimuláció (DOM nélkül, node-ban is fut). Méter, másodperc, kW.
    A hajón belül minden a hajó helyi koordinátájában van; a hajón kívül világkoordinátában. */
-import { CW, DH, SZOBAK, AJTOK, LETRAK, KULSO_NYILAS, TEST, LOVEG_HELY, GEPEK, FOGYASZTAS, REAKTOR_MAX, LEGENYSEG, LENY, SZAKASZ, ROPPANAS } from './adat.js?v=202611291137';
-import { Szint } from './szint.js?v=202611291137';
+import { CW, DH, SZOBAK, AJTOK, LETRAK, KULSO_NYILAS, TEST, LOVEG_HELY, GEPEK, FOGYASZTAS, REAKTOR_MAX, LEGENYSEG, LENY, SZAKASZ, ROPPANAS } from './adat.js?v=202611291400';
+import { Szint } from './szint.js?v=202611291400';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sgn = Math.sign, rnd = Math.random;
 export const MAGAS = 1.75;                      // egy ember magassága
@@ -303,7 +303,7 @@ export class Jatek {
   dokkol() { if (!this.nav.dokk || this.em.some(e => e.el && e.szoba < 0)) return false; this.vege = 'dokk'; return true; }
   // a szakasz elszámolása és az állás frissítése a következő szakaszhoz
   elszamol() {
-    const A = this.A, S = this.szak, tetel = [['Szállítás: ' + S.ig, S.dij]]; if (this.lada.all === 'kesz') tetel.push(['Adattároló a roncsból', 300]); if (this.vadasz.kell && this.vadasz.megvan >= this.vadasz.kell) tetel.push(['Páncélos harcsa elejtve', 250]);
+    const A = this.A, S = this.szak, tetel = [['Delivery: ' + S.ig, S.dij]]; if (this.lada.all === 'kesz') tetel.push(['Data core from the wreck', 300]); if (this.vadasz.kell && this.vadasz.megvan >= this.vadasz.kell) tetel.push(['Ironmaw bounty', 250]);
     A.penz += tetel.reduce((s, t) => s + t[1], 0); for (const k in this.gep) A.gep[k] = this.gep[k].all; A.rud = [...this.R.rud]; A.akku = this.akku.t; A.loszer = this.loveg.loszer;
     for (const e of this.em) { const l = A.legeny[e.i]; l.hp = e.el ? Math.max(40, e.hp) : 0; l.el = e.el; if (e.ruha) A.keszlet.buvar++; if (e.kez && e.kez !== 'lada') A.keszlet[e.kez]++; }
     for (const t of this.targy) if (t.t !== 'lada') A.keszlet[t.t]++;

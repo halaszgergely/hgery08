@@ -20,8 +20,8 @@ const ZeroQuest = { id: 'zeroquest', name: 'ZERO QUEST', ext: 'jatekok/zeroquest
   desc: 'Felülnézetes akció-szerepjáték Hajnalrév völgyében: küldetések, szintlépés, felszerelés és egy ébredő őr a romok alatt. Zárt béta.' };
 const Olomtel = { id: 'olomtel', name: 'ÓLOMTÉL', ext: 'jatekok/olomtel/index.html', tag: 'ZÁRT BÉTA', lock: 1, icon: '☢️',
   desc: 'Nehézipar a nukleáris télben: sérült reaktor, olajfinomító és kohászat csövekkel összekötve, fagyó vezetékek, rendeletek és egyre mélyebb hideg. Zárt béta.' };
-const Melynyomas = { id: 'melynyomas', name: 'MÉLYNYOMÁS', ext: 'jatekok/melynyomas/index.html', tag: 'ZÁRT BÉTA', lock: 1, icon: '⚓',
-  desc: 'Tengeralattjáró a Pannon-tenger alatt: reaktor, lékek, tűz, mélységi lények és négyfős legénység, akit te irányítasz. Zárt béta.' };
+const Melynyomas = { id: 'melynyomas', name: 'DEEP PRESSURE', ext: 'jatekok/melynyomas/index.html', tag: 'ZÁRT BÉTA', lock: 1, icon: '⚓',
+  desc: 'Tengeralattjáró egy idegen bolygó tengerében: reaktor, lékek, tűz, mélységi lények és négyfős legénység – csak azt látod, amit az embered belát. Angol nyelvű, zárt béta.' };
 const Kohovar = { id: 'kohovar', name: 'KOHÓVÁR', ext: 'jatekok/kohovar/index.html', tag: 'ÚJ', lbx: 1, icon: '⛏️', fmt: v => Math.floor(v) + '. hullám',
   desc: 'Bányássz, építs szállítószalagokat, gyárakat és áramhálózatot, és védd meg a magot a hullámokban érkező ellenség ellen. Óriási barlangtérképek, három kampány és szabad játék. A Mindustry alapján készült.' };
 const Drift = window.HGDrift ? window.HGDrift({ G, Sfx, rr, store, hud }) : null;
