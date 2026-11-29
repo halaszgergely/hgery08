@@ -1,0 +1,47 @@
+# Online eszközeink
+
+A HGWS oldal bal oldali menüjének **„Online eszközeink”** füle. Cím: `hgery08.hu/#/eszkozok`
+
+![A lista](kepek/lista.png)
+
+Egy eszköz megnyitva (`#/eszkozok/<id>`) – az oldalon belül, keretben fut, fölötte a vissza gomb és a cím:
+
+![Egy megnyitott eszköz](kepek/eszkoz.png)
+
+## Mi hol van
+
+| Hely | Mi van benne |
+|---|---|
+| `eszkozok/lista.js` | **az eszközök listája** – ebből épül fel a fül; ide kell felvenni az új eszközt |
+| `eszkozok/<id>/` | egy eszköz saját mappája, benne az `index.html` (és ami még kell neki) |
+| `eszkozok/minta/` | üres minta eszköz, ezt érdemes lemásolni |
+| `js/eszkozok.js` | a fül felülete: a kártyák és a megnyitott eszköz kerete |
+| `css/browse.css` vége | a kártyák stílusa („Online eszközeink” szakasz) |
+| `index.html` | a menüpont a bal oldali sávban (`data-nav="eszkozok"`) |
+| `js/app.js` | a `#/eszkozok` útvonal |
+
+## Új eszköz hozzáadása
+
+1. Másold le az `eszkozok/minta` mappát az eszköz nevére, pl. `eszkozok/videoszerkeszto/`. Az `index.html` lesz maga az eszköz; tehetsz mellé saját CSS- és JS-fájlokat.
+2. Az `eszkozok/lista.js`-ben vegyél fel egy sort az `ESZKOZOK` tömbbe (vagy írd át a meglévő „hamarosan” sort):
+
+   ```js
+   { id: 'videoszerkeszto', cim: 'Videószerkesztő', rovid: 'Vágás, feliratozás és exportálás közvetlenül a böngészőben.', ikon: 'film', szin: '#e8b656', statusz: 'uj' },
+   ```
+
+3. Futtasd: `python3 tools/verzio.py`, majd mehet a commit.
+
+### A lista mezői
+
+| Mező | Jelentés |
+|---|---|
+| `id` | az eszköz azonosítója = a mappa neve; a címe `#/eszkozok/<id>` lesz |
+| `cim` | a kártya címe |
+| `rovid` | egy-két mondat a kártyára |
+| `ikon` | ikon neve a `css/icons.css`-ből, „ic-” nélkül (pl. `film`, `download`, `wrench`) |
+| `szin` | a kártya színe (`#rrggbb`) |
+| `statusz` | `''`, `'uj'`, `'beta'` vagy `'hamarosan'` – a kártya jelvénye. A `'hamarosan'` kártya nem kattintható, és mappa sem kell hozzá. |
+| `link` | csak ha nem az `eszkozok/<id>/index.html` az eszköz: másik fájl vagy teljes `https://` cím |
+| `ujlap` | `true`: új böngészőfülön nyílik, nem az oldalba ágyazva. Külső (`https://`) cím mindig új fülön nyílik. |
+
+A kártyák a listában megadott sorrendben jelennek meg. Eszköz eltávolítása: a sor törlése a listából (és a mappa törlése).

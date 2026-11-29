@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: MINTA. Másold le ezt a mappát eszkozok/<id>/ néven, és ide írd az eszközt.
+     Az oldal a HGWS-en belül, keretben (iframe) nyílik meg a #/eszkozok/<id> címen; fölötte a vissza gomb és a cím az oldaltól jön.
+     Saját CSS/JS fájl is tehető a mappába (pl. <script type="module" src="fo.js?v=202611290902">) – a tools/verzio.py ezeket is verziózza. -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minta eszköz · HGWS</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{min-height:100vh;background:#080d18;color:#f4efe2;font:16px/1.5 system-ui,sans-serif;padding:24px}
+  .doboz{max-width:720px;margin:0 auto;padding:24px;border-radius:18px;background:linear-gradient(180deg,rgba(16,26,46,.9),rgba(8,13,24,.95));border:1px solid rgba(255,255,255,.12)}
+  h1{font-size:1.4rem;color:#ffe29a;margin-bottom:.5rem}
+  button{font:inherit;padding:.6rem 1.2rem;border-radius:999px;border:0;background:#e8b656;color:#1a1004;font-weight:700;cursor:pointer;margin-top:1rem}
+</style></head><body>
+<div class="doboz"><h1>Minta eszköz</h1><p id="ki">Ide kerül az eszköz felülete.</p><button id="gomb">Próba</button></div>
+<script>document.getElementById('gomb').onclick = () => { document.getElementById('ki').textContent = 'Működik: ' + new Date().toLocaleTimeString('hu-HU'); };</script>
+</body></html>

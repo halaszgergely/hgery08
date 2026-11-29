@@ -4,7 +4,7 @@ Futtatás minden módosítás után:  python3 tools/verzio.py"""
 import re, time, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 v = time.strftime('%Y%m%d%H%M')
-files = list(root.glob('*.html')) + list((root / 'js').glob('*.js')) + list((root / 'jatekok').rglob('*.js')) + list((root / 'jatekok').rglob('*.html'))
+files = list(root.glob('*.html')) + list((root / 'js').glob('*.js')) + list((root / 'jatekok').rglob('*.js')) + list((root / 'jatekok').rglob('*.html')) + list((root / 'eszkozok').rglob('*.js')) + list((root / 'eszkozok').rglob('*.html'))
 pat = re.compile(r'''((?:href|src)=["']|from\s+["']|import\(\s*["'])((?:\.{1,2}/|)(?:css|js|\.)?[\w./-]*?\.(?:css|js|json))(?:\?v=\d+)?(["'])''')
 for f in files:
     if f.name in ('firebase.js', 'firebase-lite.js', 'megyek.js'): continue
