@@ -1,9 +1,9 @@
 /* MÉLYNYOMÁS – kezelőfelület, bevitel, játékciklus, mentés (csak állomáson, helyben). */
-import { Jatek, ujAllas } from './sim.js?v=202611291433';
-import { Rajz } from './rajz.js?v=202611291433';
-import { Hang } from './hang.js?v=202611291433';
-import { PARANCS, TARGY, AR, LEGENYSEG, GEPEK, REAKTOR_MAX, LENY, CW, SZEREP } from './adat.js?v=202611291433';
-import { terkepEpit, szomszedok, jaratKeszit, ajanlatok, kiegeszit, TIPUS, FEJL, FEJL_AR, KULD_MAX } from './terkep.js?v=202611291433';
+import { Jatek, ujAllas } from './sim.js?v=202611291542';
+import { Rajz } from './rajz.js?v=202611291542';
+import { Hang } from './hang.js?v=202611291542';
+import { PARANCS, TARGY, AR, LEGENYSEG, GEPEK, REAKTOR_MAX, LENY, CW, SZEREP } from './adat.js?v=202611291542';
+import { terkepEpit, szomszedok, jaratKeszit, ajanlatok, kiegeszit, TIPUS, FEJL, FEJL_AR, KULD_MAX } from './terkep.js?v=202611291542';
 
 const $ = id => document.getElementById(id), KULCS = 'hgws-melynyomas-v1', LEP = 1 / 60, TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -37,7 +37,7 @@ function visszaAllomasra() { telepNyit(betolt() || ujAllas()); }
 function szunet() {
   if (all !== 'jatek') return; all = 'szunet'; const m = $('menu'); m.hidden = false; m.className = 'szunet'; m.innerHTML = ''; const l = el('div', 'lap'), o = el('div', 'oszlop'); l.append(el('h2', '', 'Paused'), el('p', '', J.szak.tol + ' → ' + J.szak.ig));
   const f = el('button', 'fo', 'Resume'); f.onclick = folytat; const v = el('button', '', 'Back to last station'); v.onclick = visszaAllomasra; const k = el('button', '', 'Main menu'); k.onclick = fomenu; o.append(f, hangGomb(), v, k); l.append(o);
-  if (!erint) { const b = el('div', 'bill'); for (const [g, s] of [['A D', 'move'], ['W S', 'ladder, swim'], ['E', 'use, pick up'], ['R', 'repair, weld, extinguish'], ['F', 'first aid'], ['Q', 'drop'], ['Tab, 1–4', 'switch crew'], ['Wheel', 'zoom'], ['Mouse, Space', 'gun']]) b.append(el('kbd', '', g), el('span', '', s)); l.append(b); }
+  if (!erint) { const b = el('div', 'bill'); for (const [g, s] of [['A D', 'move'], ['W S', 'ladder, swim'], ['E', 'use, pick up'], ['R', 'repair, weld, extinguish'], ['F', 'first aid'], ['G', 'drag a body'], ['Q', 'drop'], ['Tab, 1–4', 'switch crew'], ['Wheel', 'zoom'], ['Mouse, Space', 'gun']]) b.append(el('kbd', '', g), el('span', '', s)); l.append(b); }
   m.append(l);
 }
 function folytat() { if (all !== 'szunet') return; all = 'jatek'; $('menu').hidden = true; for (const k in bill) bill[k] = 0; }
@@ -124,11 +124,12 @@ function hudFriss(dt) {
     c += `<div class="${k.kesz ? 'kesz' : k.bukott ? 'bukott' : ''}"><span>${k.cim}</span><span>${all_}</span></div>`; }
   $('cel').innerHTML = c;
   if (panel) panelFriss();
-  if (erint) { const G = $('gombok').children; G[0].hidden = !e.kez; G[1].hidden = e.kez !== 'elsoseg'; G[2].textContent = e.gep === 'lovpult' ? '💥' : '🔧'; }
+  if (erint) { const gb = k => $('gombok').querySelector('[data-g="' + k + '"]'); gb('g').hidden = e.huz == null && !J.vonszolhato(e); gb('g').classList.toggle('be', e.huz != null); gb('q').hidden = !e.kez; gb('f').hidden = e.kez !== 'elsoseg'; gb('r').textContent = e.gep === 'lovpult' ? '💥' : '🔧'; }
 }
 // a közelben lévő teendők feliratai
 function cimkek() {
-  const e = J.em[J.en], C = ui.cimkek; C.length = 0; if (!e.el || e.eszm) return;
+  const e = J.em[J.en], C = ui.cimkek; C.length = 0; if (J.petyhudt(e)) return;
+  if (e.huz == null) { const o = J.vonszolhato(e); if (o) C.push({ v: e.szoba < 0 ? 1 : 0, x: o.x, y: o.y - (e.szoba < 0 ? 1.8 : 1.1), s: (erint ? '' : 'G   ') + 'Drag ' + o.nev.split(' ')[0] }); }
   if (e.szoba < 0) { if (J.lada.all === 'roncs' && !e.kez && Math.hypot(e.x - J.lada.x, e.y - J.lada.y) < 2.2) C.push({ v: 1, x: J.lada.x, y: J.lada.y - 1.2, s: (erint ? '' : 'E   ') + TARGY.lada }); for (const o of J.kint) if (o.m > 0 && Math.hypot(o.x - e.x, o.y - (e.y - .8)) < 2.8) C.push({ v: 1, x: o.x, y: o.y - (o.t === 'jelado' ? 4.4 : 2.4), s: (erint ? '' : 'R   ') + (o.t === 'jelado' ? 'Repair beacon' : 'Drill sample'), r: 1 }); return; }
   if (e.gep || e.mod === 'maszik') return; const E = erint ? '' : 'E   ', Rr = erint ? '' : 'R   ';
   const g = J.gepKozel(e), t = J.targy.find(t => t.szoba === e.szoba && Math.abs(t.x - e.x) < 1);
@@ -204,7 +205,7 @@ function bevitel() {
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); if (k === 'tab' || k === ' ' || k.startsWith('arrow')) e.preventDefault();
   if (all === 'szunet' && k === 'escape') return folytat(); if (all !== 'jatek' || e.repeat) return; bill[k] = 1;
-  if (k === 'e') hasznal(); else if (k === 'q') J.ledob(); else if (k === 'tab') valtKov(); else if (k === 'escape') panel ? hasznal() : szunet(); else if (k >= '1' && k <= '9') valt(+k - 1);
+  if (k === 'e') hasznal(); else if (k === 'g') J.megfog(); else if (k === 'q') J.ledob(); else if (k === 'tab') valtKov(); else if (k === 'escape') panel ? hasznal() : szunet(); else if (k >= '1' && k <= '9') valt(+k - 1);
 });
 addEventListener('keyup', e => { bill[e.key.toLowerCase()] = 0; });
 addEventListener('blur', () => { for (const k in bill) bill[k] = 0; egerLe = 0; });
@@ -218,9 +219,9 @@ for (const cv of [$('gl'), $('c2')]) {
 }
 function erintBe() { if (!erint) { erint = true; } $('erinto').hidden = false; document.body.classList.add('erint'); }
 { const k = $('kar'), b = k.firstElementChild; let id = null; const all_ = e => { const r = k.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width / 2 - 10), y = (e.clientY - r.top - r.height / 2) / (r.height / 2 - 10); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } kar.x = x; kar.y = y; b.style.transform = `translate(${x * 34}px,${y * 34}px)`; };
-  k.addEventListener('pointerdown', e => { id = e.pointerId; k.setPointerCapture(id); all_(e); hang.indit(); }); k.addEventListener('pointermove', e => { if (e.pointerId === id) all_(e); });
+  k.addEventListener('pointerdown', e => { id = e.pointerId; try { k.setPointerCapture(id); } catch { } all_(e); hang.indit(); }); k.addEventListener('pointermove', e => { if (e.pointerId === id) all_(e); });
   for (const n of ['pointerup', 'pointercancel']) k.addEventListener(n, e => { if (e.pointerId === id) { id = null; kar.x = kar.y = 0; b.style.transform = ''; } });
-  for (const g of $('gombok').children) { const t = g.dataset.g; g.addEventListener('pointerdown', e => { e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add('nyom'); hang.indit(); if (all !== 'jatek') return; if (t === 'e') hasznal(); else if (t === 'q') J.ledob(); else gomb[t] = 1; });
+  for (const g of $('gombok').children) { const t = g.dataset.g; g.addEventListener('pointerdown', e => { e.preventDefault(); try { g.setPointerCapture(e.pointerId); } catch { } g.classList.add('nyom'); hang.indit(); if (all !== 'jatek') return; if (t === 'e') hasznal(); else if (t === 'q') J.ledob(); else if (t === 'g') J.megfog(); else gomb[t] = 1; });
     for (const n of ['pointerup', 'pointercancel']) g.addEventListener(n, () => { g.classList.remove('nyom'); if (t === 'r' || t === 'f') gomb[t] = 0; }); } }
 $('menuGomb').onclick = szunet;
 addEventListener('resize', meret); document.addEventListener('visibilitychange', () => { if (document.hidden && all === 'jatek') szunet(); });
