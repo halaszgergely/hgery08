@@ -1,7 +1,7 @@
 /* MÉLYNYOMÁS – a külvilág rajza: víz, sziklafal (előre kiszámolt csempékben), állomások, roncs, élőlények. */
-import { TS } from './szint.js?v=202611291400';
-import { LENY } from './adat.js?v=202611291400';
-import { rr, folt as foltS } from './rajz-hajo.js?v=202611291400';
+import { TS } from './szint.js?v=202611291433';
+import { LENY } from './adat.js?v=202611291433';
+import { rr, folt as foltS } from './rajz-hajo.js?v=202611291433';
 
 export const CS = 48, PR = 16, N = CS * PR;                 // egy szikladarab mérete (m), felbontása (képpont/m)
 const mkRnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -163,7 +163,7 @@ export function rajzLada(c, x, y, t) { c.save(); c.translate(x, y - .3); c.rotat
 export function rajzLeny(c, cr, t) {
   const D = LENY[cr.t], halott = cr.all === 'halott', a = Math.atan2(cr.vy, cr.vx || .001), u = Math.sin(cr.fazis * 2.4);
   if (cr.t === 'angolna') return rajzAngolna(c, cr, t, halott);
-  c.save(); c.translate(cr.x, cr.y); c.rotate(halott ? a + cr.ido * .1 : a); if (Math.cos(a) < 0 !== halott) c.scale(1, -1); if (halott) c.globalAlpha = Math.min(1, cr.ido / 2) * .8;
+  c.save(); c.translate(cr.x, cr.y); c.rotate(halott ? a + cr.ido * .1 : a); if (Math.cos(a) < 0 !== halott) c.scale(1, -1); if (cr.fo) c.scale(1.45, 1.45); if (halott) c.globalAlpha = Math.min(1, cr.ido / 2) * .8;
   if (cr.t === 'fogas') {
     c.fillStyle = '#2b5650'; c.beginPath(); c.moveTo(-.5, 0); c.lineTo(-1.0, -.32 + u * .14); c.lineTo(-.84, u * .1); c.lineTo(-1.0, .32 + u * .14); c.closePath(); c.fill();
     const g = c.createLinearGradient(0, -.3, 0, .3); g.addColorStop(0, '#76b3a4'); g.addColorStop(.55, '#3f6f68'); g.addColorStop(1, '#c9d6c8'); c.fillStyle = g; c.beginPath(); c.moveTo(-.6, u * .05); c.quadraticCurveTo(-.1, -.36, .5, -.16); c.lineTo(.72, -.04); c.lineTo(.42, .04); c.lineTo(.7, .2); c.quadraticCurveTo(0, .38, -.6, u * .05); c.closePath(); c.fill(); c.strokeStyle = '#0f1f1f'; c.lineWidth = .035; c.stroke();
@@ -202,7 +202,18 @@ function rajzAngolna(c, cr, t, halott) {
 export function rajzLenyFeny(c, cr, t) {
   if (cr.all === 'halott') return; const D = LENY[cr.t], pont = (x, y, r, col, a) => foltS(c, x, y, r, col, a);
   if (cr.t === 'angolna') { const P = cr._g; if (!P) return; for (let i = 1; i < P.length; i += 2) pont(P[i][0], P[i][1], .55, '170,130,255', .25 + .6 * Math.max(0, Math.sin(i * .55 - t * 5))); pont(P[0][0], P[0][1], 1.1, '220,190,255', .7); return; }
-  const a = Math.atan2(cr.vy, cr.vx || .001), ca = Math.cos(a), sa = Math.sin(a), f = Math.cos(a) < 0 ? -1 : 1, hely = (lx, ly) => [cr.x + lx * ca - ly * f * sa, cr.y + lx * sa + ly * f * ca];
+  const a = Math.atan2(cr.vy, cr.vx || .001), ca = Math.cos(a), sa = Math.sin(a), f = Math.cos(a) < 0 ? -1 : 1, k = cr.fo ? 1.45 : 1, hely = (lx, ly) => [cr.x + (lx * ca - ly * f * sa) * k, cr.y + (lx * sa + ly * f * ca) * k];
   if (cr.t === 'fogas') { for (let i = 0; i < 4; i++) { const p = hely(-.35 + i * .2, .03); pont(p[0], p[1], .22, '120,255,220', .55); } const p = hely(.36, -.1); pont(p[0], p[1], .3, '200,255,240', .9); }
   else { const p = hely(2.25, -.3); pont(p[0], p[1], .8, '255,180,70', .95); for (let i = 0; i < 6; i++) { const q = hely(-1.4 + i * .68, -.75); pont(q[0], q[1], .4, '255,150,60', .2 + .25 * Math.sin(t * 2 + i)); } }
+}
+
+/* ----- küldetéstárgyak a hajón kívül: ásványlelőhely és jeladó ----- */
+export function rajzKint(c, o, t) {
+  c.save(); c.translate(o.x, o.y + .5);
+  if (o.t === 'asvany') { const el = o.m > 0; for (let k = 0; k < 5; k++) { const a = (k - 2) * .42, l = (el ? .7 + (k * 37 % 10) / 10 * .9 : .25 + (k % 2) * .12), w = .17; c.save(); c.rotate(a); c.fillStyle = el ? '#e0a83a' : '#6a5a3a'; c.beginPath(); c.moveTo(-w, .2); c.lineTo(-w * .6, -l * .75); c.lineTo(0, -l); c.lineTo(w * .6, -l * .75); c.lineTo(w, .2); c.closePath(); c.fill(); if (el) { c.fillStyle = 'rgba(255,240,190,.6)'; c.beginPath(); c.moveTo(0, .2); c.lineTo(0, -l); c.lineTo(w * .6, -l * .75); c.lineTo(w, .2); c.closePath(); c.fill(); } c.restore(); } }
+  else { const jo = o.m <= 0; c.fillStyle = '#2b343b'; c.beginPath(); c.moveTo(-1.3, .4); c.lineTo(-.25, -1); c.lineTo(.25, -1); c.lineTo(1.3, .4); c.closePath(); c.fill(); c.strokeStyle = '#0c1115'; c.lineWidth = .08; c.stroke(); c.fillStyle = '#4a5861'; c.fillRect(-.14, -3.4, .28, 2.5); c.fillStyle = '#c9a12c'; c.fillRect(-.3, -1.2, .6, .16);
+    c.fillStyle = '#20282e'; rr(c, -.5, -2.5, 1, .7, .1); c.fill(); c.fillStyle = jo ? '#5cff8a' : '#3a1a16'; c.fillRect(-.36, -2.36, .72, .16); c.fillStyle = jo ? (Math.sin(t * 5) > 0 ? '#aaffc8' : '#2a6a40') : '#7a2018'; c.beginPath(); c.arc(0, -3.6, .2, 0, 7); c.fill();
+    c.strokeStyle = '#4a5861'; c.lineWidth = .06; c.beginPath(); c.moveTo(0, -3.3); c.lineTo(-.9, -2.7); c.moveTo(0, -3.3); c.lineTo(.9, -2.7); c.stroke(); if (!jo && o.m < 1) { c.fillStyle = '#0c1115'; c.fillRect(-.6, -4.2, 1.2, .14); c.fillStyle = '#ffb64a'; c.fillRect(-.6, -4.2, 1.2 * (1 - o.m), .14); } }
+  if (o.t === 'asvany' && o.m > 0 && o.m < 1) { c.fillStyle = '#0c1115'; c.fillRect(-.6, -2.1, 1.2, .14); c.fillStyle = '#ffb64a'; c.fillRect(-.6, -2.1, 1.2 * (1 - o.m), .14); }
+  c.restore();
 }

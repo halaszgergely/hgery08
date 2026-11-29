@@ -138,3 +138,32 @@ button.fo:hover:not(:disabled) { background: #b4f3fa; }
 .beagy #allomas { padding-bottom: 56px; }
 @media (max-width: 720px) { .beagy #panel { bottom: 52px; } }
 @media (max-height: 520px) and (min-width: 721px) { .beagy #panel { bottom: 52px; } }
+
+/* állomás: fülek, térkép, útlap */
+.telep header h2 small { display: block; font-size: 11px; letter-spacing: .14em; opacity: .6; font-weight: 400; margin-top: 2px; }
+.telep .t.rossz { color: #ff9c90; }
+.fulek { display: flex; gap: 6px; margin: 14px 0 4px; }
+.fulek button { flex: 1; padding: 8px 4px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; }
+.terkepKeret { overflow-x: auto; margin-top: 8px; border: 1px solid rgba(127, 227, 238, .16); border-radius: 6px; background: radial-gradient(ellipse at 20% 0%, rgba(20, 70, 90, .35), rgba(2, 8, 14, .6)); touch-action: pan-x pan-y; }
+svg.terkep { display: block; width: 100%; min-width: 720px; height: auto; font-family: var(--f); user-select: none; }
+.terkep .mely { fill: rgba(127, 227, 238, .5); font-size: 13px; text-anchor: middle; letter-spacing: .08em; }
+.terkep .oszl { stroke: rgba(127, 227, 238, .07); stroke-dasharray: 3 7; }
+.terkep .el { stroke: rgba(127, 227, 238, .2); stroke-width: 2; }
+.terkep .el.ut { stroke: rgba(127, 227, 238, .6); stroke-width: 2.5; stroke-dasharray: 7 5; }
+.terkep .el.kiv { stroke: var(--s); stroke-width: 4; stroke-dasharray: none; }
+.terkep .cs circle { fill: #0a1a22; stroke: rgba(127, 227, 238, .35); stroke-width: 2; }
+.terkep .cs .jel { fill: rgba(217, 238, 242, .6); font-size: 15px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+.terkep .cs .nev { fill: rgba(217, 238, 242, .6); font-size: 12.5px; text-anchor: middle; pointer-events: none; }
+.terkep .cs.jart circle { fill: #12303a; }
+.terkep .cs.homaly circle { stroke-dasharray: 3 4; opacity: .5; }
+.terkep .cs.mehet { cursor: pointer; } .terkep .cs.mehet circle { stroke: var(--c); } .terkep .cs.mehet .jel, .terkep .cs.mehet .nev { fill: #e9fbfd; }
+.terkep .cs.mehet:hover circle { fill: #1c4a58; }
+.terkep .cs.itt circle { fill: var(--c); stroke: #fff; } .terkep .cs.itt .jel { fill: #04161a; } .terkep .cs.itt .nev { fill: #fff; font-weight: 700; }
+.terkep .cs.kiv circle { fill: #4a3a12; stroke: var(--s); stroke-width: 3; } .terkep .cs.kiv .nev { fill: var(--s); }
+.terkep .cs.veg circle { stroke-width: 4; }
+.utlap { margin-top: 10px; padding: 9px 11px; border-left: 3px solid var(--s); background: rgba(255, 182, 74, .07); border-radius: 3px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.utlap b { font-size: 15px; letter-spacing: .05em; } .utlap span { opacity: .8; } .utlap em { color: #ff9c90; font-style: normal; }
+.telep .t.kuld { grid-column: 1 / -1; }
+#cel div.bukott { color: #ff9c90; }
+#cel span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 230px; }
+@media (max-width: 720px) { #cel { position: static !important; display: block !important; font-size: 10px; max-width: 78%; padding: 3px 7px; } #cel span:first-child { max-width: 190px; } .fulek button { font-size: 11px; letter-spacing: .06em; } }

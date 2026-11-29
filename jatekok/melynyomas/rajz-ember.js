@@ -1,5 +1,5 @@
 /* MÉLYNYOMÁS – a legénység rajza: csontokból felépített, mozgás közben számolt alakok (méterben). */
-import { rr } from './rajz-hajo.js?v=202611291400';
+import { rr } from './rajz-hajo.js?v=202611291433';
 const sot = (hex, k) => { const n = parseInt(hex.slice(1), 16); return `rgb(${Math.min(255, (n >> 16) * k) | 0},${Math.min(255, ((n >> 8) & 255) * k) | 0},${Math.min(255, (n & 255) * k) | 0})`; };
 const HAJ = ['#3a2a1e', '#1c1a1a', '#7a4a26', '#c9b48a'];
 function vegtag(c, x, y, a1, l1, a2, l2, w, col) {   // szögek a függőlegestől, előre pozitív

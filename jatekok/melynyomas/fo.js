@@ -1,8 +1,9 @@
 /* MÉLYNYOMÁS – kezelőfelület, bevitel, játékciklus, mentés (csak állomáson, helyben). */
-import { Jatek, ujAllas } from './sim.js?v=202611291400';
-import { Rajz } from './rajz.js?v=202611291400';
-import { Hang } from './hang.js?v=202611291400';
-import { SZAKASZ, PARANCS, TARGY, AR, LEGENYSEG, GEPEK, REAKTOR_MAX, ROPPANAS, LENY, CW, SZEREP } from './adat.js?v=202611291400';
+import { Jatek, ujAllas } from './sim.js?v=202611291433';
+import { Rajz } from './rajz.js?v=202611291433';
+import { Hang } from './hang.js?v=202611291433';
+import { PARANCS, TARGY, AR, LEGENYSEG, GEPEK, REAKTOR_MAX, LENY, CW, SZEREP } from './adat.js?v=202611291433';
+import { terkepEpit, szomszedok, jaratKeszit, ajanlatok, kiegeszit, TIPUS, FEJL, FEJL_AR, KULD_MAX } from './terkep.js?v=202611291433';
 
 const $ = id => document.getElementById(id), KULCS = 'hgws-melynyomas-v1', LEP = 1 / 60, TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -17,7 +18,7 @@ const POTNEV = { 'Kapitány': ['Mira Tolen', 'Jory Hale'], 'Gépész': ['Oren Pi
 /* ---------- mentés ---------- */
 const REGI = ['Sipos Máté', 'Kun Lilla', 'Bakos Áron', 'Dobos Kata', 'Major Zsolt', 'Fekete Anna', 'Vida Emese', 'Lakatos Bence', 'Halmos Réka'];   // a magyar nevű béta mentései
 function betolt() { try { const a = JSON.parse(localStorage.getItem(KULCS)); if (!a || a.v !== 1 || !Array.isArray(a.legeny)) return null; const u = ujAllas();
-  while (a.legeny.length < LEGENYSEG.length) a.legeny.push({ ...LEGENYSEG[a.legeny.length], hp: 100, el: 1 }); a.keszlet = { ...u.keszlet, ...a.keszlet }; a.gep = a.gep || {};
+  while (a.legeny.length < LEGENYSEG.length) a.legeny.push({ ...LEGENYSEG[a.legeny.length], hp: 100, el: 1 }); a.keszlet = { ...u.keszlet, ...a.keszlet }; a.gep = a.gep || {}; kiegeszit(a);
   a.legeny.forEach((l, i) => { if (/[áéíóöőúüű]/i.test(l.nev) || REGI.includes(l.nev)) l.nev = LEGENYSEG[i].nev; }); return a; } catch { return null; } }
 const ment = A => { try { localStorage.setItem(KULCS, JSON.stringify(A)); } catch { } };
 
@@ -28,11 +29,11 @@ function indul(A) { J = new Jatek(A); R.ujSzint(J); all = 'jatek'; $('menu').hid
 function fomenu() {
   all = 'menu'; $('hud').hidden = true; $('allomas').hidden = true; panelZar(); demo(); const m = $('menu'); m.hidden = false; m.className = ''; m.innerHTML = ''; const l = el('div', 'lap'), van = betolt();
   l.append(el('div', 'beta', 'CLOSED BETA'), el('h1', '', 'DEEP PRESSURE'), el('p', '', 'Beneath the Thren Sea of Calyth')); const o = el('div', 'oszlop');
-  if (van) { const f = el('button', 'fo', 'Continue'); f.onclick = () => { hang.indit(); hang.katt(); van.szakasz > 0 ? telepNyit(van) : indul(van); }; o.append(f); }
-  const u = el('button', van ? '' : 'fo', 'New Voyage'); let biztos = !van; u.onclick = () => { hang.indit(); hang.katt(); if (!biztos) { biztos = true; u.textContent = 'This erases the save – go?'; u.className = 'ki'; return; } const A = ujAllas(); ment(A); indul(A); }; o.append(u, hangGomb()); l.append(o); m.append(l);
+  if (van) { const f = el('button', 'fo', 'Continue'); f.onclick = () => { hang.indit(); hang.katt(); telepNyit(van); }; o.append(f); }
+  const u = el('button', van ? '' : 'fo', 'New Voyage'); let biztos = !van; u.onclick = () => { hang.indit(); hang.katt(); if (!biztos) { biztos = true; u.textContent = 'This erases the save – go?'; u.className = 'ki'; return; } const A = ujAllas(); ment(A); telepNyit(A); }; o.append(u, hangGomb()); l.append(o); m.append(l);
 }
 function hangGomb() { const h = el('button', '', 'Sound: ' + (hang.be ? 'on' : 'off')); h.onclick = () => { hang.indit(); h.textContent = 'Sound: ' + (hang.kapcsol() ? 'on' : 'off'); }; return h; }
-function visszaAllomasra() { const A = betolt() || ujAllas(); A.szakasz > 0 ? telepNyit(A) : indul(A); }
+function visszaAllomasra() { telepNyit(betolt() || ujAllas()); }
 function szunet() {
   if (all !== 'jatek') return; all = 'szunet'; const m = $('menu'); m.hidden = false; m.className = 'szunet'; m.innerHTML = ''; const l = el('div', 'lap'), o = el('div', 'oszlop'); l.append(el('h2', '', 'Paused'), el('p', '', J.szak.tol + ' → ' + J.szak.ig));
   const f = el('button', 'fo', 'Resume'); f.onclick = folytat; const v = el('button', '', 'Back to last station'); v.onclick = visszaAllomasra; const k = el('button', '', 'Main menu'); k.onclick = fomenu; o.append(f, hangGomb(), v, k); l.append(o);
@@ -47,33 +48,50 @@ function vegeNyit(mi) {
 }
 function gyozelem(A, tetel) {
   all = 'vege'; panelZar(); $('hud').hidden = true; const m = $('menu'); m.hidden = false; m.className = 'szunet'; m.innerHTML = ''; const l = el('div', 'lap'), o = el('div', 'oszlop');
-  l.append(el('h2', '', SZAKASZ[SZAKASZ.length - 1].ig), el('p', '', 'Voyage complete · ' + penz(A.penz) + ' · ' + A.olt + ' creatures killed · ' + A.lada + ' data cores'));
-  const u = el('button', 'fo', 'New Voyage'); u.onclick = () => { const n = ujAllas(); ment(n); indul(n); }; const k = el('button', '', 'Main menu'); k.onclick = fomenu; o.append(u, k); l.append(o); m.append(l); try { localStorage.removeItem(KULCS); } catch { }
+  l.append(el('h2', '', 'Marrow Deep'), el('p', '', 'The deepest station is reached · ' + penz(A.penz) + ' · ' + A.olt + ' creatures killed · ' + (A.jaratok || 0) + ' runs'));
+  const u = el('button', 'fo', 'Keep sailing'); u.onclick = () => telepNyit(A, tetel); const k = el('button', '', 'Main menu'); k.onclick = fomenu; o.append(u, k); l.append(o); m.append(l);
 }
 
-/* ---------- állomás: elszámolás, javítás, bolt ---------- */
+/* ---------- állomás: térkép és küldetések, hajó (javítás, fejlesztés), legénység, bolt ---------- */
 function telepNyit(A, tetel) {
-  all = 'allomas'; panelZar(); $('hud').hidden = true; $('menu').hidden = true; A.akku = 3000; ment(A); if (!J) demo();
-  const a = $('allomas'); a.hidden = false; const S = SZAKASZ[A.szakasz];
-  const rajz = () => { a.innerHTML = ''; const t = el('div', 'telep'), fej = el('header'); fej.append(el('h2', '', S.tol), el('b', '', penz(A.penz))); t.append(fej);
+  all = 'allomas'; panelZar(); $('hud').hidden = true; $('menu').hidden = true; kiegeszit(A); A.akku = 3000 * (1 + .5 * A.fejl.akku); ment(A); if (!J) demo();
+  const a = $('allomas'); a.hidden = false; const T = terkepEpit(A.terkep.seed), itt = T.cs[A.terkep.hely], tip = TIPUS[itt.tip], szom = szomszedok(T, itt.id), szId = new Set(szom.map(s => s.cs.id)), roppan = 480 + 60 * A.fejl.test;
+  const ismert = id => A.terkep.latott.includes(id) || T.el.some(e => (e.a === id && A.terkep.latott.includes(e.b)) || (e.b === id && A.terkep.latott.includes(e.a)));
+  let lap = 'terkep', cel = null, aj = [], valasztott = [], gorget = true;
+  const rajz = () => { a.innerHTML = ''; const t = el('div', 'telep'), fej = el('header'), cim = el('h2', '', itt.n); cim.append(el('small', '', tip.n + ' · ' + itt.m + ' m')); fej.append(cim, el('b', '', penz(A.penz))); t.append(fej);
     const racs = cim => { t.append(el('h4', '', cim)); const r = el('div', 'racs'); t.append(r); return r; };
     const tet = (r, cim, al, gcim, ar, f, cls) => { const d = el('div', 't' + (cls ? ' ' + cls : '')), s = el('span', '', cim); if (al) s.append(el('small', '', al)); d.append(s); if (gcim) { const b = el('button', '', gcim + (ar ? ' · ' + penz(ar) : '')); b.disabled = ar > A.penz; b.onclick = () => { hang.katt(); A.penz -= ar; f(); ment(A); rajz(); }; d.append(b); } r.append(d); return d; };
-    if (tetel) { const r = racs('Settlement'); for (const [n, o] of tetel) tet(r, n, '+' + penz(o), null, 0, null, 'jo'); }
-    const r1 = racs('Vessel'), hib = GEPEK.filter(g => (A.gep[g.id] ?? 1) < .98), ar = g => Math.ceil((1 - (A.gep[g.id] ?? 1)) * 150);
-    for (const g of hib) tet(r1, g.n, Math.round((A.gep[g.id] ?? 1) * 100) + '%', 'Repair', ar(g), () => { A.gep[g.id] = 1; });
-    if (hib.length > 1) tet(r1, 'All devices', hib.length + ' damaged', 'Repair', hib.reduce((s, g) => s + ar(g), 0), () => { for (const g of hib) A.gep[g.id] = 1; });
-    if (!hib.length) tet(r1, 'All devices operational', null, null, 0, null, 'jo');
-    tet(r1, 'Fuel rods in reactor', A.rud.map(v => Math.round(v) + '%').join(' · ')); tet(r1, 'Shells loaded', String(A.loszer));
-    const r2 = racs('Crew'); A.legeny.forEach((l, i) => { if (!l.el) tet(r2, l.nev, SZEREP[l.szerep] + ' · lost', 'Hire', 250, () => { const p = POTNEV[l.szerep] || ['New Hand']; l.nev = p[(A.szakasz + i) % p.length]; l.hp = 100; l.el = 1; }); else if (l.hp < 99) tet(r2, l.nev, SZEREP[l.szerep] + ' · ' + Math.round(l.hp) + '%', 'Treat', Math.ceil((100 - l.hp) * 1.2), () => { l.hp = 100; }); else tet(r2, l.nev, SZEREP[l.szerep], null, 0, null, 'jo'); });
-    const r3 = racs('Store'); for (const k in AR) tet(r3, TARGY[k], 'in stock: ' + A.keszlet[k], 'Buy', AR[k], () => { A.keszlet[k]++; });
-    const lab = el('footer'), m = el('button', '', 'Main menu'), i = el('button', 'fo', 'Depart: ' + S.ig + '  ▸'); m.onclick = fomenu; i.onclick = () => { hang.katt(); ment(A); indul(A); }; i.disabled = !A.legeny.some(l => l.el);
-    lab.append(el('span', 't', S.melyseg + ' m depth · ' + penz(S.dij)), m, i); t.append(lab); a.append(t); };
+    if (tetel) { const r = racs('Settlement'); for (const [n, o] of tetel) tet(r, n, o ? '+' + penz(o) : '—', null, 0, null, o ? 'jo' : 'rossz'); }
+    const ful = el('nav', 'fulek'); for (const [k, n] of [['terkep', 'Map'], ['hajo', 'Vessel'], ['legeny', 'Crew'], ['bolt', 'Store']]) { const b = el('button', lap === k ? 'be' : '', n); b.onclick = () => { hang.katt(); lap = k; rajz(); }; ful.append(b); } t.append(ful);
+    if (lap === 'terkep') {
+      const tk = el('div', 'terkepKeret'); let h = '<svg viewBox="0 0 1000 440" class="terkep">';
+      for (let o = 0; o < 8; o++) { const m = T.cs.filter(c => c.o === o); h += `<text class="mely" x="${70 + o * 123}" y="26">${Math.round(m.reduce((s, c) => s + c.m, 0) / m.length)} m</text><line class="oszl" x1="${70 + o * 123}" y1="36" x2="${70 + o * 123}" y2="424"/>`; }
+      for (const e of T.el) { if (!ismert(e.a) || !ismert(e.b)) continue; const p = T.cs[e.a], q = T.cs[e.b], innen = e.a === itt.id || e.b === itt.id, kiv = innen && (e.a === cel || e.b === cel); h += `<line class="el${innen ? ' ut' : ''}${kiv ? ' kiv' : ''}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`; }
+      for (const c of T.cs) { const ism = ismert(c.id), jart = A.terkep.latott.includes(c.id); if (!ism && !T.el.some(e => (e.a === c.id && ismert(e.b)) || (e.b === c.id && ismert(e.a)))) continue;
+        h += `<g class="cs${c.id === itt.id ? ' itt' : ''}${szId.has(c.id) ? ' mehet' : ''}${c.id === cel ? ' kiv' : ''}${ism ? '' : ' homaly'}${jart ? ' jart' : ''}${c.id === T.veg ? ' veg' : ''}" data-id="${c.id}"><circle cx="${c.x}" cy="${c.y}" r="${c.id === T.veg ? 19 : 15}"/><text class="jel" x="${c.x}" y="${c.y + 5}">${ism ? TIPUS[c.tip].jel : '?'}</text>${ism ? `<text class="nev" x="${c.x}" y="${c.y + 34}">${c.n}</text>` : ''}</g>`; }
+      tk.innerHTML = h + '</svg>'; tk.onclick = ev => { const g = ev.target.closest('[data-id]'); if (!g) return; const id = +g.dataset.id; if (!szId.has(id)) return; hang.katt(); cel = id; aj = ajanlatok(A, id); valasztott = []; gorget = false; rajz(); }; t.append(tk);
+      if (gorget) requestAnimationFrame(() => { tk.scrollLeft = Math.max(0, itt.x / 1000 * tk.scrollWidth - tk.clientWidth * .35); });
+      if (cel != null) { const c = T.cs[cel], j = jaratKeszit(A, cel), u = el('div', 'utlap'), veszely = Math.round(j.nehez); u.append(el('b', '', itt.n + '  →  ' + c.n), el('span', '', TIPUS[c.tip].n + ' · ' + (j.hossz * 2 / 1000).toFixed(1) + ' km · ' + j.mely[0] + '–' + j.mely[1] + ' m · hazard ' + '●'.repeat(veszely) + '○'.repeat(Math.max(0, 7 - veszely))));
+        if (j.mely[1] > roppan - 15) u.append(el('em', '', 'Below the crush depth of this hull (' + roppan + ' m)')); t.append(u);
+        const r = racs('Missions  ' + valasztott.length + '/' + KULD_MAX); aj.forEach((k, i) => { const be = valasztott.includes(i), d = el('div', 't kuld' + (be ? ' jo' : '')), s = el('span', '', k.cim); s.append(el('small', '', penz(k.dij))); const b = el('button', be ? 'be' : '', be ? 'Accepted' : 'Accept'); b.disabled = !be && valasztott.length >= KULD_MAX; b.onclick = () => { hang.katt(); be ? valasztott.splice(valasztott.indexOf(i), 1) : valasztott.push(i); rajz(); }; d.append(s, b); r.append(d); }); }
+    } else if (lap === 'hajo') {
+      const r1 = racs('Repairs'), hib = GEPEK.filter(g => (A.gep[g.id] ?? 1) < .98), ar = g => Math.ceil((1 - (A.gep[g.id] ?? 1)) * 150);
+      for (const g of hib) tet(r1, g.n, Math.round((A.gep[g.id] ?? 1) * 100) + '%', 'Repair', ar(g), () => { A.gep[g.id] = 1; });
+      if (hib.length > 1) tet(r1, 'All devices', hib.length + ' damaged', 'Repair', hib.reduce((s, g) => s + ar(g), 0), () => { for (const g of hib) A.gep[g.id] = 1; });
+      if (!hib.length) tet(r1, 'All devices operational', null, null, 0, null, 'jo');
+      tet(r1, 'Fuel rods in reactor', A.rud.map(v => Math.round(v) + '%').join(' · ')); tet(r1, 'Shells loaded', String(A.loszer)); tet(r1, 'Crush depth', roppan + ' m');
+      const r2 = racs('Upgrades'); for (const k of tip.fejl) { const sz = A.fejl[k], F = FEJL[k]; tet(r2, F.n + '  ' + '●'.repeat(sz) + '○'.repeat(3 - sz), F.l, sz < 3 ? 'Install' : null, FEJL_AR[sz] || 0, () => { A.fejl[k]++; }, sz >= 3 ? 'jo' : ''); }
+    } else if (lap === 'legeny') {
+      const r2 = racs('Crew'); A.legeny.forEach((l, i) => { if (!l.el) tet(r2, l.nev, SZEREP[l.szerep] + ' · lost', 'Hire', 250, () => { const p = POTNEV[l.szerep] || ['New Hand']; l.nev = p[((A.jaratok || 0) + i) % p.length]; l.hp = 100; l.el = 1; }); else if (l.hp < 99) tet(r2, l.nev, SZEREP[l.szerep] + ' · ' + Math.round(l.hp) + '%', 'Treat', Math.ceil((100 - l.hp) * 1.2), () => { l.hp = 100; }); else tet(r2, l.nev, SZEREP[l.szerep], null, 0, null, 'jo'); });
+    } else { const r3 = racs('Store'); for (const k in AR) tet(r3, TARGY[k], 'in stock: ' + A.keszlet[k], 'Buy', Math.round(AR[k] * tip.ar / 5) * 5, () => { A.keszlet[k]++; }); }
+    const lab = el('footer'), m = el('button', '', 'Main menu'), i = el('button', 'fo', cel != null ? 'Depart: ' + T.cs[cel].n + '  ▸' : 'Pick a destination'); m.onclick = fomenu; i.disabled = cel == null || !A.legeny.some(l => l.el);
+    i.onclick = () => { hang.katt(); A.jarat = jaratKeszit(A, cel); A.kuldetes = valasztott.map(k => aj[k]); ment(A); indul(A); }; lab.append(m, i); t.append(lab); a.append(t); };
   rajz();
 }
 
 /* ---------- fejléc: legénység, műszerek, riasztások, üzenetek ---------- */
 function legenyEpit() {
-  const L = $('legeny'); L.innerHTML = '';
+  const L = $('legeny'); L.innerHTML = ''; (innerWidth <= 720 ? $('fent') : $('jobb')).append($('cel'));
   for (const e of J.em) { const d = el('div', 'em'), p = el('button', 'par'); d.style.setProperty('--sz', e.szin); const al = el('div', 'al'); al.append(el('small', '', SZEREP[e.szerep]), p); d.append(el('b', '', e.nev), al); const h = el('div', 'sav'), o = el('div', 'sav ox'); h.append(el('i')); o.append(el('i')); d.append(h, o);
     d.onclick = () => valt(e.i); p.onclick = ev => { ev.stopPropagation(); parancsMenu(e, d); }; e._k = { d, p, h: h.firstChild, o: o.firstChild, ox: o }; L.append(d); }
 }
@@ -88,7 +106,7 @@ function uzenEsem(ev) {
   switch (ev.t) {
     case 'lek': uzen('Breach: ' + J.sz[ev.sz].n, 'v'); break; case 'tuz': uzen('Fire: ' + J.sz[ev.sz].n, 'v'); break; case 'halal': uzen(ev.nev + ' is dead', 'v'); break;
     case 'leny': uzen('Sonar: ' + LENY[ev.l].n + ' approaching', 's'); break; case 'nyomas': uzen('The hull is yielding to pressure', 'v'); break; case 'hibas': uzen(ev.n + ': out of order', 's'); break;
-    case 'elpusztult': uzen(LENY[ev.l].n + ' killed'); break; case 'hegesztve': uzen('Breach sealed'); break;
+    case 'elpusztult': uzen((ev.fo ? 'Matriarch' : LENY[ev.l].n) + ' killed'); break; case 'kuldetes': uzen((ev.bukott ? 'Mission failed: ' : 'Mission complete: ') + ev.cim, ev.bukott ? 'v' : 's'); break; case 'hegesztve': uzen('Breach sealed'); break;
   }
 }
 let hudT = 0;
@@ -98,17 +116,21 @@ function hudFriss(dt) {
   const M = $('muszer'), sp = (c, v) => `<span><small>${c}</small>${v}</span>`; let h = sp('DEPTH', Math.round(J.melyseg) + ' m') + sp('TARGET', J.nav.dokk ? 'DOCK READY' : Math.round(J.nav.tav || 0) + ' m') + sp('POWER', Math.round(J.ell * 100) + '%') + sp('BATT', Math.round(J.akku.t / J.akku.max * 100) + '%');
   if (e.kez) h += sp('HOLDING', TARGY[e.kez]); if (e.ruha) h += sp('TANK', Math.floor(e.tank / 60) + ':' + String(Math.floor(e.tank % 60)).padStart(2, '0')); M.innerHTML = h;
   const ri = []; if (J.lek.length) ri.push(['BREACH ×' + J.lek.length]); if (J.tuz.length) ri.push(['FIRE']); if (J.ell < .6) ri.push(['LOW POWER', 1]); if (J.R.ho > 95) ri.push(['REACTOR OVERHEAT']); if (J.R.rud[0] + J.R.rud[1] < 30) ri.push(['FUEL LOW', 1]);
-  if (J.em.some(m => m.el && m.ox < 60 && !m.ruha)) ri.push(['OXYGEN']); if (J.melyseg > ROPPANAS - 50) ri.push(['CRUSH DEPTH']); if (J.loveg.loszer === 0) ri.push(['NO AMMO', 1]);
+  if (J.em.some(m => m.el && m.ox < 60 && !m.ruha)) ri.push(['OXYGEN']); if (J.melyseg > J.roppanas - 50) ri.push(['CRUSH DEPTH']); if (J.loveg.loszer === 0) ri.push(['NO AMMO', 1]);
   $('riaszt').innerHTML = ri.map(r => `<span${r[1] ? ' class="s"' : ''}>${r[0]}</span>`).join('');
   let c = `<div class="${J.nav.dokk ? 'most' : ''}"><span>${J.szak.ig}</span><span>${J.nav.dokk ? 'DOCK READY' : Math.round(J.nav.tav || 0) + ' m'}</span></div>`;
-  c += `<div class="${J.lada.all === 'kesz' ? 'kesz' : ''}"><span>Data core from the wreck</span><span>${J.lada.all === 'kesz' ? '✓' : J.lada.all === 'roncs' ? Math.round(Math.hypot(J.lada.x - H.x - 12.8, J.lada.y - H.y - 4.5)) + ' m' : '…'}</span></div>`;
-  if (J.vadasz.kell) c += `<div class="${J.vadasz.megvan >= J.vadasz.kell ? 'kesz' : ''}"><span>${LENY.harcsa.n}</span><span>${J.vadasz.megvan}/${J.vadasz.kell}</span></div>`; $('cel').innerHTML = c;
+  const kx = H.x + 12.8, ky = H.y + 4.5, tav = (x, y) => Math.round(Math.hypot(x - kx, y - ky)) + ' m';
+  for (const k of J.kuld) { let all_ = J.kuldAll(k); if (!k.kesz && !k.bukott) { if (k.t === 'roncs' && J.lada.all === 'roncs') all_ = tav(J.lada.x, J.lada.y); else if (k.t === 'jelado') all_ = tav(J.kint.find(o => o.t === 'jelado').x, J.kint.find(o => o.t === 'jelado').y); else if (k.t === 'asvany') { const o = J.kint.filter(o => o.t === 'asvany' && o.m > 0).sort((p, q) => Math.hypot(p.x - kx, p.y - ky) - Math.hypot(q.x - kx, q.y - ky))[0]; if (o) all_ += ' · ' + tav(o.x, o.y); } else if (k.t === 'vadasz') { const f = J.leny.find(l => l.fo && l.all !== 'halott'); all_ = f ? tav(f.x, f.y) : '…'; } }
+    c += `<div class="${k.kesz ? 'kesz' : k.bukott ? 'bukott' : ''}"><span>${k.cim}</span><span>${all_}</span></div>`; }
+  $('cel').innerHTML = c;
   if (panel) panelFriss();
   if (erint) { const G = $('gombok').children; G[0].hidden = !e.kez; G[1].hidden = e.kez !== 'elsoseg'; G[2].textContent = e.gep === 'lovpult' ? '💥' : '🔧'; }
 }
 // a közelben lévő teendők feliratai
 function cimkek() {
-  const e = J.em[J.en], C = ui.cimkek; C.length = 0; if (!e.el || e.eszm || e.szoba < 0 || e.gep || e.mod === 'maszik') return; const E = erint ? '' : 'E   ', Rr = erint ? '' : 'R   ';
+  const e = J.em[J.en], C = ui.cimkek; C.length = 0; if (!e.el || e.eszm) return;
+  if (e.szoba < 0) { if (J.lada.all === 'roncs' && !e.kez && Math.hypot(e.x - J.lada.x, e.y - J.lada.y) < 2.2) C.push({ v: 1, x: J.lada.x, y: J.lada.y - 1.2, s: (erint ? '' : 'E   ') + TARGY.lada }); for (const o of J.kint) if (o.m > 0 && Math.hypot(o.x - e.x, o.y - (e.y - .8)) < 2.8) C.push({ v: 1, x: o.x, y: o.y - (o.t === 'jelado' ? 4.4 : 2.4), s: (erint ? '' : 'R   ') + (o.t === 'jelado' ? 'Repair beacon' : 'Drill sample'), r: 1 }); return; }
+  if (e.gep || e.mod === 'maszik') return; const E = erint ? '' : 'E   ', Rr = erint ? '' : 'R   ';
   const g = J.gepKozel(e), t = J.targy.find(t => t.szoba === e.szoba && Math.abs(t.x - e.x) < 1);
   if (g) { let s = g.n; if (e.kez === 'rud' && g.t === 'reaktor') s = 'Insert fuel rod'; else if (e.kez === 'loszer' && g.t === 'lovpult') s = 'Load ammo'; else if (e.kez && g.t === 'szekreny') s = 'Stow ' + TARGY[e.kez]; C.push({ x: g.x, y: g.y - 2.42, s: E + s }); }
   else if (t && !e.kez) C.push({ x: t.x, y: J.sz[t.szoba].padlo - .9, s: E + TARGY[t.t] });
@@ -156,11 +178,11 @@ function panelNyit(g) {
   panelFriss(); const pr = p.getBoundingClientRect(); document.documentElement.style.setProperty('--ph', innerWidth <= 720 ? innerHeight - pr.top - 14 + 'px' : '0px'); document.documentElement.style.setProperty('--pw', innerWidth > 720 ? pr.width + 10 + 'px' : '0px');
 }
 function szonarRajz(cv) {
-  const c = cv.getContext('2d'), S = cv.width, r = S / 2, H = J.hajo, L = J.L, kx = H.x + 12.8, ky = H.y + 4.5, T = 120, sc = (r - 6) / T, P = panel.sz, t = J.ido, tap = J.tap('szonar', 'navpult');
+  const c = cv.getContext('2d'), S = cv.width, r = S / 2, H = J.hajo, L = J.L, kx = H.x + 12.8, ky = H.y + 4.5, T = J.szonarTav, sc = (r - 6) / T, P = panel.sz, t = J.ido, tap = J.tap('szonar', 'navpult');
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, S, S); c.fillStyle = '#021a14'; c.beginPath(); c.arc(r, r, r, 0, TAU); c.fill(); c.textAlign = 'center'; c.font = '600 15px sans-serif';
   if (tap < .05) { c.fillStyle = '#2f6a58'; c.fillText('NO SIGNAL', r, r + 4); return; }
   c.save(); c.beginPath(); c.arc(r, r, r - 2, 0, TAU); c.clip(); c.translate(r, r);
-  c.strokeStyle = 'rgba(80,255,170,.16)'; c.lineWidth = 1; for (const d of [40, 80, 120]) { c.beginPath(); c.arc(0, 0, d * sc, 0, TAU); c.stroke(); } c.beginPath(); c.moveTo(-r, 0); c.lineTo(r, 0); c.moveTo(0, -r); c.lineTo(0, r); c.stroke();
+  c.strokeStyle = 'rgba(80,255,170,.16)'; c.lineWidth = 1; for (let d = 40; d <= T; d += 40) { c.beginPath(); c.arc(0, 0, d * sc, 0, TAU); c.stroke(); } c.beginPath(); c.moveTo(-r, 0); c.lineTo(r, 0); c.moveTo(0, -r); c.lineTo(0, r); c.stroke();
   if (t - P.t > .7) { P.t = t; P.p.length = 0; for (let i = 0; i < 160; i++) { const a = i / 160 * TAU, dx = Math.cos(a), dy = Math.sin(a); let d = 5; for (; d < T; d += 2.5) if (L.s(kx + dx * d, ky + dy * d) > 0) break; if (d < T) { while (d > 5 && L.s(kx + dx * d, ky + dy * d) > 0) d -= .5; P.p.push([dx * d, dy * d]); } else P.p.push(null); } P.kx = kx; P.ky = ky; }
   const ox = (P.kx - kx) * sc, oy = (P.ky - ky) * sc, f = 1 - (t - P.t) / .7 * .45; c.strokeStyle = `rgba(90,255,170,${f})`; c.lineWidth = 2; c.beginPath(); let elozo = null;
   for (let i = 0; i <= 160; i++) { const p = P.p[i % 160]; if (p && elozo && Math.hypot(p[0] - elozo[0], p[1] - elozo[1]) < 14) c.lineTo(ox + p[0] * sc, oy + p[1] * sc); else if (p) c.moveTo(ox + p[0] * sc, oy + p[1] * sc); elozo = p; } c.stroke();
@@ -168,8 +190,8 @@ function szonarRajz(cv) {
   const a = t * 2.2 % TAU, g = c.createConicGradient ? c.createConicGradient(a, 0, 0) : null; if (g) { g.addColorStop(0, 'rgba(90,255,170,0)'); g.addColorStop(.85, 'rgba(90,255,170,0)'); g.addColorStop(1, 'rgba(90,255,170,.28)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); }
   const jel = (wx, wy, col, alak) => { let dx = (wx - kx), dy = (wy - ky); const d = Math.hypot(dx, dy), kint = d > T - 6; if (kint) { dx *= (T - 8) / d; dy *= (T - 8) / d; } c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 2; const x = dx * sc, y = dy * sc;
     if (kint) { const an = Math.atan2(dy, dx); c.beginPath(); c.moveTo(x + Math.cos(an) * 7, y + Math.sin(an) * 7); c.lineTo(x + Math.cos(an + 2.4) * 6, y + Math.sin(an + 2.4) * 6); c.lineTo(x + Math.cos(an - 2.4) * 6, y + Math.sin(an - 2.4) * 6); c.fill(); } else if (alak === 1) c.strokeRect(x - 5, y - 5, 10, 10); else { c.beginPath(); c.arc(x, y, alak === 2 ? 3 + Math.sin(t * 8) : 2.5, 0, TAU); c.fill(); } };
-  jel(L.cel[0], L.cel[1], '#ffd070', 1); if (J.lada.all === 'roncs') jel(J.lada.x, J.lada.y, '#ff9a40', 0);
-  for (const cr of J.leny) if (cr.all !== 'halott' && Math.hypot(cr.x - kx, cr.y - ky) < T) jel(cr.x, cr.y, '#ff5a48', 2); for (const e of J.em) if (e.el && e.szoba < 0) jel(e.x, e.y, '#7fe3ee', 0);
+  jel(L.cel[0], L.cel[1], '#ffd070', 1); if (J.lada.all === 'roncs') jel(J.lada.x, J.lada.y, '#ff9a40', 0); for (const o of J.kint) if (o.m > 0) jel(o.x, o.y, '#ff9a40', 0);
+  for (const cr of J.leny) if (cr.all !== 'halott' && (cr.fo || Math.hypot(cr.x - kx, cr.y - ky) < T)) jel(cr.x, cr.y, '#ff5a48', 2); for (const e of J.em) if (e.el && e.szoba < 0) jel(e.x, e.y, '#7fe3ee', 0);
   c.fillStyle = '#d8fff0'; c.beginPath(); c.ellipse(0, 0, 13.8 * sc, 4.6 * sc, 0, 0, TAU); c.fill(); c.restore();
 }
 
@@ -210,7 +232,7 @@ function kor(most) {
   const megy = all === 'jatek' || all === 'menu';
   if (megy) { acc += dt; let n = 0; while (acc >= LEP && n < 4) { if (all === 'jatek') bevitel(); J.step(LEP); for (const ev of J.esem) { R.esemeny(ev, J); if (all === 'jatek') { hang.esemeny(ev); uzenEsem(ev); } } J.esem.length = 0; R.frissit(J, LEP); acc -= LEP; n++; } if (n === 4) acc = 0;
     if (all === 'menu') { demoIdo += dt; if (J.vege || demoIdo > 200 || J.lek.length > 2) demo(); }
-    else if (J.vege === 'dokk') { const tetel = J.elszamol(), A = J.A; hang.esemeny({ t: 'gyogy' }); if (A.szakasz >= SZAKASZ.length) gyozelem(A, tetel); else telepNyit(A, tetel); }
+    else if (J.vege === 'dokk') { const tetel = J.elszamol(), A = J.A; hang.esemeny({ t: 'gyogy' }); if (A.terkep.hely === terkepEpit(A.terkep.seed).veg && !A.vegzett) { A.vegzett = 1; ment(A); gyozelem(A, tetel); } else telepNyit(A, tetel); }
     else if (J.vege) vegeNyit(J.vege);
     else { if (panel && J.em[J.en].gep !== panel.g.id) panelZar(); cimkek(); hudFriss(dt); } }
   R.kep(J, megy ? dt : 0, all === 'menu' || all === 'allomas' ? null : ui); hang.friss(J, dt, all === 'jatek');
@@ -219,4 +241,4 @@ function kor(most) {
 }
 if (parent !== window) document.documentElement.classList.add('beagy');
 meret(); fomenu(); requestAnimationFrame(kor);
-window.__MN = { get J() { return J; }, R, hang, indul, ujAllas, telepNyit, get all() { return all; }, hasznal, valt };
+window.__MN = { get J() { return J; }, R, hang, indul, ujAllas, telepNyit, jaratKeszit, ajanlatok, terkepEpit, get all() { return all; }, hasznal, valt };
