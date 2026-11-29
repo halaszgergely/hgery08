@@ -1,6 +1,6 @@
 // HGWS – gyorskereső (Ctrl+K vagy /): filmek, zenék, tagok és oldalak egy helyen, billentyűzettel is
-import { $, esc, avatar } from './core.js?v=202611282330';
-import { bgOf, I } from './fx.js?v=202611282330';
+import { $, esc, avatar } from './core.js?v=202611290902';
+import { bgOf, I } from './fx.js?v=202611290902';
 
 let C = null, el = null, items = [], cur = 0;
 export function init(ctx) {
@@ -19,7 +19,7 @@ function mark(text, q) {
 }
 function pages() {
   const S = C.S, g = !!S.guest, l = [
-    ['Főoldal', 'house', '#/'], ['Filmtár', 'clapperboard', '#/tar'], ['Zene', 'music', '#/zene'], ['Arcade', 'gamepad-2', '#/arcade'],
+    ['Főoldal', 'house', '#/'], ['Filmtár', 'clapperboard', '#/tar'], ['Zene', 'music', '#/zene'], ['Arcade', 'gamepad-2', '#/arcade'], ['Online eszközeink', 'wrench', '#/eszkozok'],
     ['Saját lista', 'plus', '#/lista'], ['Kapcsolat', 'mail', '#/kapcsolat']];
   if (!g) l.push(['Ötletek', 'lightbulb', '#/otletek'], ['Közösség', 'users', '#/chat'], ['Üzenetek', 'message-circle', '#/dm'], ['Barátok', 'users', '#/baratok'], ['Barát hozzáadása', 'user-plus', '#/baratok/hozzaadas'],
     ['Profilom', 'circle-user', '#/profil/' + C.uid()], ['Beállítások', 'settings', () => C.settings()]);

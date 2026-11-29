@@ -1,14 +1,14 @@
 // HGWS – Netflix-stílusú filmes felület: kezdőlap, filmtár, saját lista, keresés, részletek, lejátszó
-import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202611282330';
-import { stageHtml, confirmBox, modal } from './ui.js?v=202611282330';
-import * as Player from './player.js?v=202611282330';
-import * as Party from './party.js?v=202611282330';
-import * as Premier from './premier.js?v=202611282330';
-import * as VP from './vplayer.js?v=202611282330';
-import { bgOf, applyTint, ambilight, I } from './fx.js?v=202611282330';
-import * as Promo from './promo.js?v=202611282330';
-import * as ArcL from './arcade-lista.js?v=202611282330';
-import * as Tabs from './tabs.js?v=202611282330';
+import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202611290902';
+import { stageHtml, confirmBox, modal } from './ui.js?v=202611290902';
+import * as Player from './player.js?v=202611290902';
+import * as Party from './party.js?v=202611290902';
+import * as Premier from './premier.js?v=202611290902';
+import * as VP from './vplayer.js?v=202611290902';
+import { bgOf, applyTint, ambilight, I } from './fx.js?v=202611290902';
+import * as Promo from './promo.js?v=202611290902';
+import * as ArcL from './arcade-lista.js?v=202611290902';
+import * as Tabs from './tabs.js?v=202611290902';
 
 let C = null;
 export function init(ctx) { C = ctx; Promo.setup({ videos: () => C.S.videos, open: id => detail(id) }); }
@@ -134,7 +134,7 @@ function footHtml() {
   return `<footer class="sitefoot"><div class="fl"><img src="img/logo.webp" alt=""><div><b>HGWS Studios</b><small>Halász Gergely Watering Solutions</small></div></div>
     <div class="fc"><h4>Partneroldalak</h4>${PARTNERS.map(p => `<a href="${p.url}" target="_blank" rel="noopener"><i class="ic ic-handshake"></i> ${esc(p.name)} <small>${esc(p.host)} ↗</small></a>`).join('')}</div>
     <div class="fc"><h4>Kapcsolat</h4><a href="mailto:${CONTACT}"><i class="ic ic-mail"></i> ${CONTACT}</a><a href="#/kapcsolat"><i class="ic ic-contact"></i> Kapcsolat oldal</a></div>
-    <div class="fc"><h4>Szórakozás</h4><a href="#/arcade"><i class="ic ic-gamepad-2"></i> HGWS Arcade</a><a href="oldalak/miert_igyal.html"><i class="ic ic-beer"></i> Ma miért igyál?</a></div>
+    <div class="fc"><h4>Szórakozás</h4><a href="#/arcade"><i class="ic ic-gamepad-2"></i> HGWS Arcade</a><a href="#/eszkozok"><i class="ic ic-wrench"></i> Online eszközeink</a><a href="oldalak/miert_igyal.html"><i class="ic ic-beer"></i> Ma miért igyál?</a></div>
     <div class="fslogan">VÍZ. ERŐ. TECHNIKA. ÉLETFORMA.</div>
     <div class="fcopy">© ${new Date().getFullYear()} Halász Gergely Watering Solutions Kft. · HGWS Studios</div></footer>`;
 }

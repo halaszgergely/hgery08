@@ -821,3 +821,18 @@ body.hastabs .topnav{height:64px;background:rgba(5,7,12,.94);backdrop-filter:blu
 body.tabgame #page{display:none}
 @media (max-width:760px){.ftab{min-width:104px;flex-basis:150px}.wtabs{padding:0 .5rem}}
 #tabpanes{margin-left:var(--side);transition:margin-left .25s ease}
+
+/* ---------- Online eszközeink (#/eszkozok) – lista: eszkozok/lista.js, felület: js/eszkozok.js ---------- */
+.eszgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem;margin-top:1.8rem}
+.eszk{position:relative;display:flex;flex-direction:column;gap:.4rem;padding:1.4rem;border-radius:20px;text-decoration:none;color:var(--ink);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 16%,transparent),rgba(8,13,24,.95) 60%),rgba(16,26,46,.9);border:1px solid var(--line2);transition:transform .2s,border-color .2s}
+a.eszk:hover{transform:translateY(-4px);border-color:var(--c)}
+.eszk .eszi{font-size:2rem;color:var(--c);line-height:1}
+.eszk b{font-size:1.15rem;font-weight:700;margin-top:.4rem}
+.eszk p{color:var(--muted);font-size:.92rem}
+.eszk .eszj{position:absolute;right:1rem;top:1rem;font-size:.66rem;font-weight:800;letter-spacing:.14em;padding:.2rem .55rem;border-radius:999px;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.eszk.var{opacity:.6}
+.eszfut{display:flex;flex-direction:column;height:100dvh;padding-top:var(--nav)}
+.eszfej{display:flex;align-items:center;gap:1rem;padding:.5rem var(--pad);border-bottom:1px solid var(--line2)}
+.eszfej a{color:var(--muted);text-decoration:none;font-weight:600;display:inline-flex;align-items:center;gap:.3rem}.eszfej a:hover{color:var(--ink)}
+.eszfut iframe{flex:1;width:100%;border:0;background:#080d18}
+@media (max-width:760px){.eszfut{padding-bottom:calc(3.6rem + env(safe-area-inset-bottom))}}
