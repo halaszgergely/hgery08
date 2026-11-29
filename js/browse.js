@@ -1,14 +1,14 @@
 // HGWS – Netflix-stílusú filmes felület: kezdőlap, filmtár, saját lista, keresés, részletek, lejátszó
-import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202611291137';
-import { stageHtml, confirmBox, modal } from './ui.js?v=202611291137';
-import * as Player from './player.js?v=202611291137';
-import * as Party from './party.js?v=202611291137';
-import * as Premier from './premier.js?v=202611291137';
-import * as VP from './vplayer.js?v=202611291137';
-import { bgOf, applyTint, ambilight, I } from './fx.js?v=202611291137';
-import * as Promo from './promo.js?v=202611291137';
-import * as ArcL from './arcade-lista.js?v=202611291137';
-import * as Tabs from './tabs.js?v=202611291137';
+import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202611291400';
+import { stageHtml, confirmBox, modal } from './ui.js?v=202611291400';
+import * as Player from './player.js?v=202611291400';
+import * as Party from './party.js?v=202611291400';
+import * as Premier from './premier.js?v=202611291400';
+import * as VP from './vplayer.js?v=202611291400';
+import { bgOf, applyTint, ambilight, I } from './fx.js?v=202611291400';
+import * as Promo from './promo.js?v=202611291400';
+import * as ArcL from './arcade-lista.js?v=202611291400';
+import * as Tabs from './tabs.js?v=202611291400';
 
 let C = null;
 export function init(ctx) { C = ctx; Promo.setup({ videos: () => C.S.videos, open: id => detail(id) }); }
@@ -293,7 +293,7 @@ const betaOk = () => { try { return !!C && !C.S.guest && (C.isAdmin() || (C.S.me
 const ZQ = { id: 'zeroquest', name: 'Zero Quest', icon: '⚔️', desc: 'A Szikkadt Korona – komor akció-szerepjáték a kiszáradt Ázottföldön – zárt béta.', c: '#e8b656', demo: 1, beta: 1 };
 const AB = { id: 'aszalybeta', name: 'Aszálytúlélő: A Nagy Szárazság', icon: '🌵', desc: 'Az Aszálytúlélő nagy frissítése – zárt béta, ranglista nélkül.', c: '#ff8a2a', beta: 1 };
 const OT = { id: 'olomtel', name: 'Ólomtél', icon: '☢️', desc: 'Nehézipar a nukleáris télben: reaktor, finomító, kohászat – zárt béta.', c: '#9fb0c0', beta: 1 };
-const MN = { id: 'melynyomas', name: 'Mélynyomás', icon: '⚓', desc: 'Tengeralattjáró a Pannon-tenger alatt: reaktor, lékek, mélységi lények és négyfős legénység – zárt béta.', c: '#7fe3ee', beta: 1 };
+const MN = { id: 'melynyomas', name: 'Deep Pressure', icon: '⚓', desc: 'Tengeralattjáró egy idegen bolygó tengerében: reaktor, lékek, mélységi lények és négyfős legénység – angol nyelvű, zárt béta.', c: '#7fe3ee', beta: 1 };
 const extras = () => betaOk() ? [...EXTRA, ZQ, AB, OT, MN] : EXTRA;
 /* „A Zerosites támogatásával” – minden játék, kivéve a három klasszikust */
 const NOSPON = ['locsolo', 'vizagyu', 'csepp', 'vizfuvar'];

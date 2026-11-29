@@ -1,17 +1,19 @@
 /* MÉLYNYOMÁS – a kép összeállítása: világ, hajó, víz, részecskék, fénytérkép (szorzás), izzások (összeadás), utómunka. */
-import { LOVEG_HELY, FENYSZORO, LENY } from './adat.js?v=202611291137';
-import { HX0, HY0, HW, HH, epitKulso, epitBelso, rajzGep, rajzNyilasok, rajzLoveg, rajzCsavar, testUt, lampak, rr, folt as foltS, kup as kupS } from './rajz-hajo.js?v=202611291137';
-import { Vilag, rajzAllomas, rajzAllomasFeny, allomasFenyek, rajzRoncs, rajzLada, rajzLeny, rajzLenyFeny } from './rajz-vilag.js?v=202611291137';
-import { rajzEmber, rajzTargy, fejHely } from './rajz-ember.js?v=202611291137';
-import { Utomunka } from './utomunka.js?v=202611291137';
+import { LOVEG_HELY, FENYSZORO, LENY } from './adat.js?v=202611291400';
+import { HX0, HY0, HW, HH, epitKulso, epitBelso, rajzGep, rajzNyilasok, rajzLoveg, rajzCsavar, testUt, lampak, rr, folt as foltS, kup as kupS } from './rajz-hajo.js?v=202611291400';
+import { CS, Vilag, rajzAllomas, rajzAllomasFeny, allomasFenyek, rajzRoncs, rajzLada, rajzLeny, rajzLenyFeny } from './rajz-vilag.js?v=202611291400';
+import { rajzEmber, rajzTargy, fejHely } from './rajz-ember.js?v=202611291400';
+import { Latas } from './latas.js?v=202611291400';
+import { TS } from './szint.js?v=202611291400';
+import { Utomunka } from './utomunka.js?v=202611291400';
 
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = Math.random, LS = 3;   // a fénytérkép harmad felbontású
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = Math.random, LS = 3, MS = 2;   // MS: a sziklaemlék felbontása (képpont/m)   // a fénytérkép harmad felbontású
 
 export class Rajz {
   constructor(c2, cgl) {
     this.cv = c2; this.c = c2.getContext('2d', { alpha: false }); this.lm = document.createElement('canvas'); this.l = this.lm.getContext('2d', { alpha: false });
     this.post = new Utomunka(cgl); if (this.post.ok) c2.style.display = 'none'; else cgl.style.display = 'none';
-    this.cam = { x: 0, y: 0, z: 40 }; this.P = []; this.vill = []; this.csavar = 0; this.ido = 0; this.ugras = 1; this.W = 0;
+    this.lat = new Latas(); this.mem = []; this.kepDb = 0; this.cam = { x: 0, y: 0, z: 40 }; this.P = []; this.vill = []; this.csavar = 0; this.ido = 0; this.ugras = 1; this.W = 0;
   }
   meret(w, h, dpr, sk = 1) {
     let k = Math.min(dpr, 1.5) * sk; if (w * h * k * k > 2.2e6) k = Math.sqrt(2.2e6 / (w * h)); const W = Math.round(w * k), H = Math.round(h * k); if (W === this.W && H === this.H) return;
@@ -19,13 +21,13 @@ export class Rajz {
     this.zB = clamp(W / 26, 30 * k, 64 * k); this.zK = Math.max(W / 70, Math.min(W / 40, H / 70)); this.ugras = 1;
   }
   nagyit(sz, pult) { if (pult) this.zK = clamp(this.zK * sz, this.W / 150, this.W / 28); else this.zB = clamp(this.zB * sz, 16 * this.k, 110 * this.k); }
-  ujSzint(J) { this.V = new Vilag(J.L); this.P.length = 0; this.vill.length = 0; this.ugras = 1; const pr = clamp(Math.round(this.zB * .9), 30, 64); if (!this.kulso || this.pr !== pr) { this.kulso = epitKulso(pr); this.pr = pr; } this.belso = epitBelso(pr, J); }
+  ujSzint(J) { this.V = new Vilag(J.L, J.A.szakasz); this.mem = []; this.P.length = 0; this.vill.length = 0; this.ugras = 1; const pr = clamp(Math.round(this.zB * .9), 30, 64); if (!this.kulso || this.pr !== pr) { this.kulso = epitKulso(pr); this.pr = pr; } this.belso = epitBelso(pr, J); }
   // képernyőpont (CSS képpont) → világ
   vilagba(px, py) { return [(px * this.k - this.ox) / this.cam.z, (py * this.k - this.oy) / this.cam.z]; }
 
   kamera(J, dt) {
-    const e = J.em[J.en], H = J.hajo, cam = this.cam, pult = e.gep === 'navpult' || e.gep === 'lovpult'; let tx, ty, tz;
-    if (pult) { tx = H.x + 12.8 + (e.gep === 'navpult' ? clamp(H.vx * 4, -12, 12) : 4); ty = H.y + (e.gep === 'lovpult' ? 1.5 : 4.3); tz = this.zK; }
+    const e = J.em[J.en], H = J.hajo, cam = this.cam, pult = e.gep === 'lovpult' || (this.bemutato && e.gep === 'navpult'); let tx, ty, tz;      // a periszkópnál kifelé néz; a kormánypultnál a hangradar a szem
+    if (pult) { tx = H.x + 12.8 + (this.bemutato ? clamp(H.vx * 4, -12, 12) : 4); ty = H.y + (this.bemutato ? 4.3 : 1.5); tz = this.zK; }
     else if (e.szoba < 0) { tx = e.x; ty = e.y - .8; tz = this.zB * .75; } else { tx = H.x + e.x; ty = H.y + e.y - 1.15; tz = this.zB; }
     if (this.ugras) { cam.x = tx; cam.y = ty; cam.z = tz; this.ugras = 0; return; }
     const k = Math.min(1, dt * 6); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.z *= Math.pow(tz / cam.z, Math.min(1, dt * 4));
@@ -104,19 +106,19 @@ export class Rajz {
 
   /* ---------- fénytérkép: ezzel szorzódik a kép ---------- */
   fenyek(J, t, z, ox, oy) {
-    const l = this.l, s = this.lm.width / this.W, H = J.hajo, L = J.L, m = clamp((J.melyseg - 20) / 400, 0, 1), a = .62 - .4 * m, van = J.megsz.vilagitas && J.ell > .15 ? J.ell : 0;
+    const l = this.l, s = this.lm.width / this.W, H = J.hajo, L = J.L, m = clamp((J.melyseg - 20) / 400, 0, 1), a = .68 - .36 * m, van = J.megsz.vilagitas && J.ell > .15 ? J.ell : 0;
     l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'source-over'; l.fillStyle = `rgb(${a * 150 | 0},${a * 215 | 0},${a * 255 | 0})`; l.fillRect(0, 0, this.lm.width, this.lm.height);
     l.setTransform(z * s, 0, 0, z * s, ox * s, oy * s); l.globalCompositeOperation = 'lighter';
     const folt = (x, y, r, col, al) => foltS(l, x, y, r, col, al), kup = (x, y, ir, fel, R, col, al) => kupS(l, x, y, ir, fel, R, col, al);
     const kx = this.cam.x, lat = this.W / z / 2 + 40;
     for (const p of [L.kezd, L.cel]) if (Math.abs(p[0] - kx) < lat) { for (const [fx, fy] of allomasFenyek(p)) kup(fx, fy, Math.PI / 2, .8, 34, '255,238,200', 1); folt(p[0], p[1] - 18, 26, '255,220,170', .4); }
-    let db = 0; for (const ch of this.V.lathato || []) for (const f of ch.feny) if (db++ < 50) folt(f[0], f[1], 2.6 * f[2], '80,240,220', .5);
+    let db = 0; for (const ch of this.V.lathato) for (const f of ch.feny) if (db++ < 110) folt(f[0], f[1], 2.8 * f[2], f[3], .55);
     for (const c of J.leny) if (c.all !== 'halott') { const D = LENY[c.t]; folt(c.x, c.y, D.r * 2 + 2, c.t === 'fogas' ? '110,230,200' : c.t === 'harcsa' ? '230,170,110' : '170,130,255', .5); }
     for (const p of J.lov) folt(p.x, p.y, 5, '200,240,255', .8);
     if (J.lada.all === 'roncs') folt(J.lada.x, J.lada.y - .4, 5, '255,180,70', Math.sin(t * 4) > 0 ? .7 : .2);
     for (const e of J.em) if (e.el && e.szoba < 0) { const f = fejHely(e); kup(f[0], f[1], e.arc > 0 ? .25 : Math.PI - .25, .55, 18, '215,240,255', 1); folt(f[0], f[1], 3.5, '200,230,255', .6); }
     for (const v of this.vill) if (!v.loc) folt(v.x, v.y, v.r, v.col, 1 - v.t / v.T);
-    folt(H.x + 12.8, H.y + 4.5, 50, '120,170,205', .22 + .4 * van);
+    folt(H.x + 12.8, H.y + 4.5, 58, '130,180,212', .4 + .5 * van);
     // a hajó
     l.translate(H.x, H.y);
     if (van) { for (const [fx, fy, ir] of FENYSZORO) kup(fx + .35, fy, ir, .4, 52, '205,235,255', van); kup(LOVEG_HELY[0], LOVEG_HELY[1], J.loveg.szog, .11, 64, '255,236,200', .8 * van); }
@@ -139,7 +141,7 @@ export class Rajz {
     const folt = (x, y, r, col, al) => foltS(c, x, y, r, col, al), kup = (x, y, ir, fel, R, col, al) => kupS(c, x, y, ir, fel, R, col, al);
     vil();
     for (const p of [L.kezd, L.cel]) if (Math.abs(p[0] - kx) < lat) { rajzAllomasFeny(c, p, t); for (const [fx, fy] of allomasFenyek(p)) kup(fx, fy, Math.PI / 2, .75, 30, '255,238,200', .16); }
-    let db = 0; for (const ch of this.V.lathato || []) for (const f of ch.feny) if (db++ < 50) { folt(f[0], f[1], .5 * f[2], '150,255,235', .8); folt(f[0] + .3, f[1] + .2, .25, '150,255,235', .6); folt(f[0] - .25, f[1] + .3, .2, '150,255,235', .5); }
+    let db = 0; for (const ch of this.V.lathato) for (const f of ch.feny) if (db++ < 110) folt(f[0], f[1], .55 * f[2], f[3], .8);
     for (const cr of J.leny) rajzLenyFeny(c, cr, t);
     c.lineCap = 'round'; for (const p of J.lov) { c.strokeStyle = 'rgba(190,240,255,.9)'; c.lineWidth = .13; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx * .035, p.y - p.vy * .035); c.stroke(); folt(p.x, p.y, 1.3, '200,240,255', .8); }
     if (J.lada.all === 'roncs' && Math.sin(t * 4) > 0) folt(J.lada.x + .25, J.lada.y - .5, .9, '255,180,70', .9);
@@ -159,24 +161,48 @@ export class Rajz {
   /* ---------- feliratok a kép fölött ---------- */
   cimkek(c, J, ui) {
     const z = this.cam.z, H = J.hajo, k = this.k, kep = (wx, wy) => [this.ox + wx * z, this.oy + wy * z]; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    for (const e of J.em) { if (!e.el) continue; const kint = e.szoba < 0, f = fejHely(e), [x, y] = kep(f[0] + (kint ? 0 : H.x), f[1] + (kint ? 0 : H.y) - .42), en = e.i === J.en;
-      c.font = `600 ${Math.round(11 * k)}px "Bahnschrift","DIN Condensed","Arial Narrow",sans-serif`; c.fillStyle = 'rgba(0,0,0,.55)'; c.fillText(e.nev.split(' ')[1], x + k, y + k); c.fillStyle = en ? '#fff' : e.szin; c.globalAlpha = en ? .95 : .75; c.fillText(e.nev.split(' ')[1], x, y); c.globalAlpha = 1;
+    for (const e of J.em) { if (!e.el) continue; const kint = e.szoba < 0, f = fejHely(e); if (this.los && (this.peri ? !kint : e.i !== J.en && !this.lat.benne(f[0] + (kint ? 0 : H.x), f[1] + (kint ? 0 : H.y) + .3))) continue; const [x, y] = kep(f[0] + (kint ? 0 : H.x), f[1] + (kint ? 0 : H.y) - .42), en = e.i === J.en;
+      c.font = `600 ${Math.round(11 * k)}px "Bahnschrift","DIN Condensed","Arial Narrow",sans-serif`; c.fillStyle = 'rgba(0,0,0,.55)'; c.fillText(e.nev.split(' ')[0], x + k, y + k); c.fillStyle = en ? '#fff' : e.szin; c.globalAlpha = en ? .95 : .75; c.fillText(e.nev.split(' ')[0], x, y); c.globalAlpha = 1;
       if (e.hp < 99 || e.ox < 99) { const w = 30 * k; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(x - w / 2 - k, y + 3 * k, w + 2 * k, (e.ox < 99 ? 8 : 5) * k); c.fillStyle = e.hp < 35 ? '#ff5040' : '#7dff9a'; c.fillRect(x - w / 2, y + 4 * k, w * e.hp / 100, 3 * k); if (e.ox < 99) { c.fillStyle = '#6ad0ff'; c.fillRect(x - w / 2, y + 7.5 * k, w * e.ox / 100, 2.5 * k); } } }
     c.font = `700 ${Math.round(12 * k)}px "Bahnschrift","DIN Condensed","Arial Narrow",sans-serif`;
     for (const g of (ui && ui.cimkek) || []) { const [x, y] = kep(H.x + g.x, H.y + g.y), ww = c.measureText(g.s).width + 16 * k;
       c.fillStyle = 'rgba(8,14,18,.82)'; rr(c, x - ww / 2, y - 16 * k, ww, 21 * k, 4 * k); c.fill(); c.strokeStyle = g.r ? 'rgba(255,182,74,.7)' : 'rgba(120,220,235,.55)'; c.lineWidth = k; c.stroke(); c.fillStyle = g.r ? '#ffe2b0' : '#d8f4f8'; c.fillText(g.s, x, y - k); }
   }
 
+  /* ---------- látómező és emlékezet ---------- */
+  szem(J) {   // honnan néz az irányított ember: a fejéből, a periszkópnál a löveg tövéből
+    const e = J.em[J.en], H = J.hajo; if (e.gep === 'lovpult') return [LOVEG_HELY[0], LOVEG_HELY[1] - .35, true, true];      // a periszkóp körbelát a hajó körül, de a hajó belsejébe nem
+    const f = fejHely(e); return e.szoba < 0 ? [f[0] - H.x, f[1] - H.y, true] : [clamp(f[0], J.sz[e.szoba].x + .05, J.sz[e.szoba].x + J.sz[e.szoba].w - .05), f[1], false];
+  }
+  // amit kint lát, az megmarad a saját emlékképén (emberenként külön vászon, csak ha szükség van rá)
+  megjegyez(J) {
+    const e = J.em[J.en], L = J.L; let m = this.mem[e.i]; if (!m) { m = this.mem[e.i] = document.createElement('canvas'); m.width = Math.ceil(L.W * TS * MS); m.height = Math.ceil(L.H * TS * MS); }
+    const k = m.getContext('2d'); k.save(); k.setTransform(MS, 0, 0, MS, 0, 0); this.lat.ut(k); k.clip();
+    for (const ch of this.V.lathato) { if (ch.ures) continue; if (ch.tomor) { k.fillStyle = 'rgb(56,70,80)'; k.fillRect(ch.cx * CS, ch.cy * CS, CS, CS); } else k.drawImage(ch.mem, ch.cx * CS, ch.cy * CS, CS, CS); } k.restore();
+  }
+  // a látómezőn kívül: fekete, benne halványan a már látott sziklafal és a hajó ismert helyiségei (élő dolgok nélkül)
+  emlek(c, J, vil, hajo, t) {
+    const e = J.em[J.en], m = this.mem[e.i], L = J.L, pr = this.pr; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, this.W, this.H);
+    if (m) { vil(); c.imageSmoothingEnabled = true; c.drawImage(m, 0, 0, L.W * TS, L.H * TS); }
+    this.emlekHajo(c, J, hajo, t); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = 'rgba(0,3,7,.74)'; c.fillRect(0, 0, this.W, this.H);
+  }
+  emlekHajo(c, J, hajo, t) { const pr = this.pr; hajo(); for (const r of J.sz) { const x = r.c * 4.6, y = r.d * 3, w = r.cw * 4.6, h = 3; c.drawImage(this.kulso, (x - HX0) * pr, (y - HY0) * pr, w * pr, h * pr, x, y, w, h); }
+    c.drawImage(this.belso, HX0, HY0, HW, HH); for (const k in J.gep) rajzGep(c, J.gep[k], J, t); }
+
   /* ---------- egy képkocka ---------- */
   kep(J, dt, ui) {
-    const c = this.c, W = this.W, Hh = this.H, cam = this.cam, H = J.hajo, L = J.L, t = this.ido += dt; this.kamera(J, dt);
+    const c = this.c, W = this.W, Hh = this.H, cam = this.cam, H = J.hajo, L = J.L, t = this.ido += dt, los = this.los = !!ui; this.bemutato = !ui; this.kamera(J, dt);
     const z = cam.z, rz = H.raz, ox = this.ox = W / 2 - cam.x * z + (rnd() - .5) * rz * z * .35, oy = this.oy = Hh / 2 - cam.y * z + (rnd() - .5) * rz * z * .35;
     const vil = () => c.setTransform(z, 0, 0, z, ox, oy), hajo = () => c.setTransform(z, 0, 0, z, ox + H.x * z, oy + H.y * z);
-    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; this.V.hatter(c, cam, z, W, Hh, J.melyseg, t);
+    const x0 = cam.x - W / z / 2 - 1, y0 = cam.y - Hh / z / 2 - 1, x1 = cam.x + W / z / 2 + 1, y1 = cam.y + Hh / z / 2 + 1;
+    this.V.elokeszit(x0, y0, x1, y1, [cam.x + (H.vx >= 0 ? 1 : -1) * (W / z / 2 + 20), cam.y]);
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    let peri = this.peri = false; if (los) { const [ex, ey, kint, fn] = this.szem(J); peri = this.peri = !!fn; this.lat.szamol(J, ex, ey, kint, fn); if (this.lat.kintLat && this.kepDb++ % 5 === 0) this.megjegyez(J); this.emlek(c, J, vil, hajo, t); c.save(); vil(); this.lat.ut(c); c.clip(); }
+    c.setTransform(1, 0, 0, 1, 0, 0); this.V.hatter(c, cam, z, W, Hh, J.melyseg, t);
     vil(); const lat = W / z / 2 + 40;
     for (const [p, nev] of [[L.kezd, J.szak.tol], [L.cel, J.szak.ig]]) if (Math.abs(p[0] - cam.x) < lat) rajzAllomas(c, p, nev, t);
     if (Math.abs(L.roncs.x - cam.x) < lat) rajzRoncs(c, L.roncs);
-    this.V.szikla(c, cam.x - W / z / 2 - 1, cam.y - Hh / z / 2 - 1, cam.x + W / z / 2 + 1, cam.y + Hh / z / 2 + 1, [cam.x + (H.vx >= 0 ? 1 : -1) * (W / z / 2 + 20), cam.y]);
+    this.V.diszek(c, t, x0, y0, x1, y1); this.V.szikla(c);
     if (J.lada.all === 'roncs') rajzLada(c, J.lada.x, J.lada.y, t);
     for (const cr of J.leny) rajzLeny(c, cr, t);
     for (const e of J.em) if (e.szoba < 0) { c.save(); c.translate(e.x, e.y); rajzEmber(c, e, t); c.restore(); }
@@ -188,8 +214,10 @@ export class Rajz {
     vil(); this.reszecskek(c, 0);
     this.fenyek(J, t, z, ox, oy);
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'multiply'; c.imageSmoothingEnabled = true; c.drawImage(this.lm, 0, 0, W, Hh);
-    c.globalCompositeOperation = 'lighter'; this.izzas(c, J, t, vil, hajo);
-    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; this.cimkek(c, J, ui);
+    c.globalCompositeOperation = 'lighter'; this.izzas(c, J, t, vil, hajo); c.globalCompositeOperation = 'source-over';
+    if (peri) { c.save(); hajo(); c.beginPath(); for (const r of J.sz) c.rect(r.c * 4.6, r.d * 3, r.cw * 4.6, 3); c.clip(); c.fillStyle = '#000'; c.fillRect(0, 0, 23, 9); this.emlekHajo(c, J, hajo, t); c.fillStyle = 'rgba(0,3,7,.74)'; c.fillRect(0, 0, 23, 9); c.restore(); }      // a periszkópból a hajó belseje nem látszik
+    if (los) { c.restore(); vil(); c.lineJoin = 'round'; this.lat.ut(c); c.strokeStyle = 'rgba(0,2,5,.5)'; c.lineWidth = .5; c.stroke(); c.strokeStyle = 'rgba(0,2,5,.55)'; c.lineWidth = .18; c.stroke(); }
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; this.cimkek(c, J, ui);
     if (this.post.ok) { let v = 0; if (J.lek.length || J.tuz.length) v = 1; const e = J.em[J.en]; if (e.hp < 40 || e.ox < 40) v = 1; this.post.rajzol(this.cv, { ido: t, melyseg: J.melyseg, raz: rz, veszely: v }); }
   }
 }
