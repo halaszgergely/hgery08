@@ -1,0 +1,139 @@
+/* MÉLYNYOMÁS – kezelőfelület */
+:root { --c: #7fe3ee; --s: #ffb64a; --v: #ff5a48; --z: #7dff9a; --h: rgba(7, 13, 17, .84); --k: rgba(127, 227, 238, .28); --f: "Bahnschrift", "DIN Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: #02070a; overflow: hidden; font-family: var(--f); color: #d9eef2; user-select: none; -webkit-user-select: none; touch-action: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+button { font: inherit; color: inherit; background: rgba(127, 227, 238, .08); border: 1px solid var(--k); border-radius: 4px; padding: 7px 12px; cursor: pointer; letter-spacing: .04em; }
+button:hover:not(:disabled) { background: rgba(127, 227, 238, .2); }
+button:disabled { opacity: .35; cursor: default; }
+button.be { background: rgba(125, 255, 154, .2); border-color: rgba(125, 255, 154, .6); color: #caffd6; }
+button.ki { background: rgba(255, 90, 72, .16); border-color: rgba(255, 90, 72, .5); color: #ffc9c2; }
+button.fo { background: var(--c); color: #04161a; border-color: var(--c); font-weight: 700; }
+button.fo:hover:not(:disabled) { background: #b4f3fa; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+#hud > * { pointer-events: auto; }
+#fent { position: absolute; left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 6px; max-width: calc(100% - 190px); pointer-events: none; }
+#fent > * { pointer-events: auto; }
+#legeny { display: flex; gap: 6px; flex-wrap: wrap; }
+.em { background: var(--h); border: 1px solid var(--k); border-left: 3px solid var(--sz); border-radius: 4px; padding: 5px 8px 6px; min-width: 128px; cursor: pointer; position: relative; }
+.em.en { border-color: #fff; border-left-color: var(--sz); box-shadow: 0 0 12px rgba(127, 227, 238, .35); }
+.em.halott { opacity: .4; cursor: default; }
+.em b { display: block; font-size: 13px; letter-spacing: .03em; white-space: nowrap; }
+.em .al { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 2px; }
+.em small { font-size: 10px; opacity: .65; text-transform: uppercase; letter-spacing: .08em; }
+.em .sav { height: 3px; background: rgba(255, 255, 255, .12); margin-top: 4px; border-radius: 2px; overflow: hidden; }
+.em .sav i { display: block; height: 100%; background: var(--z); }
+.em .sav.ox i { background: #6ad0ff; }
+.em .par { font-size: 10px; padding: 1px 6px; border-radius: 3px; text-transform: uppercase; white-space: nowrap; }
+#muszer { display: flex; gap: 6px; flex-wrap: wrap; }
+#muszer span { background: var(--h); border: 1px solid var(--k); border-radius: 4px; padding: 4px 9px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#muszer span small { opacity: .6; font-size: 10px; margin-right: 5px; letter-spacing: .08em; }
+#riaszt { display: flex; gap: 6px; flex-wrap: wrap; }
+#riaszt span { background: rgba(255, 90, 72, .9); color: #1a0503; font-weight: 700; font-size: 12px; padding: 3px 9px; border-radius: 3px; letter-spacing: .08em; animation: lukt 1s infinite; }
+#riaszt span.s { background: rgba(255, 182, 74, .92); }
+@keyframes lukt { 50% { opacity: .55; } }
+#jobb { position: absolute; right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+#menuGomb { width: 38px; height: 34px; padding: 0; background: var(--h); font-size: 16px; }
+#cel { background: var(--h); border: 1px solid var(--k); border-radius: 4px; padding: 6px 10px; font-size: 12px; min-width: 150px; }
+#cel div { display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; }
+#cel div.kesz { color: var(--z); }
+#cel div.most { color: var(--s); font-weight: 700; }
+#uzenet { position: absolute; left: max(8px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); display: flex; flex-direction: column-reverse; gap: 4px; pointer-events: none !important; max-width: 60%; }
+#uzenet div { background: var(--h); border-left: 3px solid var(--c); padding: 4px 10px; font-size: 13px; border-radius: 2px; animation: be .25s; transition: opacity .6s; }
+#uzenet div.v { border-left-color: var(--v); color: #ffd3cd; }
+#uzenet div.s { border-left-color: var(--s); }
+@keyframes be { from { transform: translateX(-14px); opacity: 0; } }
+
+#panel { position: absolute; right: max(10px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); width: 300px; max-height: calc(100% - 120px); overflow: auto; background: var(--h); border: 1px solid var(--k); border-radius: 6px; padding: 12px 14px 14px; backdrop-filter: blur(6px); box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
+#panel h3 { margin: 0 0 10px; font-size: 15px; letter-spacing: .1em; text-transform: uppercase; color: var(--c); display: flex; justify-content: space-between; align-items: center; }
+#panel h3 button { padding: 2px 9px; font-size: 13px; }
+.sor { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; padding: 4px 0; font-variant-numeric: tabular-nums; }
+.sor > span:first-child { opacity: .75; }
+.merce { height: 8px; background: rgba(255, 255, 255, .09); border-radius: 2px; overflow: hidden; margin: 2px 0 8px; }
+.merce i { display: block; height: 100%; width: 0; background: var(--c); transition: width .15s; }
+.merce.z i { background: var(--z); } .merce.s i { background: var(--s); } .merce.v i { background: var(--v); }
+.gsor { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.gsor button { flex: 1; }
+#panel input[type=range] { width: 100%; accent-color: var(--c); }
+#szonar { width: 100%; aspect-ratio: 1; display: block; position: static; border-radius: 50%; margin-bottom: 8px; background: #021a14; height: auto; }
+.rajzolat { position: relative; width: 100%; aspect-ratio: 23 / 10.5; margin-bottom: 4px; }
+.rajzolat .hely { position: absolute; border: 1px solid rgba(127, 227, 238, .45); background: rgba(127, 227, 238, .06); overflow: hidden; font-size: 9px; padding: 1px 3px; letter-spacing: .02em; line-height: 1.1; }
+.rajzolat .hely i { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(40, 130, 230, .6); }
+.rajzolat .hely b { position: relative; font-weight: 400; }
+.rajzolat .hely.baj { border-color: var(--v); background: rgba(255, 90, 72, .22); }
+.rajzolat .hely.tuz { border-color: var(--s); background: rgba(255, 150, 50, .3); }
+.rajzolat button { position: absolute; padding: 0; width: 15px; height: 15px; border-radius: 50%; transform: translate(-50%, -50%); font-size: 0; background: var(--z); border: 2px solid #04161a; }
+.rajzolat button.zar { background: var(--v); }
+
+#parancsMenu { position: absolute; background: var(--h); border: 1px solid var(--k); border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 3px; z-index: 5; }
+#parancsMenu button { text-align: left; font-size: 13px; padding: 6px 12px; }
+
+#erinto { position: absolute; left: 0; right: 0; bottom: 0; height: 0; pointer-events: none !important; }
+#kar { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: calc(max(22px, env(safe-area-inset-bottom)) + var(--ph, 0px)); width: 116px; height: 116px; border-radius: 50%; border: 2px solid var(--k); background: rgba(7, 13, 17, .45); pointer-events: auto; touch-action: none; }
+#kar i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: rgba(127, 227, 238, .45); border: 1px solid var(--c); }
+#gombok { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(22px, env(safe-area-inset-bottom)) + var(--ph, 0px)); display: flex; gap: 10px; align-items: flex-end; pointer-events: auto; }
+#gombok button { width: 54px; height: 54px; border-radius: 50%; padding: 0; font-size: 21px; background: rgba(7, 13, 17, .6); touch-action: none; }
+#gombok button.nagy { width: 70px; height: 70px; font-size: 27px; border-color: var(--c); }
+#gombok button.nyom { background: rgba(127, 227, 238, .4); }
+.erint #uzenet { bottom: calc(max(22px, env(safe-area-inset-bottom)) + 130px); }
+
+#menu, #allomas { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(2, 10, 14, .35), rgba(2, 8, 11, .88)); padding: 16px; overflow: auto; }
+#menu.szunet, #allomas { background: rgba(2, 8, 11, .8); backdrop-filter: blur(5px); }
+.lap { width: min(620px, 100%); text-align: center; }
+.lap h1 { margin: 0; font-size: clamp(30px, 9.5vw, 72px); letter-spacing: .12em; white-space: nowrap; text-indent: .12em; font-weight: 700; color: #e9fbfd; text-shadow: 0 0 34px rgba(127, 227, 238, .55); line-height: 1; }
+.lap h1 + p { margin: 8px 0 26px; letter-spacing: .32em; font-size: 12px; color: var(--c); text-transform: uppercase; }
+.lap h2 { margin: 0 0 4px; font-size: 26px; letter-spacing: .12em; text-transform: uppercase; }
+.lap p { opacity: .8; font-size: 14px; margin: 4px 0 16px; }
+.lap .oszlop { display: flex; flex-direction: column; gap: 8px; width: min(360px, 100%); margin: 0 auto; }
+.lap .oszlop button { padding: 12px; font-size: 16px; letter-spacing: .12em; text-transform: uppercase; }
+.beta { display: inline-block; border: 1px solid var(--s); color: var(--s); font-size: 10px; letter-spacing: .2em; padding: 2px 8px; border-radius: 3px; margin-bottom: 14px; }
+.bill { margin-top: 18px; display: inline-grid; grid-template-columns: auto auto; gap: 3px 12px; font-size: 12px; text-align: left; opacity: .72; justify-content: center; }
+.bill kbd { font-family: inherit; border: 1px solid var(--k); border-radius: 3px; padding: 0 6px; text-align: center; color: var(--c); }
+.telep { width: min(760px, 100%); max-height: 100%; background: var(--h); border: 1px solid var(--k); border-radius: 8px; padding: 18px 20px; overflow: auto; }
+.telep header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--k); padding-bottom: 10px; margin-bottom: 12px; }
+.telep header h2 { margin: 0; font-size: 24px; letter-spacing: .1em; text-transform: uppercase; }
+.telep header b { color: var(--s); font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.telep h4 { margin: 14px 0 6px; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--c); }
+.telep .racs { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 6px; }
+.telep .t { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: rgba(127, 227, 238, .05); border: 1px solid rgba(127, 227, 238, .14); border-radius: 4px; padding: 6px 9px; font-size: 13px; }
+.telep .t small { opacity: .6; display: block; font-size: 11px; }
+.telep .t button { padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+.telep .t.jo { color: var(--z); }
+.telep footer { margin-top: 16px; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.telep footer button { padding: 11px 18px; font-size: 15px; letter-spacing: .08em; }
+
+@media (max-width: 720px) {
+  #fent { max-width: calc(100% - 56px); }
+  .em { min-width: 0; padding: 4px 6px 5px; flex: 1 1 74px; }
+  .em b { font-size: 11px; overflow: hidden; text-overflow: ellipsis; } .em small { display: none; } .em .par { font-size: 9px; padding: 1px 4px; }
+  #legeny { gap: 4px; }
+  #muszer span { font-size: 11px; padding: 3px 6px; }
+  #jobb { top: auto; bottom: auto; }
+  #cel { position: fixed; right: 8px; top: calc(max(8px, env(safe-area-inset-top)) + 42px); font-size: 10px; min-width: 0; padding: 4px 7px; display: none; }
+  #panel { left: 8px; right: 8px; top: auto; bottom: max(8px, env(safe-area-inset-bottom)); transform: none; width: auto; max-height: 46%; padding: 9px 11px 10px; }
+  #szonar { width: 46%; float: left; margin: 0 10px 4px 0; }
+  .panel-nav .sor { padding: 2px 0; font-size: 12px; }
+  #uzenet { max-width: 86%; }
+  #uzenet div { font-size: 11px; }
+  .telep { padding: 12px; } .telep header h2 { font-size: 18px; }
+}
+@media (max-width: 720px) and (orientation: portrait) { #fent { max-width: calc(100% - 52px); } }
+
+/* fekvő telefon: alacsony képernyő */
+@media (max-height: 520px) and (min-width: 721px) {
+  #panel { top: 46px; bottom: 8px; transform: none; width: 250px; max-height: none; padding: 9px 11px; }
+  #szonar { width: 150px; margin: 0 auto 6px; }
+  .sor { padding: 2px 0; font-size: 12px; }
+  #gombok { right: calc(max(16px, env(safe-area-inset-right)) + var(--pw, 0px)); }
+  .erint #uzenet { left: 150px; bottom: max(10px, env(safe-area-inset-bottom)); }
+  .em { min-width: 104px; padding: 4px 7px 5px; }
+  .lap h1 { font-size: 44px; } .lap h1 + p { margin-bottom: 12px; } .lap .oszlop button { padding: 8px; }
+}
+
+/* az Arcade keretében a jobb alsó sarokban ott a bezáró gomb */
+.beagy #gombok, .beagy #kar { bottom: calc(max(22px, env(safe-area-inset-bottom)) + var(--ph, 0px) + 36px); }
+.beagy #allomas { padding-bottom: 56px; }
+@media (max-width: 720px) { .beagy #panel { bottom: 52px; } }
+@media (max-height: 520px) and (min-width: 721px) { .beagy #panel { bottom: 52px; } }
