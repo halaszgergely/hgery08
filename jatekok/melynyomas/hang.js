@@ -28,6 +28,7 @@ export class Hang {
       case 'nyomas': this.hang('sawtooth', 74, 41, 1.1, .3, 300); this.hang('sawtooth', 111, 60, .9, .12, 380); break;
       case 'tuz': this.zajH('bandpass', 520, .6, .6, .3); break;
       case 'halal': this.hang('sine', 220, 55, 1.2, .25); break;
+      case 'eses': this.hang('sine', 120, 48, .16, .22); this.zajH('lowpass', 420, .5, .12, .2); break;
       case 'berak': case 'felvesz': this.hang('square', 620, 880, .05, .06); break;
       case 'leny': this.hang('sine', 1500, 1480, .25, .16); setTimeout(() => this.hang('sine', 1500, 1480, .35, .16), 230); break;
       case 'szikra': this.zajH('highpass', 3200, .5, .09, .16); break;

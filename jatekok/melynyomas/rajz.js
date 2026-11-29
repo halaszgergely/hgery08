@@ -1,12 +1,12 @@
 /* MÉLYNYOMÁS – a kép összeállítása: világ, hajó, víz, részecskék, fénytérkép (szorzás), izzások (összeadás), utómunka. */
-import { LOVEG_HELY, FENYSZORO, LENY } from './adat.js?v=202611291433';
-import { LOVEG_IV } from './sim.js?v=202611291433';
-import { HX0, HY0, HW, HH, epitKulso, epitBelso, rajzGep, rajzNyilasok, rajzLoveg, rajzCsavar, testUt, lampak, rr, folt as foltS, kup as kupS, rajzRakomany } from './rajz-hajo.js?v=202611291433';
-import { CS, Vilag, rajzAllomas, rajzAllomasFeny, allomasFenyek, rajzRoncs, rajzLada, rajzLeny, rajzLenyFeny, rajzKint } from './rajz-vilag.js?v=202611291433';
-import { rajzEmber, rajzTargy, fejHely } from './rajz-ember.js?v=202611291433';
-import { Latas } from './latas.js?v=202611291433';
-import { TS } from './szint.js?v=202611291433';
-import { Utomunka } from './utomunka.js?v=202611291433';
+import { LOVEG_HELY, FENYSZORO, LENY } from './adat.js?v=202611291542';
+import { LOVEG_IV } from './sim.js?v=202611291542';
+import { HX0, HY0, HW, HH, epitKulso, epitBelso, rajzGep, rajzNyilasok, rajzLoveg, rajzCsavar, testUt, lampak, rr, folt as foltS, kup as kupS, rajzRakomany } from './rajz-hajo.js?v=202611291542';
+import { CS, Vilag, rajzAllomas, rajzAllomasFeny, allomasFenyek, rajzRoncs, rajzLada, rajzLeny, rajzLenyFeny, rajzKint } from './rajz-vilag.js?v=202611291542';
+import { rajzEmber, rajzTargy, fejHely, Test } from './rajz-ember.js?v=202611291542';
+import { Latas } from './latas.js?v=202611291542';
+import { TS } from './szint.js?v=202611291542';
+import { Utomunka } from './utomunka.js?v=202611291542';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = Math.random, LS = 3, MS = 2;   // MS: a sziklaemlék felbontása (képpont/m)   // a fénytérkép harmad felbontású
 
@@ -14,7 +14,7 @@ export class Rajz {
   constructor(c2, cgl) {
     this.cv = c2; this.c = c2.getContext('2d', { alpha: false }); this.lm = document.createElement('canvas'); this.l = this.lm.getContext('2d', { alpha: false });
     this.post = new Utomunka(cgl); if (this.post.ok) c2.style.display = 'none'; else cgl.style.display = 'none';
-    this.lat = new Latas(); this.mem = []; this.kepDb = 0; this.cam = { x: 0, y: 0, z: 40 }; this.P = []; this.vill = []; this.csavar = 0; this.ido = 0; this.ugras = 1; this.W = 0;
+    this.lat = new Latas(); this.mem = []; this.test = []; this.kepDb = 0; this.cam = { x: 0, y: 0, z: 40 }; this.P = []; this.vill = []; this.csavar = 0; this.ido = 0; this.ugras = 1; this.W = 0;
   }
   meret(w, h, dpr, sk = 1) {
     let k = Math.min(dpr, 1.5) * sk; if (w * h * k * k > 2.2e6) k = Math.sqrt(2.2e6 / (w * h)); const W = Math.round(w * k), H = Math.round(h * k); if (W === this.W && H === this.H) return;
@@ -22,7 +22,8 @@ export class Rajz {
     this.zB = clamp(W / 26, 30 * k, 64 * k); this.zK = Math.max(W / 70, Math.min(W / 40, H / 70)); this.ugras = 1;
   }
   nagyit(sz, pult) { if (pult) this.zK = clamp(this.zK * sz, this.W / 150, this.W / 28); else this.zB = clamp(this.zB * sz, 16 * this.k, 110 * this.k); }
-  ujSzint(J) { this.V = new Vilag(J.L, J.szak.taj || 0); this.mem = []; this.P.length = 0; this.vill.length = 0; this.ugras = 1; const pr = clamp(Math.round(this.zB * .9), 30, 64); if (!this.kulso || this.pr !== pr) { this.kulso = epitKulso(pr); this.pr = pr; } this.belso = epitBelso(pr, J); }
+  fej(e) { const T = this.test[e.i]; return T && T.kint === (e.szoba < 0) ? [T.p[0], T.p[1]] : fejHely(e); }
+  ujSzint(J) { this.V = new Vilag(J.L, J.szak.taj || 0); this.mem = []; this.test = []; this.P.length = 0; this.vill.length = 0; this.ugras = 1; const pr = clamp(Math.round(this.zB * .9), 30, 64); if (!this.kulso || this.pr !== pr) { this.kulso = epitKulso(pr); this.pr = pr; } this.belso = epitBelso(pr, J); }
   // képernyőpont (CSS képpont) → világ
   vilagba(px, py) { return [(px * this.k - this.ox) / this.cam.z, (py * this.k - this.oy) / this.cam.z]; }
 
@@ -50,6 +51,7 @@ export class Rajz {
     }
   }
   frissit(J, dt) {
+    for (const e of J.em) (this.test[e.i] || (this.test[e.i] = new Test())).lep(J, e, dt, this.ido, this.test);      // a testek: rugós követés vagy rongybaba
     const P = this.P, H = J.hajo, t = this.ido; this.csavar += dt * (J.tolo || 0) * J.tap('hajtomu', 'hajtomu') * 26;
     for (const b of J.lek) { const [x, y] = J.lekHely(b), r = J.sz[b.sz], vizAlatt = y > J.vizY(r) + .05, m = b.m;
       if (vizAlatt) { for (let n = 10 * m * dt; n > rnd(); n--) this.ad('b', x + (rnd() - .5) * .3, y + (rnd() - .5) * .3, (rnd() - .5), -1, 3, .03 + rnd() * .05, 1, b.sz); }
@@ -58,7 +60,7 @@ export class Rajz {
     const tol = Math.abs((J.tolo || 0) * J.tap('hajtomu', 'hajtomu')); for (let n = 34 * tol * dt; n > rnd(); n--) this.ad('b', H.x - 2.3, H.y + 4.5 + (rnd() - .5) * 1.4, -Math.sign(J.tolo) * (2 + rnd() * 3) + H.vx, (rnd() - .5) * 1.5, 1.2 + rnd() * 1.6, .03 + rnd() * .09, 0);
     if (J.ballMegy) for (let n = 6 * dt; n > rnd(); n--) this.ad('b', H.x + 6 + rnd() * 11, H.y + 9.7, 0, .5, 2 + rnd(), .04 + rnd() * .08, 0);
     for (const e of J.em) { if (!e.el) continue;
-      if (e.szoba < 0) { for (let n = 5 * dt; n > rnd(); n--) { const f = fejHely(e); this.ad('b', f[0], f[1], (rnd() - .5) * .6, -1, 2.5 + rnd() * 2, .03 + rnd() * .06, 0); } continue; }
+      if (e.szoba < 0) { for (let n = 5 * dt; n > rnd(); n--) { const f = this.fej(e); this.ad('b', f[0], f[1], (rnd() - .5) * .6, -1, 2.5 + rnd() * 2, .03 + rnd() * .06, 0); } continue; }
       const k = e.munkaO; if (e.munka === 1 && k) { const p = k.t === 'lek' ? J.lekHely(k.o) : [k.o.x + (rnd() - .5) * .5, k.o.y - .7 - rnd() * .5]; for (let n = 46 * dt; n > rnd(); n--) this.ad('s', p[0], p[1], (rnd() - .5) * 6, -rnd() * 4 - .5, .25 + rnd() * .5, 0, 1, e.szoba); if (rnd() < dt * 22) this.villan(p[0], p[1], 2.6 + rnd() * 1.6, '170,210,255', .07, 1); }
       if (e.munka === 2 && k) for (let n = 40 * dt; n > rnd(); n--) this.ad('p', e.x + e.arc * .5, e.y - 1.1, e.arc * (4 + rnd() * 3), (rnd() - .5) * 2 + .6, .6 + rnd() * .5, .12 + rnd() * .15, 1, e.szoba); }
     for (const f of J.tuz) for (let n = (4 + 8 * f.m) * dt; n > rnd(); n--) this.ad('f', f.x + (rnd() - .5) * (.6 + f.m), J.sz[f.sz].padlo - .5 - rnd() * f.m, (rnd() - .5) * .5, -1.2, 2.2 + rnd() * 1.5, .25 + rnd() * .3, 1, f.sz);
@@ -117,7 +119,7 @@ export class Rajz {
     for (const c of J.leny) if (c.all !== 'halott') { const D = LENY[c.t]; folt(c.x, c.y, D.r * 2 + 2, c.t === 'fogas' ? '110,230,200' : c.t === 'harcsa' ? '230,170,110' : '170,130,255', .5); }
     for (const p of J.lov) folt(p.x, p.y, 5, '200,240,255', .8);
     if (J.lada.all === 'roncs') folt(J.lada.x, J.lada.y - .4, 5, '255,180,70', Math.sin(t * 4) > 0 ? .7 : .2);
-    for (const e of J.em) if (e.el && e.szoba < 0) { const f = fejHely(e); kup(f[0], f[1], e.arc > 0 ? .25 : Math.PI - .25, .55, 18, '215,240,255', 1); folt(f[0], f[1], 3.5, '200,230,255', .6); }
+    for (const e of J.em) if (e.el && e.szoba < 0) { const f = this.fej(e); kup(f[0], f[1], e.arc > 0 ? .25 : Math.PI - .25, .55, 18, '215,240,255', 1); folt(f[0], f[1], 3.5, '200,230,255', .6); }
     for (const o of J.kint) if (o.t === 'asvany') { if (o.m > 0) folt(o.x, o.y - .6, 5, '255,205,90', .75); } else folt(o.x, o.y - 3.2, o.m > 0 ? 3 : 9, o.m > 0 ? '255,70,50' : '110,255,160', o.m > 0 ? .5 : Math.sin(t * 5) > 0 ? .9 : .3);
     for (const c of J.leny) if (c.fo && c.all !== 'halott') folt(c.x, c.y, 9, '255,90,60', .5);
     for (const v of this.vill) if (!v.loc) folt(v.x, v.y, v.r, v.col, 1 - v.t / v.T);
@@ -134,7 +136,7 @@ export class Rajz {
     for (const r of J.sz) { if (r.ball) continue; const f = r.feny; if (f > .03) for (const lx of lampak(r)) folt(lx, r.y + .2, 3.7, '255,238,205', .62 * f); }
     for (const f of J.tuz) { const r = J.sz[f.sz]; folt(f.x, r.padlo - .6, 3.2 + f.m * 3 + Math.sin(t * 17) * .3, '255,150,50', .85); }
     const R = J.gep.reaktor; folt(R.x, R.y - 1.2, 2.6, '90,255,190', .22 + .3 * J.R.ki / 160);
-    for (const e of J.em) if (e.el && !e.eszm && e.szoba >= 0) { const r = J.sz[e.szoba]; if (r.feny < .5) { const f = fejHely(e), al = (1 - r.feny * 2); kup(f[0], f[1], e.arc > 0 ? .12 : Math.PI - .12, .6, 9, '225,240,255', al); kup(f[0], f[1], e.arc > 0 ? .12 : Math.PI - .12, .45, 9, '225,240,255', al); folt(f[0], f[1], 2, '215,235,255', .6 * al); } }
+    for (const e of J.em) if (e.el && !e.eszm && e.szoba >= 0) { const r = J.sz[e.szoba]; if (r.feny < .5) { const f = this.fej(e), al = (1 - r.feny * 2); kup(f[0], f[1], e.arc > 0 ? .12 : Math.PI - .12, .6, 9, '225,240,255', al); kup(f[0], f[1], e.arc > 0 ? .12 : Math.PI - .12, .45, 9, '225,240,255', al); folt(f[0], f[1], 2, '215,235,255', .6 * al); } }
     for (const v of this.vill) if (v.loc) folt(v.x, v.y, v.r, v.col, 1 - v.t / v.T);
   }
 
@@ -149,7 +151,7 @@ export class Rajz {
     c.lineCap = 'round'; for (const p of J.lov) { c.strokeStyle = 'rgba(190,240,255,.9)'; c.lineWidth = .13; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx * .035, p.y - p.vy * .035); c.stroke(); folt(p.x, p.y, 1.3, '200,240,255', .8); }
     if (J.lada.all === 'roncs' && Math.sin(t * 4) > 0) folt(J.lada.x + .25, J.lada.y - .5, .9, '255,180,70', .9);
     for (const o of J.kint) if (o.t === 'asvany') { if (o.m > 0) folt(o.x, o.y - .7, 1.4, '255,215,110', .55 + .2 * Math.sin(t * 3 + o.x)); } else if (o.m > 0 || Math.sin(t * 5) > 0) folt(o.x, o.y - 3.2, .8, o.m > 0 ? '255,70,50' : '110,255,160', .9);
-    for (const e of J.em) if (e.el && e.szoba < 0) { const f = fejHely(e); kup(f[0], f[1], e.arc > 0 ? .25 : Math.PI - .25, .5, 16, '215,240,255', .16); folt(f[0] + e.arc * .1, f[1] - .1, .5, '230,245,255', .9); }
+    for (const e of J.em) if (e.el && e.szoba < 0) { const f = this.fej(e); kup(f[0], f[1], e.arc > 0 ? .25 : Math.PI - .25, .5, 16, '215,240,255', .16); folt(f[0] + e.arc * .1, f[1] - .1, .5, '230,245,255', .9); }
     for (const v of this.vill) if (!v.loc) folt(v.x, v.y, v.r * .5, v.col, .7 * (1 - v.t / v.T));
     hajo();
     if (van) { for (const [fx, fy, ir] of FENYSZORO) { kup(fx + .35, fy, ir, .38, 48 * (1 + .3 * J.fejl.lampa), '205,235,255', .2 * van); folt(fx + .4, fy, .8, '225,245,255', .7 * van); } kup(LOVEG_HELY[0], LOVEG_HELY[1], J.loveg.szog, .09, 58, '255,236,200', .12 * van); }
@@ -165,7 +167,7 @@ export class Rajz {
   /* ---------- feliratok a kép fölött ---------- */
   cimkek(c, J, ui) {
     const z = this.cam.z, H = J.hajo, k = this.k, kep = (wx, wy) => [this.ox + wx * z, this.oy + wy * z]; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    for (const e of J.em) { if (!e.el) continue; const kint = e.szoba < 0, f = fejHely(e); if (this.los && (e.i !== J.en && !this.lat.benne(f[0] + (kint ? 0 : H.x), f[1] + (kint ? 0 : H.y) + .3))) continue; const [x, y] = kep(f[0] + (kint ? 0 : H.x), f[1] + (kint ? 0 : H.y) - .42), en = e.i === J.en;
+    for (const e of J.em) { if (!e.el) continue; const kint = e.szoba < 0, f = this.fej(e); if (this.los && (e.i !== J.en && !this.lat.benne(f[0] + (kint ? 0 : H.x), f[1] + (kint ? 0 : H.y) + .3))) continue; const [x, y] = kep(f[0] + (kint ? 0 : H.x), f[1] + (kint ? 0 : H.y) - .42), en = e.i === J.en;
       c.font = `600 ${Math.round(11 * k)}px "Bahnschrift","DIN Condensed","Arial Narrow",sans-serif`; c.fillStyle = 'rgba(0,0,0,.55)'; c.fillText(e.nev.split(' ')[0], x + k, y + k); c.fillStyle = en ? '#fff' : e.szin; c.globalAlpha = en ? .95 : .75; c.fillText(e.nev.split(' ')[0], x, y); c.globalAlpha = 1;
       if (e.hp < 99 || e.ox < 99) { const w = 30 * k; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(x - w / 2 - k, y + 3 * k, w + 2 * k, (e.ox < 99 ? 8 : 5) * k); c.fillStyle = e.hp < 35 ? '#ff5040' : '#7dff9a'; c.fillRect(x - w / 2, y + 4 * k, w * e.hp / 100, 3 * k); if (e.ox < 99) { c.fillStyle = '#6ad0ff'; c.fillRect(x - w / 2, y + 7.5 * k, w * e.ox / 100, 2.5 * k); } } }
     c.font = `700 ${Math.round(12 * k)}px "Bahnschrift","DIN Condensed","Arial Narrow",sans-serif`;
@@ -176,7 +178,7 @@ export class Rajz {
   /* ---------- látómező és emlékezet ---------- */
   szem(J) {   // honnan néz az irányított ember: a fejéből, a periszkópnál a löveg tövéből
     const e = J.em[J.en], H = J.hajo; if (e.gep === 'lovpult') return [LOVEG_HELY[0], LOVEG_HELY[1] - .35, true, LOVEG_IV];      // a periszkóp a löveggel együtt fordul: csak a forgási tartományát látja be, a hajótest takar
-    const f = fejHely(e); return e.szoba < 0 ? [f[0] - H.x, f[1] - H.y, true] : [clamp(f[0], J.sz[e.szoba].x + .05, J.sz[e.szoba].x + J.sz[e.szoba].w - .05), f[1], false];
+    const f = this.fej(e); return e.szoba < 0 ? [f[0] - H.x, f[1] - H.y, true] : [clamp(f[0], J.sz[e.szoba].x + .05, J.sz[e.szoba].x + J.sz[e.szoba].w - .05), f[1], false];
   }
   // amit kint lát, az megmarad a saját emlékképén (emberenként külön vászon, csak ha szükség van rá)
   megjegyez(J) {
@@ -210,12 +212,12 @@ export class Rajz {
     if (J.lada.all === 'roncs') rajzLada(c, J.lada.x, J.lada.y, t);
     for (const o of J.kint) rajzKint(c, o, t);
     for (const cr of J.leny) rajzLeny(c, cr, t);
-    for (const e of J.em) if (e.szoba < 0) { c.save(); c.translate(e.x, e.y); rajzEmber(c, e, t); c.restore(); }
+    for (const e of J.em) if (e.szoba < 0 && this.test[e.i]) rajzEmber(c, e, t, this.test[e.i].p);
     hajo(); rajzCsavar(c, J, t, this.csavar); c.drawImage(this.kulso, HX0, HY0, HW, HH); rajzLoveg(c, J, t); c.drawImage(this.belso, HX0, HY0, HW, HH);
     for (const k in J.gep) rajzGep(c, J.gep[k], J, t);
     if (J.kuld.some(k => k.t === 'szallit')) rajzRakomany(c, J.sz[0], J.rakomany);
     for (const tg of J.targy) rajzTargy(c, tg.t, tg.x, J.sz[tg.szoba].padlo - .32, t);
-    const rend = J.em.filter(e => e.szoba >= 0).sort((a, b) => (a.el - b.el) || ((a.i === J.en) - (b.i === J.en))); for (const e of rend) { c.save(); c.translate(e.x, e.y); rajzEmber(c, e, t); c.restore(); }
+    const rend = J.em.filter(e => e.szoba >= 0).sort((a, b) => (a.el - b.el) || ((a.i === J.en) - (b.i === J.en))); for (const e of rend) if (this.test[e.i]) rajzEmber(c, e, t, this.test[e.i].p);
     this.vizRajz(c, J, t); rajzNyilasok(c, J, t); this.lekRajz(c, J); this.reszecskek(c, 1);
     vil(); this.reszecskek(c, 0);
     this.fenyek(J, t, z, ox, oy);
