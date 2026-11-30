@@ -1208,8 +1208,8 @@ const AszalyBeta = (() => {
   const inR = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 
   const me = {
-    id: 'aszalybeta', name: 'ASZÁLYTÚLÉLŐ: A NAGY SZÁRAZSÁG', lock: 1, nolb: 1, tag: 'ZÁRT BÉTA', lives: 0, quit: true, sponsor: 'A Zerosites támogatásával', overTitle: 'KISZÁRADTÁL',
-    desc: 'Az Aszálytúlélő nagy frissítése zárt bétában: hat karakter saját fegyverrel, 39 új ellenség öt családban, a Tanács próbái, Szikkadt Szilárd haragja és az Aszály Istene. A pontszám nem kerül ranglistára.',
+    id: 'aszalybeta', name: 'ASZÁLYTÚLÉLŐ', nolb: 1, tag: '', lives: 0, quit: true, sponsor: 'A Zerosites támogatásával', overTitle: 'KISZÁRADTÁL',
+    desc: 'Hordatúlélő Szikkadt Szilárd serege ellen: hat karakter saját fegyverrel, 39 új ellenség öt családban, a Tanács próbái, Szikkadt Szilárd haragja és az Aszály Istene. A pontszám nem kerül ranglistára.',
     how: 'WASD / NYILAK VAGY HÚZÁS = MOZGÁS · P / ESC = SZÜNET · 🏁 = BEFEJEZÉS',
     ranks: [[0, 'Szomjas palánta'], [5000, 'Kerti túlélő'], [25000, 'Aszályvadász'], [60000, 'Esőcsináló'], [110000, 'Az Aszály Legyőzője']],
     init(G) {

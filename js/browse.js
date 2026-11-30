@@ -1,14 +1,14 @@
 // HGWS – Netflix-stílusú filmes felület: kezdőlap, filmtár, saját lista, keresés, részletek, lejátszó
-import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202611302204';
-import { stageHtml, confirmBox, modal } from './ui.js?v=202611302204';
-import * as Player from './player.js?v=202611302204';
-import * as Party from './party.js?v=202611302204';
-import * as Premier from './premier.js?v=202611302204';
-import * as VP from './vplayer.js?v=202611302204';
-import { bgOf, applyTint, ambilight, I } from './fx.js?v=202611302204';
-import * as Promo from './promo.js?v=202611302204';
-import * as ArcL from './arcade-lista.js?v=202611302204';
-import * as Tabs from './tabs.js?v=202611302204';
+import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202611302233';
+import { stageHtml, confirmBox, modal } from './ui.js?v=202611302233';
+import * as Player from './player.js?v=202611302233';
+import * as Party from './party.js?v=202611302233';
+import * as Premier from './premier.js?v=202611302233';
+import * as VP from './vplayer.js?v=202611302233';
+import { bgOf, applyTint, ambilight, I } from './fx.js?v=202611302233';
+import * as Promo from './promo.js?v=202611302233';
+import * as ArcL from './arcade-lista.js?v=202611302233';
+import * as Tabs from './tabs.js?v=202611302233';
 
 let C = null;
 export function init(ctx) { C = ctx; Promo.setup({ videos: () => C.S.videos, open: id => detail(id) }); }
@@ -134,7 +134,7 @@ function footHtml() {
   return `<footer class="sitefoot"><div class="fl"><img src="img/logo.webp" alt=""><div><b>HGWS Studios</b><small>Halász Gergely Watering Solutions</small></div></div>
     <div class="fc"><h4>Partneroldalak</h4>${PARTNERS.map(p => `<a href="${p.url}" target="_blank" rel="noopener"><i class="ic ic-handshake"></i> ${esc(p.name)} <small>${esc(p.host)} ↗</small></a>`).join('')}</div>
     <div class="fc"><h4>Kapcsolat</h4><a href="mailto:${CONTACT}"><i class="ic ic-mail"></i> ${CONTACT}</a><a href="#/kapcsolat"><i class="ic ic-contact"></i> Kapcsolat oldal</a></div>
-    <div class="fc"><h4>Szórakozás</h4><a href="#/arcade"><i class="ic ic-gamepad-2"></i> HGWS Arcade</a><a href="#/eszkozok"><i class="ic ic-wrench"></i> Online eszközeink</a><a href="oldalak/miert_igyal.html"><i class="ic ic-beer"></i> Ma miért igyál?</a></div>
+    <div class="fc"><h4>Szórakozás</h4><a href="#/arcade"><i class="ic ic-gamepad-2"></i> HGWS Arcade</a><a href="#/unlisted"><i class="ic ic-hourglass"></i> Unlisted</a><a href="#/eszkozok"><i class="ic ic-wrench"></i> Online eszközeink</a><a href="oldalak/miert_igyal.html"><i class="ic ic-beer"></i> Ma miért igyál?</a></div>
     <div class="fslogan">VÍZ. ERŐ. TECHNIKA. ÉLETFORMA.</div>
     <nav class="flegal"><a href="oldalak/adatvedelem.html">Adatvédelmi tájékoztató</a><a href="oldalak/felhasznalasi-feltetelek.html">Felhasználási feltételek</a><a href="oldalak/sutik.html">Sütik</a><a href="oldalak/impresszum.html">Impresszum</a></nav>
     <div class="fcopy">© ${new Date().getFullYear()} Halász Gergely Watering Solutions Kft. · HGWS Studios</div></footer>`;
@@ -285,17 +285,18 @@ export const GAMES = [
   { id: 'kohovar', name: 'Kohóvár', icon: '⛏️', unit: 'hullám', fmt: v => Math.floor(+v || 0) + '. hullám', desc: 'Gyárépítő toronyvédelem a Mindustry alapján – rekord: a szabad játék végtelen módjának legmagasabb hulláma.', c: '#ffd37f' },
   { id: 'vasut', name: 'Derail Hungary', icon: '🚂', unit: 'Ft', fmt: v => Math.floor(+v || 0).toLocaleString('hu-HU') + ' Ft', desc: 'Teherfuvarozás Magyarország valódi vasúthálózatán – rekord: az összes megkeresett fuvardíj.', c: '#a9b4c2' },
   { id: 'atemelotelep', name: 'Az Átemelőtelep', icon: '🏭', desc: 'Éjszakai ügyelet egy szabotált szennyvízátemelőn – mielőtt túlcsordul a medence. Rekord: a leggyorsabb teljes idő.', c: '#e8b656', fmt: v => { const t = Math.max(0, 1e6 - v); return Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'); } },
-  { id: 'birodalom', name: 'Öntöző Birodalom', icon: '🌱', unit: 'Ft', fmt: v => { let m, e; if (typeof v === 'string' && /e/i.test(v)) { [m, e] = v.split(/e/i).map(Number); } else { v = +v || 0; if (v < 1e6) return Math.floor(v).toLocaleString('hu-HU') + ' Ft'; e = Math.floor(Math.log10(v)); m = v / 10 ** e; } if (m >= 9.995) { m /= 10; e++; } return m.toFixed(2).replace('.', ',') + 'E' + e + ' Ft'; }, desc: 'Építs csőhálózatot, ültess kertet és ültetvényt – a kerted akkor is termel, amikor nem vagy itt.', c: '#6fcf6a' },
-  { id: 'aszaly', name: 'Aszálytúlélő', icon: '🌵', desc: 'Hordatúlélő: a fegyvereid maguktól tüzelnek, te mozogsz, cseppeket gyűjtesz és szintet lépsz. Meddig bírod Szikkadt Szilárd serege ellen?', c: '#ff9a3c' }
+  { id: 'birodalom', name: 'Öntöző Birodalom', icon: '🌱', unit: 'Ft', fmt: v => { let m, e; if (typeof v === 'string' && /e/i.test(v)) { [m, e] = v.split(/e/i).map(Number); } else { v = +v || 0; if (v < 1e6) return Math.floor(v).toLocaleString('hu-HU') + ' Ft'; e = Math.floor(Math.log10(v)); m = v / 10 ** e; } if (m >= 9.995) { m /= 10; e++; } return m.toFixed(2).replace('.', ',') + 'E' + e + ' Ft'; }, desc: 'Építs csőhálózatot, ültess kertet és ültetvényt – a kerted akkor is termel, amikor nem vagy itt.', c: '#6fcf6a' }
 ];
 const EXTRA = [{ id: 'boonline', name: 'Öntöző Birodalom Online', icon: '🌍', desc: 'Közös világ 13 régióval: telkek, piac, vezetékek, szövetkezetek, heti ostrom.', c: '#e8b656', tag: 'CLOSED BETA', href: '#/birodalom' }, { id: 'aranylocsolofej', name: 'Az Arany Locsolófej', icon: '🏆', desc: 'Filmes kalandjáték: szerezd vissza az Arany Locsolófejet Szikkadt Szilárdtól!', c: '#e8b656', demo: 1, tag: 'ÚJ' }, { id: 'locsolohaboru', name: 'Locsolóháború', icon: '💦', desc: 'Első személyű vízipisztoly-aréna 2–8 játékosnak – barátokkal vagy botok ellen.', c: '#4aa8ff', demo: 1, tag: 'ONLINE' }, { id: 'vizagyuio', name: 'Vízágyú.io', icon: '🔫', desc: 'Valós idejű locsolóaréna 2–8 játékosnak – barátokkal vagy botok ellen.', c: '#6cc6ff', demo: 1, tag: 'ONLINE' }, { id: 'zerochip', name: 'Zero Chip', icon: '🔌', desc: 'Építs áramköröket a tranzisztortól a processzorig – 61 küldetés.', c: '#3ecf8e', demo: 1 }, { id: 'zerospace', name: 'Zero Space Demo', icon: '🚀', desc: 'Építs űrhajót modulról modulra és vezesd csatába – korai demó, egyjátékos sandbox.', c: '#b2382a', demo: 1 }];
 /* Zero Quest – zárt béta: adminok és a „Béta-tesztelő” taggel rendelkezők */
 const betaOk = () => { try { return !!C && !C.S.guest && (C.isAdmin() || (C.S.me?.tags || []).some(id => /b[eé]ta/i.test(C.S.tags.find(t => t.id === id)?.name || ''))); } catch (_) { return false; } };
 const ZQ = { id: 'zeroquest', name: 'Zero Quest', icon: '⚔️', desc: 'A Szikkadt Korona – komor akció-szerepjáték a kiszáradt Ázottföldön – zárt béta.', c: '#e8b656', demo: 1, beta: 1 };
-const AB = { id: 'aszalybeta', name: 'Aszálytúlélő: A Nagy Szárazság', icon: '🌵', desc: 'Az Aszálytúlélő nagy frissítése – zárt béta, ranglista nélkül.', c: '#ff8a2a', beta: 1 };
-const OT = { id: 'olomtel', name: 'Ólomtél', icon: '☢️', desc: 'Nehézipar a nukleáris télben: reaktor, finomító, kohászat – zárt béta.', c: '#9fb0c0', beta: 1 };
-const MN = { id: 'melynyomas', name: 'Deep Pressure', icon: '⚓', desc: 'Tengeralattjáró egy idegen bolygó tengerében: reaktor, lékek, mélységi lények és négyfős legénység – angol nyelvű, zárt béta.', c: '#7fe3ee', beta: 1 };
-const extras = () => betaOk() ? [...EXTRA, ZQ, AB, OT, MN] : EXTRA;
+/* Unlisted: játékok, amikkel már nem foglalkozunk – mindenki elérheti őket, de nem az Arcade-ban, hanem a külön #/unlisted oldalon vannak */
+const AB = { id: 'aszalybeta', name: 'Aszálytúlélő', icon: '🌵', desc: 'Hordatúlélő hat karakterrel, saját fegyverekkel, a Vízügyi Tanács próbáival és az Aszály Istenével.', c: '#ff8a2a' };
+const OT = { id: 'olomtel', name: 'Ólomtél', icon: '☢️', desc: 'Nehézipar a nukleáris télben: reaktor, finomító, kohászat.', c: '#9fb0c0' };
+const MN = { id: 'melynyomas', name: 'Deep Pressure', icon: '⚓', desc: 'Tengeralattjáró egy idegen bolygó tengerében: reaktor, lékek, mélységi lények és négyfős legénység – angol nyelvű.', c: '#7fe3ee' };
+export const UNL = ['vizfuvar', 'aszalybeta', 'olomtel', 'melynyomas'];
+const extras = () => betaOk() ? [...EXTRA, AB, OT, MN, ZQ] : [...EXTRA, AB, OT, MN];
 /* „A Zerosites támogatásával” – minden játék, kivéve a három klasszikust */
 const NOSPON = ['locsolo', 'vizagyu', 'csepp', 'vizfuvar'];
 [...GAMES, ...EXTRA, ZQ, AB, OT, MN].forEach(g => { if (!NOSPON.includes(g.id)) g.sponsor = 'A Zerosites támogatásával'; });
@@ -350,7 +351,7 @@ addEventListener('hashchange', nowSync); addEventListener('hgws-tabs', nowSync);
 const arcCtx = { best, active: () => activeNow(), who: id => C.isMod() ? (WHO[id] || []) : [], num: bigNum, beta: () => betaOk(), fmt: (id, v) => { const g = GAMES.find(x => x.id === id); return g && g.fmt ? g.fmt(v) : null; }, playsNow: () => PLAYS, plays: () => loadPlays(),
   profile: (uid, nick) => lbProfile(uid, nick),
   mod: () => C.isMod(), flag: (game, uid, on) => setFlag(game, uid, on),
-  boards: async week => { const wk = weekKey(); return Promise.all(GAMES.map(async g => ({ id: g.id, name: g.name, icon: g.icon, rows: (await topOf(week ? g.id + '_' + wk : g.id, 10)).map(r => ({ uid: r.uid, nick: r.nick || '', name: lbName(r.uid, r.nick), wins: r.wins, me: r.uid === C.uid(), flag: r.flag, game: g.id, score: g.fmt ? g.fmt(r.score) : bigNum(r.score) + (g.unit ? ' ' + g.unit : '') })) }))); },
+  boards: async week => { const wk = weekKey(); return Promise.all(GAMES.filter(g => !UNL.includes(g.id)).map(async g => ({ id: g.id, name: g.name, icon: g.icon, rows: (await topOf(week ? g.id + '_' + wk : g.id, 10)).map(r => ({ uid: r.uid, nick: r.nick || '', name: lbName(r.uid, r.nick), wins: r.wins, me: r.uid === C.uid(), flag: r.flag, game: g.id, score: g.fmt ? g.fmt(r.score) : bigNum(r.score) + (g.unit ? ' ' + g.unit : '') })) }))); },
   top: async id => { const g = GAMES.find(x => x.id === id); return (await topOf(id, 10)).map(r => ({ name: lbName(r.uid, r.nick), me: r.uid === C.uid(), flag: r.flag, uid: r.uid, game: id, score: g && g.fmt ? g.fmt(r.score) : bigNum(r.score) + (g && g.unit ? ' ' + g.unit : '') })); } };
 function arcadeRow() { return ArcL.homeRow(arcCtx); }
 /* ha a tagek vagy a saját fiók megváltozik, a zárt béta jogosultságot újraküldjük az Arcade-nak */
@@ -381,10 +382,13 @@ export async function mergeGuest(gid, uid) { const ok = s => typeof s === 'strin
   } catch (e) { return { err: 'Nem sikerült: ' + errText(e) + (moved ? ` (${moved} eredmény már átkerült)` : '') }; } }
 /* vendégként: ha a fiókot egy moderátor összevonta egy regisztrált fiókkal, szólunk, hogy azzal lépjen be */
 export async function mergedNotice() { if (!guest()) return; try { const s = await FB.getDoc(FB.doc(db, 'merges', C.uid())); if (!s.exists()) return; const u = S().users.get(s.data().into); toast(`Ezt a vendégfiókot összevontuk${u ? ' a(z) ' + u.name + ' fiókkal' : ' egy regisztrált fiókkal'} – az eredményeid ott vannak. Jelentkezz be azzal a fiókkal.`); } catch (_) {} }
+/* Unlisted: a külön lista; a játékok ugyanúgy a #/arcade/<id> címen indulnak, de a menüben az Unlisted világít */
+export function unlisted() { cleanup(); watchForced(); playing(''); document.title = 'Unlisted · HGWS'; ArcL.render($('#page'), arcCtx, 1); }
 export function arcade(id) {
   cleanup(); watchForced();
   document.title = 'Arcade · HGWS';
-  const [gid, rid] = String(id || '').split('.'), g = [...GAMES, ...extras()].find(x => x.id === gid);
+  let [gid, rid] = String(id || '').split('.'); if (gid === 'aszaly') gid = 'aszalybeta';   // a régi Aszálytúlélő helyére az új került
+  const g = [...GAMES, ...extras()].find(x => x.id === gid);
   if (!g) { playing(''); ArcL.render($('#page'), arcCtx); const ps = Promo.stripHtml(); if (ps) { ($('#page .arcl') || $('#page')).insertAdjacentHTML('afterbegin', `<div class="pstripw arc">${ps}</div>`); Promo.wire(); } awardChampions(); return; } // játék nélkül: az új listaoldal
   ArcL.played(g.id); playing(g.id);
   $('#page').innerHTML = ''; // a játék a fül saját iframe-jében fut (másik fülre váltva is életben marad)

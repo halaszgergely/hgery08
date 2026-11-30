@@ -1,22 +1,22 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202611302204';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202611302204';
-import * as Admin from './admin.js?v=202611302204';
-import * as Browse from './browse.js?v=202611302204';
-import * as Notif from './notif.js?v=202611302204';
-import * as Profile from './profile.js?v=202611302204';
-import * as Party from './party.js?v=202611302204';
-import * as Premier from './premier.js?v=202611302204';
-import * as Ideas from './ideas.js?v=202611302204';
-import * as Player from './player.js?v=202611302204';
-import * as Cmdk from './cmdk.js?v=202611302204';
-import * as Stk from './stickers.js?v=202611302204';
-import * as Friends from './friends.js?v=202611302204';
-import * as Bo from './bo-ui.js?v=202611302204';
-import * as Tabs from './tabs.js?v=202611302204';
-import * as Eszkozok from './eszkozok.js?v=202611302204';
-import { bootOut, pageIn, I } from './fx.js?v=202611302204';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202611302233';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202611302233';
+import * as Admin from './admin.js?v=202611302233';
+import * as Browse from './browse.js?v=202611302233';
+import * as Notif from './notif.js?v=202611302233';
+import * as Profile from './profile.js?v=202611302233';
+import * as Party from './party.js?v=202611302233';
+import * as Premier from './premier.js?v=202611302233';
+import * as Ideas from './ideas.js?v=202611302233';
+import * as Player from './player.js?v=202611302233';
+import * as Cmdk from './cmdk.js?v=202611302233';
+import * as Stk from './stickers.js?v=202611302233';
+import * as Friends from './friends.js?v=202611302233';
+import * as Bo from './bo-ui.js?v=202611302233';
+import * as Tabs from './tabs.js?v=202611302233';
+import * as Eszkozok from './eszkozok.js?v=202611302233';
+import { bootOut, pageIn, I } from './fx.js?v=202611302233';
 
 const S = {
   premieres: {},
@@ -287,6 +287,7 @@ function route(force) {
   else if (a === 'birodalom') r = { mode: 'browse', view: 'birodalom', id: h.slice(1).join('/') };
   else if (a === 'kapcsolat') r = { mode: 'browse', view: 'kapcsolat' };
   else if (a === 'eszkozok') r = { mode: 'browse', view: 'eszkozok', id: h.slice(1).join('/') };
+  else if (a === 'unlisted') r = { mode: 'browse', view: 'unlisted' };
   else if (a === 'otletek') r = { mode: 'browse', view: 'otletek', id: b || '' };
   else if (a === 'profil' && b) r = { mode: 'browse', view: 'profil', id: b };
   else if (a === 'party' && b) r = { mode: 'browse', view: 'party', id: b };
@@ -298,7 +299,7 @@ function route(force) {
   else r = { mode: 'browse', view: 'home' };
   r.mode ||= 'chat';
   // navigáció kiemelése
-  const nav = r.mode === 'chat' ? (r.sec === 'dm' ? 'dm' : 'chat') : r.view === 'admin' ? 'admin' : r.view === 'kereses' ? 'kereses' : r.view === 'tar' ? 'tar' : r.view === 'lista' ? 'lista' : r.view === 'zene' ? 'zene' : r.view === 'arcade' ? 'arcade' : r.view === 'birodalom' ? 'birodalom' : r.view === 'kapcsolat' ? 'kapcsolat' : r.view === 'eszkozok' ? 'eszkozok' : r.view === 'otletek' ? 'otletek' : r.view === 'home' ? 'home' : '';
+  const nav = r.mode === 'chat' ? (r.sec === 'dm' ? 'dm' : 'chat') : r.view === 'admin' ? 'admin' : r.view === 'kereses' ? 'kereses' : r.view === 'tar' ? 'tar' : r.view === 'lista' ? 'lista' : r.view === 'zene' ? 'zene' : r.view === 'arcade' ? (Browse.UNL.includes(String(r.id).split('.')[0]) ? 'unlisted' : 'arcade') : r.view === 'unlisted' ? 'unlisted' : r.view === 'birodalom' ? 'birodalom' : r.view === 'kapcsolat' ? 'kapcsolat' : r.view === 'eszkozok' ? 'eszkozok' : r.view === 'otletek' ? 'otletek' : r.view === 'home' ? 'home' : '';
   $$('[data-nav]').forEach(x => x.classList.toggle('on', x.dataset.nav === nav));
   $$('#seg [data-seg]').forEach(x => x.classList.toggle('on', x.dataset.seg === r.sec));
   const same = !force && S.route.mode === r.mode && S.route.view === r.view && S.route.id === r.id;
@@ -321,6 +322,7 @@ function route(force) {
       else if (r.view === 'birodalom') { Browse.cleanup(); Bo.render(r.id); }
       else if (r.view === 'kapcsolat') Browse.contact();
       else if (r.view === 'eszkozok') { Browse.cleanup(); Eszkozok.render(r.id); }
+      else if (r.view === 'unlisted') Browse.unlisted();
       else if (r.view === 'otletek') Ideas.render(r.id);
       else if (r.view === 'profil') Profile.render(r.id);
       else if (r.view === 'party') Party.render(r.id);

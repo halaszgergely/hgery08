@@ -18,10 +18,10 @@ const ZeroChip = { id: 'zerochip', name: 'ZERO CHIP', ext: 'jatekok/zerochip/ind
 /* zárt béta: csak adminok és „Béta-tesztelő” taggel rendelkezők látják és indíthatják (a jogosultságot a főoldal küldi) */
 const ZeroQuest = { id: 'zeroquest', name: 'ZERO QUEST', ext: 'jatekok/zeroquest/index.html', tag: 'ZÁRT BÉTA', lock: 1,
   desc: 'Felülnézetes akció-szerepjáték Hajnalrév völgyében: küldetések, szintlépés, felszerelés és egy ébredő őr a romok alatt. Zárt béta.' };
-const Olomtel = { id: 'olomtel', name: 'ÓLOMTÉL', ext: 'jatekok/olomtel/index.html', tag: 'ZÁRT BÉTA', lock: 1, icon: '☢️',
-  desc: 'Nehézipar a nukleáris télben: sérült reaktor, olajfinomító és kohászat csövekkel összekötve, fagyó vezetékek, rendeletek és egyre mélyebb hideg. Zárt béta.' };
-const Melynyomas = { id: 'melynyomas', name: 'DEEP PRESSURE', ext: 'jatekok/melynyomas/index.html', tag: 'ZÁRT BÉTA', lock: 1, icon: '⚓',
-  desc: 'Tengeralattjáró egy idegen bolygó tengerében: reaktor, lékek, tűz, mélységi lények és négyfős legénység – csak azt látod, amit az embered belát. Angol nyelvű, zárt béta.' };
+const Olomtel = { id: 'olomtel', name: 'ÓLOMTÉL', ext: 'jatekok/olomtel/index.html', tag: '', icon: '☢️',
+  desc: 'Nehézipar a nukleáris télben: sérült reaktor, olajfinomító és kohászat csövekkel összekötve, fagyó vezetékek, rendeletek és egyre mélyebb hideg.' };
+const Melynyomas = { id: 'melynyomas', name: 'DEEP PRESSURE', ext: 'jatekok/melynyomas/index.html', tag: '', icon: '⚓',
+  desc: 'Tengeralattjáró egy idegen bolygó tengerében: reaktor, lékek, tűz, mélységi lények és négyfős legénység – csak azt látod, amit az embered belát. Angol nyelvű.' };
 const Kohovar = { id: 'kohovar', name: 'KOHÓVÁR', ext: 'jatekok/kohovar/index.html', tag: 'ÚJ', lbx: 1, icon: '⛏️', fmt: v => Math.floor(v) + '. hullám',
   desc: 'Bányássz, építs szállítószalagokat, gyárakat és áramhálózatot, és védd meg a magot a hullámokban érkező ellenség ellen. Óriási barlangtérképek, három kampány és szabad játék. A Mindustry alapján készült.' };
 const Drift = window.HGDrift ? window.HGDrift({ G, Sfx, rr, store, hud }) : null;
