@@ -1,14 +1,14 @@
 // HGWS – Netflix-stílusú filmes felület: kezdőlap, filmtár, saját lista, keresés, részletek, lejátszó
-import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202611300856';
-import { stageHtml, confirmBox, modal } from './ui.js?v=202611300856';
-import * as Player from './player.js?v=202611300856';
-import * as Party from './party.js?v=202611300856';
-import * as Premier from './premier.js?v=202611300856';
-import * as VP from './vplayer.js?v=202611300856';
-import { bgOf, applyTint, ambilight, I } from './fx.js?v=202611300856';
-import * as Promo from './promo.js?v=202611300856';
-import * as ArcL from './arcade-lista.js?v=202611300856';
-import * as Tabs from './tabs.js?v=202611300856';
+import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202611301031';
+import { stageHtml, confirmBox, modal } from './ui.js?v=202611301031';
+import * as Player from './player.js?v=202611301031';
+import * as Party from './party.js?v=202611301031';
+import * as Premier from './premier.js?v=202611301031';
+import * as VP from './vplayer.js?v=202611301031';
+import { bgOf, applyTint, ambilight, I } from './fx.js?v=202611301031';
+import * as Promo from './promo.js?v=202611301031';
+import * as ArcL from './arcade-lista.js?v=202611301031';
+import * as Tabs from './tabs.js?v=202611301031';
 
 let C = null;
 export function init(ctx) { C = ctx; Promo.setup({ videos: () => C.S.videos, open: id => detail(id) }); }
@@ -136,6 +136,7 @@ function footHtml() {
     <div class="fc"><h4>Kapcsolat</h4><a href="mailto:${CONTACT}"><i class="ic ic-mail"></i> ${CONTACT}</a><a href="#/kapcsolat"><i class="ic ic-contact"></i> Kapcsolat oldal</a></div>
     <div class="fc"><h4>Szórakozás</h4><a href="#/arcade"><i class="ic ic-gamepad-2"></i> HGWS Arcade</a><a href="#/eszkozok"><i class="ic ic-wrench"></i> Online eszközeink</a><a href="oldalak/miert_igyal.html"><i class="ic ic-beer"></i> Ma miért igyál?</a></div>
     <div class="fslogan">VÍZ. ERŐ. TECHNIKA. ÉLETFORMA.</div>
+    <nav class="flegal"><a href="oldalak/adatvedelem.html">Adatvédelmi tájékoztató</a><a href="oldalak/felhasznalasi-feltetelek.html">Felhasználási feltételek</a><a href="oldalak/sutik.html">Sütik</a><a href="oldalak/impresszum.html">Impresszum</a></nav>
     <div class="fcopy">© ${new Date().getFullYear()} Halász Gergely Watering Solutions Kft. · HGWS Studios</div></footer>`;
 }
 
