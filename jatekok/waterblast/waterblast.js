@@ -105,9 +105,10 @@
       sClear(lines); shake = Math.min(14, 4 + lines * 3); }
     else if (++S.idle >= 3) { S.combo = 0; }
     S.score += pts; if (S.score > best) { best = S.score; store.set(KB, best); }
-    if (S.tray.every(t => !t)) refill();
-    // ha a maradék nem fér be, de még bőven van hely a táblán, új elemeket kap a játékos
-    if (!S.tray.some(t => t && anyFit(S.b, shape(t))) && S.b.filter(v => !v).length >= 30) { S.combo = 0; refill(); }
+    if (S.tray.every(t => !t)) { refill();
+      // biztosíték: friss hármasnál soha nem érhet véget a játék, amíg bármi befér
+      const bySize = SH.map((sh, k) => k).sort((p, q) => SH[p].c.length - SH[q].c.length);
+      S.tray = S.tray.map(t => t && anyFit(S.b, shape(t)) ? t : { s: bySize.find(k => anyFit(S.b, SH[k])) ?? 0, col: t ? t.col : 1 }); }
     if (!S.tray.some(t => t && anyFit(S.b, shape(t)))) { S.over = true; overT = 0; postScore(); }
     save(); return true;
   }
