@@ -10,30 +10,30 @@ window.CHT = (() => {
   /* ---------- kutatások ---------- */
   const RG = { fab: 'Gyártás', cpu: 'Processzor', gpu: 'Videókártya', ram: 'Memória', mb: 'Alaplap' };
   const RES = {
-    alap: { n: 'Chiptervezés alapjai', g: 'fab', c: 20, d: 'Saját processzor · 28 nm · 8 × 6-os szilíciumlap' },
-    n14: { n: '14 nm-es gyártás', g: 'fab', c: 150, p: 'alap', d: '+12% órajel · −25% fogyasztás' }, n7: { n: '7 nm-es gyártás', g: 'fab', c: 800, p: 'n14', d: '+25% órajel · −45% fogyasztás' },
-    n5: { n: '5 nm-es gyártás', g: 'fab', c: 3000, p: 'n7', d: '+33% órajel · −55% fogyasztás' }, n3: { n: '3 nm-es gyártás', g: 'fab', c: 10000, p: 'n5', d: '+42% órajel · −62% fogyasztás' },
-    d2: { n: 'Szilíciumlap 12 × 8', g: 'fab', c: 100, p: 'alap' }, d3: { n: 'Szilíciumlap 16 × 10', g: 'fab', c: 600, p: 'd2' }, d4: { n: 'Szilíciumlap 20 × 12', g: 'fab', c: 2500, p: 'd3' }, d5: { n: 'Szilíciumlap 24 × 14', g: 'fab', c: 8000, p: 'd4' },
-    pll: { n: 'Órajel-generátor (PLL)', g: 'fab', c: 120, p: 'alap', d: 'CPU-ba és GPU-ba' }, vr: { n: 'Beépített feszültségszabályzó', g: 'fab', c: 300, p: 'pll', d: 'CPU-ba és GPU-ba' },
-    l2: { n: 'Másodszintű gyorsítótár', g: 'cpu', c: 40, p: 'alap' }, bus: { n: 'Belső sín (queue)', g: 'cpu', c: 60, p: 'alap' },
-    pcore: { n: 'Teljesítménymag', g: 'cpu', c: 80, p: 'alap', d: '2 mag · 3,4 GHz' }, quad: { n: 'Négyes magblokk', g: 'cpu', c: 250, p: 'pcore', d: '4 mag · 3,0 GHz' },
-    turbo: { n: 'Turbómag', g: 'cpu', c: 900, p: 'quad', d: '2 mag · 4,4 GHz' }, dense: { n: 'Sűrű magfürt', g: 'cpu', c: 2000, p: 'quad', d: '8 mag · 2,6 GHz' },
-    ddr5: { n: 'DDR5', g: 'cpu', c: 500, p: 'alap', d: 'CPU-vezérlő, memóriamodul és alaplap' },
-    ske: { n: 'SP-E foglalat licence', g: 'cpu', c: 400, p: 'pcore' }, skx: { n: 'LG-X foglalat licence', g: 'cpu', c: 400, p: 'pcore' },
-    gpu: { n: 'GPU-tervezés alapjai', g: 'gpu', c: 120, p: 'alap', d: 'Saját GPU-lapka és alacsony profilú kártya' },
-    gras: { n: 'Raszteregység', g: 'gpu', c: 150, p: 'gpu' }, gcac: { n: 'GPU-gyorsítótár', g: 'gpu', c: 200, p: 'gpu' },
-    gsb: { n: 'Sűrű shader-tömb', g: 'gpu', c: 500, p: 'gras', d: '18 pont' }, gtz: { n: 'Tenzormag', g: 'gpu', c: 2500, p: 'gsb', d: '48 pont' },
-    gmi2: { n: 'Memória-interfész 32 GB', g: 'gpu', c: 400, p: 'gpu' }, gmi3: { n: 'Memória-interfész 128 GB', g: 'gpu', c: 2000, p: 'gmi2' },
-    vr4: { n: 'VRAM-chip 4 GB', g: 'gpu', c: 300, p: 'gpu' }, vr8: { n: 'VRAM-chip 8 GB', g: 'gpu', c: 1200, p: 'vr4' }, vr16: { n: 'VRAM-chip 16 GB', g: 'gpu', c: 4000, p: 'vr8' },
-    gfh: { n: 'Teljes magasságú kártya', g: 'gpu', c: 250, p: 'gpu', d: '16 × 6 · 2U-s vagy magasabb házba' }, gxl: { n: 'Nagy kártya', g: 'gpu', c: 1500, p: 'gfh', d: '20 × 8 · 4U-s vagy magasabb házba' },
-    gmulti: { n: 'Többchipes kártya', g: 'gpu', c: 1000, p: 'gfh' }, gf2: { n: 'Több ventilátoros hűtő', g: 'gpu', c: 300, p: 'gfh' }, gbl: { n: 'Turbinás hűtő', g: 'gpu', c: 350, p: 'gpu' },
-    ghp: { n: 'Hőcsövek', g: 'gpu', c: 200, p: 'gpu' }, gcu: { n: 'Rézborda', g: 'gpu', c: 400, p: 'ghp' }, gvrm2: { n: 'Nagyáramú VRM', g: 'gpu', c: 600, p: 'gfh' }, ghpw: { n: 'Nagyáramú tápcsatlakozó', g: 'gpu', c: 600, p: 'gfh', d: '600 W egy csatlakozón' },
-    ram: { n: 'Memóriatervezés', g: 'ram', c: 80, p: 'alap', d: 'Saját DDR3 és DDR4 modul' },
-    rc4: { n: 'DRAM-chip 4 GB', g: 'ram', c: 200, p: 'ram' }, rc8: { n: 'DRAM-chip 8 GB', g: 'ram', c: 700, p: 'rc4' }, rc16: { n: 'DRAM-chip 16 GB', g: 'ram', c: 2000, p: 'rc8' }, rc32: { n: 'DRAM-chip 32 GB', g: 'ram', c: 6000, p: 'rc16' },
-    recc: { n: 'ECC és regiszter', g: 'ram', c: 300, p: 'ram', d: 'ECC modul és ECC-s alaplap' }, rhs: { n: 'Hűtőborda a modulra', g: 'ram', c: 100, p: 'ram' }, rdbl: { n: 'Kétoldalas modul', g: 'ram', c: 400, p: 'ram' },
-    mb: { n: 'Alaplaptervezés', g: 'mb', c: 100, p: 'alap', d: 'Saját mini alaplap' },
-    mstd: { n: 'Szabvány méretű lap', g: 'mb', c: 200, p: 'mb', d: '14 × 10 · 2U' }, mext: { n: 'Bővített lap', g: 'mb', c: 800, p: 'mstd', d: '18 × 12 · 4U' }, mdup: { n: 'Dupla széles lap', g: 'mb', c: 2500, p: 'mext', d: '26 × 12 · dupla széles házba' },
-    nic10: { n: '10G hálózati vezérlő', g: 'mb', c: 300, p: 'mb' }, nic40: { n: '40G hálózati vezérlő', g: 'mb', c: 1000, p: 'nic10' }, nic100: { n: '100G hálózati vezérlő', g: 'mb', c: 3000, p: 'nic40' } };
+    alap: { n: 'Chiptervezés alapjai', g: 'fab', c: 400, d: 'Saját processzor · 28 nm · 8 × 6-os szilíciumlap' },
+    n14: { n: '14 nm-es gyártás', g: 'fab', c: 3000, p: 'alap', d: '+12% órajel · −25% fogyasztás' }, n7: { n: '7 nm-es gyártás', g: 'fab', c: 16000, p: 'n14', d: '+25% órajel · −45% fogyasztás' },
+    n5: { n: '5 nm-es gyártás', g: 'fab', c: 60000, p: 'n7', d: '+33% órajel · −55% fogyasztás' }, n3: { n: '3 nm-es gyártás', g: 'fab', c: 200000, p: 'n5', d: '+42% órajel · −62% fogyasztás' },
+    d2: { n: 'Szilíciumlap 12 × 8', g: 'fab', c: 2000, p: 'alap' }, d3: { n: 'Szilíciumlap 16 × 10', g: 'fab', c: 12000, p: 'd2' }, d4: { n: 'Szilíciumlap 20 × 12', g: 'fab', c: 50000, p: 'd3' }, d5: { n: 'Szilíciumlap 24 × 14', g: 'fab', c: 160000, p: 'd4' },
+    pll: { n: 'Órajel-generátor (PLL)', g: 'fab', c: 2400, p: 'alap', d: 'CPU-ba és GPU-ba' }, vr: { n: 'Beépített feszültségszabályzó', g: 'fab', c: 6000, p: 'pll', d: 'CPU-ba és GPU-ba' },
+    l2: { n: 'Másodszintű gyorsítótár', g: 'cpu', c: 800, p: 'alap' }, bus: { n: 'Belső sín (queue)', g: 'cpu', c: 1200, p: 'alap' },
+    pcore: { n: 'Teljesítménymag', g: 'cpu', c: 1600, p: 'alap', d: '2 mag · 3,4 GHz' }, quad: { n: 'Négyes magblokk', g: 'cpu', c: 5000, p: 'pcore', d: '4 mag · 3,0 GHz' },
+    turbo: { n: 'Turbómag', g: 'cpu', c: 18000, p: 'quad', d: '2 mag · 4,4 GHz' }, dense: { n: 'Sűrű magfürt', g: 'cpu', c: 40000, p: 'quad', d: '8 mag · 2,6 GHz' },
+    ddr5: { n: 'DDR5', g: 'cpu', c: 10000, p: 'alap', d: 'CPU-vezérlő, memóriamodul és alaplap' },
+    ske: { n: 'SP-E foglalat licence', g: 'cpu', c: 8000, p: 'pcore' }, skx: { n: 'LG-X foglalat licence', g: 'cpu', c: 8000, p: 'pcore' },
+    gpu: { n: 'GPU-tervezés alapjai', g: 'gpu', c: 2400, p: 'alap', d: 'Saját GPU-lapka és alacsony profilú kártya' },
+    gras: { n: 'Raszteregység', g: 'gpu', c: 3000, p: 'gpu' }, gcac: { n: 'GPU-gyorsítótár', g: 'gpu', c: 4000, p: 'gpu' },
+    gsb: { n: 'Sűrű shader-tömb', g: 'gpu', c: 10000, p: 'gras', d: '18 pont' }, gtz: { n: 'Tenzormag', g: 'gpu', c: 50000, p: 'gsb', d: '48 pont' },
+    gmi2: { n: 'Memória-interfész 32 GB', g: 'gpu', c: 8000, p: 'gpu' }, gmi3: { n: 'Memória-interfész 128 GB', g: 'gpu', c: 40000, p: 'gmi2' },
+    vr4: { n: 'VRAM-chip 4 GB', g: 'gpu', c: 6000, p: 'gpu' }, vr8: { n: 'VRAM-chip 8 GB', g: 'gpu', c: 24000, p: 'vr4' }, vr16: { n: 'VRAM-chip 16 GB', g: 'gpu', c: 80000, p: 'vr8' },
+    gfh: { n: 'Teljes magasságú kártya', g: 'gpu', c: 5000, p: 'gpu', d: '16 × 6 · 2U-s vagy magasabb házba' }, gxl: { n: 'Nagy kártya', g: 'gpu', c: 30000, p: 'gfh', d: '20 × 8 · 4U-s vagy magasabb házba' },
+    gmulti: { n: 'Többchipes kártya', g: 'gpu', c: 20000, p: 'gfh' }, gf2: { n: 'Több ventilátoros hűtő', g: 'gpu', c: 6000, p: 'gfh' }, gbl: { n: 'Turbinás hűtő', g: 'gpu', c: 7000, p: 'gpu' },
+    ghp: { n: 'Hőcsövek', g: 'gpu', c: 4000, p: 'gpu' }, gcu: { n: 'Rézborda', g: 'gpu', c: 8000, p: 'ghp' }, gvrm2: { n: 'Nagyáramú VRM', g: 'gpu', c: 12000, p: 'gfh' }, ghpw: { n: 'Nagyáramú tápcsatlakozó', g: 'gpu', c: 12000, p: 'gfh', d: '600 W egy csatlakozón' },
+    ram: { n: 'Memóriatervezés', g: 'ram', c: 1600, p: 'alap', d: 'Saját DDR3 és DDR4 modul' },
+    rc4: { n: 'DRAM-chip 4 GB', g: 'ram', c: 4000, p: 'ram' }, rc8: { n: 'DRAM-chip 8 GB', g: 'ram', c: 14000, p: 'rc4' }, rc16: { n: 'DRAM-chip 16 GB', g: 'ram', c: 40000, p: 'rc8' }, rc32: { n: 'DRAM-chip 32 GB', g: 'ram', c: 120000, p: 'rc16' },
+    recc: { n: 'ECC és regiszter', g: 'ram', c: 6000, p: 'ram', d: 'ECC modul és ECC-s alaplap' }, rhs: { n: 'Hűtőborda a modulra', g: 'ram', c: 2000, p: 'ram' }, rdbl: { n: 'Kétoldalas modul', g: 'ram', c: 8000, p: 'ram' },
+    mb: { n: 'Alaplaptervezés', g: 'mb', c: 2000, p: 'alap', d: 'Saját mini alaplap' },
+    mstd: { n: 'Szabvány méretű lap', g: 'mb', c: 4000, p: 'mb', d: '14 × 10 · 2U' }, mext: { n: 'Bővített lap', g: 'mb', c: 16000, p: 'mstd', d: '18 × 12 · 4U' }, mdup: { n: 'Dupla széles lap', g: 'mb', c: 50000, p: 'mext', d: '26 × 12 · dupla széles házba' },
+    nic10: { n: '10G hálózati vezérlő', g: 'mb', c: 6000, p: 'mb' }, nic40: { n: '40G hálózati vezérlő', g: 'mb', c: 20000, p: 'nic10' }, nic100: { n: '100G hálózati vezérlő', g: 'mb', c: 60000, p: 'nic40' } };
 
   /* ---------- gyártástechnológia, méretek, elemek ---------- */
   const NODE = [{ rs: 'alap', n: '28 nm', clk: 1, pw: 1, cc: 700 }, { rs: 'n14', n: '14 nm', clk: 1.12, pw: .75, cc: 1200 }, { rs: 'n7', n: '7 nm', clk: 1.25, pw: .55, cc: 2100 }, { rs: 'n5', n: '5 nm', clk: 1.33, pw: .45, cc: 3300 }, { rs: 'n3', n: '3 nm', clk: 1.42, pw: .38, cc: 5000 }];
@@ -196,7 +196,7 @@ window.CHT = (() => {
     if (a === 'col') { cur.opt.col = +v; return editorKeep(); }
     if (a === 'save') { keepName(); A.save(); A.toast('Terv elmentve.'); return; }
     if (a === 'fab') { keepName(); const e = E(); if (e.err.length) return; if (!cur.name) { A.toast('Adj nevet a tervnek.', 1); const n = el.querySelector('#tzn'); if (n) n.focus(); return; } if (S.designs.some(x => x !== cur && x.done && x.kind === cur.kind && x.name === cur.name)) return A.toast('Ilyen nevű terved már van.', 1); if (!A.pay(e.fee)) return;
-      cur.done = 1; cur.spec = { ...e.spec, n: cur.name }; if (cur.kind === 'gchip') cur.spec.area = sizeOf(cur).w * sizeOf(cur).h; cur.fee = e.fee; A.reg(cur); A.save(); A.toast(cur.kind === 'gchip' ? cur.name + ': a lapka kész, kártyára tervezhető.' : cur.name + ': gyártásban – a Boltban megvehető.'); tab = cur.kind; return list(); } }
+      cur.done = 1; cur.spec = { ...e.spec, n: cur.name }; if (cur.kind === 'gchip') cur.spec.area = sizeOf(cur).w * sizeOf(cur).h; cur.fee = e.fee; A.reg(cur); A.save(); A.toast(cur.kind === 'gchip' ? cur.name + ': a lapka kész, kártyára tervezhető.' : cur.name + ': gyártásban – a Boltban rendelhető.'); tab = cur.kind; return list(); } }
   const keepName = () => { const n = el && el.querySelector('#tzn'); if (n && cur) cur.name = clean(n.value); };
   function change(t) { if (!cur || !t.dataset.o) return; keepName(); const k = t.dataset.o, v = t.type === 'checkbox' ? (t.checked ? 1 : 0) : t.value;
     if (k === 'size' || k === 'node') { const old = cur[k]; cur[k] = +v; if (k === 'size') { const ch = chipsMap(), S = sizeOf(cur); if (cur.items.some(it => { const r = rc(cur.kind, it, ch); return r.x + r.w > S.w || r.y + r.h > S.h; })) { cur[k] = old; A.toast('Az elemek nem férnek el ekkora lapon.', 1); } } }
