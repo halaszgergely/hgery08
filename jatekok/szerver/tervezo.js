@@ -37,7 +37,9 @@ window.CHT = (() => {
 
   /* ---------- gyártástechnológia, méretek, elemek ---------- */
   const NODE = [{ rs: 'alap', n: '28 nm', clk: 1, pw: 1, cc: 700 }, { rs: 'n14', n: '14 nm', clk: 1.12, pw: .75, cc: 1200 }, { rs: 'n7', n: '7 nm', clk: 1.25, pw: .55, cc: 2100 }, { rs: 'n5', n: '5 nm', clk: 1.33, pw: .45, cc: 3300 }, { rs: 'n3', n: '3 nm', clk: 1.42, pw: .38, cc: 5000 }];
-  const DIE = [{ rs: 'alap', n: '8 × 6', w: 8, h: 6 }, { rs: 'd2', n: '12 × 8', w: 12, h: 8 }, { rs: 'd3', n: '16 × 10', w: 16, h: 10 }, { rs: 'd4', n: '20 × 12', w: 20, h: 12 }, { rs: 'd5', n: '24 × 14', w: 24, h: 14 }];
+  const DIE = [{ rs: 'alap', n: '8 × 6', w: 8, h: 6 }, { rs: 'd2', n: '12 × 8', w: 12, h: 8 }, { rs: 'd3', n: '16 × 10', w: 16, h: 10 }, { rs: 'd4', n: '20 × 12', w: 20, h: 12 }, { rs: 'd5', n: '24 × 14', w: 24, h: 14 }, { rs: 'd5', n: '28 × 16', w: 28, h: 16 }];
+  // a foglalat a lapka méretét is megszabja: az általános foglalatba legfeljebb 16 × 10-es fér, a szerverfoglalatok (SP-E, LG-X) lapkái 12 × 8-tól indulnak és 28 × 16-ig nőhetnek
+  const sizeOk = (d, i) => d.kind === 'cpu' ? ((d.opt && d.opt.sk || 'g') === 'g' ? i <= 2 : i >= 1) : d.kind === 'gchip' ? i <= 4 : true;
   const SK = { g: 'általános', e: 'SP-E', x: 'LG-X' }, SKR = { g: 'alap', e: 'ske', x: 'skx' }, DDRR = { 3: 'alap', 4: 'alap', 5: 'ddr5' }, DDRM = { 3: 1600, 4: 3200, 5: 5600 };
   const KIND = {
     cpu: { n: 'Processzor', i: '🧠', rs: 'alap', sizes: DIE, node: 1, lab: 'Szilíciumlap', fee: 5e4, blocks: {
@@ -81,7 +83,7 @@ window.CHT = (() => {
   // visszaad: { err: [hibák], spec: az alkatrész adatai, st: [[címke, érték]], mk: elemenkénti felirat és előjel, ln: szomszédsági jelek }
   function ert(d, chips) { const K = KIND[d.kind], S = sizeOf(d), N = NODE[d.node || 0], its = d.items.map(it => ({ it, B: blk(d.kind, it.t, chips), r: rc(d.kind, it, chips) })), err = [], mk = new Map(), ln = [], area = S.w * S.h, o = d.opt || {};
     const nb = (a, f) => its.filter(b => b !== a && f(b.B) && adj(a.r, b.r)), link = (a, b, good) => ln.push([a.r, b.r, good]), edgeChk = () => { for (const a of its) if (a.B.edge && !onEdge(a.r, S.w, S.h)) { err.push(a.B.n + ': a szélére kell kerülnie'); mk.set(a.it, { t: '✕', s: -1 }); } };
-    edgeChk(); const dieC = () => area * N.cc * (1 + area / 400);
+    edgeChk(); const dieC = () => area * N.cc * (1 + area / 400); if (!sizeOk(d, d.size | 0)) err.push((o.sk || 'g') === 'g' ? 'Az általános foglalatba legfeljebb 16 × 10-es lapka fér' : 'A szerverfoglalat lapkája legalább 12 × 8-as');
     if (d.kind === 'cpu' || d.kind === 'gchip') { const cpu = d.kind === 'cpu', main = its.filter(a => cpu ? a.B.core : a.B.arr), plls = its.filter(a => a.B.pll); let tw = 0, tc = 0, sg = 0, pts = 0, sm = 0;
       const mcs = its.filter(a => (cpu ? a.B.mc : a.B.mi) && onEdge(a.r, S.w, S.h)), ios = its.filter(a => a.B.io && onEdge(a.r, S.w, S.h)), mcL3 = cpu && mcs.some(a => nb(a, B => B.l3).length);
       for (const a of main) { let m = 1, pm = 1, pw = 1; const why = [], pc = (v, t) => why.push((v > 0 ? '+' : '−') + Math.round(Math.abs(v) * 100) + '% ' + t), add = (l, v, isP, t) => { for (const b of l) link(a, b, v > 0); if (l.length) { if (isP) pm += v; else m += v; pc(v, t); } return l.length; };
@@ -158,7 +160,7 @@ window.CHT = (() => {
     $b().innerHTML = h; }
   const $b = () => el.querySelector('#tzb');
   function editor() { const K = KIND[cur.kind], o = cur.opt, sel = (id, opts, v) => `<select data-o="${id}">${opts.filter(([val, , ok]) => ok !== false || String(val) === String(v)).map(([val, t]) => `<option value="${val}" ${String(val) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-    let op = `<label>${K.lab} ${sel('size', K.sizes.map((s, i) => [i, s.n, has(s.rs)]), cur.size)}</label>`; if (K.node) op += `<label>Gyártás ${sel('node', NODE.map((n, i) => [i, n.n, has(n.rs)]), cur.node)}</label>`;
+    let op = `<label>${K.lab} ${sel('size', K.sizes.map((s, i) => [i, s.n, has(s.rs) && sizeOk(cur, i)]), cur.size)}</label>`; if (K.node) op += `<label>Gyártás ${sel('node', NODE.map((n, i) => [i, n.n, has(n.rs)]), cur.node)}</label>`;
     if (cur.kind === 'cpu' || cur.kind === 'mb') op += `<label>Foglalat ${sel('sk', Object.keys(SK).map(k => [k, SK[k], has(SKR[k])]), o.sk)}</label>`;
     if (cur.kind === 'ram' || cur.kind === 'mb') op += `<label>Típus ${sel('ddr', [3, 4, 5].map(k => [k, 'DDR' + k, has(DDRR[k])]), o.ddr)}</label>`;
     if (cur.kind === 'ram') op += `<label>Chip ${sel('den', DRAM.map((D, i) => [i, D.gb + ' GB', has(D.rs)]), o.den)}</label>` + (has('rhs') ? `<label><input type="checkbox" data-o="hs" ${o.hs ? 'checked' : ''}>Hűtőborda</label>` : '');
@@ -200,7 +202,7 @@ window.CHT = (() => {
   const keepName = () => { const n = el && el.querySelector('#tzn'); if (n && cur) cur.name = clean(n.value); };
   function change(t) { if (!cur || !t.dataset.o) return; keepName(); const k = t.dataset.o, v = t.type === 'checkbox' ? (t.checked ? 1 : 0) : t.value;
     if (k === 'size' || k === 'node') { const old = cur[k]; cur[k] = +v; if (k === 'size') { const ch = chipsMap(), S = sizeOf(cur); if (cur.items.some(it => { const r = rc(cur.kind, it, ch); return r.x + r.w > S.w || r.y + r.h > S.h; })) { cur[k] = old; A.toast('Az elemek nem férnek el ekkora lapon.', 1); } } }
-    else cur.opt[k] = k === 'ddr' || k === 'den' || k === 'hp' ? +v : v; editor(); }
+    else { cur.opt[k] = k === 'ddr' || k === 'den' || k === 'hp' ? +v : v; if (k === 'sk' && cur.kind === 'cpu' && !sizeOk(cur, cur.size)) { const ch = chipsMap(), fits = i => { const S = KIND.cpu.sizes[i]; return cur.items.every(it => { const r = rc('cpu', it, ch); return r.x + r.w <= S.w && r.y + r.h <= S.h; }); }, c = KIND.cpu.sizes.map((s, i) => i).filter(i => sizeOk(cur, i) && has(KIND.cpu.sizes[i].rs) && fits(i)).sort((a, b) => Math.abs(a - cur.size) - Math.abs(b - cur.size))[0]; if (c != null) cur.size = c; } } editor(); }
   function open(api) { A = api; A.S.designs = A.S.designs || []; if (!el) { const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); el = document.createElement('div'); el.id = 'tz'; el.innerHTML = `<header><b>🖥️ Tervezőállomás</b>${B('x', 0, '✕')}</header><div id="tzb"></div>`; document.body.append(el);
       el.addEventListener('click', ev => { const b = ev.target.closest('[data-z]'); if (b && !b.disabled) click(b.dataset.z, b.dataset.v); }); el.addEventListener('change', ev => change(ev.target));
       el.addEventListener('pointermove', ev => { if (ev.target.id === 'tzc') ptr(ev, 0); }); el.addEventListener('pointerdown', ev => { if (ev.target.id === 'tzc') { ev.preventDefault(); ptr(ev, 1); } }); el.addEventListener('pointerleave', () => { if (U.gh) { U.gh = null; draw(); } });
