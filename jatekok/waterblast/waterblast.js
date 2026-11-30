@@ -36,7 +36,11 @@
   function refill() {
     const canClear = SH.some(sh => { const sp = bestSpot(S.b, sh); return sp && sp.l > 0; }), strict = Math.random() < .6; let best = null, bsc = -1;
     // mindig egymás után is lerakható hármas; ha nehéz a tábla, egyre több kis elem kerül bele
+    // ha van majdnem kész sor/oszlop, az egyik elem biztosan olyan, ami befejezi (a legkevesebb cellából)
+    const closers = SH.map((sh, i) => ({ i, sp: bestSpot(S.b, sh) })).filter(o => o.sp && o.sp.l > 0).sort((p, q) => (q.sp.l - p.sp.l) || (SH[p.i].c.length - SH[q.i].c.length));
+    const closer = closers.length && Math.random() < .85 ? closers[Math.floor(Math.random() * Math.min(3, closers.length))] : null;
     for (let t = 0; t < 120; t++) { const nSmall = t < 50 ? 0 : t < 90 ? 1 : t < 110 ? 2 : 3, tr = [0, 1, 2].map(i => i < nSmall ? smallPiece() : newPiece());
+      if (closer && t < 100) { tr[Math.floor(Math.random() * 3)] = { s: closer.i, col: 1 + Math.floor(Math.random() * 7) }; }
       if (!okMix(tr) && t < 110) continue; const fit = tr.filter(p => anyFit(S.b, shape(p))).length; if (fit < 3) { if (fit * 10 > bsc) { bsc = fit * 10; best = tr; } continue; }
       if (strict && !allPlaceable(S.b, tr)) continue; const clr = tr.some(p => { const sp = bestSpot(S.b, shape(p)); return sp && sp.l > 0; });
       if (clr || !canClear || t > 70) { S.tray = tr; return; } if (40 > bsc) { bsc = 40; best = tr; } }
