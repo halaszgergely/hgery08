@@ -139,6 +139,7 @@ select:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-vis
 .stat{display:flex;flex-direction:column;gap:2px;min-width:0}
 .stat .v{font-family:var(--mono);font-size:20px;font-weight:500;font-variant-numeric:tabular-nums}
 .stat .v.ok{color:var(--ok)}
+.stat .v.over{color:var(--bad)}
 .msg{font-size:14px;color:var(--bad)}
 .note{font-size:13px;color:var(--muted)}
 #vhost{position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:0;pointer-events:none}
@@ -264,7 +265,7 @@ select:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-vis
 const $ = id => document.getElementById(id);
 const VERSIONS = ['1.4.0', '1.0.0'];
 const BPP = { avc: 0.075, hevc: 0.05, vp9: 0.05, av1: 0.04 };
-const SAFETY = 0.965, MAX_PASSES = 3, SR = 48000;
+const SAFETY = 0.965, MAX_PASSES = 5, SR = 48000;
 const ARS = { '16:9': 16/9, '9:16': 9/16, '1:1': 1, '4:5': 4/5, '4:3': 4/3 };
 const FONTS = {
   sans: ['700', '"Inter", "Segoe UI", system-ui, sans-serif', 'Inter'],
@@ -1108,7 +1109,7 @@ function renderInspector() {
 
 /* ---------- plan ---------- */
 function targetBytes() { return Math.max(0, parseFloat(String($('target').value).replace(',', '.')) || 0) * 1e6; }
-function plan() {
+function plan(maxShort) {
   if (!P.clips.length) return null;
   const T = targetBytes(), codec = $('codec').value;
   const dur = Math.max(0.1, projEnd());
@@ -1136,6 +1137,7 @@ function plan() {
     s = choose(srcFps);
     if (srcFps > 34 && s < Math.min(short, 720)) { const s30 = choose(30); if (s30 > s) { s = s30; fps = 30; } }
   }
+  if (maxShort) s = Math.min(s, maxShort);
   const d = dims(s);
   return { T, codec, keepAudio, abr, vbr, w: d.w, h: d.h, fps, capped, dur, cap };
 }
@@ -1336,7 +1338,7 @@ async function encodeOnce(E, p, vbr, onProg) {
 }
 
 async function run() {
-  const p = plan(); if (!p) return;
+  let p = plan(); if (!p) return;
   showErr(''); $('result').hidden = true;
   if (playing) pause();
   $('run').disabled = true; $('cancel').hidden = false; $('prog').hidden = false;
@@ -1345,36 +1347,60 @@ async function run() {
   const tStart = performance.now();
   const E = JSON.parse(JSON.stringify(P)); E.end = p.dur;
   const audioBytes = p.abr * p.dur / 8;
-  let vbr = p.vbr, best = null, bestVbr = 0;
+  let vbr = p.vbr, best = null, bestVbr = 0, bestP = p, small = null, smallVbr = 0, smallP = p, prevS = 0, prevVbr = 0;
   try {
     await Promise.all([...new Set(E.texts.map(t => t.font))].map(f => document.fonts.load(`${FONTS[f][0]} 40px ${FONTS[f][1]}`).catch(() => {})));
     if (!(await MB.canEncodeVideo(p.codec, { width: p.w, height: p.h, bitrate: Math.round(vbr) }))) throw new Error(`A ${$('codec').selectedOptions[0].textContent} kódoló nem bírja a ${p.w}×${p.h} felbontást. Válassz kisebb felbontást vagy másik kodeket.`);
     for (let pass = 1; pass <= MAX_PASSES; pass++) {
       if (job?.cancel) throw Object.assign(new Error('cancel'), { name: 'Cancel' });
-      $('progLabel').textContent = `${pass}. menet · ${fmtK(vbr)}`;
+      $('progLabel').textContent = `${pass}. menet · ${p.w}×${p.h} · ${fmtK(vbr)}`;
       const blob = await encodeOnce(E, p, vbr, v => { $('barFill').style.width = (v * 100).toFixed(1) + '%'; $('progPct').textContent = Math.floor(v * 100) + '%'; });
       const S = blob.size;
-      if (S <= p.T && (!best || S > best.size)) { best = blob; bestVbr = vbr; }
+      if (S <= p.T && (!best || S > best.size)) { best = blob; bestVbr = vbr; bestP = p; }
+      if (!small || S < small.size) { small = blob; smallVbr = vbr; smallP = p; }
       const desired = p.T * 0.975 - audioBytes, actual = Math.max(1, S - audioBytes);
-      if (S > p.T) { vbr = vbr * Math.min(0.97, desired / actual); if (vbr < 40e3) break; continue; }
+      if (S > p.T) {
+        // a kódoló nem megy lejjebb ezen a felbontáson (vagy nagyon messze van) → egy fokkal kisebb felbontás
+        const stuck = prevS && vbr < prevVbr * 0.9 && S > prevS * 0.9;
+        const far = pass >= 2 && actual > desired * 1.6;
+        prevS = S; prevVbr = vbr;
+        vbr = vbr * Math.min(0.97, desired / actual);
+        if (stuck || far) {
+          const short = Math.min(p.w, p.h);
+          const next = [1440, 1080, 720, 540, 480, 360, 288, 240, 180, 144].find(x => x < short - 1);
+          const np = next && plan(next);
+          if (np) { p = np; prevS = 0; }
+        }
+        if (vbr < 40e3) break;
+        continue;
+      }
       if (S >= p.T * 0.88 || vbr >= p.cap * 0.999 || p.capped) break;
       vbr = Math.min(p.cap, vbr * Math.min(1.5, desired / actual));
     }
-    if (!best) throw new Error('Nem sikerült a célméret alá préselni. Adj meg nagyobb méretet vagy kisebb felbontást.');
-    outBlob = best;
+    const over = !best;
+    const out = best || small, op = best ? bestP : smallP, ov = best ? bestVbr : smallVbr;
+    if (!out) throw new Error('Az exportálás nem adott eredményt.');
+    outBlob = out;
     const first = [...P.clips].sort((a, b) => a.start - b.start)[0];
     const baseName = (M(first)?.name || 'video').replace(/\.[^.]+$/, '');
     outName = `${baseName}_edit_${Math.round(p.T / 1e6 * 10) / 10}MB.${p.codec === 'vp9' ? 'webm' : 'mp4'}`;
-    const pv = $('preview'); if (pv.src) URL.revokeObjectURL(pv.src); pv.src = URL.createObjectURL(best);
-    $('rSize').textContent = fmtMB(best.size);
-    $('rLen').textContent = fmtDur(p.dur);
-    $('rVideo').textContent = `${p.w}×${p.h} · ${fmtK(bestVbr)}`;
+    const pv = $('preview'); if (pv.src) URL.revokeObjectURL(pv.src); pv.src = URL.createObjectURL(out);
+    $('rSize').textContent = fmtMB(out.size);
+    $('rSize').classList.toggle('ok', !over); $('rSize').classList.toggle('over', over);
+    $('rLen').textContent = fmtDur(op.dur);
+    $('rVideo').textContent = `${op.w}×${op.h} · ${fmtK(ov)}`;
     $('rTime').textContent = fmtDur((performance.now() - tStart) / 1000);
-    $('saveNote').hidden = true;
+    $('saveNote').textContent = over ? `${fmtMB(p.T)} alá nem sikerült préselni, ez a legkisebb elért változat.` : '';
+    $('saveNote').hidden = !over;
     $('result').hidden = false;
     $('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (e) {
-    if (e?.name !== 'Cancel') showErr(e?.message || String(e));
+    if (e?.name !== 'Cancel') {
+      const msg = e?.message || String(e);
+      showErr(/allocation|out of memory|array buffer|RangeError/i.test(msg + (e?.name || ''))
+        ? 'Az eredmény nem fért el a böngésző memóriájában. Adj meg kisebb célméretet, vagy exportálj rövidebb részt.'
+        : msg);
+    }
   } finally {
     job = null; try { await lock?.release(); } catch {}
     $('cancel').hidden = true; $('prog').hidden = true; $('barFill').style.width = '0';
