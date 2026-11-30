@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: Fájlküldő. Közvetlen (WebRTC) fájlátvitel két bejelentkezett felhasználó között.
+     Logika: fo.js · QR: qr.js · SHA-256: sha256.js · STUN/TURN: config.js · szabályok: firestore.rules („transfers”) -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Fájlküldő · HGWS</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  [hidden]{display:none!important}
+  body{min-height:100vh;background:#080d18;color:#f4efe2;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:20px 14px 40px}
+  .wrap{max-width:760px;margin:0 auto}
+  h1{font-size:1.35rem;color:#ffe29a;margin-bottom:.8rem;display:flex;align-items:center;gap:.5rem}
+  .card{padding:20px;border-radius:18px;background:linear-gradient(180deg,rgba(16,26,46,.92),rgba(8,13,24,.96));border:1px solid rgba(255,255,255,.12);margin-bottom:14px}
+  .tabs{display:flex;gap:6px;margin-bottom:14px}
+  .tabs button{flex:1;background:rgba(255,255,255,.05);color:#cfc7b4;border:1px solid rgba(255,255,255,.1)}
+  .tabs button.on{background:#e8b656;color:#1a1004;border-color:#e8b656}
+  button{font:inherit;padding:.62rem 1.2rem;border-radius:999px;border:0;background:#e8b656;color:#1a1004;font-weight:700;cursor:pointer}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.ghost{background:rgba(255,255,255,.07);color:#f4efe2;border:1px solid rgba(255,255,255,.14)}
+  button.red{background:#ff7a6e;color:#250604}
+  input[type=text],input[type=password]{font:inherit;width:100%;padding:.6rem .8rem;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);color:#f4efe2}
+  label.opt{display:flex;align-items:center;gap:.5rem;margin-top:.7rem;color:#cfc7b4;font-size:.92rem}
+  label.opt.off{opacity:.45}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:.9rem}
+  .grow{flex:1;min-width:0}
+  .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;padding:28px 12px;border:2px dashed rgba(232,182,86,.45);border-radius:16px;text-align:center;cursor:pointer;color:#cfc7b4}
+  .drop.on{background:rgba(232,182,86,.08);border-color:#e8b656}
+  .drop b{color:#ffe29a;font-size:1.05rem}
+  ul.fl{list-style:none;padding:0;margin:.8rem 0 0;display:flex;flex-direction:column;gap:6px}
+  ul.fl li{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.04)}
+  .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+  .ft{color:#8d97ad;font-size:.82rem;max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fs{color:#cfc7b4;font-size:.88rem;white-space:nowrap}
+  .fr.good{color:#5ee08a}.fr.bad{color:#ff7a6e;font-weight:700}
+  .x{padding:0 .55rem;background:none;color:#ff7a6e;font-size:1.2rem;line-height:1}
+  .sum{color:#8d97ad;font-size:.88rem;margin-top:.5rem}
+  .err{color:#ff7a6e;font-size:.9rem;margin-top:.5rem;min-height:1px}
+  .peer{display:flex;gap:.5rem;align-items:baseline;font-size:1.05rem}
+  .peer span{color:#8d97ad;font-size:.9rem}
+  .peer b{color:#ffe29a}
+  .share{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center;margin-top:1rem}
+  .qr{background:#fff;border-radius:12px;padding:6px;line-height:0}
+  .qr svg{width:100%;height:auto}
+  .status{margin-top:1rem;font-weight:600;color:#cfe8ff}
+  .exp{color:#8d97ad;font-size:.85rem;margin-top:.3rem}
+  .code{margin-top:1rem;padding:14px;border-radius:14px;background:rgba(108,198,255,.08);border:1px solid rgba(108,198,255,.35);text-align:center}
+  .code .n{font:700 2rem/1.2 ui-monospace,Consolas,monospace;letter-spacing:.12em;color:#fff}
+  .code .e{font-size:1.7rem;letter-spacing:.25em;margin-top:.2rem}
+  .code .c{color:#9fd3ff;font-size:.88rem;margin-top:.35rem}
+  .note{color:#cfc7b4;font-size:.88rem;margin-top:.8rem}
+  .note.bad{color:#ff7a6e}
+  .prog{margin-top:1rem}
+  .bar{height:12px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e8b656,#ffe29a);transition:width .25s}
+  .pinfo{display:flex;gap:12px;flex-wrap:wrap;font-size:.88rem;color:#cfc7b4;margin-top:.4rem}
+  .pinfo b{color:#fff}
+  .cur{font-size:.85rem;color:#8d97ad;margin-top:.2rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .result{margin-top:1rem;padding:14px;border-radius:14px;font-weight:700}
+  .result.ok{background:rgba(94,224,138,.1);border:1px solid rgba(94,224,138,.4);color:#8ff0b0}
+  .result.cancel{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.15);color:#cfc7b4}
+  .result.err{background:rgba(255,122,110,.1);border:1px solid rgba(255,122,110,.4);color:#ff9d93}
+  .saves{display:flex;flex-direction:column;gap:6px;margin-top:.7rem}
+  .saves button{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media (max-width:520px){ .share{grid-template-columns:1fr} .qr{max-width:220px;margin:0 auto} .code .n{font-size:1.7rem} #files li{flex-wrap:wrap;row-gap:0} #files .ft{order:5;max-width:none;width:100%} }
+</style></head><body><div class="wrap">
+<h1>📦 Fájlküldő</h1>
+
+<div class="card" data-v="login" hidden><p>A fájlküldéshez és -fogadáshoz be kell jelentkezned.</p><div class="row"><a href="/#/" target="_top"><button>Bejelentkezés</button></a></div></div>
+
+<div data-v="send recv" hidden class="tabs"><button data-t="send" class="on">Küldés</button><button data-t="recv">Fogadás</button></div>
+
+<div class="card" data-v="send" hidden>
+  <label class="drop" id="drop"><b>Fájlok kiválasztása</b><span>vagy húzd ide őket</span><input type="file" id="fileIn" multiple hidden></label>
+  <ul class="fl" id="picked"></ul><div class="sum" id="pickSum"></div>
+  <div class="row"><input type="password" id="pw" class="grow" placeholder="Jelszó (nem kötelező)" autocomplete="new-password"></div>
+  <label class="opt ipopt"><input type="checkbox" id="hideIp"> IP-cím elrejtése</label>
+  <div class="row"><button id="createBtn" disabled>Átvitel létrehozása</button><span class="sum" id="hashP"></span></div>
+  <div class="err" id="pickErr"></div>
+</div>
+
+<div class="card" data-v="recv" hidden>
+  <div class="row" style="margin-top:0"><input type="text" id="openIn" class="grow" placeholder="Link vagy kód"><button id="openBtn">Megnyitás</button></div>
+  <div class="err" id="openErr"></div>
+</div>
+
+<div class="card" data-v="join" hidden id="joinBox">
+  <p>Valaki fájlokat szeretne küldeni neked.</p>
+  <label class="opt ipopt"><input type="checkbox" id="rHideIp"> IP-cím elrejtése</label>
+  <div class="row"><button id="joinBtn">Csatlakozás</button></div>
+  <div class="err" id="joinErr"></div>
+</div>
+
+<div class="card room" data-v="room" hidden id="room">
+  <div class="peer"><span id="peerLbl">Fogadó</span><b id="peer">–</b></div>
+  <ul class="fl" id="files"></ul><div class="sum" id="filesSum"></div>
+  <div class="share" id="share" hidden><div class="qr" id="qr"></div><div><div class="row" style="margin-top:0"><input type="text" id="link" class="grow" readonly><button class="ghost" id="copyBtn">Másolás</button></div></div></div>
+  <div class="status" id="status"></div><div class="exp" id="exp"></div>
+  <div class="code" id="codeBox" hidden><div class="n" id="codeNum"></div><div class="e" id="codeEmo"></div><div class="c">Hasonlítsátok össze (pl. telefonon): a másik félnél is pontosan ennek kell látszania.</div></div>
+  <div id="pwBox" hidden><div class="row"><input type="password" id="rPw" class="grow" placeholder="Jelszó" autocomplete="off"></div></div>
+  <div class="note" id="store"></div>
+  <div class="prog" id="prog" hidden><div class="bar"><i id="bar"></i></div><div class="pinfo"><b id="pct">0%</b><span id="spd"></span><span id="eta"></span></div><div class="cur" id="curFile"></div></div>
+  <div class="row"><button id="acceptBtn" hidden disabled>Elfogadom</button><button id="approveBtn" hidden></button><button class="ghost" id="rejectBtn" hidden>Elutasítom</button><button class="red" id="cancelBtn">Megszakítás</button></div>
+  <div class="err" id="acceptErr"></div>
+  <div class="result" id="result" hidden><div id="resMsg"></div><div class="saves" id="saves"></div></div>
+  <div class="row"><button class="ghost" id="newBtn" hidden>Új átvitel</button></div>
+</div>
+</div>
+<script type="module" src="fo.js?v=202611302029"></script>
+</body></html>
