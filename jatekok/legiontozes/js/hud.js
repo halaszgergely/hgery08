@@ -1,7 +1,7 @@
 /* HUD: sebesség, magasság, emelkedés, gáz/kollektív, víz, akku, mesterséges horizont + iránytű, minitérkép, szélirány,
    átesés-figyelmeztetés, küldetés-időzítő és célnyíl. Nagy térkép (M): nagyítás, mozgatás, útpontok, gyorsutazás. A DOM-írások gyorsítótárazva. */
-import { REPTEREK, VIZEK, P, FORGO, W_MAX, H_MAX } from './config.js?v=202611291542';
-import { megyek } from './geo.js?v=202611291542';
+import { REPTEREK, VIZEK, P, FORGO, W_MAX, H_MAX } from './config.js?v=202611300709';
+import { megyek } from './geo.js?v=202611300709';
 
 const $ = s => document.querySelector(s);
 const cache = new Map(); const setH = (el, k, v) => { if (cache.get(k) !== v) { cache.set(k, v); el.innerHTML = v; } };
@@ -39,13 +39,14 @@ export function createHud() {
   function say(t, k = '', ms = 2600) { const d = document.createElement('div'); d.textContent = t; if (k) d.className = k; msg.appendChild(d); while (msg.children.length > 3) msg.firstChild.remove(); setTimeout(() => d.remove(), ms); }
   function update(s, dt) { const b = s.b, gep = b.gep, kind = gep.kind, kmh = Math.round(b.spd * 3.6);
     const alt = Math.round(b.pos.y), agl = Math.max(0, Math.round(b.agl)), vs = b.vel.y;
-    setH(tele, 'tele', `<span class="lab">Sebesség</span><span class="v">${kmh}<small>km/h</small></span><span class="lab">Magasság</span><span class="v">${agl}<small>m</small></span>` +
-      `<span class="lab">Tengerszint</span><span class="v" style="font-size:15px">${alt}<small>m</small></span><span class="lab">Emelkedés</span><span class="v" style="font-size:15px;color:${vs < -6 ? 'var(--bad)' : 'inherit'}">${vs >= 0 ? '+' : ''}${vs.toFixed(1)}<small>m/s</small></span>`);
+    setH(tele, 'tele', `<span class="lab">Sebesség</span><span class="v">${kmh}<small>km/h</small></span><span class="lab">Magasság</span><span class="v">${agl >= 20000 ? (agl / 1000).toFixed(1) + '<small>km</small>' : agl + '<small>m</small>'}</span>` +
+      `<span class="lab">Tengerszint</span><span class="v" style="font-size:15px">${alt >= 20000 ? (alt / 1000).toFixed(1) + '<small>km</small>' : alt + '<small>m</small>'}</span><span class="lab">Emelkedés</span><span class="v" style="font-size:15px;color:${vs < -6 ? 'var(--bad)' : 'inherit'}">${vs >= 0 ? '+' : ''}${vs.toFixed(1)}<small>m/s</small></span>`);
     const pct = v => Math.round(v * 100), wf = b.water / gep.tartaly;
     let h = '';
     if (FORGO(kind) && kind !== 'drone') h += `<div class="hb"><span>KOLL.</span><i><b style="width:${pct(b.col)}%"></b></i><span>${pct(b.col)}%</span></div><div class="hb bt"><span>ROTOR</span><i><b style="width:${pct(b.rotor)}%"></b></i><span>${pct(b.rotor)}%</span></div>`;
     else if (kind === 'drone') h += `<div class="hb bt"><span>AKKU</span><i><b style="width:${pct(b.battery)}%;background:${b.battery < .2 ? 'var(--bad)' : ''}"></b></i><span>${pct(b.battery)}%</span></div>`;
     else if (kind !== 'glider') h += `<div class="hb"><span>${kind === 'airship' ? 'HAJTÁS' : 'GÁZ'}</span><i><b style="width:${pct(Math.abs(b.thr))}%"></b></i><span>${pct(b.thr)}%</span></div>`;
+    if (kind === 'launcher') h += `<div class="hb bt"><span>HAJTÓA.</span><i><b style="width:${pct(b.battery)}%;background:${b.battery < .15 ? 'var(--bad)' : ''}"></b></i><span>${pct(b.battery)}%</span></div>`;
     h += `<div class="hb w"><span>VÍZ</span><i><b style="width:${pct(wf)}%"></b></i><span>${Math.round(b.water) >= 10000 ? Math.round(b.water / 1000) + 'k' : Math.round(b.water)}</span></div>`;
     setH(bars, 'bars', h);
     const fl = []; if (!FORGO(kind) && kind !== 'airship' && !b.model?.noGear) fl.push(['FUTÓMŰ', b.gearT > .5]); if (b.model?.flap?.length) fl.push(['FÉKSZÁRNY', b.flapT > 0]); if (gep.uteg) fl.push(['UTÁNÉGETŐ', b.burner]);

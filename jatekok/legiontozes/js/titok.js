@@ -2,8 +2,8 @@
    Ha a játékos elég közel ér, 10 másodperces visszaszámlálás indul, majd kilövés: láng, füst, dübörgés, rázkódó kamera,
    a rakéta függőlegesen emelkedik, aztán lassan megdől és eltűnik az égen. Távolodás után újra élesedik. Pontot nem ad. */
 import * as THREE from 'three';
-import { P, NEVEZETES, SZIN } from './config.js?v=202611291542';
-import { ground } from './geo.js?v=202611291542';
+import { P, NEVEZETES, SZIN } from './config.js?v=202611300709';
+import { ground } from './geo.js?v=202611300709';
 
 export function createRocket(scene, { hud, audio }) {
   const [PX, PZ] = P(NEVEZETES.raketa[0], NEVEZETES.raketa[1]), root = new THREE.Group(); root.position.set(PX, 0, PZ); scene.add(root);
@@ -51,9 +51,12 @@ export function createRocket(scene, { hud, audio }) {
   const cd = document.querySelector('#cd'), W = new THREE.Vector3(), V = new THREE.Vector3();
   const show = txt => { if (!cd) return; cd.textContent = txt; cd.hidden = !txt; cd.classList.remove('pop'); void cd.offsetWidth; cd.classList.add('pop'); };
   function reset() { lastW = null; halves.forEach((h, i) => { h.position.set(0, 45.6, 0); h.rotation.set(0, 0, 0); h.visible = true; }); sat.position.set(0, 47.5, 0); sat.rotation.set(0, 0, 0); for (const s of [-1, 1]) { sat.userData[s].scale.z = 1; sat.userData[s].position.x = s * .7; } st = 'idle'; t = 0; last = -1; y = 0; vy = 0; tilt = 0; rk.position.set(0, 1.2, 0); rk.rotation.set(0, 0, 0); rk.visible = true; flame.visible = core.visible = false; light.intensity = 0; arms.forEach(a => a.rotation.y = 0); show(''); }
-  function update(dt, b) { if (!b) return 0; gT -= dt; if (gT <= 0 && st === 'idle') { gT = 1; base = ground(PX, PZ) - .3; root.position.y = base; }
+  let jatekos = false;   // ha a játékos a hordozórakétával repül, az állványon nem áll másik rakéta, és nincs visszaszámlálás
+  function setPlayer(on) { if (on === jatekos) return; jatekos = on; reset(); if (on) { rk.visible = false; st = 'jatekos'; } }
+  function update(dt, b) { if (!b) return 0; gT -= dt; if (gT <= 0 && (st === 'idle' || st === 'jatekos')) { gT = 1; base = ground(PX, PZ) - .3; root.position.y = base; }
     const dh = Math.hypot(b.pos.x - PX, b.pos.z - PZ), agl = b.pos.y - base; beacon.visible = (performance.now() % 1200) < 600; let shake = 0;
-    if (st === 'idle') { if (dh < 650 && agl < 900) { st = 'count'; t = 10.999; hud.say('Széchenyi István Egyetem – indítóállás élesítve', 'big', 3200); } }
+    if (st === 'jatekos') { /* csak a füst és a jelzőfény él */ }
+    else if (st === 'idle') { if (dh < 650 && agl < 900) { st = 'count'; t = 10.999; hud.say('Széchenyi István Egyetem – indítóállás élesítve', 'big', 3200); } }
     else if (st === 'count') { t -= dt; const n = Math.floor(t); if (n !== last) { last = n; if (n > 0) { show(String(n)); audio.fx.tick?.(false); } if (n === 3) arms.forEach(a => a.rotation.y = -.9); }
       if (t < 3) for (let i = 0; i < 2; i++) puff(W.set(PX + (Math.random() - .5) * 6, base + 1, PZ + 9 + Math.random() * 8), V.set((Math.random() - .5) * 6, 2 + Math.random() * 3, 12 + Math.random() * 10), 3);
       if (t <= 0) { st = 'fire'; t = 0; show('KILÖVÉS!'); audio.fx.tick?.(true); audio.fx.launch?.(Math.max(.25, 1 - dh / 4000)); flame.visible = core.visible = true; } }
@@ -73,5 +76,5 @@ export function createRocket(scene, { hud, audio }) {
     for (let i = 0; i < SN; i++) { const q = sp[i]; if (q.life <= 0) continue; q.life -= dt / 9; q.v.multiplyScalar(Math.max(0, 1 - dt * .6)); q.v.y += dt * .6; q.p.addScaledVector(q.v, dt);
       const s = q.life > 0 ? q.s * (1 + (1 - q.life) * 7) : 0; smoke.setMatrixAt(i, MX.compose(q.p, Q, S.set(s, s * .85, s))); }
     smoke.instanceMatrix.needsUpdate = true; return shake; }
-  return { update, reset, get state() { return st; } };
+  return { update, reset, setPlayer, puff, hely: [PX, PZ], karok(nyit) { for (const a of arms) a.rotation.y = nyit ? -.9 : 0; }, get state() { return st; }, get alt() { return y; } };
 }

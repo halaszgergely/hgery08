@@ -1,36 +1,36 @@
 /* HGWS Légi Öntözés – főprogram: betöltés, renderelés, játékhurok, kamerák, töltés, küldetések, feloldások. */
 import * as THREE from 'three';
-import { GEPEK, GEP, REPTER, REPTEREK, KULDETESEK, FORGO, ZERO_HELY, GAME } from './config.js?v=202611291542';
-import * as GEO from './geo.js?v=202611291542';
-import { createTerrain } from './terep.js?v=202611291542';
-import { createWorld } from './vilag.js?v=202611291542';
-import { createOSM } from './osm.js?v=202611291542';
-import { createRocket } from './titok.js?v=202611291542';
-import { buildModel, animate } from './modellek.js?v=202611291542';
-import { createBody, placeOn, step } from './fizika.js?v=202611291542';
-import { createSpray } from './permet.js?v=202611291542';
-import { createMission } from './kuldetes.js?v=202611291542';
-import { createAudio } from './hang.js?v=202611291542';
-import { createControls } from './iranyitas.js?v=202611291542';
-import { createHud, setMapImage, drawMap } from './hud.js?v=202611291542';
-import * as HUDM from './hud.js?v=202611291542';
-import { createUI } from './ui.js?v=202611291542';
-import * as RL from './ranglista.js?v=202611291542';
-import { createPost } from './utofeldolgozas.js?v=202611291542';
+import { GEPEK, GEP, REPTER, REPTEREK, KULDETESEK, FORGO, ZERO_HELY, GAME, W_MAX, H_MAX } from './config.js?v=202611300709';
+import * as GEO from './geo.js?v=202611300709';
+import { createTerrain } from './terep.js?v=202611300709';
+import { createWorld } from './vilag.js?v=202611300709';
+import { createOSM } from './osm.js?v=202611300709';
+import { createRocket } from './titok.js?v=202611300709';
+import { buildModel, animate } from './modellek.js?v=202611300709';
+import { createBody, placeOn, step } from './fizika.js?v=202611300709';
+import { createSpray } from './permet.js?v=202611300709';
+import { createMission } from './kuldetes.js?v=202611300709';
+import { createAudio } from './hang.js?v=202611300709';
+import { createControls } from './iranyitas.js?v=202611300709';
+import { createHud, setMapImage, drawMap } from './hud.js?v=202611300709';
+import * as HUDM from './hud.js?v=202611300709';
+import { createUI } from './ui.js?v=202611300709';
+import * as RL from './ranglista.js?v=202611300709';
+import { createPost } from './utofeldolgozas.js?v=202611300709';
 
 const $ = s => document.querySelector(s);
 const LS = 'hgws_legi_v1', TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const DEBUG = new URLSearchParams(location.search).has('debug');
 /* ---------- mentés és beállítások ---------- */
 const DEF_SET = { q: TOUCH ? 'alacsony' : 'kozepes', view: TOUCH ? 24 : 40, vol: .7, sens: 1, inv: 0, wind: 1, tod: 'nappal', cloud: 1, tiles: 1, gyro: 0, fps: 0, real: 0 };
-let save = { pont: 0, unl: [], best: {}, zero: 0, gep: 'permetezo', set: {} };
+let save = { pont: 0, unl: [], best: {}, zero: 0, raketa: 0, gep: 'permetezo', set: {} };
 try { const o = JSON.parse(localStorage.getItem(LS) || 'null'); if (o) save = { ...save, ...o }; } catch (_) {}
 const SET = { ...DEF_SET, ...(save.set || {}) }; save.set = SET;
 /* titkos fejlesztői mód: külön kulcsban, a valódi mentést (pontok, feloldások, rekordok, Zero) soha nem módosítja */
 const LSD = 'hgws_legi_dev'; let DEV = { on: 0, all: 1, water: 1, god: 1, fps: 1 }; try { DEV = { ...DEV, ...JSON.parse(localStorage.getItem(LSD) || '{}') }; } catch (_) {}
 function persistDev() { try { localStorage.setItem(LSD, JSON.stringify(DEV)); } catch (_) {} }
 function persist() { try { localStorage.setItem(LS, JSON.stringify(save)); } catch (_) {} if (!DEV.on) RL.cloudSave(save); }
-const realUnlocked = g => g.titkos ? !!save.zero : g.pont <= save.pont || save.unl.includes(g.id);
+const realUnlocked = g => g.titkos ? !!save[g.titkos === 1 ? 'zero' : g.titkos] : g.pont <= save.pont || save.unl.includes(g.id);      // titkos gép: a mentés megfelelő jelzője oldja fel (zero, raketa)
 const unlocked = g => (DEV.on && DEV.all) || realUnlocked(g);
 if (!unlocked(GEP[save.gep])) save.gep = 'permetezo';
 const QUAL = { alacsony: { prCap: 1, tree: 1800, dens: .45, shadow: false, sm: 1024, part: .5, maxView: 30, road: 3000, bld: 1800 }, kozepes: { prCap: 1.5, tree: 3600, dens: 1, shadow: true, sm: 1024, part: 1, maxView: 80, road: 4500, bld: 3000 }, magas: { prCap: 2, tree: 7000, dens: 1.4, shadow: true, sm: 2048, part: 1.4, maxView: 80, road: 6500, bld: 4500 } };
@@ -58,7 +58,7 @@ let terrain, world, osm, rocket, spray, ui, towns = [];
 /* ---------- állapot ---------- */
 let state = 'load', mode = 'szabad', b = null, model = null, mission = null, missionDef = null, camMode = 'kulso', timeK = 1, acc = 0, lastTouch = 0, refillMsg = 0, ended = false, crashT = 0, debris = null;
 let startRepter = 'miskolc', previewId = null, previewModel = null, menuAng = 0, orbit = { yaw: 0, pitch: .25, dist: 0 }, mapOpen = false, scoreShow = 0, tileT = 0;
-const env = { ground: GEO.ground, surface: GEO.surfaceAt, isWater: GEO.isWater, wind: (p, g) => world.wind(p, g), slope: (x, z) => { const e = 30; return Math.hypot(GEO.ground(x + e, z) - GEO.ground(x - e, z), GEO.ground(x, z + e) - GEO.ground(x, z - e)) / (2 * e); }, event: onEvent };
+const env = { plato: (x, z) => rocket && Math.hypot(x - rocket.hely[0], z - rocket.hely[1]) < 26 ? .9 : 0, ground: GEO.ground, surface: GEO.surfaceAt, isWater: GEO.isWater, wind: (p, g) => world.wind(p, g), slope: (x, z) => { const e = 30; return Math.hypot(GEO.ground(x + e, z) - GEO.ground(x - e, z), GEO.ground(x, z + e) - GEO.ground(x, z - e)) / (2 * e); }, event: onEvent };
 
 function canUse(g, r) { const f = g.felsz;
   if (g.kind === 'airship') return !!r.arboc;
@@ -77,10 +77,10 @@ async function boot() {
   try { prog(10, 'Magyarország domborzata…'); await GEO.load('../vasut/');
     prog(40, 'Térkép…'); const img = new Image(); img.src = '../vasut/taj.jpg'; await img.decode().catch(() => {}); setMapImage(img);
     towns = GEO.townList(); prog(55, 'Táj és városok…');
-    terrain = createTerrain(scene, { viewR: SET.view * 1000 }); world = createWorld(scene, {}); osm = createOSM(scene, { waterMat: terrain.waterMat }); rocket = createRocket(scene, { hud, audio }); spray = createSpray(scene, 1600, TOUCH ? 3000 : 7000);
+    terrain = createTerrain(scene, { viewR: SET.view * 1000 }); world = createWorld(scene, {}); osm = createOSM(scene, { waterMat: terrain.waterMat }); rocket = createRocket(scene, { hud, audio }); urEpit(img); spray = createSpray(scene, 1600, TOUCH ? 3000 : 7000);
     GEO.onTile(bd => { wpSeen = -1; world.rebuildTowns(bd); world.fixGround?.(bd); mission?.redrape?.(bd); });
     ui = createUI(app); applyAll(); devBadge(); prog(80, 'Bázis…');
-    RL.init().then(async () => { const c = await RL.cloudLoad(); if (c && (c.pont || 0) >= save.pont) { save = { ...save, ...c, set: SET }; ui && state === 'menu' && ui.menu(); } });
+    RL.init().then(async () => { const c = await RL.cloudLoad(); if (!c) return; const z = save.zero || c.zero ? 1 : 0, rk = save.raketa || c.raketa ? 1 : 0, uj = (c.pont || 0) >= save.pont; if (uj) save = { ...save, ...c, set: SET }; save.zero = z; save.raketa = rk; if (uj || z || rk) ui && state === 'menu' && ui.menu(); });      // a titkos feloldások egyik oldalról sem vesznek el
     toMenu(); for (let i = 0; i < 3; i++) { terrain.update(cam, .016); osm.update(cam, .016); world.update(cam, .016, cam.far); }
     prog(100, 'Kész'); setTimeout(() => $('#load').hidden = true, 200); ui.menu();
   } catch (e) { console.error(e); prog(100, 'A betöltés nem sikerült: ' + (e.message || e)); }
@@ -105,34 +105,39 @@ const applyAll = () => applySettings();
 const BASE = REPTER.miskolc;
 function hangarSpot() { const h = BASE.group.userData.hangar; BASE.group.updateMatrixWorld(true); return h.localToWorld(new THREE.Vector3(-20, 0, -135)); }
 function preview(id) { if (previewModel) { scene.remove(previewModel.g); previewModel = null; } previewId = id; const m = buildModel(id); const bb = new THREE.Box3().setFromObject(m.g); m.gearH = -bb.min.y;
-  const p = hangarSpot(); m.g.position.set(p.x, GEO.ground(p.x, p.z) + m.gearH + (GEP[id].kind === 'airship' ? 2 : 0), p.z); m.g.rotation.y = -BASE.hdg * Math.PI / 180 + Math.PI * .85; scene.add(m.g); previewModel = m; orbit.dist = Math.max(13, m.len * 1.25);
+  const p = hangarSpot(), all = GEP[id].kind === 'launcher'; m.g.position.set(p.x, GEO.ground(p.x, p.z) + (all ? m.talp : m.gearH) + (GEP[id].kind === 'airship' ? 2 : 0), p.z); if (all) m.g.rotation.x = Math.PI / 2; else m.g.rotation.y = -BASE.hdg * Math.PI / 180 + Math.PI * .85; scene.add(m.g); previewModel = m; orbit.dist = Math.max(13, m.len * 1.25);
   const far = BASE.group.userData.hangar.localToWorld(new THREE.Vector3(0, 0, -300)); orbit.yaw = Math.atan2(far.x - p.x, far.z - p.z) + .5; orbit.pitch = .16; }
 function toMenu() { state = 'menu'; endFlight(); hud.show(false); $('#tc').hidden = true; $('#mapS').hidden = true; mapOpen = false; preview(save.gep); audio.setType(''); }
-function endFlight() { if (model) { scene.remove(model.g); model = null; } if (mission) { mission.dispose(); mission = null; } if (debris) { scene.remove(debris.g); debris = null; } removeBucket(); b = null; spray?.clear(); timeK = 1; }
+function endFlight() { rocket?.setPlayer(false); if (urAktiv) magassag(0); if (model) { scene.remove(model.g); model = null; } if (mission) { mission.dispose(); mission = null; } if (debris) { scene.remove(debris.g); debris = null; } removeBucket(); b = null; spray?.clear(); timeK = 1; }
 
 /* ---------- repülés indítása ---------- */
 function start(o) { audio.init(); audio.resume(); endFlight(); if (previewModel) { scene.remove(previewModel.g); previewModel = null; }
   mode = o.mode; missionDef = o.mission ? KULDETESEK.find(k => k.id === o.mission) : null; const gep = GEP[save.gep];
   let r = REPTER[missionDef ? missionDef.repter : o.repter || 'miskolc'];
-  if (!canUse(gep, r)) { const alt = GEO.nearestAirport(r.x, r.z, x => canUse(gep, x)); if (alt) { hud.say(`${gep.nev}: ${alt.nev} a legközelebbi alkalmas reptér.`, '', 4000); r = alt; } }
+  if (gep.indito) r = REPTER.gyor; else if (!canUse(gep, r)) { const alt = GEO.nearestAirport(r.x, r.z, x => canUse(gep, x)); if (alt) { hud.say(`${gep.nev}: ${alt.nev} a legközelebbi alkalmas reptér.`, '', 4000); r = alt; } }
   startRepter = r.id; model = buildModel(gep.id); const bb = new THREE.Box3().setFromObject(model.g); model.gearH = -bb.min.y; scene.add(model.g);
-  b = createBody(gep); b.real = !!SET.real; b.gearH = model.gearH; b.model = model; spawnAt(r);
+  if (gep.kind === 'launcher') model.gearH = model.talp; rocket.setPlayer(!!gep.indito);
+  b = createBody(gep); b.real = !!SET.real; b.gearH = model.gearH; b.model = model; if (gep.indito) spawnPad(); else spawnAt(r);
   if (missionDef) { world.setWind(Math.max([0, 4, 9, 15][SET.wind] ?? 4, missionDef.szel ? 10 : 0)); mission = createMission(missionDef, scene, gep, rng(missionDef.id)); mission.used = 0; }
   else world.setWind([0, 4, 9, 15][SET.wind] ?? 4);
   ctl.events();   // a menüben leütött billentyűk ne hassanak a repülésre
   if (b.bucket) addBucket(); ended = false; camMode = 'kulso'; lookReset(); look.zoom = 1; state = 'fly'; acc = 0; ui.hideAll(); hud.show(true); $('#tc').hidden = !TOUCH; ctl.resetTouchThr();
   audio.setType(gep.hang); spray.resetTotal(); scoreShow = 0;
-  hud.say(missionDef ? missionDef.nev : 'Szabad repülés – ' + r.nev, 'big', 3500); if (missionDef) setTimeout(() => hud.say(missionDef.leir, '', 6000), 900);
+  hud.say(missionDef ? missionDef.nev : gep.indito ? 'Győr – Széchenyi István Egyetem, indítóállás' : 'Szabad repülés – ' + r.nev, 'big', 3500); if (missionDef) setTimeout(() => hud.say(missionDef.leir, '', 6000), 900);
   snapCam(); }
 function rng(s) { let h = 1779033703; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 3432918353); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
+// a hordozórakéta a győri indítóálláson áll, orral felfelé; a „has” kelet felé néz, így előre döntve kelet felé hajlik
+function spawnPad() { const [x, z] = rocket.hely; placeOn(b, x, GEO.ground(x, z) + .9 + b.gearH, z, 180, false); raketaAlap(); }      // a kamera északról nézi: előre = el a kamerától (dél), jobbra = a képen jobbra (nyugat)
+function raketaAlap() { const gep = b.gep; b.water = gep.tartaly; b.battery = 1; b.started = true; b.lastImpact = 0; b.thr = 0; b.nyit = 0; b.nyitva = b.urben = b.felszallt = b.uresMsg = 0; }
 function spawnAt(r) { const gep = b.gep, k = gep.kind; let x = r.x, z = r.z, hdg = r.hdg, y;
+  if (k === 'launcher') { const back = r.tip === 'heli' ? 0 : r.len / 2 - Math.min(80, r.len * .08); x = r.x - r.dx * back; z = r.z - r.dz * back; placeOn(b, x, GEO.ground(x, z) + b.gearH, z, 180, false); return raketaAlap(); }
   if (k === 'airship') { const m = r.mast || { x: r.x + 200, z: r.z }; x = m.x - 60; z = m.z; hdg = 90; }
   else if (FORGO(k)) { const pad = world.pads.find(p => p.r === r); if (pad) { x = pad.x; z = pad.z; } else { x = r.x - r.dz * (r.wid / 2 + 120); z = r.z + r.dx * (r.wid / 2 + 120); } }
   else if (r.tip === 'heli') { x = r.x; z = r.z; }
   else { const back = r.len / 2 - Math.min(80, r.len * .08); x = r.x - r.dx * back; z = r.z - r.dz * back; }
   y = GEO.ground(x, z) + b.gearH + .05; placeOn(b, x, y, z, hdg, false); b.water = gep.tartaly; b.battery = 1; b.started = true; b.lastImpact = 0; }
 function respawn() { if (!b) return; const r = GEO.nearestAirport(b.pos.x, b.pos.z, x => canUse(b.gep, x)) || REPTER[startRepter]; if (debris) { scene.remove(debris.g); debris = null; }
-  model.g.visible = true; spawnAt(r); state = 'fly'; if (b.bucket) { b.bucket.p.copy(b.pos); b.bucket.p.y -= 3; } hud.say('Újraindulás: ' + r.nev, '', 3000); snapCam(); }
+  model.g.visible = true; if (b.gep.indito) spawnPad(); else spawnAt(r); state = 'fly'; if (b.bucket) { b.bucket.p.copy(b.pos); b.bucket.p.y -= 3; } hud.say('Újraindulás: ' + r.nev, '', 3000); snapCam(); }
 function restart() { start({ mode, mission: missionDef?.id, repter: startRepter }); }
 
 /* ---------- vízzsák látványa ---------- */
@@ -145,6 +150,7 @@ function removeBucket() { if (bucketMesh) { scene.remove(bucketMesh, rope); buck
 function onEvent(t, d) {
   if (t === 'sonic') { audio.fx.boom(); hud.say('HGWS szuperszonikus öntözés!', 'big', 3000); shake = 1.2; }
   if (t === 'touch') { lastTouch = d.vs; if (d.vs < -2.5) audio.fx.touch(); }
+  if (t === 'letette' && b.felszallt) { audio.fx.ok(); hud.say('A rakéta épségben földet ért – ' + Math.abs(lastTouch).toFixed(1) + ' m/s', 'big', 5000); b.felszallt = 0; }
   if (t === 'crash' && DEV.on && DEV.god) { b.crashed = false; const gh = GEO.ground(b.pos.x, b.pos.z); b.pos.y = gh + b.gearH + 3; b.vel.multiplyScalar(.5); b.vel.y = Math.max(5, Math.abs(b.vel.y) * .6); E.setFromQuaternion(b.q, 'YXZ'); b.q.setFromEuler(new THREE.Euler(.05, E.y, 0, 'YXZ')); b.w.set(0, 0, 0); b.gearT = 1; hud.say('DEV: sérthetetlen – visszapattant', 'bad'); return; }
   if (t === 'crash') { audio.fx.crash(); state = 'crash'; crashT = 0; makeDebris(); if (mission) mission.pen += 300; shake = 2; }
 }
@@ -163,12 +169,16 @@ const CP = new THREE.Vector3(), LA = new THREE.Vector3(), F = new THREE.Vector3(
 function snapCam() { camUpdate(1, true); }
 function camUpdate(dt, snap) { const len = model?.len || 10, d = Math.max(11, len * 1.45) * (b.gep.kind === 'airship' ? 1.1 : 1);
   F.set(0, 0, -1).applyQuaternion(b.q); E.setFromQuaternion(b.q, 'YXZ');
-  if (camMode === 'kulso') { const hz = Math.hypot(F.x, F.z) || 1, fx = F.x / hz, fz = F.z / hz, fy = FORGO(b.kind) ? 0 : Math.max(-.6, Math.min(.6, F.y)), dz = d * look.zoom;
+  if (camMode === 'kulso' && b.kind === 'launcher') {   // a rakétát kívülről, rögzített égtáj felől nézzük (alapból északról, így alatta az ország látszik); húzással körbejárható, a magassággal egyre inkább lefelé néz
+    const ya = Math.PI + look.yaw, pa = Math.max(-1.3, Math.min(1.45, .1 + THREE.MathUtils.smoothstep(b.pos.y, 3000, 60000) * .5 + look.pitch)), dz = d * look.zoom * 1.35; CP.set(b.pos.x + Math.sin(ya) * Math.cos(pa) * dz, b.pos.y + Math.sin(pa) * dz, b.pos.z + Math.cos(ya) * Math.cos(pa) * dz);
+    const gh = GEO.ground(CP.x, CP.z) + 2; if (CP.y < gh) CP.y = gh; cam.position.copy(CP); camLook.copy(b.pos); cam.up.set(0, 1, 0); cam.lookAt(camLook); }
+  else if (camMode === 'kulso') { const hz = Math.hypot(F.x, F.z) || 1, fx = F.x / hz, fz = F.z / hz, fy = FORGO(b.kind) ? 0 : Math.max(-.6, Math.min(.6, F.y)), dz = d * look.zoom;
     if (look.yaw || look.pitch) { const ya = Math.atan2(-fx, -fz) + look.yaw, pa = Math.max(-.35, Math.min(1.45, .24 + look.pitch)); CP.set(b.pos.x + Math.sin(ya) * Math.cos(pa) * dz, b.pos.y + Math.sin(pa) * dz, b.pos.z + Math.cos(ya) * Math.cos(pa) * dz); }
     else CP.set(b.pos.x - fx * dz * (1 - Math.abs(fy) * .4), b.pos.y + dz * .26 - fy * dz * .6, b.pos.z - fz * dz * (1 - Math.abs(fy) * .4));
     const gh = GEO.ground(CP.x, CP.z) + 2; if (CP.y < gh) CP.y = gh;
     const k = snap ? 1 : 1 - Math.exp(-dt * (FORGO(b.kind) ? 3.5 : 5)); cam.position.lerp(CP, look.drag ? 1 : k); LA.copy(b.pos).addScaledVector(F, d * .4 * Math.max(0, 1 - Math.abs(look.yaw) / 1.2)); LA.y += d * .06; camLook.lerp(LA, snap ? 1 : 1 - Math.exp(-dt * 8)); cam.up.set(0, 1, 0); cam.lookAt(camLook); }
-  else if (camMode === 'pilota') { const e = model.eye; TMP.set(e[0], e[1], e[2]).applyQuaternion(b.q); cam.position.copy(b.pos).add(TMP); cam.quaternion.copy(b.q); if (look.yaw || look.pitch) cam.quaternion.multiply(LQ.setFromEuler(LE.set(look.pitch, look.yaw, 0, 'YXZ'))); }
+  else if (camMode === 'pilota') { const e = model.eye; TMP.set(e[0], e[1], e[2]).applyQuaternion(b.q); cam.position.copy(b.pos).add(TMP); cam.quaternion.copy(b.q); if (model.eyeHatra) cam.quaternion.multiply(LQ.setFromEuler(LE.set(Math.PI, 0, 0, 'YXZ')));      // rakétakamera: az oldalfalról néz vissza a hajtómű és a föld felé
+    if (look.yaw || look.pitch) cam.quaternion.multiply(LQ.setFromEuler(LE.set(look.pitch, look.yaw, 0, 'YXZ'))); }
   else if (camMode === 'also') { cam.position.copy(b.pos); cam.position.y -= (model.gearH || 1.5) + .5; U.set(F.x, 0, F.z).normalize(); cam.up.copy(U); cam.lookAt(TMP.copy(cam.position).add(new THREE.Vector3(0, -1, 0))); }
   if (shake > 0) { cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake; shake = Math.max(0, shake - dt * 2); } }
 function orbitCam(dt, target, dist) { cam.position.set(target.x + Math.sin(orbit.yaw) * Math.cos(orbit.pitch) * dist, target.y + Math.sin(orbit.pitch) * dist, target.z + Math.cos(orbit.yaw) * Math.cos(orbit.pitch) * dist);
@@ -189,6 +199,32 @@ addEventListener('pointermove', e => { if (!drag) return; orbit.yaw -= (e.client
 addEventListener('pointerup', () => drag = null);
 canvas.addEventListener('wheel', e => { if (state === 'pause' || state === 'menu') orbit.dist = Math.max(8, Math.min(400, orbit.dist * (1 + Math.sign(e.deltaY) * .1))); }, { passive: true });
 
+/* ---------- nagy magasság: az ég elsötétül, a köd és a látótáv kitolódik, alul megjelenik az ország térképe ---------- */
+let urSik = null, urKorul = null, urAktiv = false; const UR_SZIN = 0x566a4c;
+function urEpit(img) { const van = !!(img && img.width), cv = document.createElement('canvas'); cv.width = 1536; cv.height = 960;
+  if (van) { const x = cv.getContext('2d'); x.drawImage(img, 0, 0, cv.width, cv.height); const kep = x.getImageData(0, 0, cv.width, cv.height), d = kep.data;      // a térkép sötét, a határon kívül fekete: kivilágosítjuk, a külföld a környező sík színét kapja
+    for (let i = 0; i < d.length; i += 4) { if (Math.max(d[i], d[i + 1], d[i + 2]) < 27) { d[i] = UR_SZIN >> 16; d[i + 1] = UR_SZIN >> 8 & 255; d[i + 2] = UR_SZIN & 255; } else { d[i] = Math.min(255, d[i] * 2.3); d[i + 1] = Math.min(255, d[i + 1] * 2.3); d[i + 2] = Math.min(255, d[i + 2] * 2.4); } } x.putImageData(kep, 0, 0); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const sik = (w, h, m, y, rend) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.rotation.x = -Math.PI / 2; o.position.set(W_MAX / 2, y, H_MAX / 2); o.renderOrder = rend; o.visible = false; o.frustumCulled = false; scene.add(o); return o; };
+  urKorul = sik(6e6, 6e6, new THREE.MeshBasicMaterial({ color: UR_SZIN, transparent: true, opacity: 0, fog: false, depthWrite: false }), -400, -6);
+  urSik = sik(W_MAX, H_MAX, new THREE.MeshBasicMaterial({ map: van ? t : null, color: 0xffffff, transparent: true, opacity: 0, fog: false, depthWrite: false }), -60, -5); }
+function magassag(h) { const k = THREE.MathUtils.smoothstep(h, 14000, 80000), t = THREE.MathUtils.smoothstep(h, 6000, 20000), Q = QUAL[SET.q] || QUAL.kozepes, view = Math.min(SET.view, Q.maxView) * 1000, hh = Math.max(0, h - 3000);
+  urAktiv = h > 3000; world.setSpace(k); if (!mission?.smokeAt) { scene.fog.near = view * .3 + hh; scene.fog.far = view * .97 + hh * 1.5; }
+  const far = h > 6000 ? 3.2e6 : view * 1.15 + 6000; if (cam.far !== far) { cam.far = far; cam.updateProjectionMatrix(); }
+  const f = Math.min(1, .12 + world.sun.intensity / 2.6); urSik.visible = urKorul.visible = t > 0; urSik.material.opacity = urKorul.material.opacity = t; urSik.material.color.setScalar(f); urKorul.material.color.setHex(UR_SZIN).multiplyScalar(f); }
+/* ---------- a hordozórakéta saját teendői: állványkarok, füst, rázkódás, kilövés, világűr, műhold ---------- */
+const RV = new THREE.Vector3(), RP = new THREE.Vector3();
+function raketaLepes(rdt, I) { const h = b.pos.y, dPad = Math.hypot(b.pos.x - rocket.hely[0], b.pos.z - rocket.hely[1]), cd = $('#cd');
+  rocket.karok(b.thr > .04 || !b.onGround || dPad > 40);
+  if (b.burner && h < 45000) { RV.set(0, 0, 1).applyQuaternion(b.q); RP.copy(b.pos).addScaledVector(RV, model.talp + 3); const alul = b.agl < 50, n = alul ? 4 : Math.min(8, 1 + Math.ceil(b.spd * rdt / 9));
+    for (let i = 0; i < n; i++) rocket.puff(TMP.copy(RP).addScaledVector(b.vel, -rdt * i / n).add(new THREE.Vector3((Math.random() - .5) * 3, 0, (Math.random() - .5) * 3)), new THREE.Vector3(RV.x * 14 + (Math.random() - .5) * (alul ? 34 : 4), RV.y * 14 + (alul ? 3 : 0), RV.z * 14 + (Math.random() - .5) * (alul ? 34 : 4)), alul ? 4 : 3);
+    shake = Math.max(shake, b.rpm * Math.max(0, 1 - h / 2500) * (camMode === 'pilota' ? .5 : .25)); }
+  if (!b.felszallt && !b.onGround && b.burner && b.vel.y > .5) { b.felszallt = 1; audio.fx.launch?.(1); if (cd) { cd.textContent = 'KILÖVÉS!'; cd.hidden = false; cd.classList.remove('pop'); void cd.offsetWidth; cd.classList.add('pop'); setTimeout(() => { cd.hidden = true; }, 1800); } }
+  if (h > 100000 && !b.urben) { b.urben = 1; audio.fx.ok(); hud.say('Elérted a világűrt – 100 km. A permet gombbal pályára állíthatod a SZESAT műholdat.', 'big', 7000); }
+  if (I.spray && h > 100000 && !b.nyitva) { b.nyitva = 1; audio.fx.ring?.(); hud.say('A SZESAT műhold pályára állt. Öntözés: már az űrből is.', 'ok', 6000); }
+  if (b.nyitva) b.nyit = Math.min(1, (b.nyit || 0) + rdt / 7);
+  if (b.battery <= 0 && !b.uresMsg) { b.uresMsg = 1; hud.say('Kifogyott a hajtóanyag', 'bad', 4000); } }
+
 /* ---------- a repülés egy képkockája ---------- */
 const I0 = { pitch: 0, roll: 0, yaw: 0, thr: 0, spray: false, burner: false, brake: false };
 function fly(rdt) { const gep = b.gep; wpStep(); const rs = rocket.update(rdt, b); if (rs > 0) shake = Math.max(shake, rs * 1.6);
@@ -203,6 +239,7 @@ function fly(rdt) { const gep = b.gep; wpStep(); const rs = rocket.update(rdt, b
   // töltés
   let refill = false; const surf = b.surf, r = surf?.r;
   if (b.onGround && b.landed?.stopped && r && r.allomas && gep.tolt.includes('repter') && (surf.tip !== 'viz' || gep.tolt.includes('vizreSzall'))) refill = true;
+  if (gep.kind === 'launcher') { raketaLepes(rdt, I); if (b.onGround && b.thr < .04 && Math.hypot(b.pos.x - rocket.hely[0], b.pos.z - rocket.hely[1]) < 40) refill = true; }
   if (gep.kind === 'airship') { const m = world.masts.find(m => Math.hypot(b.pos.x - m.x, b.pos.z - m.z) < 120); b.moored = !!m && b.agl < 25 && b.spd < 4; if (b.moored) refill = true; }
   if (refill && !(b.water < gep.tartaly || b.battery < 1)) refill = false;
   if (refill) { b.water = Math.min(gep.tartaly, b.water + gep.tartaly / 7 * dt); b.battery = Math.min(1, b.battery + dt / 6); if (refillMsg <= 0) { hud.say('Töltés a HGWS állomáson…', 'ok'); audio.fx.refill(); } refillMsg = 3; }
@@ -223,9 +260,12 @@ function fly(rdt) { const gep = b.gep; wpStep(); const rs = rocket.update(rdt, b
     else if (mission.allDone && b.onGround && b.landed?.stopped && b.surf?.r) finishMission(lastTouch > -1.6 ? 'sima' : lastTouch > -3 ? 'ok' : '');
     if ((scoreShow -= rdt) <= 0) { scoreShow = .5; mission.liveScore = mission.finish(null).total; } }
   // titkos felirat
+  // a győri kilövés végignézése feloldja a hordozórakétát
+  if (!save.raketa && !raketaSeen && rocket.state === 'fire' && rocket.alt > 150) { raketaSeen = true; if (!DEV.on) { save.raketa = 1; persist(); } audio.fx.ok(); hud.say('Végignézted a kilövést – a HGWS Hordozórakéta mostantól a hangárban vár!', 'big', 7000); }
   if (!save.zero && !zeroSeen && Math.hypot(b.pos.x - ZERO_HELY[0], b.pos.z - ZERO_HELY[1]) < 1300 && b.agl < 1800) { zeroSeen = true; if (!DEV.on) { save.zero = 1; persist(); } audio.fx.ok(); hud.say('ZERO – feloldottad Zero különgépét!', 'big', 6000); }
   // modell és animáció
-  model.g.position.copy(b.pos); model.g.quaternion.copy(b.q); animate(model, { rpm: b.rpm, rotor: b.rotor, gear: b.gear, flaps: b.flaps, burner: b.burner, ramp: b.ramp, droop: b.spd < 90 ? 1 : 0 }, rdt);
+  model.g.position.copy(b.pos); model.g.quaternion.copy(b.q); animate(model, { rpm: b.rpm, rotor: b.rotor, gear: b.gear, flaps: b.flaps, burner: b.burner, ramp: b.ramp, droop: b.spd < 90 ? 1 : 0, nyit: b.nyit, ritka: Math.min(1, b.pos.y / 40000) }, rdt);
+  if (b.pos.y > 3000 || urAktiv) magassag(b.pos.y);
   if (bucketMesh) { bucketMesh.position.copy(b.bucket.p); const p = rope.geometry.attributes.position; TMP.set(0, -1, 0).applyQuaternion(b.q).add(b.pos); p.setXYZ(0, TMP.x, TMP.y, TMP.z); p.setXYZ(1, b.bucket.p.x, b.bucket.p.y + 1.1, b.bucket.p.z); p.needsUpdate = true; }
   if (b.stall && !b.onGround && Math.random() < rdt * 4) audio.fx.stall();
   camUpdate(rdt);
@@ -239,14 +279,14 @@ function fly(rdt) { const gep = b.gep; wpStep(); const rs = rocket.update(rdt, b
   if (mission?.smokeAt) { const k = mission.smokeAt(b.pos), base = Math.min(SET.view, QUAL[SET.q].maxView) * 1000; scene.fog.far = base * .97 * (1 - k) + 900 * k; scene.fog.near = Math.min(scene.fog.far * .3, base * .3); }
 }
 function nearestAirportPos() { const r = GEO.nearestAirport(b.pos.x, b.pos.z, x => canUse(b.gep, x)); return r ? [r.x, r.elev, r.z] : null; }
-let townT = 0, townName = '', zeroSeen = false;
+let townT = 0, townName = '', zeroSeen = false, raketaSeen = false;
 function nearestTown(x, z) { if ((townT -= .016) > 0) return townName; townT = 1; let best = null, bd = 1e18; for (const t of towns) { if (t[3] < 3) continue; const d = Math.hypot(t[1] - x, t[2] - z) / Math.sqrt(t[3]); if (d < bd) { bd = d; best = t; } }
   townName = best ? (Math.hypot(best[1] - x, best[2] - z) < 4000 ? best[0] : best[0] + ' környéke') : ''; return townName; }
 function aimPoint() { // a permet várható becsapódása (egyszerű közelítés) a képernyőn
   const t = Math.sqrt(Math.max(1, 2 * Math.max(1, b.agl) / 9.81)) * 1.25, x = b.pos.x + b.vel.x * t * .55, z = b.pos.z + b.vel.z * t * .55, y = GEO.ground(x, z);
   TMP.set(x, y, z).project(cam); if (TMP.z > 1) return null; return [(TMP.x + 1) / 2 * innerWidth, (1 - TMP.y) / 2 * innerHeight]; }
 function handle(e) { const gep = b?.gep;
-  if (e === 'cam') { lookReset(); camMode = camMode === 'kulso' ? 'pilota' : camMode === 'pilota' ? 'also' : 'kulso'; model.g.visible = camMode !== 'pilota' || !FORGO(b.kind) || true; audio.fx.click(); }
+  if (e === 'cam') { lookReset(); camMode = camMode === 'kulso' ? 'pilota' : camMode === 'pilota' && b.kind !== 'launcher' ? 'also' : 'kulso'; model.g.visible = camMode !== 'pilota' || !FORGO(b.kind) || true; audio.fx.click(); }
   if (e === 'map') toggleMap();
   if (e === 'pause') { if (mapOpen) toggleMap(); else pause(); }
   if (e === 'gear' && !FORGO(b.kind) && b.kind !== 'airship' && !model.noGear) { if (b.onGround && b.gearT > .5) hud.say('A földön nem húzhatod be a futóművet', 'bad'); else { b.gearT = b.gearT > .5 ? 0 : 1; audio.fx.click(); } }
@@ -305,6 +345,7 @@ function devBadge() { document.querySelectorAll('.devB').forEach(e => e.hidden =
 // fejlesztői mód előhívása: „hgwsdev” begépelése a főmenüben, mobilon a HGWS logó 7 gyors érintése
 let devBuf = '', devTaps = []; addEventListener('keydown', e => { if (state !== 'menu' || e.key.length !== 1) return; devBuf = (devBuf + e.key.toLowerCase()).slice(-7); if (devBuf === 'hgwsdev') { devBuf = ''; if (!DEV.on) setDev(1); ui.dev(); } });
 document.querySelector('#menu .logo').addEventListener('pointerdown', () => { const t = performance.now(); devTaps = devTaps.filter(x => t - x < 2500); devTaps.push(t); if (devTaps.length >= 7) { devTaps = []; if (!DEV.on) setDev(1); ui.dev(); } });
-const app = { get save() { return save; }, SET, audio, touch: TOUCH, canUse, unlocked, persist, start, preview, applySettings, restart, respawn, resume, toMenu, get mode() { return mode; }, get DEV() { return DEV; }, setDev, persistDev };
+const app = { get save() { return save; }, SET, audio, touch: TOUCH, canUse, unlocked, persist, start, preview, applySettings, restart, respawn, resume, toMenu, get mode() { return mode; }, get indito() { return !!(b && b.gep.indito); }, get DEV() { return DEV; }, setDev, persistDev };
 window.__legi = { get b() { return b; }, get state() { return state; }, get mission() { return mission; }, app, GEO, get world() { return world; }, get osm() { return osm; }, cam, scene, renderer, start, setState: s => state = s, GAME };
+if (DEBUG) window.__legi = { get b() { return b; }, get save() { return save; }, get rocket() { return rocket; }, get state() { return state; }, get cam() { return cam; }, GEO, get model() { return model; }, get orbit() { return orbit; }, get pm() { return previewModel; }, get ur() { return [urSik, urKorul]; } };
 boot();
