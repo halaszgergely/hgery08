@@ -1,14 +1,14 @@
 // HGWS – Netflix-stílusú filmes felület: kezdőlap, filmtár, saját lista, keresés, részletek, lejátszó
-import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202611302248';
-import { stageHtml, confirmBox, modal } from './ui.js?v=202611302248';
-import * as Player from './player.js?v=202611302248';
-import * as Party from './party.js?v=202611302248';
-import * as Premier from './premier.js?v=202611302248';
-import * as VP from './vplayer.js?v=202611302248';
-import { bgOf, applyTint, ambilight, I } from './fx.js?v=202611302248';
-import * as Promo from './promo.js?v=202611302248';
-import * as ArcL from './arcade-lista.js?v=202611302248';
-import * as Tabs from './tabs.js?v=202611302248';
+import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202611302251';
+import { stageHtml, confirmBox, modal } from './ui.js?v=202611302251';
+import * as Player from './player.js?v=202611302251';
+import * as Party from './party.js?v=202611302251';
+import * as Premier from './premier.js?v=202611302251';
+import * as VP from './vplayer.js?v=202611302251';
+import { bgOf, applyTint, ambilight, I } from './fx.js?v=202611302251';
+import * as Promo from './promo.js?v=202611302251';
+import * as ArcL from './arcade-lista.js?v=202611302251';
+import * as Tabs from './tabs.js?v=202611302251';
 
 let C = null;
 export function init(ctx) { C = ctx; Promo.setup({ videos: () => C.S.videos, open: id => detail(id) }); }
@@ -285,21 +285,21 @@ export const GAMES = [
   { id: 'kohovar', name: 'Kohóvár', icon: '⛏️', unit: 'hullám', fmt: v => Math.floor(+v || 0) + '. hullám', desc: 'Gyárépítő toronyvédelem a Mindustry alapján – rekord: a szabad játék végtelen módjának legmagasabb hulláma.', c: '#ffd37f' },
   { id: 'vasut', name: 'Derail Hungary', icon: '🚂', unit: 'Ft', fmt: v => Math.floor(+v || 0).toLocaleString('hu-HU') + ' Ft', desc: 'Teherfuvarozás Magyarország valódi vasúthálózatán – rekord: az összes megkeresett fuvardíj.', c: '#a9b4c2' },
   { id: 'atemelotelep', name: 'Az Átemelőtelep', icon: '🏭', desc: 'Éjszakai ügyelet egy szabotált szennyvízátemelőn – mielőtt túlcsordul a medence. Rekord: a leggyorsabb teljes idő.', c: '#e8b656', fmt: v => { const t = Math.max(0, 1e6 - v); return Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'); } },
-  { id: 'birodalom', name: 'Öntöző Birodalom', icon: '🌱', unit: 'Ft', fmt: v => { let m, e; if (typeof v === 'string' && /e/i.test(v)) { [m, e] = v.split(/e/i).map(Number); } else { v = +v || 0; if (v < 1e6) return Math.floor(v).toLocaleString('hu-HU') + ' Ft'; e = Math.floor(Math.log10(v)); m = v / 10 ** e; } if (m >= 9.995) { m /= 10; e++; } return m.toFixed(2).replace('.', ',') + 'E' + e + ' Ft'; }, desc: 'Építs csőhálózatot, ültess kertet és ültetvényt – a kerted akkor is termel, amikor nem vagy itt.', c: '#6fcf6a' }
+  { id: 'birodalom', name: 'Öntöző Birodalom', icon: '🌱', unit: 'Ft', fmt: v => { let m, e; if (typeof v === 'string' && /e/i.test(v)) { [m, e] = v.split(/e/i).map(Number); } else { v = +v || 0; if (v < 1e6) return Math.floor(v).toLocaleString('hu-HU') + ' Ft'; e = Math.floor(Math.log10(v)); m = v / 10 ** e; } if (m >= 9.995) { m /= 10; e++; } return m.toFixed(2).replace('.', ',') + 'E' + e + ' Ft'; }, desc: 'Építs csőhálózatot, ültess kertet és ültetvényt – a kerted akkor is termel, amikor nem vagy itt.', c: '#6fcf6a' },
+  { id: 'aszaly', name: 'Aszálytúlélő', icon: '🌵', desc: 'Hordatúlélő hat karakterrel, saját fegyverekkel, a Vízügyi Tanács próbáival és az Aszály Istenével – a ranglista a régi eredményekkel folytatódik.', c: '#ff8a2a' }
 ];
 const EXTRA = [{ id: 'boonline', name: 'Öntöző Birodalom Online', icon: '🌍', desc: 'Közös világ 13 régióval: telkek, piac, vezetékek, szövetkezetek, heti ostrom.', c: '#e8b656', href: '#/birodalom' }, { id: 'aranylocsolofej', name: 'Az Arany Locsolófej', icon: '🏆', desc: 'Filmes kalandjáték: szerezd vissza az Arany Locsolófejet Szikkadt Szilárdtól!', c: '#e8b656', demo: 1, tag: 'ÚJ' }, { id: 'locsolohaboru', name: 'Locsolóháború', icon: '💦', desc: 'Első személyű vízipisztoly-aréna 2–8 játékosnak – barátokkal vagy botok ellen.', c: '#4aa8ff', demo: 1, tag: 'ONLINE' }, { id: 'vizagyuio', name: 'Vízágyú.io', icon: '🔫', desc: 'Valós idejű locsolóaréna 2–8 játékosnak – barátokkal vagy botok ellen.', c: '#6cc6ff', demo: 1, tag: 'ONLINE' }, { id: 'zerochip', name: 'Zero Chip', icon: '🔌', desc: 'Építs áramköröket a tranzisztortól a processzorig – 61 küldetés.', c: '#3ecf8e', demo: 1 }, { id: 'zerospace', name: 'Zero Space Demo', icon: '🚀', desc: 'Építs űrhajót modulról modulra és vezesd csatába – korai demó, egyjátékos sandbox.', c: '#b2382a', demo: 1 }];
 /* Zero Quest – zárt béta: adminok és a „Béta-tesztelő” taggel rendelkezők */
 const betaOk = () => { try { return !!C && !C.S.guest && (C.isAdmin() || (C.S.me?.tags || []).some(id => /b[eé]ta/i.test(C.S.tags.find(t => t.id === id)?.name || ''))); } catch (_) { return false; } };
 const ZQ = { id: 'zeroquest', name: 'Zero Quest', icon: '⚔️', desc: 'A Szikkadt Korona – komor akció-szerepjáték a kiszáradt Ázottföldön.', c: '#e8b656', demo: 1 };
 /* Unlisted: játékok, amikkel már nem foglalkozunk – mindenki elérheti őket, de nem az Arcade-ban, hanem a külön #/unlisted oldalon vannak */
-const AB = { id: 'aszalybeta', name: 'Aszálytúlélő', icon: '🌵', desc: 'Hordatúlélő hat karakterrel, saját fegyverekkel, a Vízügyi Tanács próbáival és az Aszály Istenével.', c: '#ff8a2a' };
 const OT = { id: 'olomtel', name: 'Ólomtél', icon: '☢️', desc: 'Nehézipar a nukleáris télben: reaktor, finomító, kohászat.', c: '#9fb0c0' };
 const MN = { id: 'melynyomas', name: 'Deep Pressure', icon: '⚓', desc: 'Tengeralattjáró egy idegen bolygó tengerében: reaktor, lékek, mélységi lények és négyfős legénység – angol nyelvű.', c: '#7fe3ee' };
-export const UNL = ['vizfuvar', 'aszalybeta', 'olomtel', 'melynyomas', 'zeroquest', 'boonline'];
-const extras = () => [...EXTRA, AB, OT, MN, ZQ];
+export const UNL = ['vizfuvar', 'olomtel', 'melynyomas', 'zeroquest', 'boonline'];
+const extras = () => [...EXTRA, OT, MN, ZQ];
 /* „A Zerosites támogatásával” – minden játék, kivéve a három klasszikust */
 const NOSPON = ['locsolo', 'vizagyu', 'csepp', 'vizfuvar'];
-[...GAMES, ...EXTRA, ZQ, AB, OT, MN].forEach(g => { if (!NOSPON.includes(g.id)) g.sponsor = 'A Zerosites támogatásával'; });
+[...GAMES, ...EXTRA, ZQ, OT, MN].forEach(g => { if (!NOSPON.includes(g.id)) g.sponsor = 'A Zerosites támogatásával'; });
 /* népszerűség: játékonkénti indításszám (plays/{játék}.n), munkamenetenként játékonként egyszer nő */
 let PLAYS = (() => { try { return JSON.parse(localStorage.getItem('hgws_plays') || '{}') || {}; } catch (_) { return {}; } })(), playsAt = 0;
 const byPop = l => l.map((g, i) => [g, i]).sort((a, b) => (PLAYS[b[0].id] || 0) - (PLAYS[a[0].id] || 0) || a[1] - b[1]).map(x => x[0]);
@@ -387,7 +387,7 @@ export function unlisted() { cleanup(); watchForced(); playing(''); document.tit
 export function arcade(id) {
   cleanup(); watchForced();
   document.title = 'Arcade · HGWS';
-  let [gid, rid] = String(id || '').split('.'); if (gid === 'aszaly') gid = 'aszalybeta';   // a régi Aszálytúlélő helyére az új került
+  let [gid, rid] = String(id || '').split('.'); if (gid === 'aszalybeta') gid = 'aszaly';   // az új Aszálytúlélő a régi azonosítóval fut (rekordok, ranglista)
   const g = [...GAMES, ...extras()].find(x => x.id === gid);
   if (!g) { playing(''); ArcL.render($('#page'), arcCtx); const ps = Promo.stripHtml(); if (ps) { ($('#page .arcl') || $('#page')).insertAdjacentHTML('afterbegin', `<div class="pstripw arc">${ps}</div>`); Promo.wire(); } awardChampions(); return; } // játék nélkül: az új listaoldal
   ArcL.played(g.id); playing(g.id);

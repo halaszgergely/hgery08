@@ -38,7 +38,7 @@ const LocsoloVaros = { id: 'locsolovaros', name: 'HGWS: LOCSOLÓ VÁROS', ext: '
   desc: 'Nyitott világú akciójáték egy kitalált, Miskolc ihlette városban: Halász Gergelyként vízfegyverekkel szállsz szembe Szilárddal, vezetsz Trabantot, Ikarust, helikoptert – és egy tankot.' };
 const WaterBlast = { id: 'waterblast', name: 'HGWS WATER BLAST', ext: 'jatekok/waterblast/index.html', tag: 'ÚJ', lbx: 1, icon: '💧', fmt: v => Math.floor(v).toLocaleString('hu-HU') + ' p',
   desc: 'Blokk-kirakós 8×8-as táblán, HGWS-víztömbökkel: rakd le a három elemet, a teli sorok és oszlopok vízzé válnak. Kombók, sorozatok, tiszta tábla.' };
-const GAMES = [Locsolo, Nyomas, Anya, Vizagyu, Csepp, Ugro, Torony, Birodalom, BoOnline, Aszaly, ...(Drift ? [Drift] : []), ...(Zombi ? [Zombi] : []), AranyLocsolofej, Atemelotelep, Vasut, Szerver, Kohovar, LegiOntozes, Vizfuvar, LocsoloVaros, WaterBlast, LocsoloHaboru, VizagyuIo, ZeroSpace, ZeroChip, ZeroQuest, AszalyBeta, Olomtel, Melynyomas];
+const GAMES = [Locsolo, Nyomas, Anya, Vizagyu, Csepp, Ugro, Torony, Birodalom, BoOnline, AszalyBeta, ...(Drift ? [Drift] : []), ...(Zombi ? [Zombi] : []), AranyLocsolofej, Atemelotelep, Vasut, Szerver, Kohovar, LegiOntozes, Vizfuvar, LocsoloVaros, WaterBlast, LocsoloHaboru, VizagyuIo, ZeroSpace, ZeroChip, ZeroQuest, Olomtel, Melynyomas];
 const NOSPON = ['locsolo', 'vizagyu', 'csepp', 'vizfuvar'];
 GAMES.forEach(g => { if (NOSPON.includes(g.id)) delete g.sponsor; else g.sponsor = 'A Zerosites támogatásával'; });
 /* népszerűség: a főoldal küldi a játékonkénti indításszámot (plays), helyben is megjegyezzük a gyors sorrendhez */
@@ -70,8 +70,7 @@ const ARTS = {
       const k = (t * .6) % 1; x.fillStyle = '#9fdcff'; x.beginPath(); x.arc(N[a][0] + (N[b][0] - N[a][0]) * k, N[a][1] + (N[b][1] - N[a][1]) * k, 3, 0, 6.283); x.fill(); }
     for (const [px, py, col, r] of N) { x.fillStyle = col + '44'; x.strokeStyle = col; x.lineWidth = 2.5; x.beginPath(); x.arc(px, py, r * (1 + .06 * Math.sin(t * 2 + px)), 0, 6.283); x.fill(); x.stroke(); }
     x.fillStyle = '#fff3c4'; x.font = '800 15px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🏛', N[0][0], N[0][1] + 1); },
-  aszaly: (c, x, t) => Aszaly.art(c, x, t),
-  aszalybeta: (c, x, t) => AszalyBeta.art(c, x, t),
+  aszaly: (c, x, t) => AszalyBeta.art(c, x, t),   // az új Aszálytúlélő a régi helyén, a régi azonosítóval (rekordok, ranglista)
   drift: (c, x, t) => Drift && Drift.art(c, x, t),
   holtvaros: (c, x, t) => Zombi && Zombi.art(c, x, t),
   birodalom: (c, x, t) => { const W = c.width, H = c.height, s = 22, ox = (W - s * 11) / 2, oy = (H - s * 5) / 2; x.fillStyle = '#0f2a1a'; x.fillRect(0, 0, W, H);
@@ -219,7 +218,7 @@ function renderCards() {
 renderCards();
 $('#yr').textContent = new Date().getFullYear();
 startHero();
-function deep() { const m = location.hash.match(/^#play=(\w+)(?:\.(\w+))?/); const gm = m && GAMES.find(x => x.id === m[1]); if (!gm && window.top !== window && !/[?&]bo=/.test(location.search)) { toList(); return; } if (gm) { gm.room = m[2] || ''; launch(gm); history.replaceState(null, '', location.pathname + location.search); } }
+function deep() { const m = location.hash.match(/^#play=(\w+)(?:\.(\w+))?/); if (m && m[1] === 'aszalybeta') m[1] = 'aszaly'; const gm = m && GAMES.find(x => x.id === m[1]); if (!gm && window.top !== window && !/[?&]bo=/.test(location.search)) { toList(); return; } if (gm) { gm.room = m[2] || ''; launch(gm); history.replaceState(null, '', location.pathname + location.search); } }
 deep(); addEventListener('hashchange', deep);
 /* online ranglista: az adatokat a HGWS főoldal küldi (ott van a bejelentkezés) */
 let LB = null, lbt = 'all';
