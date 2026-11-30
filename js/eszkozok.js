@@ -1,7 +1,7 @@
 // HGWS – Online eszközeink (#/eszkozok): a lista az eszkozok/lista.js-ből jön, az eszközök az eszkozok/<id>/ mappákban vannak.
 // Leírás és új eszköz felvétele: eszkozok/README.md
-import { $, esc } from './core.js?v=202611301203';
-import { ESZKOZOK } from '../eszkozok/lista.js?v=202611301203';
+import { $, esc } from './core.js?v=202611302027';
+import { ESZKOZOK } from '../eszkozok/lista.js?v=202611302027';
 
 const STATUSZ = { uj: 'ÚJ', beta: 'BÉTA', hamarosan: 'HAMAROSAN' };
 const kulso = e => /^https?:/.test(e.link || '');
@@ -15,11 +15,12 @@ function kartya(e) {
 }
 
 export function render(id) {
+  const [eid, ...rest] = String(id || '').split('/'), sub = rest.join('/'); id = eid;   // #/eszkozok/<id>/<al-cím> → az eszköz a „#<al-cím>”-et kapja
   const e = id ? ESZKOZOK.find(x => x.id === id && x.statusz !== 'hamarosan' && !x.ujlap && !kulso(x)) : null;
   if (id && !e) { location.replace('#/eszkozok'); return; }
   if (e) {   // egy eszköz, az oldalba ágyazva
     document.title = e.cim + ' · HGWS';
-    $('#page').innerHTML = `<div class="eszfut"><div class="eszfej"><a href="#/eszkozok"><i class="ic ic-chevron-left"></i> Online eszközeink</a><b>${esc(e.cim)}</b></div><iframe src="${esc(cimOf(e))}" title="${esc(e.cim)}" allow="clipboard-write; fullscreen"></iframe></div>`;
+    $('#page').innerHTML = `<div class="eszfut"><div class="eszfej"><a href="#/eszkozok"><i class="ic ic-chevron-left"></i> Online eszközeink</a><b>${esc(e.cim)}</b></div><iframe src="${esc(cimOf(e) + (sub ? '#' + encodeURIComponent(sub) : ''))}" title="${esc(e.cim)}" allow="clipboard-write; fullscreen"></iframe></div>`;
     return;
   }
   document.title = 'Online eszközeink · HGWS';

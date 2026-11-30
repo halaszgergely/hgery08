@@ -16,5 +16,6 @@
      ujlap    – true: új böngészőfülön nyílik, nem az oldalba ágyazva (külső címnél mindig így nyílik) */
 export const ESZKOZOK = [
   { id: 'videoszerkeszto', cim: 'Videószerkesztő', rovid: 'Több sávos vágás, feliratozás, áttűnés és tömörítés megadott fájlméretre – közvetlenül a böngészőben.', ikon: 'film', szin: '#e8b656', statusz: 'uj' },
+  { id: 'fajlkuldo', cim: 'Fájlküldő', rovid: 'Fájlok közvetlenül egyik böngészőből a másikba – link vagy QR-kód, kétoldali elfogadás, ellenőrzőkód.', ikon: 'send', szin: '#5ee08a', statusz: 'uj' },
   { id: 'letolto', cim: 'Közösségimédia-letöltő', rovid: 'Videók és képek mentése a közösségi oldalakról.', ikon: 'download', szin: '#6cc6ff', statusz: 'hamarosan' }
 ];

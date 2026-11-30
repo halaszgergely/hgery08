@@ -1072,6 +1072,62 @@ service cloud.firestore {
       }
     }
 
+    // ---------- Fájlküldő (eszkozok/fajlkuldo) ----------
+    // Itt csak a bemutatkozás (SDP ajánlat/válasz, ICE-jelöltek) és a kétoldali elfogadás van; maga a fájl közvetlenül
+    // a két böngésző között megy (WebRTC). A szoba 15 percig él (createdAt + 15 perc), és az átvitel végén
+    // (state: 'done' / 'cancel') lezárul – utána írni már nem lehet, csak törölni.
+    match /transfers/{rid} {
+      function xferLive(t) { return t.state == 'open' && request.time < t.createdAt + duration.value(15, 'm'); }
+      function xferKeys() { return ['sender', 'senderName', 'receiver', 'receiverName', 'files', 'total', 'enc', 'state', 'rAccept', 'sAccept', 'createdAt']; }
+      function isSender() { return signedIn() && resource.data.sender == request.auth.uid; }
+      function isReceiver() { return signedIn() && resource.data.receiver == request.auth.uid; }
+      function toClosed() { return !('state' in changed()) || request.resource.data.state in ['done', 'cancel']; }
+
+      // csak a küldő és a (csatlakozott) fogadó láthatja; listázni senki nem tud
+      allow get: if isSender() || isReceiver();
+      allow list: if false;
+
+      // létrehozás: csak bejelentkezett (nem vendég, nem tiltott) tag, ő lesz a küldő; a fogadó még üres
+      allow create: if active() && rid.size() >= 32 && rid.size() <= 64
+        && request.resource.data.keys().hasOnly(xferKeys()) && request.resource.data.keys().hasAll(xferKeys())
+        && request.resource.data.sender == request.auth.uid && request.resource.data.senderName == me().get('name', '')
+        && request.resource.data.receiver == null && request.resource.data.receiverName == null
+        && request.resource.data.files is list && request.resource.data.files.size() >= 1 && request.resource.data.files.size() <= 100
+        && request.resource.data.total is int && request.resource.data.total >= 0 && request.resource.data.enc is bool
+        && request.resource.data.state == 'open' && request.resource.data.rAccept == false && request.resource.data.sAccept == false
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if signedIn() && xferLive(resource.data) && (
+          // csatlakozás: pontosan egy fogadó – az első bejelentkezett tag, aki nem a küldő; utána senki más
+          (changed().hasOnly(['receiver', 'receiverName']) && resource.data.receiver == null
+            && request.resource.data.receiver == request.auth.uid && request.auth.uid != resource.data.sender
+            && active() && request.resource.data.receiverName == me().get('name', ''))
+          // küldő: ajánlat (egyszer), jóváhagyás (csak a fogadó elfogadása után), lezárás – a fogadó mezőihez nem nyúlhat
+          || (isSender() && resource.data.receiver != null && changed().hasOnly(['offer', 'sAccept', 'state'])
+            && (!('offer' in changed()) || (!('offer' in resource.data) && request.resource.data.offer is string && request.resource.data.offer.size() <= 20000))
+            && (!('sAccept' in changed()) || (request.resource.data.sAccept == true && resource.data.rAccept == true))
+            && toClosed())
+          // fogadó: válasz (az ajánlat után, egyszer), elfogadás, lezárás – a küldő mezőihez nem nyúlhat
+          || (isReceiver() && changed().hasOnly(['answer', 'rAccept', 'state'])
+            && (!('answer' in changed()) || ('offer' in resource.data && !('answer' in resource.data) && request.resource.data.answer is string && request.resource.data.answer.size() <= 20000))
+            && (!('rAccept' in changed()) || (request.resource.data.rAccept == true && 'answer' in resource.data))
+            && toClosed())
+          // a küldő lemondja, mielőtt bárki csatlakozott
+          || (isSender() && resource.data.receiver == null && changed().hasOnly(['state']) && request.resource.data.state == 'cancel')
+        );
+      // takarítás: a két fél bármikor törölheti (lejárt szobát is)
+      allow delete: if isSender() || isReceiver();
+
+      match /ice/{cid} {
+        function xfer() { return get(/databases/$(db)/documents/transfers/$(rid)).data; }
+        function party() { return signedIn() && (xfer().sender == request.auth.uid || xfer().receiver == request.auth.uid); }
+        allow read, delete: if party();
+        allow create: if party() && xfer().receiver != null && xferLive(xfer())
+          && request.resource.data.keys().hasOnly(['from', 'c', 'at']) && request.resource.data.from == request.auth.uid
+          && request.resource.data.c is string && request.resource.data.c.size() <= 2000 && request.resource.data.at == request.time;
+      }
+    }
+
     match /videoSources/{id} {
       allow read: if perm('publishMedia') || signedIn();
       allow write: if perm('publishMedia');

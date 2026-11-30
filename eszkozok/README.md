@@ -44,4 +44,6 @@ Egy eszköz megnyitva (`#/eszkozok/<id>`) – az oldalon belül, keretben fut, f
 | `link` | csak ha nem az `eszkozok/<id>/index.html` az eszköz: másik fájl vagy teljes `https://` cím |
 | `ujlap` | `true`: új böngészőfülön nyílik, nem az oldalba ágyazva. Külső (`https://`) cím mindig új fülön nyílik. |
 
+Az eszköz kaphat al-címet is: a `#/eszkozok/<id>/<bármi>` cím az eszköz `index.html`-jét `#<bármi>` hash-sel nyitja meg (így működnek pl. a Fájlküldő megosztható linkjei).
+
 A kártyák a listában megadott sorrendben jelennek meg. Eszköz eltávolítása: a sor törlése a listából (és a mappa törlése).
