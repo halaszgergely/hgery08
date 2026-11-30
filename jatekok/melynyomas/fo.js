@@ -1,9 +1,9 @@
 /* MÉLYNYOMÁS – kezelőfelület, bevitel, játékciklus, mentés (csak állomáson, helyben). */
-import { Jatek, ujAllas } from './sim.js?v=202611302204';
-import { Rajz } from './rajz.js?v=202611302204';
-import { Hang } from './hang.js?v=202611302204';
-import { PARANCS, TARGY, AR, LEGENYSEG, GEPEK, REAKTOR_MAX, LENY, CW, SZEREP } from './adat.js?v=202611302204';
-import { terkepEpit, szomszedok, jaratKeszit, ajanlatok, kiegeszit, TIPUS, FEJL, FEJL_AR, KULD_MAX } from './terkep.js?v=202611302204';
+import { Jatek, ujAllas } from './sim.js?v=202611302233';
+import { Rajz } from './rajz.js?v=202611302233';
+import { Hang } from './hang.js?v=202611302233';
+import { PARANCS, TARGY, AR, LEGENYSEG, GEPEK, REAKTOR_MAX, LENY, CW, SZEREP } from './adat.js?v=202611302233';
+import { terkepEpit, szomszedok, jaratKeszit, ajanlatok, kiegeszit, TIPUS, FEJL, FEJL_AR, KULD_MAX } from './terkep.js?v=202611302233';
 
 const $ = id => document.getElementById(id), KULCS = 'hgws-melynyomas-v1', LEP = 1 / 60, TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -28,7 +28,7 @@ function demo() { J = new Jatek(ujAllas()); J.em[0].gep = 'navpult'; J.nav.auto 
 function indul(A) { J = new Jatek(A); R.ujSzint(J); all = 'jatek'; $('menu').hidden = true; $('allomas').hidden = true; $('hud').hidden = false; panelZar(); legenyEpit(); $('uzenet').innerHTML = ''; hang.indit(); for (const k in bill) bill[k] = 0; uzen(J.szak.tol + ' → ' + J.szak.ig); }
 function fomenu() {
   all = 'menu'; $('hud').hidden = true; $('allomas').hidden = true; panelZar(); demo(); const m = $('menu'); m.hidden = false; m.className = ''; m.innerHTML = ''; const l = el('div', 'lap'), van = betolt();
-  l.append(el('div', 'beta', 'CLOSED BETA'), el('h1', '', 'DEEP PRESSURE'), el('p', '', 'Beneath the Thren Sea of Calyth')); const o = el('div', 'oszlop');
+  l.append(el('h1', '', 'DEEP PRESSURE'), el('p', '', 'Beneath the Thren Sea of Calyth')); const o = el('div', 'oszlop');
   if (van) { const f = el('button', 'fo', 'Continue'); f.onclick = () => { hang.indit(); hang.katt(); telepNyit(van); }; o.append(f); }
   const u = el('button', van ? '' : 'fo', 'New Voyage'); let biztos = !van; u.onclick = () => { hang.indit(); hang.katt(); if (!biztos) { biztos = true; u.textContent = 'This erases the save – go?'; u.className = 'ki'; return; } const A = ujAllas(); ment(A); telepNyit(A); }; o.append(u, hangGomb()); l.append(o); m.append(l);
 }

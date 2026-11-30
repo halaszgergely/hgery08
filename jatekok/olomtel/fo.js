@@ -1,8 +1,8 @@
 /* ÓLOMTÉL – kezelőfelület, bevitel, játékhurok, mentés. Zárt béta: csak helyi mentés, ranglista nélkül. */
-import { Sim, W, H } from './sim.js?v=202611302204';
-import { Rajz } from './rajz.js?v=202611302204';
-import { M, U, KAT, TECH, REAKTOR, GOZ_NEVL, TORVENY, IMPORT, NAPOK, HOSZINT, kovBetores } from './adat.js?v=202611302204';
-import { DONTES } from './sim.js?v=202611302204';
+import { Sim, W, H } from './sim.js?v=202611302233';
+import { Rajz } from './rajz.js?v=202611302233';
+import { M, U, KAT, TECH, REAKTOR, GOZ_NEVL, TORVENY, IMPORT, NAPOK, HOSZINT, kovBetores } from './adat.js?v=202611302233';
+import { DONTES } from './sim.js?v=202611302233';
 
 const KULCS = 'hgws-olomtel-v1', $ = s => document.querySelector(s), ui = $('#ui'), cv = $('#c');
 const f0 = v => Math.round(v).toLocaleString('hu-HU'), f1 = v => (Math.round(v * 10) / 10).toLocaleString('hu-HU');
@@ -50,7 +50,7 @@ function mentes() { if (!sim || !fut) return; try { localStorage.setItem(KULCS, 
 function vanMentes() { try { return !!localStorage.getItem(KULCS); } catch (_) { return false; } }
 function menu() {
   fut = false; const m = $('#menu'); m.hidden = false;
-  m.innerHTML = `<div class="al">Vardán Népköztársaság · a háború utáni harmadik tél</div><h1>ÓLOMTÉL</h1><div class="beta">ZÁRT BÉTA</div>
+  m.innerHTML = `<div class="al">Vardán Népköztársaság · a háború utáni harmadik tél</div><h1>ÓLOMTÉL</h1>
   <p>Az Ólomhegyi 4. számú ipari körzet a Dnyeszter felső folyásánál. A VR-2 reaktorblokk találatot kapott, de még működik. A Főigazgatóság üzemanyagot és acélt vár, a tél pedig egyre mélyebb.</p>
   ${vanMentes() ? '<button data-act="folyt">Folytatás</button>' : ''}<button data-act="uj">Új körzet</button>`;
 }

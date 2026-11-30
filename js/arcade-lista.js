@@ -1,6 +1,6 @@
 /* HGWS Arcade – listaoldal: kiemeltek, szűrők, kategóriasorok, részletező panel.
    Az adatok a js/arcade-manifest.js-ből jönnek; a ranglistát és a játékszámokat csak olvassa (a ctx függvényein át). */
-import { JATEKOK, KATEGORIAK, UJ_NAPOK } from './arcade-manifest.js?v=202611302204';
+import { JATEKOK, KATEGORIAK, UJ_NAPOK } from './arcade-manifest.js?v=202611302233';
 
 const V = new URL(import.meta.url).search, RK = 'hgws_arc_recent';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,7 +18,7 @@ function toggleFav(id) { const f = favs(), n = f.includes(id) ? f.filter(x => x 
 const zsChip = g => g.keszito === 'zerosites' ? '<span class="al-zs" title="A ZeroSites készítette">⚡ ZeroSites</span>' : '';
 const favBtn = g => `<button class="al-fav${isFav(g.id) ? ' on' : ''}" data-fav="${esc(g.id)}" aria-label="Kedvenc" aria-pressed="${isFav(g.id)}">★</button>`;
 const nowChip = g => `<span class="al-now" data-now="${esc(g.id)}" hidden></span>`;
-const linkOf = g => g.link || '#/arcade/' + g.id;
+const linkOf = g => g.link || '#/arcade/' + g.id;   // az Unlisted játékok is itt indulnak (a fülrendszer a #/arcade/<id> címet ismeri)
 export function recent() { try { const a = JSON.parse(localStorage.getItem(RK) || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string') : []; } catch (_) { return []; } }
 export function played(id) { try { localStorage.setItem(RK, JSON.stringify([id, ...recent().filter(x => x !== id)].slice(0, 12))); } catch (_) {} }
 const isNew = g => { const d = Date.parse(g.hozzaadva); return isFinite(d) && Date.now() - d < UJ_NAPOK * 864e5; };
@@ -27,7 +27,8 @@ function statLine(g, ctx) { if (g.ranglista) { const b = ctx.best(g.id); if (b >
 const card = (g, ctx, cls = '') => `<article class="acd ${cls}" data-g="${esc(g.id)}" tabindex="0" style="--c:${esc(g.szin)}">${cover(g)}${favBtn(g)}
   <span class="al-chips"><span class="al-kat">${esc(KN[g.kat]?.n || '')}</span>${ST[g.statusz] ? `<span class="al-st al-st-${esc(g.statusz)}">${ST[g.statusz]}</span>` : ''}${zsChip(g)}${nowChip(g)}</span>
   <b>${esc(g.cim)}</b><small>${esc(g.rovid)}</small><span class="al-af"><em>${esc(statLine(g, ctx))}</em><a class="al-pl" href="${esc(linkOf(g))}">Játék ▸</a></span></article>`;
-const visible = ctx => JATEKOK.filter(g => !g.zart || ctx.beta());
+const visible = ctx => JATEKOK.filter(g => !g.unl && (!g.zart || ctx.beta()));
+export const isUnl = id => JATEKOK.some(g => g.id === id && g.unl);
 
 /* a főoldal Arcade-sora: kiemeltek, aztán a többi */
 export function homeRow(ctx) { const gs = favFirst(visible(ctx).slice().sort((a, b) => (b.kiemelt || 0) - (a.kiemelt || 0)));
@@ -36,22 +37,24 @@ export function homeRow(ctx) { const gs = favFirst(visible(ctx).slice().sort((a,
 const readQ = () => { const q = new URLSearchParams((location.hash.split('?')[1] || '')); return { kat: KN[q.get('kat')] ? q.get('kat') : '', q: q.get('q') || '', rend: ['uj', 'az', 'nepszeru'].includes(q.get('rend')) ? q.get('rend') : '' }; };
 const writeQ = (s, push) => { const q = new URLSearchParams(); if (s.kat) q.set('kat', s.kat); if (s.q) q.set('q', s.q); if (s.rend) q.set('rend', s.rend); const h = '#/arcade' + (q.toString() ? '?' + q : ''); if (h !== location.hash) history[push ? 'pushState' : 'replaceState'](null, '', h); };
 
-export function render(page, ctx) {
-  const S = readQ(); let plays = ctx.playsNow() || {}; document.title = 'Arcade · HGWS';
-  const all = () => visible(ctx), feat = all().filter(g => g.kiemelt).sort((a, b) => b.kiemelt - a.kiemelt), hero = feat[0], side = feat.slice(1, 4);
+// unl: a külön Unlisted oldal (#/unlisted) – csak a játékok rácsa, kiemelés, szűrő és központi ranglista nélkül
+export function render(page, ctx, unl) {
+  const S = unl ? { kat: '', q: '', rend: '' } : readQ(); let plays = ctx.playsNow() || {}; document.title = unl ? 'Unlisted · HGWS' : 'Arcade · HGWS';
+  const all = () => unl ? JATEKOK.filter(g => g.unl) : visible(ctx), feat = unl ? [] : all().filter(g => g.kiemelt).sort((a, b) => b.kiemelt - a.kiemelt), hero = feat[0], side = feat.slice(1, 4);
   page.innerHTML = `<div class="arclw"><div class="arcl">
-    <header class="al-ah"><h1><i class="ic ic-gamepad-2"></i> HGWS Arcade</h1><button class="al-lbgo">🏆 Ranglista</button><span class="al-spon">${SPON}</span></header>
+    ${unl ? '<header class="al-ah al-unl"><h1><i class="ic ic-hourglass"></i> Unlisted</h1><p>Játékok, amikkel nem foglalkozunk</p></header>' : `<header class="al-ah"><h1><i class="ic ic-gamepad-2"></i> HGWS Arcade</h1><button class="al-lbgo">🏆 Ranglista</button><span class="al-spon">${SPON}</span></header>`}
     ${hero ? `<section class="ahero"><article class="al-hbig" data-g="${esc(hero.id)}" tabindex="0" style="--c:${esc(hero.szin)}">${cover(hero, 1)}<div class="al-hb"><span class="al-chips"><span class="al-kat">${esc(KN[hero.kat]?.n || '')}</span>${ST[hero.statusz] ? `<span class="al-st al-st-${esc(hero.statusz)}">${ST[hero.statusz]}</span>` : ''}${zsChip(hero)}${nowChip(hero)}</span><h2>${esc(hero.cim)}</h2><p>${esc(hero.hosszu)}</p><span class="al-hbtn"><a class="al-pl al-big" href="${esc(linkOf(hero))}">▸ Játék</a><em>${esc(statLine(hero, ctx))}</em></span></div></article>
       <div class="al-hside">${side.map(g => card(g, ctx, 'al-mini')).join('')}</div></section>` : ''}
-    <div class="fbar"><div class="fchips"><button data-k="">Összes</button>${KATEGORIAK.filter(k => all().some(g => g.kat === k.k)).map(k => `<button data-k="${k.k}">${esc(k.n)}</button>`).join('')}</div>
-      <input type="search" class="fq" placeholder="Keresés cím vagy címke szerint" value="${esc(S.q)}" autocomplete="off"><select class="fs"><option value="">Kategóriák szerint</option><option value="uj">Újak elöl</option><option value="az">A–Z</option><option value="nepszeru">Legtöbbet játszott</option></select></div>
-    <div class="abody"></div><section class="al-lb" id="al-lb"><div class="rowh"><h2>🏆 Ranglista</h2><span class="al-lbt"><button data-w="0" class="on">Mindenkori</button><button data-w="1">Heti</button></span></div><div class="al-lbg"><p class="al-none">Betöltés…</p></div></section><footer class="afoot">${SPON}</footer></div></div>`; const root = page.firstElementChild;
+    ${unl ? '' : `<div class="fbar"><div class="fchips"><button data-k="">Összes</button>${KATEGORIAK.filter(k => all().some(g => g.kat === k.k)).map(k => `<button data-k="${k.k}">${esc(k.n)}</button>`).join('')}</div>
+      <input type="search" class="fq" placeholder="Keresés cím vagy címke szerint" value="${esc(S.q)}" autocomplete="off"><select class="fs"><option value="">Kategóriák szerint</option><option value="uj">Újak elöl</option><option value="az">A–Z</option><option value="nepszeru">Legtöbbet játszott</option></select></div>`}
+    <div class="abody"></div>${unl ? '' : `<section class="al-lb" id="al-lb"><div class="rowh"><h2>🏆 Ranglista</h2><span class="al-lbt"><button data-w="0" class="on">Mindenkori</button><button data-w="1">Heti</button></span></div><div class="al-lbg"><p class="al-none">Betöltés…</p></div></section><footer class="afoot">${SPON}</footer>`}</div></div>`; const root = page.firstElementChild;
   document.querySelectorAll('body > .apnl').forEach(x => x.remove()); const pnl = document.createElement('div'); pnl.className = 'apnl'; pnl.hidden = true; document.body.appendChild(pnl);
-  const body = page.querySelector('.abody'), sel = page.querySelector('.fs'); sel.value = S.rend;
+  const body = page.querySelector('.abody'), sel = page.querySelector('.fs'); if (sel) sel.value = S.rend;
   const sorted = l => { const r = S.rend || (S.kat || S.q ? 'uj' : ''); return l.slice().sort(r === 'az' ? (a, b) => a.cim.localeCompare(b.cim, 'hu') : r === 'nepszeru' ? (a, b) => (plays[b.id] || 0) - (plays[a.id] || 0) : (a, b) => String(b.hozzaadva).localeCompare(String(a.hozzaadva)) || (b.kiemelt || 0) - (a.kiemelt || 0)); };
   const rowH = (t, l, keep) => l.length ? `<section class="row"><div class="rowh"><h2>${esc(t)}</h2></div><div class="arow">${(keep ? l : favFirst(l)).map(g => card(g, ctx)).join('')}</div></section>` : '';
   function draw() { page.querySelectorAll('.fchips button').forEach(b => b.classList.toggle('on', b.dataset.k === S.kat)); const gs = all();
     page.querySelector('.ahero')?.toggleAttribute('hidden', !!(S.kat || S.q || S.rend));
+    if (unl) { const l = favFirst(sorted(gs)); body.innerHTML = `<section class="row"><div class="rowh"><h2>Minden játék</h2><span class="al-cnt">${l.length} játék</span></div><div class="agridx">${l.map(g => card(g, ctx)).join('')}</div></section>`; showNow(); return; }
     if (!S.kat && !S.q && !S.rend) { const rec = recent().map(id => gs.find(g => g.id === id)).filter(Boolean), nw = gs.filter(isNew).sort((a, b) => String(b.hozzaadva).localeCompare(String(a.hozzaadva))).slice(0, 10);
       const fv = favs().map(id => gs.find(g => g.id === id)).filter(Boolean); body.innerHTML = rowH('★ Kedvencek', fv) + rowH('Legutóbb játszott', rec, 1) + rowH('Újdonságok', nw) + KATEGORIAK.map(k => rowH(k.t, gs.filter(g => g.kat === k.k))).join(''); showNow(); return; }
     const q = fold(S.q), l = favFirst(sorted(gs.filter(g => (!S.kat || g.kat === S.kat) && (!q || fold(g.cim).includes(q) || (g.cimkek || []).some(c => fold(c).includes(q)) || fold(KN[g.kat]?.n).includes(q)))));
@@ -78,7 +81,7 @@ export function render(page, ctx) {
   let lbW = 0, lbN = 0; const lbg = root.querySelector('.al-lbg');
   function loadLb() { const n = ++lbN; lbg.innerHTML = '<p class="al-none">Betöltés…</p>'; ctx.boards(!!lbW).then(bs => { if (n !== lbN || !document.contains(lbg)) return;
     lbg.innerHTML = bs.map(b => `<div class="al-lbc"><h4>${esc(b.icon || '')} ${esc(b.name)}</h4>${b.rows.length ? '<ol>' + b.rows.map((r, i) => `<li class="${r.me ? 'al-me' : ''}${r.flag ? ' al-flag' : ''}"><i>${r.flag ? '–' : ['🥇', '🥈', '🥉'][i] || i + 1}</i><span data-prof="${esc(r.uid || '')}" data-pn="${esc(r.nick || '')}">${esc(r.name)}</span>${r.flag ? '<em class="al-cheat">⚠ Csalás észlelve</em>' : ''}<b>${r.wins ? '🏆×' + r.wins + ' ' : ''}${esc(r.score)}</b>${ctx.mod && ctx.mod() && r.uid ? `<button class="al-fl${r.flag ? ' on' : ''}" data-flag="${esc(r.game)}|${esc(r.uid)}|${r.flag ? 0 : 1}" title="${r.flag ? 'Jelölés levétele' : 'Ellenőrzésre vár (csalásgyanú)'}">⚑</button>` : ''}</li>`).join('') + '</ol>' : '<p class="al-ld">Még senki – légy te az első!</p>'}</div>`).join(''); }).catch(() => { if (n === lbN) lbg.innerHTML = '<p class="al-none">A ranglista most nem érhető el.</p>'; }); }
-  loadLb();
+  if (lbg) loadLb();
   const favClick = e => { const fb = e.target.closest('[data-fav]'); if (!fb) return false; e.preventDefault(); e.stopPropagation(); toggleFav(fb.dataset.fav); const on = isFav(fb.dataset.fav); document.querySelectorAll(`[data-fav="${fb.dataset.fav}"]`).forEach(x => { x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); if (!fb.closest('.apc')) draw(); else { const y = scrollY; draw(); scrollTo(0, y); } return true; };
   const flagClick = e => { const f = e.target.closest('[data-flag]'); if (!f) return false; e.preventDefault(); e.stopPropagation(); const [gm, uid, on] = f.dataset.flag.split('|'); f.disabled = true;
     Promise.resolve(ctx.flag(gm, uid, on === '1')).then(() => { loadLb(); const ol = pnl.querySelector('.al-top'); if (ol && !pnl.hidden) ctx.top(gm).then(l => { ol.innerHTML = l.map(r => `<li class="${r.me ? 'al-me' : ''}${r.flag ? ' al-flag' : ''}"><span>${esc(r.name)}</span>${r.flag ? '<em class="al-cheat">⚠ Csalás észlelve</em>' : ''}<b>${esc(r.score)}</b>${ctx.mod && ctx.mod() && r.uid ? `<button class="al-fl${r.flag ? ' on' : ''}" data-flag="${esc(r.game)}|${esc(r.uid)}|${r.flag ? 0 : 1}" title="${r.flag ? 'Jelölés levétele' : 'Ellenőrzésre vár (csalásgyanú)'}">⚑</button>` : ''}</li>`).join(''); }); }); return true; };
@@ -90,8 +93,8 @@ export function render(page, ctx) {
     const c = e.target.closest('[data-g]'); if (c && !e.target.closest('.apc')) detail(c.dataset.g); });
   const onEsc = e => { if (e.key === 'Escape' && !pnl.hidden) closeP(); }; addEventListener('keydown', onEsc);
   root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-g]')) detail(e.target.dataset.g); });
-  page.querySelector('.fq').addEventListener('input', e => { S.q = e.target.value.trim(); writeQ(S, false); draw(); });
-  sel.addEventListener('change', () => { S.rend = sel.value; writeQ(S, true); draw(); });
+  page.querySelector('.fq')?.addEventListener('input', e => { S.q = e.target.value.trim(); writeQ(S, false); draw(); });
+  sel?.addEventListener('change', () => { S.rend = sel.value; writeQ(S, true); draw(); });
   return () => { document.body.classList.remove('arcl-lock'); removeEventListener('keydown', onEsc); pnl.remove(); };
 }
 // több borítókép: 4 másodpercenként váltakoznak
