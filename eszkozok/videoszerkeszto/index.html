@@ -1297,6 +1297,31 @@ async function audioLoop(E, asrc, inputs, J) {
   }
 }
 
+/* Az export a böngésző saját lemezterületére (OPFS) íródik menet közben, így a méretét nem a memória korlátozza.
+   Ha ez nem érhető el, marad a memóriában összerakott fájl (~2 GB-ig). */
+const EXP_DIR = 'videoszerkeszto-export';
+async function expDir() {
+  try { const root = await navigator.storage?.getDirectory?.(); return root ? await root.getDirectoryHandle(EXP_DIR, { create: true }) : null; } catch { return null; }
+}
+async function clearExports() {
+  const dir = await expDir(); if (!dir) return;
+  try { const names = []; for await (const n of dir.keys()) names.push(n); for (const n of names) { try { await dir.removeEntry(n); } catch {} } } catch {}
+}
+async function diskTarget(ext) {
+  const dir = await expDir(); if (!dir) return null;
+  const name = `export-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+  try {
+    const fh = await dir.getFileHandle(name, { create: true });
+    const ws = await fh.createWritable();
+    const sink = new WritableStream({ write: c => ws.write({ type: 'write', position: c.position, data: c.data }) });
+    return {
+      target: new MB.StreamTarget(sink, { chunked: true, chunkSize: 8 * 2 ** 20 }),
+      finish: async () => { await ws.close(); return fh.getFile(); },
+      discard: async () => { try { await ws.abort(); } catch {} try { await dir.removeEntry(name); } catch {} }
+    };
+  } catch { try { await dir.removeEntry(name); } catch {} return null; }
+}
+
 async function encodeOnce(E, p, vbr, onProg) {
   const webm = p.codec === 'vp9';
   const inputs = new Map();
@@ -1305,10 +1330,12 @@ async function encodeOnce(E, p, vbr, onProg) {
     const input = new MB.Input({ source: new MB.BlobSource(m.file), formats: MB.ALL_FORMATS });
     inputs.set(mid, { vt: await input.getPrimaryVideoTrack(), at: p.keepAudio ? await input.getPrimaryAudioTrack() : null });
   }
+  const disk = await diskTarget(webm ? 'webm' : 'mp4');
   const output = new MB.Output({
-    format: webm ? new MB.WebMOutputFormat() : new MB.Mp4OutputFormat({ fastStart: 'in-memory' }),
-    target: new MB.BufferTarget()
+    format: webm ? new MB.WebMOutputFormat() : new MB.Mp4OutputFormat({ fastStart: disk ? false : 'in-memory' }),
+    target: disk ? disk.target : new MB.BufferTarget()
   });
+  try {
   const canvas = el('canvas', { width: p.w, height: p.h });
   const ctx = canvas.getContext('2d', { alpha: false });
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
@@ -1334,7 +1361,9 @@ async function encodeOnce(E, p, vbr, onProg) {
     try { await output.cancel(); } catch {}
     throw e;
   }
-  return new Blob([output.target.buffer], { type: webm ? 'video/webm' : 'video/mp4' });
+  if (disk) return { blob: await disk.finish(), discard: disk.discard };
+  return { blob: new Blob([output.target.buffer], { type: webm ? 'video/webm' : 'video/mp4' }), discard: async () => {} };
+  } catch (e) { await disk?.discard(); throw e; }
 }
 
 async function run() {
@@ -1348,16 +1377,20 @@ async function run() {
   const E = JSON.parse(JSON.stringify(P)); E.end = p.dur;
   const audioBytes = p.abr * p.dur / 8;
   let vbr = p.vbr, best = null, bestVbr = 0, bestP = p, small = null, smallVbr = 0, smallP = p, prevS = 0, prevVbr = 0;
+  const pv = $('preview'); if (pv.src) { URL.revokeObjectURL(pv.src); pv.removeAttribute('src'); pv.load(); }
+  outBlob = null;
   try {
+    await clearExports();
     await Promise.all([...new Set(E.texts.map(t => t.font))].map(f => document.fonts.load(`${FONTS[f][0]} 40px ${FONTS[f][1]}`).catch(() => {})));
     if (!(await MB.canEncodeVideo(p.codec, { width: p.w, height: p.h, bitrate: Math.round(vbr) }))) throw new Error(`A ${$('codec').selectedOptions[0].textContent} kódoló nem bírja a ${p.w}×${p.h} felbontást. Válassz kisebb felbontást vagy másik kodeket.`);
     for (let pass = 1; pass <= MAX_PASSES; pass++) {
       if (job?.cancel) throw Object.assign(new Error('cancel'), { name: 'Cancel' });
       $('progLabel').textContent = `${pass}. menet · ${p.w}×${p.h} · ${fmtK(vbr)}`;
-      const blob = await encodeOnce(E, p, vbr, v => { $('barFill').style.width = (v * 100).toFixed(1) + '%'; $('progPct').textContent = Math.floor(v * 100) + '%'; });
-      const S = blob.size;
-      if (S <= p.T && (!best || S > best.size)) { best = blob; bestVbr = vbr; bestP = p; }
-      if (!small || S < small.size) { small = blob; smallVbr = vbr; smallP = p; }
+      const r = await encodeOnce(E, p, vbr, v => { $('barFill').style.width = (v * 100).toFixed(1) + '%'; $('progPct').textContent = Math.floor(v * 100) + '%'; });
+      const S = r.blob.size, prev = [best, small, r];
+      if (S <= p.T && (!best || S > best.blob.size)) { best = r; bestVbr = vbr; bestP = p; }
+      if (!small || S < small.blob.size) { small = r; smallVbr = vbr; smallP = p; }
+      for (const x of new Set(prev)) if (x && x !== best && x !== small) await x.discard();
       const desired = p.T * 0.975 - audioBytes, actual = Math.max(1, S - audioBytes);
       if (S > p.T) {
         // a kódoló nem megy lejjebb ezen a felbontáson (vagy nagyon messze van) → egy fokkal kisebb felbontás
@@ -1380,12 +1413,13 @@ async function run() {
     const over = !best;
     const out = best || small, op = best ? bestP : smallP, ov = best ? bestVbr : smallVbr;
     if (!out) throw new Error('Az exportálás nem adott eredményt.');
-    outBlob = out;
+    if (best && small && best !== small) { await small.discard(); small = best; }
+    outBlob = out.blob;
     const first = [...P.clips].sort((a, b) => a.start - b.start)[0];
     const baseName = (M(first)?.name || 'video').replace(/\.[^.]+$/, '');
     outName = `${baseName}_edit_${Math.round(p.T / 1e6 * 10) / 10}MB.${p.codec === 'vp9' ? 'webm' : 'mp4'}`;
-    const pv = $('preview'); if (pv.src) URL.revokeObjectURL(pv.src); pv.src = URL.createObjectURL(out);
-    $('rSize').textContent = fmtMB(out.size);
+    pv.src = URL.createObjectURL(outBlob);
+    $('rSize').textContent = fmtMB(outBlob.size);
     $('rSize').classList.toggle('ok', !over); $('rSize').classList.toggle('over', over);
     $('rLen').textContent = fmtDur(op.dur);
     $('rVideo').textContent = `${op.w}×${op.h} · ${fmtK(ov)}`;
@@ -1395,11 +1429,14 @@ async function run() {
     $('result').hidden = false;
     $('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (e) {
+    for (const x of new Set([best, small])) if (x) await x.discard();
     if (e?.name !== 'Cancel') {
-      const msg = e?.message || String(e);
-      showErr(/allocation|out of memory|array buffer|RangeError/i.test(msg + (e?.name || ''))
-        ? 'Az eredmény nem fért el a böngésző memóriájában. Adj meg kisebb célméretet, vagy exportálj rövidebb részt.'
-        : msg);
+      const msg = e?.message || String(e), all = msg + ' ' + (e?.name || '');
+      showErr(/quota/i.test(all)
+        ? 'Nincs elég szabad hely a lemezen az exporthoz. Szabadíts fel helyet, vagy adj meg kisebb célméretet.'
+        : /allocation|out of memory|array buffer|RangeError/i.test(all)
+          ? 'Az eredmény nem fért el a böngésző memóriájában. Adj meg kisebb célméretet, vagy exportálj rövidebb részt.'
+          : msg);
     }
   } finally {
     job = null; try { await lock?.release(); } catch {}
