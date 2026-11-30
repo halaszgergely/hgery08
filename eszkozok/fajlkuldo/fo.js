@@ -8,9 +8,9 @@
 //   fogadó → küldő   {t:'a', b}   (lemezre írt bájtok – folyamatjelző és ablakos visszafogás)
 //                    {t:'r', i, ok}   (fájlonkénti SHA-256 ellenőrzés)   ·   {t:'fin'}
 //   bármelyik        {t:'x'}   (megszakítás)
-import { Sha256 } from './sha256.js?v=202611302034';
-import { qrSvg } from './qr.js?v=202611302034';
-import { STUN, TURN } from './config.js?v=202611302034';
+import { Sha256 } from './sha256.js?v=202611302044';
+import { qrSvg } from './qr.js?v=202611302044';
+import { STUN, TURN } from './config.js?v=202611302044';
 
 const CHUNK = 64 * 1024, LOW = 1 << 20, HIGH = 4 << 20, WINDOW = 16 << 20, ACK_EVERY = 1 << 20;
 const TTL = 15 * 60e3, BLOB_LIMIT = 2 * 1024 ** 3, MAX_FILES = 100, CONNECT_MS = 25e3, PBKDF2_IT = 310000;
@@ -90,7 +90,7 @@ async function boot() {
   if (!TURN.length) for (const el of document.querySelectorAll('.ipopt')) el.classList.add('off');
   if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 8), name: Q.get('name') || 'Teszt' }; sig = localSig(); return route(); }
   let core = null;
-  try { core = await import('../../js/core.js?v=202611302034'); } catch (e) { console.warn(e); }
+  try { core = await import('../../js/core.js?v=202611302044'); } catch (e) { console.warn(e); }
   if (!core || core.notConfigured || !core.auth) { view('login'); return; }
   core.FB.onAuthStateChanged(core.auth, async u => {
     if (!u || u.isAnonymous) { me = null; if (!room) view('login'); return; }
@@ -189,11 +189,18 @@ async function onDoc(d) {
   if (room.role === 'r' && d.sAccept && room.accepted) status('A küldő jóváhagyta, indul az átvitel…');
 }
 function storageNote(d) {
-  const el = $('#store');
-  if (HAS_FS) { el.textContent = 'Elfogadáskor válaszd ki a mappát, ahová a fájlok kerülnek.'; el.className = 'note'; return; }
-  if (d.total > BLOB_LIMIT) { el.textContent = 'Ez a böngésző legfeljebb 2 GB-ot tud egyszerre fogadni (a fájlok a memóriában gyűlnek). Számítógépen Chrome-mal vagy Edge-dzsel nyisd meg.'; el.className = 'note bad'; room.tooBig = true; return; }
-  el.textContent = 'A fájlok a böngésző memóriájában gyűlnek (legfeljebb 2 GB), a végén egyenként mentheted őket.'; el.className = 'note';
+  const el = $('#store'), big = d.total > BLOB_LIMIT; room.tooBig = big && !HAS_FS; $('#dirBtn').hidden = !HAS_FS;
+  if (room.dir) { el.textContent = 'Mentés ide: ' + room.dir.name; el.className = 'note'; }
+  else if (big && HAS_FS) { el.textContent = 'A fájlok együtt nagyobbak 2 GB-nál: a fogadáshoz válassz mappát.'; el.className = 'note'; }
+  else if (big) { el.textContent = 'Ez a böngésző legfeljebb 2 GB-ot tud egyszerre fogadni (a fájlok a memóriában gyűlnek). Számítógépen Chrome-mal vagy Edge-dzsel nyisd meg.'; el.className = 'note bad'; }
+  else { el.textContent = 'A fájlok a böngésző memóriájában gyűlnek (legfeljebb 2 GB), a végén mentheted őket.'; el.className = 'note'; }
 }
+async function pickDir() {
+  try { room.dir = await window.showDirectoryPicker({ mode: 'readwrite' }); }
+  catch (e) { if (e.name !== 'AbortError') $('#acceptErr').textContent = 'Ezt a mappát nem lehetett megnyitni. Válassz másikat.'; return false; }
+  $('#acceptErr').textContent = ''; $('#dirBtn').textContent = 'Másik mappa…'; storageNote(room.doc); return true;
+}
+$('#dirBtn').onclick = () => { if (room && !room.accepted && !room.ended) pickDir(); };
 
 async function makePc(offer) {
   const ice = [...STUN, ...TURN], pc = new RTCPeerConnection({ iceServers: ice, iceTransportPolicy: room.hide ? 'relay' : 'all' }); room.pc = pc;
@@ -240,7 +247,7 @@ const fail = msg => Object.assign(new Error(msg), { userMsg: msg });
 
 function refreshButtons() {
   const r = room, ready = !!r.code && !r.ended;
-  $('#acceptBtn').hidden = r.role !== 'r' || r.accepted; $('#rejectBtn').hidden = r.role !== 'r' || r.accepted;
+  $('#acceptBtn').hidden = r.role !== 'r' || r.accepted; if (r.accepted || r.role !== 'r') $('#dirBtn').hidden = true; $('#rejectBtn').hidden = r.role !== 'r' || r.accepted;
   $('#acceptBtn').disabled = !ready || !r.peerMeta || r.tooBig;
   $('#cancelBtn').hidden = r.ended;
 }
@@ -284,7 +291,7 @@ async function onMsg(m) {
 async function openSink(i) {
   const r = room, f = r.peerMeta.files[i]; if (!f || r.sink) throw fail('Váratlan adat érkezett.');
   const s = { i, k: 0, w: 0, size: f.s, h: new Sha256(), parts: [], wr: null, name: cleanName(f.n) };
-  if (r.dir) { s.name = await freeName(r.dir, s.name); const fh = await r.dir.getFileHandle(s.name, { create: true }); s.wr = await fh.createWritable(); s.fh = fh; }
+  if (r.dir) { try { s.name = await freeName(r.dir, s.name); const fh = await r.dir.getFileHandle(s.name, { create: true }); s.wr = await fh.createWritable(); s.fh = fh; } catch (e) { console.error(e); throw fail('Nem sikerült írni a kiválasztott mappába. Az átvitel leállt.'); } }
   r.sink = s; $('#curFile').textContent = s.name;
 }
 async function freeName(dir, n) {
@@ -341,7 +348,7 @@ async function pump() {
 $('#acceptBtn').onclick = async () => {
   const r = room; if (!r || !r.code || !r.peerMeta || r.accepted || r.tooBig) return;
   $('#acceptErr').textContent = '';
-  if (HAS_FS) { try { r.dir = await window.showDirectoryPicker({ id: 'hgws-fajlkuldo', mode: 'readwrite' }); } catch (e) { if (e.name === 'AbortError') return; r.dir = null; if (r.total > BLOB_LIMIT) { $('#acceptErr').textContent = 'A mappát nem lehetett megnyitni, és a fájlok túl nagyok a memóriához.'; return; } } }
+  if (!r.dir && r.total > BLOB_LIMIT && !(await pickDir())) return;
   if (r.peerMeta.enc) {
     const pw = $('#rPw').value; if (!pw) { $('#acceptErr').textContent = 'Add meg a küldőtől kapott jelszót.'; return; }
     $('#acceptBtn').disabled = true; $('#acceptErr').textContent = 'Jelszó ellenőrzése…';
@@ -376,16 +383,19 @@ function end(kind, msg) {
   if (r.sink?.wr) r.sink.wr.abort().catch(() => {});
   setTimeout(() => { try { r.dc?.close(); r.pc?.close(); } catch (_) {} }, kind === 'ok' || r.done ? 1500 : 0);
   if (r.role === 's' || kind === 'ok' || r.done) sig.destroy(r.id);
-  status('', ''); $('#exp').textContent = ''; $('#share').hidden = true; $('#approveBtn').hidden = $('#acceptBtn').hidden = $('#rejectBtn').hidden = $('#cancelBtn').hidden = true;
+  status('', ''); $('#exp').textContent = ''; $('#share').hidden = true; $('#dirBtn').hidden = $('#approveBtn').hidden = $('#acceptBtn').hidden = $('#rejectBtn').hidden = $('#cancelBtn').hidden = true;
   $('#pwBox').hidden = true; $('#store').textContent = '';
   const res = $('#result'); res.hidden = false; res.className = 'result ' + kind; $('#resMsg').textContent = msg;
   const saves = r.saved.map((s, i) => s && r.results[i] !== undefined ? `<button class="ghost" data-save="${i}">Mentés: ${esc(s.name)}${r.results[i] ? '' : ' (sérült)'}</button>` : '').join('');
-  $('#saves').innerHTML = kind === 'ok' || r.done ? saves : '';
+  $('#saves').innerHTML = kind === 'ok' || r.done ? (r.saved.filter(Boolean).length > 1 ? '<button data-all="1">Összes mentése</button>' : '') + saves : '';
   $('#newBtn').hidden = false;
 }
-$('#saves').onclick = e => {
-  const b = e.target.closest('[data-save]'); if (!b) return; const s = room.saved[+b.dataset.save]; if (!s) return;
+function saveOne(s) {
   const a = document.createElement('a'), u = URL.createObjectURL(s.blob); a.href = u; a.download = s.name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60e3);
+}
+$('#saves').onclick = async e => {
+  if (e.target.closest('[data-all]')) { for (const s of room.saved) if (s) { saveOne(s); await new Promise(r => setTimeout(r, 400)); } return; }
+  const b = e.target.closest('[data-save]'); if (b && room.saved[+b.dataset.save]) saveOne(room.saved[+b.dataset.save]);
 };
 addEventListener('pagehide', () => { const r = room; if (r && !r.ended) { send({ t: 'x' }); sig.update(r.id, { state: 'cancel' }).catch(() => {}); } });
 
