@@ -5,7 +5,7 @@
    - drone: sebességtartó robotpilóta, akkumulátor. airship: felhajtóerő ≈ súly, ballaszt, erősen sodorja a szél.
    A víz tömege beleszámít: tele tartállyal nehezebb és lomhább. */
 import * as THREE from 'three';
-import { FORGO } from './config.js?v=202611291542';
+import { FORGO } from './config.js?v=202611300714';
 
 const g0 = 9.81, V3 = () => new THREE.Vector3();
 const _f = V3(), _u = V3(), _r = V3(), _va = V3(), _F = V3(), _t = V3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _n = V3();
@@ -16,13 +16,13 @@ export function createBody(gep) {
     onGround: true, crashed: false, burner: false, rpm: 0, rotor: 0, alpha: 0, stall: false, aoaWarn: 0, mach: 0, sonic: false, vs: 0, agl: 0, surf: null, landed: null, ramp: 0, droop: 0,
     bucket: gep.zsak ? { p: V3(), v: V3(), fill: 0, inWater: false } : null, winch: 0, moored: false, hoverAssist: true, spd: 0, lastImpact: 0 };
   // kalibrálás: CD0 a végsebességhez, CLmax az átesési sebességhez
-  if (!FORGO(kind) && kind !== 'airship') { const S = gep.szarny || 10, m = gep.tomeg + gep.tartaly * .5;
+  if (!FORGO(kind) && kind !== 'airship' && kind !== 'launcher') { const S = gep.szarny || 10, m = gep.tomeg + gep.tartaly * .5;
     b.CD0 = gep.tolo > 0 ? gep.tolo / (.5 * 1.225 * gep.vmax * gep.vmax * S) * .8 : .012; b.CLmax = m * g0 / (.5 * 1.225 * gep.vstall * gep.vstall * S); b.CLa = b.CLmax / .27; b.K = .045; }
-  b.mass = () => gep.tomeg + b.water;
+  b.mass = kind === 'launcher' ? () => gep.tomeg + b.water + gep.uzemTomeg * b.battery : () => gep.tomeg + b.water;      // a rakétánál a hajtóanyag (battery = töltöttség) a tömeg nagy része
   return b;
 }
 export function placeOn(b, x, y, z, hdg, airborne, speed = 0) {
-  b.pos.set(x, y, z); b.q.setFromEuler(new THREE.Euler(0, -hdg * Math.PI / 180, 0, 'YXZ')); b.w.set(0, 0, 0); b.crashed = false; b.onGround = !airborne; b.moored = false;
+  b.pos.set(x, y, z); b.q.setFromEuler(new THREE.Euler(b.kind === 'launcher' ? Math.PI / 2 : 0, -hdg * Math.PI / 180, 0, 'YXZ')); /* a hordozórakéta orral felfelé áll */ b.w.set(0, 0, 0); b.crashed = false; b.onGround = !airborne; b.moored = false;
   _f.set(0, 0, -1).applyQuaternion(b.q); b.vel.copy(_f).multiplyScalar(speed); b.thr = airborne ? .7 : 0; b.gear = airborne && !FORGO(b.kind) ? 0 : 1; b.gearT = b.gear;
   b.col = airborne && FORGO(b.kind) ? hoverCol(b) : 0; b.rotor = FORGO(b.kind) || b.kind === 'gyro' ? (airborne ? 1 : .0) : 0; b.rpm = airborne ? .8 : 0;
   if (b.bucket) { b.bucket.p.set(x, y - b.gep.zsak, z); b.bucket.v.set(0, 0, 0); }
@@ -38,6 +38,7 @@ export function step(b, I, dt, env) {
   const heavy = Math.sqrt(m / gep.tomeg);   // tele tartállyal lomhább
   if (FORGO(kind)) heliForces(b, I, dt, V, m, heavy, gh, env);
   else if (kind === 'airship') airshipForces(b, I, dt, V, m, env);
+  else if (kind === 'launcher') launcherForces(b, I, dt, V, env);
   else wingForces(b, I, dt, V, m, heavy, gh, env);
   // integrálás
   b.vel.addScaledVector(_F, dt / m); b.pos.addScaledVector(b.vel, dt);
@@ -139,8 +140,34 @@ function airshipForces(b, I, dt, V, m, env) {
   b.w.set(-_e.x * 2, -I.yaw * .14 * (1 + Math.abs(b.thr)), -_e.z * 2);
 }
 
+/* hordozórakéta: tolóerő az orr irányába, fogyó hajtóanyag, alaki ellenállás (keresztben nagy), a kormányzás szögsebességet tart (elengedve megáll a forgás) */
+function launcherForces(b, I, dt, V, env) {
+  const gep = b.gep, r = rho(b.pos.y);
+  b.thr = Math.max(0, Math.min(1, b.thr + (I.thrAbs !== undefined ? (I.thrAbs - b.thr) * Math.min(1, dt * 2) : I.thr * dt * .5)));
+  const eg = b.battery > 0 ? b.thr : 0; b.rpm += (eg - b.rpm) * Math.min(1, dt * 4); b.burner = eg > .02; b.battery = Math.max(0, b.battery - eg * dt / gep.uzem);
+  _F.addScaledVector(_f, gep.tolo * eg * (1.12 - .12 * r / 1.225) * (.97 + Math.random() * .06));
+  if (V > .5) { const c = _va.dot(_f) / V, q = .5 * r * V * V; _F.addScaledVector(_va, -q * gep.szarny * (.28 + 5 * (1 - c * c)) / V); }
+  const k = Math.min(1, dt * 3.5), f = gep.ford, s = I.sens || 1; if (b.onGround) b.w.set(0, 0, 0); else { b.w.x += (I.pitch * .5 * f * s - b.w.x) * k; b.w.y += (-Math.max(-1, Math.min(1, I.yaw + I.roll * s)) * .5 * f - b.w.y) * k; b.w.z += -b.w.z * k; }      // nem pörög a tengelye körül: a dőlés iránya mindig ugyanaz marad a kamerához képest
+  b.alpha = 0; b.stall = false; const mach = V / 340; if (!b.sonic && mach >= 1 && r > .05) { b.sonic = true; env.event?.('sonic'); } else if (b.sonic && mach < .97) b.sonic = false; b.mach = mach;
+}
+/* a rakéta talajérintése: csak függőlegesen, hajtóművel lefelé, lassan lehet letenni; a földön egyenesen áll */
+function launcherContact(b, dt, gh, env) {
+  const gH = b.gearH ?? 20; _f.set(0, 0, -1).applyQuaternion(b.q); const fy = _f.y, alja = b.pos.y - Math.max(Math.abs(fy) * gH, 2.4), surf = env.surface(b.pos.x, b.pos.z); b.surf = surf; const allas = env.plato?.(b.pos.x, b.pos.z) || 0; gh += allas;
+  if (alja > gh + .02 || (b.vel.y > 1e-5 && alja >= gh - .01)) { /* a földön minden lépésben nullázzuk a sebességet: ha mégis felfelé indul, a tolóerő már nagyobb a súlynál */ b.onGround = false; b.landed = null; return; }
+  const vs = b.vel.y, hs = Math.hypot(b.vel.x, b.vel.z);
+  if (!b.onGround) { b.lastImpact = vs;
+    if (fy < .975) return crash(b, env, 'A rakéta eldőlt – csak függőlegesen, hajtóművel lefelé lehet letenni');
+    if (vs < -7) return crash(b, env, 'Túl kemény landolás'); if (hs > 5) return crash(b, env, 'Oldalra sodródva értél földet');
+    if (allas) { /* az indítóállás betonja a város közepén is jó */ } else if (surf.tip === 'viz') return crash(b, env, 'A rakéta a vízbe zuhant'); else if (surf.tip === 'erdo' || surf.tip === 'varos') return crash(b, env, surf.tip === 'erdo' ? 'Az erdőbe zuhantál' : 'Beleszálltál a házak közé');
+    env.event?.('touch', { vs, hard: vs < -4, surf }); env.event?.('letette'); }
+  b.onGround = true; b.pos.y = gh + gH; b.vel.set(0, 0, 0); b.w.set(0, 0, 0);
+  if (fy < .9999) { _n.set(0, 1, 0); _q.setFromUnitVectors(_f, _n); b.q.premultiply(_q).normalize(); }
+  b.landed = { surf, hs: 0, stopped: true };
+}
+
 /* talajérintés: leszállás / ütközés / gurulás / úszás */
 function contact(b, I, dt, gh, env) {
+  if (b.kind === 'launcher') return launcherContact(b, dt, gh, env);
   const gep = b.gep, kind = b.kind, gH = b.gearH ?? 1.5, bottom = b.pos.y - gH;
   const surf = env.surface(b.pos.x, b.pos.z); b.surf = surf;
   const water = surf.tip === 'viz', floatOk = gep.felsz.includes('viz');

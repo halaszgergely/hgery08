@@ -2,9 +2,9 @@
    Parlament), Miskolc (Diósgyőri vár), repülőterek (pálya, hangár, torony, helipadok, HGWS víztöltő, kikötőárboc), vízfeliratok,
    a titkos ZERO felirat, termikek és szél. */
 import * as THREE from 'three';
-import { P, REPTEREK, VIZEK, NEVEZETES, ZERO_HELY, SZIN } from './config.js?v=202611291542';
-import { ground, cls, hash2, townList, heightAt } from './geo.js?v=202611291542';
-import { SU, withWorld, LOGV_PARS, LOGV, LOGF_PARS, LOGF } from './kozos.js?v=202611291542';
+import { P, REPTEREK, VIZEK, NEVEZETES, ZERO_HELY, SZIN } from './config.js?v=202611300714';
+import { ground, cls, hash2, townList, heightAt } from './geo.js?v=202611300714';
+import { SU, withWorld, LOGV_PARS, LOGV, LOGF_PARS, LOGF } from './kozos.js?v=202611300714';
 
 const MC = new Map(); const M = (c, o = {}) => { const k = c + JSON.stringify(o); if (!MC.has(k)) MC.set(k, new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o })); return MC.get(k); };
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
@@ -33,7 +33,7 @@ export function createWorld(scene, opt) {
   const stars = (() => { const n = 1400, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, z = Math.random() * .95 + .05, r = Math.sqrt(1 - z * z); p.set([Math.cos(a) * r, z, Math.sin(a) * r], i * 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const s = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, color: 0xffffff, transparent: true, opacity: 0, fog: false, depthWrite: false }));
     s.frustumCulled = false; s.renderOrder = -9; scene.add(s); return s; })();
-  let tod = 13, todSpeed = 0, envDirty = true;
+  let tod = 13, todSpeed = 0, envDirty = true, urK = 0;
   const C1 = new THREE.Color(), C2 = new THREE.Color(), SUNV = SU.uSunDir.value;
   function setTime(h) { const prev = tod; tod = (h % 24 + 24) % 24; const a = (tod - 6) / 12 * Math.PI, el = Math.sin(a), az = (tod / 24) * Math.PI * 2 + Math.PI;
     SUNV.set(Math.cos(az) * Math.cos(Math.asin(Math.max(-1, Math.min(1, el)))), el, Math.sin(az) * .6).normalize();
@@ -44,7 +44,8 @@ export function createWorld(scene, opt) {
     SU.uSunFog.value.setHex(0xffe2b8).lerp(C2.setHex(0xff9a50), dusk).multiplyScalar(.4 + .6 * day).lerp(C1, 1 - day * .9);
     SU.uSunCol.value.setHex(0xfff0d0).lerp(C2.setHex(0xff8a40), dusk).multiplyScalar(day > .02 ? 1 : 0);
     sun.intensity = 2.6 * day + .04; sun.color.setHex(0xfff1d8).lerp(C2.setHex(0xffa060), dusk); hemi.intensity = .22 + .8 * day; hemi.color.setHex(0x6f86c0).lerp(C2.setHex(0xcfe7ff), day); hemi.groundColor.setHex(0x2a2f22).lerp(C2.setHex(0x5b6b45), day);
-    stars.material.opacity = Math.max(0, 1 - day * 1.6); lampsOn = day < .35; if (Math.abs(prev - tod) > .25) envDirty = true; }
+    if (urK > 0) { SU.uSkyTop.value.lerp(C2.setHex(0x000003), urK); C1.lerp(C2.setHex(0x0a1730), urK); SU.uSkyHor.value.copy(C1); scene.fog.color.copy(C1); scene.background.copy(C1); SU.uFogC.value.copy(C1); }      // nagy magasságban az ég elfeketedik
+    stars.material.opacity = Math.max(Math.min(1, Math.max(0, urK - .45) * 2.2), 1 - day * 1.6); lampsOn = day < .35; if (Math.abs(prev - tod) > .25) envDirty = true; }
   let lampsOn = false;
   // környezeti térkép a gépek fényes festékéhez (az égboltból, PMREM)
   let pmrem = null, envRT = null; const envScene = new THREE.Scene(); const envSky = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), sky.material.clone()); envSky.material.uniforms = sky.material.uniforms;
@@ -158,7 +159,7 @@ export function createWorld(scene, opt) {
   setTime(tod);
   return {
     W, sun, hemi, sky, stations, masts, pads, wind, thermal, labels, towns,
-    setTime, get tod() { return tod; }, setTimeSpeed(v) { todSpeed = v; }, setWind(s, d) { windSpd = s; if (d !== undefined) windDir = d; }, get windDir() { return windDir; }, get windSpd() { return windSpd; },
+    setTime, setSpace(k) { if (Math.abs(k - urK) < .002) return; urK = k; setTime(tod); }, get tod() { return tod; }, setTimeSpeed(v) { todSpeed = v; }, setWind(s, d) { windSpd = s; if (d !== undefined) windDir = d; }, get windDir() { return windDir; }, get windSpd() { return windSpd; },
     setClouds(c) { cloudCover = c; cloudLast = [1e9, 1e9]; },
     setShadows(on, size = 2048) { sun.castShadow = on; if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; } }, updateEnv,
     update(cam, dt, far, focus) { gustT += dt; if (todSpeed) setTime(tod + dt * todSpeed / 3600);

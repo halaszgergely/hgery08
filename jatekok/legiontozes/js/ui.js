@@ -1,9 +1,9 @@
 /* Menük: főmenü, hangár (3D előnézet a bázison), küldetések, ranglista, beállítások, irányítás-súgó, szünet, küldetés vége. */
-import { GEPEK, GEP, KULDETESEK, MODOK, REPTEREK, FORGO } from './config.js?v=202611291542';
-import * as RL from './ranglista.js?v=202611291542';
+import { GEPEK, GEP, KULDETESEK, MODOK, REPTEREK, FORGO } from './config.js?v=202611300714';
+import * as RL from './ranglista.js?v=202611300714';
 
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const KONNYU = { permetezo: .92, ancsa: .85, vadasz: .38, concorde: .28, jumbo: .22, herkules: .42, ketelt: .55, hidro: .8, vitorlazo: .6, kopter: .5, kamov: .72, chinook: .45, giro: .88, dron: .96, leghajo: .7, slag: .04, zero: .82 };
+const KONNYU = { permetezo: .92, ancsa: .85, vadasz: .38, concorde: .28, jumbo: .22, herkules: .42, ketelt: .55, hidro: .8, vitorlazo: .6, kopter: .5, kamov: .72, chinook: .45, giro: .88, dron: .96, leghajo: .7, slag: .04, zero: .82, hordozo: .3 };
 export const statsOf = g => [['Sebesség', Math.min(1, Math.log10(g.vmax) / Math.log10(420))], ['Fordulékonyság', Math.min(1, g.ford / 2.4)], ['Tartály', Math.min(1, Math.log10(g.tartaly) / Math.log10(70000))], ['Könnyű kezelés', KONNYU[g.id] ?? .5]];
 
 export function createUI(app) {
@@ -25,8 +25,8 @@ export function createUI(app) {
   const fmHtml = () => `<div class="tabs fm"><button class="btn ${app.SET.real ? '' : 'on'}" data-fm="0">Arcade</button><button class="btn ${app.SET.real ? 'on' : ''}" data-fm="1">Realisztikus · +50% pont</button></div>`;
   const fmBind = (b, again) => b.querySelectorAll('[data-fm]').forEach(x => x.onclick = () => { app.SET.real = +x.dataset.fm; app.persist(); again(); });
   /* ---- szabad repülés: reptér választása ---- */
-  function freePick() { backTo = menu; const g = GEP[app.save.gep], ok = REPTEREK.filter(r => app.canUse(g, r));
-    const b = sheet('Szabad repülés – honnan indulsz?', `<div class="mut" style="margin-bottom:10px">Gép: <b>${esc(g.nev)}</b> · <a href="#" id="chg" class="y">másik gép</a></div>${fmHtml()}<div class="grid">${ok.map(r => `<div class="card"><h3>${esc(r.nev)}</h3><div class="meta">${r.tip === 'viz' ? 'Vízi leszálló' : r.tip === 'heli' ? 'Helipad' : r.tip === 'fu' ? 'Füves pálya' : 'Betonpálya'} · ${r.len >= 300 ? r.len + ' m' : ''}${r.allomas ? ' · HGWS töltőállomás' : ''}</div><div class="row"><button class="btn ${r.fo ? 'y' : ''} sm" data-r="${r.id}">Indulás</button>${r.fo ? '<span class="tag y">főbázis</span>' : ''}</div></div>`).join('')}</div>`);
+  function freePick() { backTo = menu; const g = GEP[app.save.gep], ok = g.indito ? [] : REPTEREK.filter(r => app.canUse(g, r));
+    const b = sheet('Szabad repülés – honnan indulsz?', `<div class="mut" style="margin-bottom:10px">Gép: <b>${esc(g.nev)}</b> · <a href="#" id="chg" class="y">másik gép</a></div>${fmHtml()}<div class="grid">${g.indito ? '<div class="card"><h3>Győr – Széchenyi István Egyetem</h3><div class="meta">Indítóállás</div><div class="row"><button class="btn y sm" data-r="gyor">Indulás</button></div></div>' : ''}${ok.map(r => `<div class="card"><h3>${esc(r.nev)}</h3><div class="meta">${r.tip === 'viz' ? 'Vízi leszálló' : r.tip === 'heli' ? 'Helipad' : r.tip === 'fu' ? 'Füves pálya' : 'Betonpálya'} · ${r.len >= 300 ? r.len + ' m' : ''}${r.allomas ? ' · HGWS töltőállomás' : ''}</div><div class="row"><button class="btn ${r.fo ? 'y' : ''} sm" data-r="${r.id}">Indulás</button>${r.fo ? '<span class="tag y">főbázis</span>' : ''}</div></div>`).join('')}</div>`);
     b.querySelector('#chg').onclick = e => { e.preventDefault(); hangar(freePick); }; fmBind(b, freePick);
     b.querySelectorAll('[data-r]').forEach(x => x.onclick = () => { hideAll(); app.start({ mode: 'szabad', repter: x.dataset.r }); }); }
 
@@ -37,7 +37,7 @@ export function createUI(app) {
     const list = KULDETESEK.filter(k => k.mod === misTab).map(k => { const best = app.save.best[k.id]; const rec = k.ajanl.map(a => GEP[a]?.nev.replace('HGWS ', '')).join(', ');
       return `<div class="card"><h3>${esc(k.nev)}</h3><div class="meta">${esc(k.leir)}</div><div class="meta">Ajánlott: ${esc(rec)}${k.ido ? ' · ' + Math.round(k.ido / 60) + ' perc' : ''}</div>
         <div class="row"><button class="btn y sm" data-k="${k.id}">Indulás – ${esc(g.nev.replace('HGWS ', ''))}</button>${best ? `<span class="tag g">rekord: ${best.toLocaleString('hu-HU')}</span>` : ''}</div></div>`; }).join('');
-    const b = sheet('Küldetések', `<div class="tabs">${tabs}</div>${fmHtml()}${g.csakSzabad ? '<div class="card" style="margin-bottom:10px"><b class="y">A Rakétás Kerti Slag csak szabad repülésben használható.</b></div>' : ''}<div class="grid">${list}</div>`, `<button class="btn sm" id="mHg">🛩 ${esc(g.nev.replace('HGWS ', ''))}</button>`);
+    const b = sheet('Küldetések', `<div class="tabs">${tabs}</div>${fmHtml()}${g.csakSzabad ? `<div class="card" style="margin-bottom:10px"><b class="y">${esc(g.nev)}: csak szabad repülésben használható.</b></div>` : ''}<div class="grid">${list}</div>`, `<button class="btn sm" id="mHg">🛩 ${esc(g.nev.replace('HGWS ', ''))}</button>`);
     b.querySelectorAll('[data-t]').forEach(x => x.onclick = () => { misTab = x.dataset.t; missions(); }); fmBind(b, missions);
     b.querySelectorAll('[data-k]').forEach(x => { x.disabled = !!g.csakSzabad; x.onclick = () => { hideAll(); app.start({ mode: KULDETESEK.find(k => k.id === x.dataset.k).mod, mission: x.dataset.k }); }; });
     $('#mHg').onclick = () => hangar(missions); }
@@ -46,7 +46,7 @@ export function createUI(app) {
   let hSel = null;
   function hangar(ret) { backTo = ret || menu; show('#hangar'); hSel = app.save.gep; app.preview(hSel); drawHangar(); }
   function drawHangar() { const s = app.save; $('#pts').textContent = `${s.pont.toLocaleString('hu-HU')} küldetéspont`;
-    $('#hList').innerHTML = GEPEK.filter(g => !g.titkos || app.unlocked(g)).map(g => `<button class="pl ${g.id === hSel ? 'on' : ''} ${app.unlocked(g) ? '' : 'lock'}" data-g="${g.id}"><b>${esc(g.nev.replace('HGWS ', ''))}</b><small>${esc(g.tipus)}${app.unlocked(g) ? '' : ' · 🔒 ' + g.pont}</small></button>`).join('') + (app.unlocked(GEP.zero) ? '' : '<button class="pl lock" disabled><b>???</b><small>Titkos</small></button>');
+    $('#hList').innerHTML = GEPEK.filter(g => !g.titkos || app.unlocked(g)).map(g => `<button class="pl ${g.id === hSel ? 'on' : ''} ${app.unlocked(g) ? '' : 'lock'}" data-g="${g.id}"><b>${esc(g.nev.replace('HGWS ', ''))}</b><small>${esc(g.tipus)}${app.unlocked(g) ? '' : ' · 🔒 ' + g.pont}</small></button>`).join('') + GEPEK.filter(g => g.titkos && !app.unlocked(g)).map(() => '<button class="pl lock" disabled><b>???</b><small>Titkos</small></button>').join('');
     $('#hList').querySelectorAll('[data-g]').forEach(b => b.onclick = () => { app.audio.fx.click(); hSel = b.dataset.g; app.preview(hSel); drawHangar(); });
     const g = GEP[hSel], un = app.unlocked(g), cur = s.gep === g.id;
     $('#hInfo').innerHTML = `<div class="lab">${esc(g.tipus)}</div><h3>${esc(g.nev)}</h3><p>${esc(g.leir)}</p>${statsOf(g).map(([n, v]) => `<div class="stat">${n}<i><b style="width:${Math.round(v * 100)}%"></b></i></div>`).join('')}
@@ -98,7 +98,7 @@ export function createUI(app) {
   /* ---- szünet ---- */
   function pause() { backTo = () => { hideAll(); app.resume(); }; const free = app.mode === 'szabad';
     const b = sheet('Szünet', `<div style="display:flex;flex-direction:column;gap:9px;max-width:340px">
-      <button class="btn y" data-p="go">Folytatás</button>${free ? '' : '<button class="btn" data-p="re">Küldetés újrakezdése</button>'}<button class="btn" data-p="ap">Újraindulás a legközelebbi reptéren</button>
+      <button class="btn y" data-p="go">Folytatás</button>${free ? '' : '<button class="btn" data-p="re">Küldetés újrakezdése</button>'}<button class="btn" data-p="ap">${app.indito ? 'Újraindulás az indítóállásról' : 'Újraindulás a legközelebbi reptéren'}</button>
       ${document.fullscreenEnabled || document.webkitFullscreenEnabled ? '<button class="btn" data-p="fs">Teljes képernyő</button>' : ''}<button class="btn" data-p="set">Beállítások</button><button class="btn" data-p="help">Irányítás</button><button class="btn" data-p="menu">Kilépés a menübe</button></div>`);
     b.querySelectorAll('[data-p]').forEach(x => x.onclick = () => { const p = x.dataset.p; app.audio.fx.click();
       if (p === 'go') { hideAll(); app.resume(); } if (p === 're') { hideAll(); app.restart(); } if (p === 'ap') { hideAll(); app.respawn(); app.resume(); } if (p === 'set') settings(pause); if (p === 'help') help(pause); if (p === 'menu') menu(); if (p === 'fs') document.querySelector('#hudFs').click(); }); }
@@ -123,6 +123,6 @@ export function createUI(app) {
       <div style="margin-top:14px"><button class="btn" id="devOff" style="border-color:#e0322a">Dev mód kikapcsolása</button></div>`, '<span class="devB">DEV</span>');
     b.querySelectorAll('[data-d]').forEach(x => x.onchange = () => { D[x.dataset.d] = x.checked ? 1 : 0; app.persistDev(); app.applySettings('fps'); });
     b.querySelector('#devOff').onclick = () => { app.setDev(0); (back || menu)(); }; }
-  function crash(why, onR, onM) { show('#crash'); $('#crashW').textContent = why || ''; $('#crashR').onclick = () => { hideAll(); onR(); }; $('#crashM').onclick = () => menu(); }
+  function crash(why, onR, onM) { show('#crash'); $('#crashW').textContent = why || ''; $('#crash h2').textContent = app.indito ? 'Összetört a rakéta' : 'Összetörted a gépet'; $('#crashR').textContent = app.indito ? 'Újrakezdés az indítóálláson' : 'Újrakezdés a legközelebbi reptéren'; $('#crashR').onclick = () => { hideAll(); onR(); }; $('#crashM').onclick = () => menu(); }
   return { menu, hangar, missions, pause, end, crash, dev, hideAll, settings, help, refreshHangar: drawHangar };
 }

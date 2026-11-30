@@ -49,6 +49,9 @@ export const GEPEK = [
     felsz: ['arboc'], tolt: ['repter'], pont: 2400, k: .75, leir: 'Lassú zeppelin hatalmas tartállyal. Egy helyben lebeg, de a szél sodorja. HGWS kikötőárbochoz köt ki.' },
   { id: 'slag', nev: 'HGWS Rakétás Kerti Slag', tipus: 'Extrém', kind: 'rocket', hang: 'rocket', tomeg: 120, tolo: 9000, szarny: 3, ford: 2.6, vmax: 380, vstall: 30, tartaly: 60, perm: 6, szoras: 3,
     felsz: ['beton', 'fu', 'terep'], palya: 100, tolt: ['repter'], pont: 5000, k: 0, csakSzabad: 1, leir: 'Rakétahajtású repülő locsolócső. Iszonyú gyors és kezelhetetlen. Csak szabad repülésben.' },
+  // hordozórakéta: csak akkor választható, ha a játékos már végignézte a győri kilövést (mentés: raketa); mindig az indítóállásról indul
+  { id: 'hordozo', nev: 'HGWS Hordozórakéta', tipus: 'Titkos', kind: 'launcher', hang: 'rocket', tomeg: 14000, uzemTomeg: 70000, uzem: 150, tolo: 1300000, szarny: 17, ford: 1, vmax: 3900, tartaly: 800, perm: 30, szoras: 2.5,
+    felsz: ['beton', 'fu', 'terep', 'heli'], palya: 0, tolt: ['repter'], pont: -1, titkos: 'raketa', indito: 1, k: 0, csakSzabad: 1, leir: 'A győri egyetem udvaráról induló kétfokozatú hordozórakéta. Függőlegesen száll fel, 100 km felett a világűrben jár, ott a permet gombbal pályára állítja a SZESAT műholdat. Hajtóművel lefelé, lassan le is lehet tenni. Csak szabad repülésben.' },
   { id: 'zero', nev: 'Zero különgépe', tipus: 'Titkos', kind: 'plane', hang: 'zero', tomeg: 2600, tolo: 26000, szarny: 26, ford: 1.5, vmax: 150, vstall: 26, tartaly: 2400, perm: 40, szoras: .9,
     felsz: ['fu', 'beton', 'terep', 'viz'], palya: 250, tolt: ['repter', 'szippant', 'vizreSzall'], pont: -1, titkos: 1, k: 1, leir: 'Valahol az ország felett, egy hatalmas felirat alatt rejtőzött. Kiegyensúlyozott mindenes.' },
 ];

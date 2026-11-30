@@ -1,7 +1,7 @@
 /* A gépek kódból épített low-poly modelljei (HGWS sárga–zöld–vízkék). Orr: −Z, fel: +Y, jobb: +X, méterben.
    Minden modell { g, prop[], rotor[], gear, flap[], burner, ramp, eye, spray[], hook, len } – a fizika és a kamera ezeket használja. */
 import * as THREE from 'three';
-import { SZIN } from './config.js?v=202611291542';
+import { SZIN } from './config.js?v=202611300714';
 
 const MC = new Map();
 // fényes festék (PBR), a környezeti térkép az égboltból jön (scene.environment)
@@ -311,6 +311,25 @@ const B = {
     for (let a = 0; a < 3; a++) { const f = add(g, finGeo(.6, .7, .35, .3, .05), M(SZIN.sarga), -.2, 0, 3.5); f.geometry = f.geometry.clone().translate(0, .3, 0); f.rotation.z = a * 2.09; }
     const bu = add(g, new THREE.ConeGeometry(.3, 2.4, 16, 1, true).rotateX(Math.PI / 2), M(0xffb040, { emissive: 0xff7a10, transparent: true, opacity: .9, depthWrite: false }), -.2, 0, 5.3); bu.castShadow = false; o.burner = bu;
     add(g, wingGeo(2.4, .55, .35, .15, .08), M(SZIN.sarga), 0, 0, .2); o.spray.push([0, 0, -3.3]); o.gear = new THREE.Group(); g.add(o.gear); o.g = g; return o; },
+  /* HGWS hordozórakéta – a győri kilövés rakétája játszható változatban: két fokozat, kettényíló orrkúp, alatta a SZESAT műhold.
+     A hossztengely a Z (orr −Z), az origó nagyjából a súlypont; tail = az origó és a fúvókák távolsága (állva ennyivel van a talaj fölött). */
+  hordozo() { const g = new THREE.Group(), o = { prop: [], rotor: [], flap: [], spray: [[2.7, 0, 16]], eye: [3.1, 0, -15], eyeHatra: 1, len: 57, gearH: 2.4, talp: 22.9, noGear: 1, noNav: 1 }, r = new THREE.Group(); r.rotation.x = -Math.PI / 2; r.position.z = 22; g.add(r);
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 512; const cx = cv.getContext('2d'); cx.fillStyle = '#f2f2ee'; cx.fillRect(0, 0, 128, 512);
+    for (let i = 0; i < 4; i++) { cx.fillStyle = i % 2 ? '#1a1a1a' : '#f2f2ee'; cx.fillRect(i * 32, 380, 32, 132); } cx.fillStyle = '#1f7a3a'; cx.fillRect(0, 0, 128, 26);
+    cx.save(); cx.translate(78, 60); cx.rotate(Math.PI / 2); cx.fillStyle = '#1f7a3a'; cx.font = '900 46px Inter, Arial'; cx.fillText('HGWS', 0, 0); cx.restore(); const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const P = (c, x = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: .15, ...x }), put = (par, geo, m, x = 0, y = 0, z = 0) => { const k = new THREE.Mesh(geo, m); k.position.set(x, y, z); k.castShadow = true; par.add(k); return k; }, acel = P(0x8c9196, { metalness: .7, roughness: .35 });
+    put(r, new THREE.CylinderGeometry(2.3, 2.3, 30, 28), P(0xffffff, { map: tex }), 0, 15, 0); put(r, new THREE.CylinderGeometry(2.3, 2.3, 2, 28), P(0x1a1a1a), 0, 31, 0); put(r, new THREE.CylinderGeometry(2.0, 2.3, 1.5, 28), P(0xd8d8d2), 0, 32.7, 0);
+    put(r, new THREE.CylinderGeometry(2.0, 2.0, 13, 28), P(0xf0f0ea), 0, 40, 0); put(r, new THREE.CylinderGeometry(2.0, 2.0, 1.2, 28), P(SZIN.sarga), 0, 45, 0);
+    const sat = new THREE.Group(); sat.position.y = 47.5; r.add(sat); put(sat, new THREE.BoxGeometry(1.3, 1.6, 1.3), P(0xc9a443, { metalness: .8, roughness: .3 })); put(sat, new THREE.CylinderGeometry(.06, .06, 1.2, 6), acel, 0, 1.3, 0);
+    sat.userData.napelem = [-1, 1].map(s => { const p = put(sat, new THREE.BoxGeometry(.05, 1.4, 1.2), P(0x1c2f6b, { metalness: .4, roughness: .25 }), s * .7, 0, 0); p.userData.s = s; return p; });
+    o.fair = [0, Math.PI].map(a0 => { const h = new THREE.Group(); h.position.y = 45.6; r.add(h);
+      put(h, new THREE.LatheGeometry(Array.from({ length: 14 }, (_, i) => i < 4 ? new THREE.Vector2(2.0, i / 3 * 3) : new THREE.Vector2(2.0 * Math.cos((i - 3) / 10 * Math.PI / 2) ** .8, 3 + (i - 3) / 10 * 8)), 28, a0, Math.PI), P(0xf0f0ea, { side: THREE.DoubleSide })); return h; }); o.sat = sat;
+    for (let a = 0; a < 4; a++) { const f = put(r, new THREE.BoxGeometry(.3, 6, 3.6).translate(0, 0, 3.6), P(SZIN.zold), 0, 3, 0); f.rotation.y = a * Math.PI / 2 + Math.PI / 4; }
+    for (let i = 0; i < 5; i++) put(r, new THREE.CylinderGeometry(.55, .8, 1.4, 12), acel, i ? Math.cos(i * 1.57) * 1.3 : 0, -.4, i ? Math.sin(i * 1.57) * 1.3 : 0);
+    const lang = new THREE.Group(); lang.position.y = -1; r.add(lang); lang.visible = false;
+    put(lang, new THREE.ConeGeometry(2.6, 26, 18, 1, true).rotateX(Math.PI).translate(0, -13, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.4, .7), transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })).castShadow = false;
+    put(lang, new THREE.ConeGeometry(1.4, 12, 14, 1, true).rotateX(Math.PI).translate(0, -6, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(8, 7, 5), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })).castShadow = false;
+    o.lang = lang; o.g = g; return o; },
   /* Zero különgépe: Mitsubishi A6M „Zero” ihlette – csillagmotor, alsószárny lekerekített végekkel, hosszú üvegtető, farokkerék; fekete–arany */
   zero() { const g = new THREE.Group(), o = { prop: [], rotor: [], flap: [], spray: [], eye: [0, 1.4, -1.2], len: 10.9, gearH: 1.6 };
     const GOLD = 0xe8b656, pt = (x, y, z) => z < -3.7 ? GOLD : band(y, .12, .3) ? GOLD : SZIN.fekete;
@@ -348,4 +367,8 @@ export function animate(o, st, dt) { o.t = (o.t || 0) + dt; if (o.strobe) { cons
   if (o.burner) { o.burner.visible = !!st.burner; if (st.burner) { const s = .85 + Math.random() * .3; o.burner.scale.set(s, s, .8 + Math.random() * .5); } }
   if (o.ramp) o.ramp.rotation.x = -(st.ramp || 0) * .45;
   if (o.nose) o.nose.rotation.x = (st.droop || 0) * .2;
+  // hordozórakéta: láng a tolóerővel, burkolatledobás és a műhold kiválása (nyit: 0…1)
+  if (o.lang) { o.lang.visible = !!st.burner; if (st.burner) { const s = .85 + Math.random() * .3, r = st.rpm || 0; o.lang.scale.set(s * (.5 + r * .5), s * (.3 + r * (1 + (st.ritka || 0) * 1.6)), s * (.5 + r * .5)); } }
+  if (o.fair) { const k = st.nyit || 0; o.fair.forEach((h, i) => { const s = i ? -1 : 1; h.position.set(0, 45.6 - k * 25, s * k * 40); h.rotation.x = s * k * 1.6; h.visible = k < 1; });
+    o.sat.position.y = 47.5 + k * 30; for (const p of o.sat.userData.napelem) { p.position.x = p.userData.s * (.7 + k * 1.6); p.scale.z = 1 + k * 2.5; } if (k > 0) o.sat.rotation.y += dt * .3; }
 }
