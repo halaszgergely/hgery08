@@ -106,8 +106,6 @@
     else if (++S.idle >= 3) { S.combo = 0; }
     S.score += pts; if (S.score > best) { best = S.score; store.set(KB, best); }
     if (S.tray.every(t => !t)) refill();
-    // ha a maradék nem fér be, de még bőven van hely a táblán, új elemeket kap a játékos
-    if (!S.tray.some(t => t && anyFit(S.b, shape(t))) && S.b.filter(v => !v).length >= 30) { S.combo = 0; refill(); }
     if (!S.tray.some(t => t && anyFit(S.b, shape(t)))) { S.over = true; overT = 0; postScore(); }
     save(); return true;
   }
