@@ -37,10 +37,12 @@
     const canClear = SH.some(sh => { const sp = bestSpot(S.b, sh); return sp && sp.l > 0; }), strict = Math.random() < .6; let best = null, bsc = -1;
     // mindig egymás után is lerakható hármas; ha nehéz a tábla, egyre több kis elem kerül bele
     for (let t = 0; t < 120; t++) { const nSmall = t < 50 ? 0 : t < 90 ? 1 : t < 110 ? 2 : 3, tr = [0, 1, 2].map(i => i < nSmall ? smallPiece() : newPiece());
-      if (!okMix(tr) && t < 110) continue; const fit = tr.filter(p => anyFit(S.b, shape(p))).length; if (fit < (strict ? 3 : 2)) { if (fit * 10 > bsc) { bsc = fit * 10; best = tr; } continue; }
+      if (!okMix(tr) && t < 110) continue; const fit = tr.filter(p => anyFit(S.b, shape(p))).length; if (fit < 3) { if (fit * 10 > bsc) { bsc = fit * 10; best = tr; } continue; }
       if (strict && !allPlaceable(S.b, tr)) continue; const clr = tr.some(p => { const sp = bestSpot(S.b, shape(p)); return sp && sp.l > 0; });
       if (clr || !canClear || t > 70) { S.tray = tr; return; } if (40 > bsc) { bsc = 40; best = tr; } }
-    S.tray = best || [smallPiece(), smallPiece(), smallPiece()]; }
+    // végső mentőöv: ami nem fér be, azt a legkisebb beférő formára cseréli
+    const tr = best || [smallPiece(), smallPiece(), smallPiece()], bySize = SH.map((sh, i) => i).sort((p, q) => SH[p].c.length - SH[q].c.length);
+    S.tray = tr.map(p => anyFit(S.b, shape(p)) ? p : { s: bySize.find(i => anyFit(S.b, SH[i])) ?? 0, col: p.col }); }
   function save() { store.set(KS, S); }
   function load() { const s = store.get(KS, null); if (s && Array.isArray(s.b) && s.b.length === N * N && Array.isArray(s.tray) && !s.over) { S = s; if (!S.tray.some(t => t && anyFit(S.b, shape(t)))) refill(); return true; } return false; }
   /* ---------- hang ---------- */
