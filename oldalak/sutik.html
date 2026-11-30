@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sütik és helyi tárolás — HGWS</title>
+<meta name="theme-color" content="#05070c">
+<link rel="icon" type="image/png" sizes="32x32" href="../img/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/jogi.css?v=202611301040">
+</head>
+<body>
+<header class="top"><a class="logo" href="../#/"><img src="../img/logo.webp" alt="">HGWS</a><a class="back" href="../#/">← Vissza az oldalra</a></header>
+<main>
+<h1>Sütik és helyi tárolás</h1>
+<p class="meta">Hatályos: 2026. november 30-tól · www.hgery08.hu</p>
+
+<div class="box"><b>Röviden:</b> nem használunk reklám-, követő- vagy analitikai sütiket. Csak olyan adatot tárolunk a böngésződben, ami az oldal működéséhez kell (belépve maradás, beállítások, játékmentések). Ezért nincs „Elfogadom” süti-ablak sem – ezekhez a jogszabály szerint nem kell hozzájárulás.</div>
+
+<h2>Mit tárolunk a böngésződben?</h2>
+<div class="tw"><table>
+<tr><th>Név / hely</th><th>Ki teszi?</th><th>Mire való?</th><th>Meddig marad?</th></tr>
+<tr><td><code>firebase:authUser…</code>, <code>firebaseLocalStorageDb</code> (IndexedDB)</td><td>Firebase (Google)</td><td>belépve maradás, a fiókod azonosítása</td><td>kijelentkezésig</td></tr>
+<tr><td><code>firestore/…</code> (IndexedDB)</td><td>Firebase (Google)</td><td>adatbázis-gyorsítótár, hogy az oldal gyorsabb legyen és rossz kapcsolatnál is működjön</td><td>amíg nem törlöd a böngészőadatokat</td></tr>
+<tr><td><code>firebase-heartbeat-database</code> (IndexedDB)</td><td>Firebase (Google)</td><td>az SDK technikai működése</td><td>amíg nem törlöd a böngészőadatokat</td></tr>
+<tr><td><code>hgws_*</code> (localStorage)</td><td>HGWS</td><td>beállítások és kényelmi funkciók: hangerő, összecsukott panelek, játékok legjobb eredményei és mentései, olvasottsági jelölések</td><td>amíg nem törlöd a böngészőadatokat</td></tr>
+<tr><td>Service worker gyorsítótár</td><td>HGWS</td><td>az oldal telepíthető alkalmazásként működik; csak az „offline” hibaoldalt és a logót tárolja</td><td>amíg nem törlöd a böngészőadatokat</td></tr>
+<tr><td><code>__cf_bm</code> és hasonló sütik</td><td>Cloudflare</td><td>robotok és támadások kiszűrése</td><td>legfeljebb 30 perc</td></tr>
+</table></div>
+
+<h2>Külső tartalmak</h2>
+<ul>
+<li><b>Google Fonts:</b> a betűtípusokat a Google szervereiről töltjük be, ehhez a böngésződ elküldi az IP-címedet a Google-nek. Sütit nem tesz.</li>
+<li><b>YouTube-videók:</b> ha egy videó YouTube-ról jön, adatvédelmi módban (youtube-nocookie.com) ágyazzuk be. A YouTube a lejátszás elindításakor saját adatokat tárolhat a böngésződben – erről a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google adatvédelmi irányelvei</a> szólnak.</li>
+<li><b>Partneroldalak:</b> ha egy külső linkre kattintasz, az ottani oldal saját sütiket használhat.</li>
+</ul>
+
+<h2>Hogyan törölheted?</h2>
+<p>Az összes fent említett adatot a böngésződ beállításaiban törölheted („Böngészési adatok törlése” / „Webhelyadatok”). Ilyenkor ki leszel léptetve, és a böngészőben tárolt játékmentések, beállítások elvesznek – a fiókodhoz kötött adatok (üzenetek, ranglista, saját lista) megmaradnak.</p>
+
+<p>A személyes adataid kezeléséről bővebben: <a href="adatvedelem.html">Adatvédelmi tájékoztató</a>.</p>
+</main>
+<footer><a href="adatvedelem.html">Adatvédelem</a><a href="felhasznalasi-feltetelek.html">Felhasználási feltételek</a><a href="sutik.html" aria-current="page">Sütik</a><a href="impresszum.html">Impresszum</a><span>© HGWS Studios</span></footer>
+</body>
+</html>

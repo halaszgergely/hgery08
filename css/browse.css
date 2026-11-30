@@ -546,6 +546,9 @@ body.guest [data-nav=chat],body.guest [data-nav=dm],body.guest #navAdmin,body.gu
 .sitefoot .fc a:hover{color:var(--gold2)}
 .sitefoot .fc small{color:var(--muted);font-weight:400;margin-left:.3rem}
 .sitefoot .fcopy{grid-column:1/-1;color:var(--muted);font-size:.78rem}
+.sitefoot .flegal{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.3rem 1.3rem;font-size:.82rem}
+.sitefoot .flegal a{color:var(--ink2);text-decoration:none}
+.sitefoot .flegal a:hover{color:var(--gold2);text-decoration:underline}
 @media (max-width:760px){.sitefoot{grid-template-columns:1fr;padding-bottom:calc(5rem + env(safe-area-inset-bottom))}}
 
 /* ---------- HGWS szalag ---------- */

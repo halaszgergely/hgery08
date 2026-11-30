@@ -1,0 +1,38 @@
+/* HGWS – jogi oldalak (adatvédelem, feltételek, sütik, impresszum) */
+:root{
+  --bg:#04070e; --bg2:#0a1324; --line:rgba(120,190,255,.14); --line2:rgba(120,190,255,.24);
+  --gold1:#fff3c4; --gold2:#e8b656; --gold3:#a8702a; --ink:#ebe6da; --ink2:#c9c3b5; --muted:#8f8a7e; --water:#6cc6ff;
+  --head:"Cinzel",serif; --text:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--text);color:var(--ink2);line-height:1.65;-webkit-font-smoothing:antialiased;
+  background:radial-gradient(ellipse at 50% -10%,#163a66 0%,transparent 55%),var(--bg);min-height:100dvh}
+a{color:var(--water)}
+a:hover{color:var(--gold2)}
+::selection{background:var(--gold2);color:#120c02}
+.top{display:flex;align-items:center;justify-content:space-between;gap:1rem;max-width:860px;margin:0 auto;padding:1.2rem 1.25rem}
+.top .logo{display:flex;align-items:center;gap:.6rem;text-decoration:none;color:var(--gold2);font-family:var(--head);font-weight:900;letter-spacing:.08em}
+.top .logo img{width:36px;height:36px}
+.top .back{font-size:.9rem;text-decoration:none}
+main{max-width:860px;margin:0 auto;padding:1rem 1.25rem 3rem}
+h1{font-family:var(--head);font-weight:900;font-size:clamp(1.6rem,5vw,2.3rem);letter-spacing:.04em;line-height:1.2;
+  background:linear-gradient(180deg,var(--gold1),var(--gold2) 55%,var(--gold3));-webkit-background-clip:text;background-clip:text;color:transparent}
+.meta{color:var(--muted);font-size:.85rem;margin:.4rem 0 1.6rem}
+h2{color:var(--ink);font-size:1.15rem;margin:2rem 0 .6rem;padding-top:1rem;border-top:1px solid var(--line)}
+h3{color:var(--ink);font-size:1rem;margin:1.2rem 0 .4rem}
+p,ul,ol,table{margin-bottom:.8rem}
+ul,ol{padding-left:1.3rem}
+li{margin-bottom:.3rem}
+b,strong{color:var(--ink)}
+.box{background:rgba(10,19,36,.7);border:1px solid var(--line2);border-radius:12px;padding:1rem 1.2rem;margin:1rem 0}
+.toc{columns:2;column-gap:2rem}
+@media (max-width:600px){.toc{columns:1}}
+.tw{overflow-x:auto;margin-bottom:1rem}
+table{width:100%;border-collapse:collapse;font-size:.9rem;min-width:560px}
+th,td{text-align:left;vertical-align:top;padding:.55rem .6rem;border-bottom:1px solid var(--line)}
+th{color:var(--ink);font-weight:600;background:rgba(120,190,255,.06)}
+code{font-size:.85em;background:rgba(120,190,255,.08);padding:.05rem .3rem;border-radius:4px}
+footer{max-width:860px;margin:0 auto;padding:1.5rem 1.25rem 2.5rem;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:.4rem 1.2rem}
+footer a{color:var(--ink2);text-decoration:none}
+footer a[aria-current]{color:var(--gold2)}
