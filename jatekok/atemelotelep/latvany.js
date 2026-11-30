@@ -1,13 +1,13 @@
 // Az Átemelőtelep – Three.js megjelenítő (r170). A statikus pálya anyagonként EGY összefűzött geometria; külön draw call csak a mozgó/kapcsolt tárgyaké.
 // Képkockánként nincs memóriafoglalás: minden vektor, tömb és fényforrás-rekord előre lefoglalt, és újrahasznosul.
 import * as THREE from 'three';
-import { mergeGeometries } from './lib/addons/utils/BufferGeometryUtils.js?v=202611301031';
-import { EffectComposer } from './lib/addons/postprocessing/EffectComposer.js?v=202611301031';
-import { RenderPass } from './lib/addons/postprocessing/RenderPass.js?v=202611301031';
-import { UnrealBloomPass } from './lib/addons/postprocessing/UnrealBloomPass.js?v=202611301031';
-import { ShaderPass } from './lib/addons/postprocessing/ShaderPass.js?v=202611301031';
-import { makeTextures, decals, makeMaterials } from './anyag.js?v=202611301031';
-import { WELL, CONT, GEN, VAN, TREES, POLES, MARKERS, FENCES, HOLE } from './palya.js?v=202611301031';
+import { mergeGeometries } from './lib/addons/utils/BufferGeometryUtils.js?v=202611301058';
+import { EffectComposer } from './lib/addons/postprocessing/EffectComposer.js?v=202611301058';
+import { RenderPass } from './lib/addons/postprocessing/RenderPass.js?v=202611301058';
+import { UnrealBloomPass } from './lib/addons/postprocessing/UnrealBloomPass.js?v=202611301058';
+import { ShaderPass } from './lib/addons/postprocessing/ShaderPass.js?v=202611301058';
+import { makeTextures, decals, makeMaterials } from './anyag.js?v=202611301058';
+import { WELL, CONT, GEN, VAN, TREES, POLES, MARKERS, FENCES, HOLE } from './palya.js?v=202611301058';
 
 // minőségi szintek: alap pixelarány-plafon, pontfények száma, esőcseppek, csobbanások, utófeldolgozás, árnyék, köd
 export const QUAL = [
