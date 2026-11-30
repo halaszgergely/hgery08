@@ -29,14 +29,22 @@
   function bestSpot(b, sh) { let bs = null, bl = -1; for (let y = 0; y <= N - sh.h; y++) for (let X = 0; X <= N - sh.w; X++) { if (!fits(b, sh, X, y)) continue; const nb = b.slice(); for (const [dx, dy] of sh.c) nb[(y + dy) * N + X + dx] = 1; const l = fullLines(nb); if (l > bl) { bl = l; bs = { X, y, l, nb }; } } return bs; }
   const clearLines = nb => { const rows = [], cols = []; for (let k = 0; k < N; k++) { let r = true, c = true; for (let j = 0; j < N; j++) { if (!nb[k * N + j]) r = false; if (!nb[j * N + k]) c = false; } if (r) rows.push(k); if (c) cols.push(k); } rows.forEach(r => { for (let j = 0; j < N; j++) nb[r * N + j] = 0; }); cols.forEach(c => { for (let j = 0; j < N; j++) nb[j * N + c] = 0; }); return nb; };
   function allPlaceable(b, tr) { for (const o of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) { let nb = b.slice(), ok = true; for (const i of o) { const sp = bestSpot(nb, shape(tr[i])); if (!sp) { ok = false; break; } nb = clearLines(sp.nb); } if (ok) return true; } return false; }
+  /* egy hármasban nincs két egyforma forma, és legfeljebb egy nagy (5+ cellás) elem */
+  const okMix = tr => { const ids = tr.map(p => p.s); if (new Set(ids).size < 3) return false; return tr.filter(p => shape(p).c.length >= 5).length <= 1; };
+  const SMALL = SH.map((sh, i) => i).filter(i => SH[i].c.length <= 3);
+  const smallPiece = () => ({ s: SMALL[Math.floor(Math.random() * SMALL.length)], col: 1 + Math.floor(Math.random() * 7) });
   function refill() {
-    const canClear = SH.some(sh => { const sp = bestSpot(S.b, sh); return sp && sp.l > 0; }); let best = null, bsc = -1;
-    for (let t = 0; t < 60; t++) { const tr = [newPiece(), newPiece(), newPiece()], fit = tr.filter(p => anyFit(S.b, shape(p))).length, clr = tr.some(p => { const sp = bestSpot(S.b, shape(p)); return sp && sp.l > 0; });
-      const all = fit === 3 && allPlaceable(S.b, tr), sc = Math.min(fit, 3) * 10 + (clr ? 15 : 0) + (all ? 20 : 0) + Math.random() * 4;
-      if (fit >= 2 && (clr || !canClear) && (all || Math.random() < .35)) { S.tray = tr; return; } if (sc > bsc) { bsc = sc; best = tr; } }
-    S.tray = best; }
+    const canClear = SH.some(sh => { const sp = bestSpot(S.b, sh); return sp && sp.l > 0; }), strict = Math.random() < .6; let best = null, bsc = -1;
+    // mindig egymás után is lerakható hármas; ha nehéz a tábla, egyre több kis elem kerül bele
+    for (let t = 0; t < 120; t++) { const nSmall = t < 50 ? 0 : t < 90 ? 1 : t < 110 ? 2 : 3, tr = [0, 1, 2].map(i => i < nSmall ? smallPiece() : newPiece());
+      if (!okMix(tr) && t < 110) continue; const fit = tr.filter(p => anyFit(S.b, shape(p))).length; if (fit < 3) { if (fit * 10 > bsc) { bsc = fit * 10; best = tr; } continue; }
+      if (strict && !allPlaceable(S.b, tr)) continue; const clr = tr.some(p => { const sp = bestSpot(S.b, shape(p)); return sp && sp.l > 0; });
+      if (clr || !canClear || t > 70) { S.tray = tr; return; } if (40 > bsc) { bsc = 40; best = tr; } }
+    // végső mentőöv: ami nem fér be, azt a legkisebb beférő formára cseréli
+    const tr = best || [smallPiece(), smallPiece(), smallPiece()], bySize = SH.map((sh, i) => i).sort((p, q) => SH[p].c.length - SH[q].c.length);
+    S.tray = tr.map(p => anyFit(S.b, shape(p)) ? p : { s: bySize.find(i => anyFit(S.b, SH[i])) ?? 0, col: p.col }); }
   function save() { store.set(KS, S); }
-  function load() { const s = store.get(KS, null); if (s && Array.isArray(s.b) && s.b.length === N * N && Array.isArray(s.tray) && !s.over) { S = s; return true; } return false; }
+  function load() { const s = store.get(KS, null); if (s && Array.isArray(s.b) && s.b.length === N * N && Array.isArray(s.tray) && !s.over) { S = s; if (!S.tray.some(t => t && anyFit(S.b, shape(t)))) refill(); return true; } return false; }
   /* ---------- hang ---------- */
   let ac = null; const au = () => { if (mute) return null; if (!ac) try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { return null; } if (ac.state === 'suspended') ac.resume(); return ac; };
   function tone(f, d = .12, type = 'sine', v = .12, f2) { const a = au(); if (!a) return; const t = a.currentTime, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + .02); }
