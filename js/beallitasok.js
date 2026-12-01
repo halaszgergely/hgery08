@@ -1,10 +1,10 @@
 /* HGWS – Beállítások oldal (#/beallitasok/<szakasz>). Vendégként is elérhető: a nyelv, a hang, a téma és a helyi adatok
    ezen az eszközön tárolódnak; a profil, az értesítések és a fiók csak belépve látszik.
    Asztali nézetben bal oldalt a szakaszlista, jobbra a tartalom; mobilon előbb a lista, kattintásra a részletek. */
-import { FB, auth, db, $, $$, esc, avatar, COLORS, toast, errText, reservedName, RESERVED_MSG, badName, badMsg, signOutKeep } from './core.js?v=202612012230';
-import { confirmBox } from './ui.js?v=202612012230';
-import { t, lang, setLang } from './i18n.js?v=202612012230';
-import * as Tema from './tema.js?v=202612012230';
+import { FB, auth, db, $, $$, esc, avatar, COLORS, toast, errText, reservedName, RESERVED_MSG, badName, badMsg, signOutKeep } from './core.js?v=202612012330';
+import { confirmBox } from './ui.js?v=202612012330';
+import { t, lang, setLang } from './i18n.js?v=202612012330';
+import * as Tema from './tema.js?v=202612012330';
 
 let C = null;
 export function init(ctx) { C = ctx; }
@@ -68,8 +68,10 @@ function nyelv(el) {
     + `<h3 class="seth3"><i class="ic ic-sparkles"></i> ${t('Ünnepi téma')}</h3>`
     + row(t('Ünnepi téma'), t('Automatikusan december 1. és január 6. között.'), seg('tema', tp, [['auto', t('Automatikus')], ['be', t('Be')], ['ki', t('Ki')]]))
     + row(t('Hóesés'), '', sw('ho', Tema.snow(), off))
-    + row(t('Ünnepi animációk'), t('Ha kikapcsolod, csak a statikus díszek maradnak.'), sw('anim', Tema.anim(), off));
+    + row(t('Ünnepi animációk'), t('Ha kikapcsolod, csak a statikus díszek maradnak.'), sw('anim', Tema.anim(), off))
+    + (Tema.active() ? row(t('Adventi naptár'), t('Minden nap egy új ablak, karácsonyig.'), `<button class="btn plain sm" data-advent><i class="ic ic-gift"></i> ${t('Megnyitás')}</button>`) : '');
   el.onclick = e => {
+    if (e.target.closest('[data-advent]')) return Tema.advent();
     const b = e.target.closest('[data-seg] [data-v]'); if (!b) return;
     const g = b.closest('[data-seg]').dataset.seg, v = b.dataset.v;
     if (g === 'lang') { setLang(v); if (!guest()) FB.updateDoc(FB.doc(db, 'users', C.uid()), { lang: v }).catch(e => console.warn('nyelv mentése', e)); render('nyelv'); }

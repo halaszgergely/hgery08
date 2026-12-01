@@ -3,7 +3,8 @@
    - díszek: égősor, mikulássapka, ünnepi sáv díszgömbökkel és visszaszámlálóval, csillagos ég, dér, hópárkány
    - minden JS-animáció egyetlen requestAnimationFrame-ciklusban fut, és leáll: rejtett lapon, film / játék / premier /
      közös nézés alatt, teljes képernyőn, illetve ha a felhasználó kikapcsolta az animációkat vagy a gépen mozgáscsökkentés van. */
-import { t, lang } from './i18n.js?v=202612012230';
+import { t, lang } from './i18n.js?v=202612012330';
+import * as Extra from './tema-extra.js?v=202612012330';
 
 let cfg = { snow: true, anim: true }, running = false, raf = 0, mo = null, timers = [], unhook = [];
 const H = document.documentElement, $ = s => document.querySelector(s);
@@ -57,6 +58,11 @@ const Ho = (() => {
       if (f.y > H2 + 10) { flakes[i] = mk(i, false); continue; } if (f.x < -10) f.x = W + 8; else if (f.x > W + 10) f.x = -8;
       bx.globalAlpha = f.a; const sz = f.s.width; bx.drawImage(f.s, f.x - sz / 2, f.y - sz / 2); }
     bx.globalAlpha = 1;
+    // a főoldali hero képe a hátsó hóréteget eltakarja, ezért ott egy saját canvasra is rajzolunk
+    const hc = heroCv();
+    if (hc) { const r = hc.getBoundingClientRect(); if (r.bottom > 0 && r.height) { const hx = hc.getContext('2d'), w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+      if (hc.width !== w || hc.height !== h) { hc.width = w; hc.height = h; } hx.clearRect(0, 0, w, h); const ox = r.left * dpr, oy = r.top * dpr;
+      for (const f of flakes) { const sz = f.s.width, x = f.x - ox, y = f.y - oy; if (y < -sz || y > h + sz || x < -sz || x > w + sz) continue; hx.globalAlpha = f.a * .9; hx.drawImage(f.s, x - sz / 2, y - sz / 2); } hx.globalAlpha = 1; } }
     fx.clearRect(0, 0, W, H2);
     for (const b of big) { b.ph += .006 * k; b.y += b.vy * k; b.x += Math.sin(b.ph) * .3 * dpr * k + wind * .6 * dpr;
       if (b.y - b.r > H2) { b.y = -b.r * 2; b.x = Math.random() * W; } if (b.x < -40) b.x = W + 30; else if (b.x > W + 40) b.x = -30;
@@ -64,7 +70,9 @@ const Ho = (() => {
       fx.fillStyle = g; fx.beginPath(); fx.arc(b.x, b.y, b.r, 0, 6.283); fx.fill(); }
   }
   function burst(n) { for (let i = 0; i < n; i++) { const f = mk(0, false); f.y = -Math.random() * H2 * .5; f.vy *= 1.6; f.a = Math.min(.9, f.a + .2); flakes.push(f); } setTimeout(() => { flakes.length = Math.min(flakes.length, target); }, 6000); }
-  function destroy() { back?.remove(); front?.remove(); back = front = null; flakes = []; big = []; slow = 0; }
+  let hcv = null;
+  function heroCv() { const h = document.querySelector('#page .hero'); if (!h) return null; if (!hcv || !h.contains(hcv)) { hcv = document.createElement('canvas'); hcv.className = 'tema-hero-ho'; h.appendChild(hcv); } return hcv; }
+  function destroy() { hcv?.remove(); hcv = null; back?.remove(); front?.remove(); back = front = null; flakes = []; big = []; slow = 0; }
   function show(on) { back?.classList.toggle('on', on); front?.classList.toggle('on', on); }
   return { init, frame, destroy, burst, show, get ready() { return !!back; } };
 })();
@@ -94,29 +102,51 @@ function eg() { const h = document.querySelector('#page .hero'); if (!h || h.que
 function hullocsillag() { const e = document.querySelector('.tema-eg'); if (!e || paused() || !cfg.anim) return; const b = document.createElement('b');
   b.style.cssText = `--x:${40 + Math.random() * 55}%;--y:${5 + Math.random() * 40}%`; e.appendChild(b); setTimeout(() => b.remove(), 1800); }
 
-/* ünnepi sáv: visszaszámláló karácsonyig, díszgömbök, évente egyszer bezárható */
-function savSzoveg() {
-  const d = new Date(), y = d.getFullYear(), m = d.getMonth(), day = d.getDate();
-  if (m === 11 && day < 24) { const n = Math.ceil((new Date(y, 11, 24) - new Date(y, m, day)) / 864e5); return { cim: 'Boldog karácsonyt a HGWS-től! 🎄', n, sub: n === 1 ? 'még 1 nap karácsonyig' : 'még {0} nap karácsonyig' }; }
-  if (m === 11 && day === 24) return { cim: 'Boldog karácsonyt a HGWS-től! 🎄', sub: 'Ma van Szenteste! ✨' };
-  if (m === 11 && day < 31) return { cim: 'Boldog ünnepeket!' };
-  return { cim: 'Boldog új évet!' };
+/* ünnepi sáv: adventi koszorú (a gyertyák az advent vasárnapjai szerint gyúlnak), élő visszaszámláló Szentestéig,
+   kiemelt adventi naptár gomb; december 24-től karácsonyi, 31-én szilveszteri szöveg. Évente egyszer bezárható. */
+function adventVasarnapok(y) { const sz = new Date(y, 11, 24); const v4 = new Date(y, 11, 24 - sz.getDay()); return [21, 14, 7, 0].map(k => new Date(y, 11, v4.getDate() - k)); }
+function egoGyertyak(d = new Date()) {
+  if (d.getMonth() === 0 || (d.getMonth() === 11 && d.getDate() >= 24)) return 4;
+  return adventVasarnapok(d.getFullYear()).filter(v => v <= d).length;
 }
+const SZENTESTE = () => { const d = new Date(), y = d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear(); return new Date(y, 11, 24).getTime(); };
+function savSzoveg() {
+  const d = new Date(), m = d.getMonth(), day = d.getDate();
+  if (m === 11 && day < 24) { const n = egoGyertyak(d); return { cim: 'Kellemes adventet a HGWS-től!', fel: n ? 'Advent {0}. hete' : 'Hamarosan advent', n, ora: 1 }; }
+  if (m === 11 && day <= 26) return { cim: 'Boldog karácsonyt a HGWS-től!', fel: day === 24 ? 'Ma van Szenteste! ✨' : 'Áldott, békés ünnepeket!' };
+  if (m === 11 && day < 31) return { cim: 'Boldog ünnepeket!', fel: 'Pihenj, nézz egy filmet, játssz egyet.' };
+  if (m === 11) return { cim: 'Boldog új évet!', fel: 'Éjfélkor tűzijáték az oldalon. 🎆', szilv: 1 };
+  return { cim: 'Boldog új évet!', fel: 'Sikerekben gazdag új évet kíván a HGWS!' };
+}
+const KOSZORU = n => `<svg class="tema-koszoru" viewBox="0 0 120 84" aria-hidden="true"><defs><radialGradient id="tkl" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".45" stop-color="#ffb43a"/><stop offset="1" stop-color="#ff6a1a" stop-opacity="0"/></radialGradient></defs>
+  <ellipse cx="60" cy="66" rx="52" ry="14" fill="#123d2b"/>
+  ${Array.from({ length: 22 }, (_, i) => { const a = i / 22 * 6.283, x = 60 + Math.cos(a) * 48, y = 66 + Math.sin(a) * 12; return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="9" ry="4.2" transform="rotate(${(a * 57.3 + 90).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${i % 2 ? '#2f8a5e' : '#1f6b4a'}"/>`; }).join('')}
+  ${[[20, 70], [46, 78], [78, 77], [100, 69], [34, 57], [88, 57], [60, 54]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#d62a3c"/><circle cx="${x - .8}" cy="${y - .8}" r=".8" fill="#ffb3bb"/>`).join('')}
+  ${[[22, '#7b4fb8', 0], [46, '#7b4fb8', 1], [74, '#e48fb6', 2], [98, '#7b4fb8', 3]].map(([x, c, i]) => { const h = 30, y0 = 60 - h + (i % 2) * 3; const eg = i < n;
+    return `<rect x="${x - 5}" y="${y0}" width="10" height="${h}" rx="2" fill="${c}"/><rect x="${x - 5}" y="${y0}" width="3" height="${h}" rx="1.5" fill="#fff" opacity=".18"/><path d="M${x} ${y0} v-4" stroke="#222" stroke-width="1.2"/>
+      ${eg ? `<g class="lang" style="--dl:-${(i * .53).toFixed(2)}s"><ellipse cx="${x}" cy="${y0 - 9}" rx="9" ry="11" fill="url(#tkl)" opacity=".55"/><path d="M${x} ${y0 - 17} q5 7 0 12 q-5 -5 0 -12z" fill="#ffd25a"/><path d="M${x} ${y0 - 12} q2.4 3.5 0 6 q-2.4 -2.5 0 -6z" fill="#fff6d8"/></g>` : ''}`; }).join('')}</svg>`;
 const savKey = () => { const d = new Date(); return 'hgws_tema_sav_' + (d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear()); };
+const ket = v => String(v).padStart(2, '0');
+function hatra() { const ms = Math.max(0, SZENTESTE() - Date.now()), s = Math.floor(ms / 1000); return { n: Math.floor(s / 86400), o: Math.floor(s % 86400 / 3600), p: Math.floor(s % 3600 / 60), mp: s % 60 }; }
 function sav() {
   const rows = document.querySelector('#page .rows'); if (!rows || rows.querySelector('.tema-sav')) return;
   try { if (localStorage.getItem(savKey())) return; } catch (_) {}
   const s = savSzoveg(), el = document.createElement('div'); el.className = 'tema-sav';
-  let sub = '';
-  if (s.sub) { const [elo, uto = ''] = t(s.sub).split('{0}'); sub = `<span class="tsz">${esc(elo)}${s.n != null && s.sub.includes('{0}') ? `<span class="num"><span>${s.n}</span></span>` : ''}${esc(uto)}</span>`; }
-  const gombok = [[70, 14, 8, '#c62b3c', 7], [78, 24, 6, '#e8b656', 9], [86, 10, 6, '#3fa077', 8]]
-    .map(([l, h, r, c, d], i) => `<span class="tema-gomb${i === 2 ? ' g3' : ''}" style="left:${l}%;--h:${h}px;--r:${r}px;--c:${c};--d:${d}s"><i></i></span>`).join('');
-  el.innerHTML = `<h3>${esc(t(s.cim))}</h3>${sub}<button class="tx" aria-label="${esc(t('Sáv bezárása'))}"><i class="ic ic-x"></i></button>${gombok}`;
+  const fel = s.fel ? esc(t(s.fel).replace('{0}', s.n)) : '';
+  const ora = s.ora ? `<div class="tema-ora" aria-label="${esc(t('Visszaszámlálás Szentestéig'))}">${[['n', t('nap')], ['o', t('óra')], ['p', t('perc')], ['mp', t('mp')]].map(([k, l]) => `<span class="cella"><span class="num" data-k="${k}"><span>00</span></span><small>${esc(l)}</small></span>`).join('')}</div>` : '';
+  const mai = Extra.maiAblak();
+  el.innerHTML = `<span class="tema-sav-feny" aria-hidden="true"></span><span class="tema-sav-ho" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<i style="--x:${(i * 6.3 + 2).toFixed(1)}%;--d:${(6 + (i * 7 % 5)).toFixed(1)}s;--dl:-${(i * 1.3 % 8).toFixed(1)}s;--s:${2 + i % 3}px"></i>`).join('')}</span>
+    ${KOSZORU(s.n ?? 4)}
+    <div class="tema-sav-szov"><small>${fel}</small><h3>${esc(t(s.cim))}</h3>${s.ora ? `<div class="tema-sor"><span class="tsz">${esc(t('Szentestéig még'))}</span>${ora}</div>` : ''}</div>
+    <button class="tema-naptar${mai ? ' van' : ''}"><i class="ic ic-gift"></i><span><b>${esc(t('Adventi naptár'))}</b><small>${mai ? esc(t('Ma nyitható: {0}. ablak').replace('{0}', mai)) : esc(t('Nézd meg a meglepetéseket'))}</small></span></button>
+    <button class="tx" aria-label="${esc(t('Sáv bezárása'))}"><i class="ic ic-x"></i></button>`;
+  el.querySelector('.tema-naptar').onclick = () => Extra.advent();
   el.querySelector('.tx').onclick = () => { try { localStorage.setItem(savKey(), '1'); } catch (_) {} el.style.transition = 'opacity .4s,transform .4s'; el.style.opacity = '0'; el.style.transform = 'translateY(-6px)'; setTimeout(() => el.remove(), 420); };
-  rows.prepend(el);
+  rows.prepend(el); savFrissit(true);
 }
 function gombCsillan() { if (paused() || !cfg.anim) return; const g = [...document.querySelectorAll('.tema-gomb i')]; const i = g[Math.floor(Math.random() * g.length)]; if (!i) return; i.classList.remove('go'); void i.offsetWidth; i.classList.add('go'); }
-function savFrissit() { const n = document.querySelector('.tema-sav .num'); if (!n) return; const s = savSzoveg(); if (s.n != null && n.textContent !== String(s.n)) n.innerHTML = `<span>${s.n}</span>`; }
+function savFrissit(azonnal) { const o = document.querySelector('.tema-ora'); if (!o) return; if (!azonnal && (document.hidden)) return; const h = hatra();
+  for (const k of ['n', 'o', 'p', 'mp']) { const el = o.querySelector(`[data-k="${k}"]`), v = k === 'n' ? String(h[k]) : ket(h[k]); if (el && el.textContent !== v) el.innerHTML = `<span>${v}</span>`; } }
 
 /* dér a sarkokban (asztali nézet) */
 function der() { if (mobile() || document.querySelector('.tema-der')) return; for (const c of ['tr', 'bl']) { const d = document.createElement('div'); d.className = 'tema-der ' + c; d.setAttribute('aria-hidden', 'true'); document.body.appendChild(d); setTimeout(() => d.classList.add('on'), 200); } }
@@ -132,7 +162,7 @@ function parkany() { const f = document.querySelector('#page .sitefoot'); if (!f
 /* ajándék-billenés új értesítésnél: a jelvények szövegének változását figyeljük */
 const badgeMO = new MutationObserver(list => { if (!cfg.anim) return; for (const r of list) { const b = (r.target.nodeType === 1 ? r.target : r.target.parentElement)?.closest?.('.tbdg,.nbdg'); if (b && !b.hidden && b.textContent.trim()) { b.classList.remove('tema-billen'); void b.offsetWidth; b.classList.add('tema-billen'); } } });
 
-function diszit() { egosor(); sapka(); eg(); sav(); der(); parkany(); }
+function diszit() { egosor(); sapka(); eg(); sav(); der(); parkany(); Extra.diszit(); }
 
 /* ---------- „hohoho” easter egg ---------- */
 let buf = '';
@@ -161,12 +191,14 @@ export function start(o) {
   addEventListener('keydown', key); unhook.push(() => removeEventListener('keydown', key));
   const sp = () => syncPause(); addEventListener('hashchange', sp); document.addEventListener('visibilitychange', sp); document.addEventListener('fullscreenchange', sp);
   unhook.push(() => { removeEventListener('hashchange', sp); document.removeEventListener('visibilitychange', sp); document.removeEventListener('fullscreenchange', sp); });
-  const nyelv = () => { document.querySelector('.tema-sav')?.remove(); sav(); }; addEventListener('hgws:lang', nyelv); unhook.push(() => removeEventListener('hgws:lang', nyelv));
-  timers.push(setInterval(hullocsillag, 75e3 + Math.random() * 30e3), setInterval(gombCsillan, 9e3), setInterval(savFrissit, 60e3),
+  const nyelv = () => { document.querySelector('.tema-sav')?.remove(); sav(); };   // a sáv a nyelvvel együtt újraépül addEventListener('hgws:lang', nyelv); unhook.push(() => removeEventListener('hgws:lang', nyelv));
+  timers.push(setInterval(hullocsillag, 75e3 + Math.random() * 30e3), setInterval(savFrissit, 1000),
     setInterval(() => { if (!paused() && cfg.anim) { const e = document.querySelector('.tema-egok'); if (e) { e.classList.remove('hullam'); void e.offsetWidth; e.classList.add('hullam'); } } }, 3600e3));
   config(o);
   raf = requestAnimationFrame(loop);
+  Extra.start({ paused, anim: () => cfg.anim, puff, burst: n => Ho.burst(n) });
 }
+export const advent = () => Extra.advent();
 export function config(o) {
   cfg = { ...cfg, ...o };
   const hoOn = cfg.snow && cfg.anim;
@@ -175,8 +207,9 @@ export function config(o) {
   syncPause();
 }
 export function stop() {
+  Extra.stop();
   running = false; cancelAnimationFrame(raf); mo?.disconnect(); badgeMO.disconnect(); footIO?.disconnect();
   timers.forEach(clearInterval); timers = []; unhook.forEach(f => f()); unhook = [];
-  Ho.destroy(); document.querySelectorAll('.tema-egok,.tema-sapka,.tema-eg,.tema-sav,.tema-der,.tema-parkany,.tema-puff,.tema-hohoho').forEach(e => e.remove());
+  Ho.destroy(); document.querySelectorAll('.tema-hero-ho,.tema-egok,.tema-sapka,.tema-eg,.tema-sav,.tema-der,.tema-parkany,.tema-puff,.tema-hohoho').forEach(e => e.remove());
   H.classList.remove('tema-pause', 'tema-static');
 }
