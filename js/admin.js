@@ -1,7 +1,7 @@
 // HGWS – kezelőfelület: tagok és rangok, tagek, filmek, zenék, csatornák, jóváhagyások, rangok szerkesztése
-import { FB, db, $, $$, esc, ROLES, roleOf, PERMS, SYSTEM_ROLES, OWNER_UID, rolesSorted, notify, audit, avatar, toDate, timeLabel, isOnline, ytId, toast, errText, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason } from './core.js?v=202612011823';
-import { modal, confirmBox, compress, STAGES } from './ui.js?v=202612011823';
-import { githubRepo } from '../firebase-config.js?v=202612011823';
+import { FB, db, $, $$, esc, ROLES, roleOf, PERMS, SYSTEM_ROLES, OWNER_UID, rolesSorted, notify, audit, avatar, toDate, timeLabel, isOnline, ytId, toast, errText, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason } from './core.js?v=202612012230';
+import { modal, confirmBox, compress, STAGES } from './ui.js?v=202612012230';
+import { githubRepo } from '../firebase-config.js?v=202612012230';
 
 let C = null, current = null;
 /* e-mail címek: csak adminok és a tulaj olvashatják (emails/{uid}); a lista megnyitásakor egyszer töltjük be */
@@ -41,9 +41,10 @@ export function render(sub, again) {
     rangok: C.isOwner(),
     naplo: C.isOwner() || C.can('assignRoles'),
     stat: C.isOwner() || C.can('publishMedia'),
-    zqszerk: C.isAdmin()
+    zqszerk: C.isAdmin(),
+    tema: C.can('manageTags')
   };
-  if (ok[sub]) return ({ gyanus: suspectsPage, vendegek: guestsPage, tagok: members, cimkek: tagsPage, filmek: films, zene: music, csatornak: channels, jovahagyas: approvals, rangok: rolesPage, naplo: auditPage, stat: statsPage, zqszerk: zqEditor })[sub](v, again);
+  if (ok[sub]) return ({ gyanus: suspectsPage, vendegek: guestsPage, tagok: members, cimkek: tagsPage, filmek: films, zene: music, csatornak: channels, jovahagyas: approvals, rangok: rolesPage, naplo: auditPage, stat: statsPage, zqszerk: zqEditor, tema: temaPage })[sub](v, again);
   C.setTitle('<i class="ic ic-lock"></i>', 'Nincs jogosultság');
   v.innerHTML = '<div class="full"><div><div class="big"><i class="ic ic-lock"></i></div><h2>Ehhez nincs jogosultságod</h2></div></div>';
 }
@@ -55,7 +56,7 @@ function tabList() {
     ['csatornak', '<i class="ic ic-settings"></i> Csatornák', C.can('manageChannels')],
     ['jovahagyas', `<i class="ic ic-circle-check"></i> Jóváhagyások${n ? ` <span class="cnt">${n}</span>` : ''}`, C.can('publishMedia') || C.isOwner() || C.can('submitMedia') || C.can('assignRoles')],
     ['stat', '<i class="ic ic-chart-column"></i> Statisztika', C.isOwner() || C.can('publishMedia')], ['naplo', '<i class="ic ic-scroll-text"></i> Napló', C.isOwner() || C.can('assignRoles')],
-    ['rangok', '<i class="ic ic-crown"></i> Rangok', C.isOwner()], ['zqszerk', '<i class="ic ic-pencil"></i> Zero Quest pálya', C.isAdmin()]].filter(x => x[2]);
+    ['rangok', '<i class="ic ic-crown"></i> Rangok', C.isOwner()], ['tema', '<i class="ic ic-sparkles"></i> Ünnepi téma', C.can('manageTags')], ['zqszerk', '<i class="ic ic-pencil"></i> Zero Quest pálya', C.isAdmin()]].filter(x => x[2]);
 }
 function tabs() {
   return `<div class="atabs" style="margin:.6rem 0 1rem">${tabList().map(([k, l]) => `<a href="#/admin/${k}" class="${current === k ? 'on' : ''}">${l}</a>`).join('')}</div>`;
@@ -63,6 +64,21 @@ function tabs() {
 /* a profilmenü kezelési linkjei – csak amihez joga van */
 export function menuLinks() { startSubs(); return tabList().map(([k, l]) => `<a href="#/admin/${k}">${l}</a>`).join(''); }
 export function firstTab() { return tabList()[0]?.[0] || 'tagok'; }
+
+/* ================= ÜNNEPI TÉMA (az egész oldalra: meta/tema → { mod }) ================= */
+async function temaPage(v) {
+  C.setTitle('<i class="ic ic-sparkles"></i>', 'Ünnepi téma', 'Szezonális téma az egész oldalon');
+  let mod = 'auto'; try { mod = (await FB.getDoc(FB.doc(db, 'meta', 'tema'))).data()?.mod || 'auto'; } catch (_) {}
+  if (current !== 'tema') return;
+  const opt = [['auto', 'Automatikus'], ['be', 'Mindenkinek be'], ['ki', 'Mindenkinek ki']];
+  v.innerHTML = `<div class="page">${tabs()}<h3 style="margin:.2rem 0 .4rem">Ünnepi téma (az egész oldalon)</h3>
+    <p class="hint" style="margin-bottom:1rem">A felhasználók a saját beállításukban kikapcsolhatják. „Automatikus”: december 1. – január 6.</p>
+    <div class="setseg" data-tm>${opt.map(([k, l]) => `<button type="button" data-v="${k}" class="${k === mod ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <p class="hint" style="margin-top:1rem">Előnézet bármikor: <a href="./?tema=karacsony">?tema=karacsony</a> · kikapcsolva: <a href="./?tema=ki">?tema=ki</a></p></div>`;
+  v.querySelector('[data-tm]').onclick = async e => { const b = e.target.closest('[data-v]'); if (!b) return;
+    try { await FB.setDoc(FB.doc(db, 'meta', 'tema'), { mod: b.dataset.v }); audit('tema', '', b.dataset.v); toast(b.dataset.v === 'auto' ? 'Ünnepi téma: automatikus' : b.dataset.v === 'be' ? 'Ünnepi téma: mindenkinek bekapcsolva' : 'Ünnepi téma: mindenkinek kikapcsolva'); temaPage(v); }
+    catch (err) { toast(errText(err), true); } };
+}
 
 /* ================= ZERO QUEST PÁLYASZERKESZTŐ (csak admin) ================= */
 function zqEditor(v, again) { C.setTitle('<i class="ic ic-pencil"></i>', 'Zero Quest pálya', 'Pályaszerkesztő'); if (again && v.querySelector('#zqEd')) return;
@@ -75,12 +91,12 @@ let mq = '';
 /* vendégfiókok: a jelenlétüket (guests) és a lefoglalt/moderátor által adott nevüket (guestnames) mutatja; innen át is nevezhetők */
 /* ---------- gyanús eredmények (időmanipuláció stb.): a játék nem engedte ranglistára, itt ellenőrizhetők ---------- */
 const SUS = { list: [], at: 0, fail: false, names: {} };
-async function loadSuspects() { FB.getDocs(FB.collection(db, 'lbflags')).then(f => { SUS.flags = f.docs.map(d => ({ id: d.id, ...d.data() })); if (current === 'gyanus' && SUS.v) suspectsPage(SUS.v, true); }).catch(() => {}); const [s, b] = await Promise.all([FB.getDocs(FB.query(FB.collection(db, 'suspects'), FB.orderBy('at', 'desc'), FB.limit(300))).catch(() => null), import('./browse.js?v=202612011823').catch(() => null)]);
+async function loadSuspects() { FB.getDocs(FB.collection(db, 'lbflags')).then(f => { SUS.flags = f.docs.map(d => ({ id: d.id, ...d.data() })); if (current === 'gyanus' && SUS.v) suspectsPage(SUS.v, true); }).catch(() => {}); const [s, b] = await Promise.all([FB.getDocs(FB.query(FB.collection(db, 'suspects'), FB.orderBy('at', 'desc'), FB.limit(300))).catch(() => null), import('./browse.js?v=202612012230').catch(() => null)]);
   SUS.fail = !s; SUS.list = s ? s.docs.map(d => ({ id: d.id, ...d.data() })) : []; if (b) for (const g of b.GAMES) SUS.names[g.id] = g; SUS.at = Date.now(); }
 const WHY = { ido: 'Időmanipuláció (lassítás/gyorsítás)' };
 function suspectsPage(v, again) {
   C.setTitle('<i class="ic ic-shield"></i>', 'Gyanús eredmények', 'Ranglistára nem került körök ellenőrzésre');
-  const row = x => { const g = SUS.names[x.game], u = !x.guest && C.U(x.uid), fmt = g && g.fmt ? g.fmt(x.score) : Number(x.score).toLocaleString('hu-HU');
+  const row = x => { const g = SUS.names[x.game], u = !x.guest && C.U(x.uid), fmt = g && g.fmt ? g.fmt(x.score) : Number(x.score).toLocaleString((globalThis.HG_LOC || 'hu-HU'));
     return `<div class="row" data-sid="${esc(x.id)}"><div style="flex:1;min-width:0"><b>${esc(u ? u.name : x.name || 'Vendég')}</b>${x.guest ? ' <span class="tag">vendég</span>' : ''} · ${esc(g ? g.name : x.game)} · <b>${esc(fmt)}${g && g.unit ? ' ' + esc(g.unit) : ''}</b><br><small style="color:var(--muted)">${esc(WHY[x.why] || x.why)} · ${esc(timeLabel(x.at))}</small></div><div class="ac"><button class="btn plain sm" data-sdel="${esc(x.id)}"><i class="ic ic-check"></i> Rendben, törlés a listáról</button></div></div>`; };
   SUS.v = v; const fl = SUS.flags || [], frow = x => { const g = SUS.names[x.game], u = C.U(x.uid), by = C.U(x.by);
     return `<div class="row"><div style="flex:1;min-width:0"><b>${esc(u?.name && u.name !== 'Ismeretlen' ? u.name : 'Vendég / ' + x.uid.slice(0, 6))}</b> · ${esc(g ? g.name : x.game)} <span class="tag" style="color:#ff8a7a">Csalás észlelve</span><br><small style="color:var(--muted)">Jelölte: ${esc(by?.name || '?')} · ${esc(timeLabel(x.at))}</small></div><div class="ac"><button class="btn plain sm" data-fdel="${esc(x.id)}"><i class="ic ic-check"></i> Rendben, jelölés levétele</button></div></div>`; };
@@ -146,7 +162,7 @@ function members(v, again) {
       else ctl = C.roleBadge(u) || '<span class="tg">TAG</span>';
       return `<div class="arow"><span class="avw">${avatar(u, 42)}<i class="on${isOnline(u) ? ' y' : ''}" style="border-color:#0d1830"></i></span>
         <div class="who"><b data-u="${esc(u.id)}" style="cursor:pointer;color:${k !== 'user' ? roleOf(k).color : 'inherit'}">${esc(u.name)}</b>${self ? ' <span class="hint">(te)</span>' : ''}
-          <small>${u.createdAt ? 'Tag ' + toDate(u.createdAt).toLocaleDateString('hu-HU') + ' óta' : ''}${u.lastSeen ? ' · ' + (isOnline(u) ? '<span class="odot"></span>online' : 'utoljára ' + timeLabel(u.lastSeen)) : ''}</small>${C.isAdmin() && EMAILS.get(u.id) ? `<small style="user-select:all"><i class="ic ic-mail"></i> ${esc(EMAILS.get(u.id))}</small>` : ''}
+          <small>${u.createdAt ? 'Tag ' + toDate(u.createdAt).toLocaleDateString((globalThis.HG_LOC || 'hu-HU')) + ' óta' : ''}${u.lastSeen ? ' · ' + (isOnline(u) ? '<span class="odot"></span>online' : 'utoljára ' + timeLabel(u.lastSeen)) : ''}</small>${C.isAdmin() && EMAILS.get(u.id) ? `<small style="user-select:all"><i class="ic ic-mail"></i> ${esc(EMAILS.get(u.id))}</small>` : ''}
           <div>${C.tagPills(u, 6)}${badName(u.name) ? `<span class="tg red" title="${esc(badMsg(u.name))}"><i class="ic ic-triangle-alert"></i> NEM MEGFELELŐ NÉV</span>` : ''}${u.banned ? '<span class="tg red"><i class="ic ic-ban"></i> KITILTVA</span>' : ''}${muted ? `<span class="tg red"><i class="ic ic-volume-x"></i> NÉMÍTVA ${esc(timeLabel(u.mutedUntil))}-IG</span>` : ''}</div></div>
         <div class="ac">${ctl}
           ${C.can('manageTags') && (!own || C.isOwner()) ? `<button class="btn plain sm" data-tagu="${esc(u.id)}"><i class="ic ic-tag"></i> Tagek</button>` : ''}
@@ -773,9 +789,9 @@ async function auditPage(v, again) {
     <div class="lfil"><div class="ifilt">${AGROUPS.map(([k, l]) => `<button data-g="${k}" class="${LOG.grp === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="search" style="max-width:300px;margin:0"><input type="search" id="lq" placeholder="Keresés (név, cél, részlet)…" value="${esc(LOG.q)}"></div></div>
     <div class="logl">${list.length ? list.map(x => {
-      const a = ACTIONS[x.action] || ['•', x.action], u = C.U(x.by), t = toDate(x.at), d = t ? t.toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }) : '';
+      const a = ACTIONS[x.action] || ['•', x.action], u = C.U(x.by), t = toDate(x.at), d = t ? t.toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }) : '';
       const head = d !== day ? `<div class="lday">${esc(d)}</div>` : ''; day = d;
-      return `${head}<div class="lrow"><time>${t ? t.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }) : ''}</time><span class="lic">${a[0]}</span>
+      return `${head}<div class="lrow"><time>${t ? t.toLocaleTimeString((globalThis.HG_LOC || 'hu-HU'), { hour: '2-digit', minute: '2-digit' }) : ''}</time><span class="lic">${a[0]}</span>
         <div><span data-u="${esc(u.id)}" class="lwho">${avatar(u, 22)} <b>${esc(u.name)}</b></span> ${esc(a[1].toLowerCase())}${x.target ? `: <b>${esc(x.target)}</b>` : ''}${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</div></div>`;
     }).join('') : '<div class="empty sm">Nincs bejegyzés.</div>'}</div></div>`;
   $('#lr').onclick = () => { LOG.at = 0; auditPage(v, true); };
@@ -788,7 +804,7 @@ async function auditPage(v, again) {
 const DAY = 864e5;
 /* vízszintes sávdiagram – egy sorozat, közvetlen címkék, hover-tooltip */
 const hbars = (rows, unit = '') => { const max = Math.max(1, ...rows.map(r => r[1]));
-  return `<div class="hb">${rows.map(([l, n, c]) => `<div class="hbr" title="${esc(l)}: ${n.toLocaleString('hu-HU')}${unit}"><span class="hbl">${l}</span><span class="hbt"><i style="width:${Math.max(n ? 2 : 0, n / max * 100)}%;${c ? `background:${c}` : ''}"></i></span><b>${n.toLocaleString('hu-HU')}</b></div>`).join('')}</div>`; };
+  return `<div class="hb">${rows.map(([l, n, c]) => `<div class="hbr" title="${esc(l)}: ${n.toLocaleString((globalThis.HG_LOC || 'hu-HU'))}${unit}"><span class="hbl">${l}</span><span class="hbt"><i style="width:${Math.max(n ? 2 : 0, n / max * 100)}%;${c ? `background:${c}` : ''}"></i></span><b>${n.toLocaleString((globalThis.HG_LOC || 'hu-HU'))}</b></div>`).join('')}</div>`; };
 async function statsPage(v) {
   C.setTitle('<i class="ic ic-chart-column"></i>', 'Statisztika');
   const users = [...C.S.users.values()], now = Date.now();
@@ -811,8 +827,8 @@ async function statsPage(v) {
     </div>
     <div class="sgrid">
       <section class="sbox wide"><h3>Új regisztrációk – elmúlt 30 nap</h3>
-        ${reg.some(Boolean) ? `<div class="cols">${reg.map((n, i) => `<div class="col" title="${new Date(days[i]).toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' })}: ${n} új tag"><i style="height:${n / regMax * 100}%"></i></div>`).join('')}</div>
-        <div class="colx"><span>${new Date(days[0]).toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' })}</span><span>ma</span></div>`
+        ${reg.some(Boolean) ? `<div class="cols">${reg.map((n, i) => `<div class="col" title="${new Date(days[i]).toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { month: 'short', day: 'numeric' })}: ${n} új tag"><i style="height:${n / regMax * 100}%"></i></div>`).join('')}</div>
+        <div class="colx"><span>${new Date(days[0]).toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { month: 'short', day: 'numeric' })}</span><span>ma</span></div>`
         : `<div class="estate"><i class="ic ic-users"></i><b>Az elmúlt 30 napban nem volt új regisztráció</b><span>Amint valaki csatlakozik, itt napi bontásban látod.</span></div>`}</section>
       <section class="sbox"><h3>Legnézettebb filmek</h3><div id="stTop"><div class="skl"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div></section>
       <section class="sbox"><h3>Legjobbra értékelt filmek</h3><div id="stRate"><div class="skl"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div></section>
@@ -823,13 +839,13 @@ async function statsPage(v) {
   const name = id => esc(vids.find(x => x.id === id)?.title || id);
   FB.getDocs(FB.collection(db, 'views')).then(s => {
     const l = s.docs.map(d => [d.id, d.data().n || 0]).sort((a, b) => b[1] - a[1]);
-    $('#stV').textContent = l.reduce((a, b) => a + b[1], 0).toLocaleString('hu-HU');
+    $('#stV').textContent = l.reduce((a, b) => a + b[1], 0).toLocaleString((globalThis.HG_LOC || 'hu-HU'));
     $('#stTop').innerHTML = l.length ? hbars(l.slice(0, 8).map(([id, n]) => [name(id), n]), ' megtekintés') : '<div class="estate"><i class="ic ic-eye"></i><b>Még nincs megtekintés</b><span>A nézéseket mostantól számoljuk.</span></div>';
   }).catch(() => { $('#stV').textContent = '–'; $('#stTop').innerHTML = '<p class="hint">Nem elérhető.</p>'; });
   FB.getDocs(FB.collectionGroup(db, 'ratings')).then(s => {
     const sum = {}, n = {}; let all = 0;
     s.docs.forEach(d => { const id = d.ref.parent.parent?.id, x = d.data().stars; if (!id || !x) return; sum[id] = (sum[id] || 0) + x; n[id] = (n[id] || 0) + 1; all += x; });
-    $('#stR').textContent = s.size.toLocaleString('hu-HU'); $('#stRa').textContent = s.size ? `átlag ★ ${(all / s.size).toFixed(1).replace('.', ',')}` : 'még nincs';
+    $('#stR').textContent = s.size.toLocaleString((globalThis.HG_LOC || 'hu-HU')); $('#stRa').textContent = s.size ? `átlag ★ ${(all / s.size).toFixed(1).replace('.', ',')}` : 'még nincs';
     const l = Object.keys(sum).map(id => [id, sum[id] / n[id], n[id]]).sort((a, b) => b[1] - a[1] || b[2] - a[2]).slice(0, 8);
     $('#stRate').innerHTML = l.length ? `<div class="hb">${l.map(([id, a, c]) => `<div class="hbr" title="${name(id)}: ${a.toFixed(2)} (${c} értékelés)"><span class="hbl">${name(id)}</span><span class="hbt"><i style="width:${a / 5 * 100}%"></i></span><b>★ ${a.toFixed(1).replace('.', ',')}</b></div>`).join('')}</div>` : '<p class="hint">Még nincs értékelés.</p>';
   }).catch(() => { $('#stR').textContent = '–'; $('#stRate').innerHTML = '<p class="hint">Nem elérhető.</p>'; });
@@ -837,7 +853,7 @@ async function statsPage(v) {
     const st = { nyitott: ['Nyitott', '#6cc6ff'], folyamatban: ['Folyamatban', '#ffa94d'], kesz: ['Kész', '#5ee08a'], elutasitva: ['Elutasítva', '#ff7a6e'] };
     $('#stIdea').innerHTML = s.size ? hbars(Object.entries(st).map(([k, [l, c]]) => [l, s.docs.filter(d => d.data().status === k).length, c]), ' db') : '<div class="estate"><i class="ic ic-lightbulb"></i><b>Még nincs beküldött ötlet</b></div>';
   }).catch(() => { $('#stIdea').innerHTML = '<p class="hint">Nem elérhető.</p>'; });
-  import('./browse.js?v=202612011823').then(({ GAMES }) => Promise.all(GAMES.map(g => FB.getDocs(lbScores(g.id)).then(s => [g.name, s.size]).catch(() => [g.name, 0]))))
+  import('./browse.js?v=202612012230').then(({ GAMES }) => Promise.all(GAMES.map(g => FB.getDocs(lbScores(g.id)).then(s => [g.name, s.size]).catch(() => [g.name, 0]))))
     .then(l => { $('#stArc').innerHTML = hbars(l, ' játékos'); });
 }
 const lbScores = g => FB.collection(db, 'leaderboards', g, 'scores');

@@ -180,6 +180,6 @@ export function advance(P, ctx, from, dt) {
     ft += r.ft * s; left -= s; t += s * 1000; }
   P.ft = Math.min(FT_MAX, (P.ft || 0) + ft); return { gain, ft };
 }
-export const fmt = n => { n = +n || 0; const a = Math.abs(n); return a >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' Mrd' : a >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' M' : a >= 1e4 ? Math.round(n / 1e3) + ' e' : Math.floor(n).toLocaleString('hu-HU'); };
+export const fmt = n => { n = +n || 0; const a = Math.abs(n); return a >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' Mrd' : a >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' M' : a >= 1e4 ? Math.round(n / 1e3) + ' e' : Math.floor(n).toLocaleString((globalThis.HG_LOC || 'hu-HU')); };
 export const perH = v => { const h = v * 3600, a = Math.abs(h); return (h > 0 ? '+' : h < 0 ? '−' : '') + (a >= 100 ? Math.round(a) : a >= 10 ? a.toFixed(1) : a.toFixed(2)).toString().replace('.', ',') + '/ó'; };
 export const freshPlayer = () => ({ lv: 1, ft: 500, inv: { viz: 200, vjog: 1 }, pl: {}, sc: 1050, coop: '', cos: [], rd: { wk: 0, d: 0, cl: false }, ad: '', cand: false, prog: '', voted: false });

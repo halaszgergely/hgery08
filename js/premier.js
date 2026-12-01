@@ -2,9 +2,9 @@
 // Fél órával előtte nyílik a várószoba visszaszámlálással; a vetítést egy vezérlő (master) irányítja zárral védve;
 // a nézők csak visszafelé tekerhetnek, és egy gombbal visszaugorhatnak a vezérlőhöz. Vége után a csevegés még 30 percig él,
 // a film pedig 24 órával később (vagy a megadott időpontban) magától megjelenik a filmtárban.
-import { FB, db, $, esc, avatar, toast, errText } from './core.js?v=202612011823';
-import * as VP from './vplayer.js?v=202612011823';
-import { ambilight, applyTint } from './fx.js?v=202612011823';
+import { FB, db, $, esc, avatar, toast, errText } from './core.js?v=202612012230';
+import * as VP from './vplayer.js?v=202612012230';
+import { ambilight, applyTint } from './fx.js?v=202612012230';
 
 export const LOBBY = 30 * 60e3, AFTER = 30 * 60e3, DAY = 864e5, DEFDUR = 3 * 3600;
 let C = null, gen = 0, cleanup = [], offset = 0, last = new Map();
@@ -45,7 +45,7 @@ export function featured(videos) {
   return videos.filter(v => v.liveAt && v.visible !== false && v.live && v.live.phase !== 'done' && !v.live.released).sort((a, b) => a.liveAt - b.liveAt)[0] || null;
 }
 const dayStr = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-export const when = t => { const d = new Date(t); return d.toLocaleDateString('hu-HU', { month: 'long', day: 'numeric', weekday: 'long' }) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+export const when = t => { const d = new Date(t); return d.toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { month: 'long', day: 'numeric', weekday: 'long' }) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 export const shortWhen = t => { const d = new Date(t); return `${pad(d.getMonth() + 1)}.${pad(d.getDate())}. ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 export const hms = s => { s = Math.max(0, Math.floor(s)); const h = s / 3600 | 0, m = s / 60 % 60 | 0, x = s % 60; return (h ? h + ':' + pad(m) : m) + ':' + pad(x); };
 export function label(v) { const i = v?.live; if (!i) return ''; return i.phase === 'live' ? 'ÉLŐ PREMIER' : i.phase === 'lobby' ? 'PREMIER HAMAROSAN INDUL' : i.phase === 'after' ? 'A PREMIER VÉGET ÉRT' : 'PREMIER ' + shortWhen(v.liveAt); }

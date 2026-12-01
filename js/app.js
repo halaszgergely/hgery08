@@ -1,22 +1,25 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
+import { lang as curLang, setLang } from './i18n.js?v=202612012230';
+import * as Tema from './tema.js?v=202612012230';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612011823';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612011823';
-import * as Admin from './admin.js?v=202612011823';
-import * as Browse from './browse.js?v=202612011823';
-import * as Notif from './notif.js?v=202612011823';
-import * as Profile from './profile.js?v=202612011823';
-import * as Party from './party.js?v=202612011823';
-import * as Premier from './premier.js?v=202612011823';
-import * as Ideas from './ideas.js?v=202612011823';
-import * as Player from './player.js?v=202612011823';
-import * as Cmdk from './cmdk.js?v=202612011823';
-import * as Stk from './stickers.js?v=202612011823';
-import * as Friends from './friends.js?v=202612011823';
-import * as Bo from './bo-ui.js?v=202612011823';
-import * as Tabs from './tabs.js?v=202612011823';
-import * as Eszkozok from './eszkozok.js?v=202612011823';
-import { bootOut, pageIn, I } from './fx.js?v=202612011823';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612012230';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612012230';
+import * as Admin from './admin.js?v=202612012230';
+import * as Browse from './browse.js?v=202612012230';
+import * as Notif from './notif.js?v=202612012230';
+import * as Profile from './profile.js?v=202612012230';
+import * as Party from './party.js?v=202612012230';
+import * as Premier from './premier.js?v=202612012230';
+import * as Ideas from './ideas.js?v=202612012230';
+import * as Player from './player.js?v=202612012230';
+import * as Cmdk from './cmdk.js?v=202612012230';
+import * as Stk from './stickers.js?v=202612012230';
+import * as Friends from './friends.js?v=202612012230';
+import * as Bo from './bo-ui.js?v=202612012230';
+import * as Tabs from './tabs.js?v=202612012230';
+import * as Eszkozok from './eszkozok.js?v=202612012230';
+import { bootOut, pageIn, I } from './fx.js?v=202612012230';
+import * as Settings from './beallitasok.js?v=202612012230';
 
 const S = {
   premieres: {},
@@ -111,6 +114,9 @@ if (notConfigured) {
 }
 
 function start() {
+  Settings.init({ S, uid, isOwner, roleLabel: m => roleOf(roleKey(m)).label });
+  FB.onSnapshot(FB.doc(db, 'meta', 'tema'), s => Tema.setAdmin(s.data()?.mod), () => {});
+  addEventListener('hgws:lang', () => { renderMe(); route(true); });
   watchTags(); watchRoles();
   if (S.guest) return startGuest();
   Notif.start();
@@ -120,6 +126,7 @@ function start() {
   const me = FB.doc(db, 'users', uid());
   FB.onSnapshot(me, s => {
     const was = S.me; S.me = { id: uid(), ...s.data() };
+    if ((S.me.lang === 'hu' || S.me.lang === 'en') && S.me.lang !== curLang()) setLang(S.me.lang);
     // a tulaj fiókja mindig „owner” rangú (a szabályok csak neki engedik)
     if (isOwner() && S.me.role !== 'owner') FB.updateDoc(me, { role: 'owner' }).catch(e => console.warn(e));
     renderMe();
@@ -210,7 +217,8 @@ function startGuest() {
 
   bootOut(); $('#shell').hidden = false; shellUi();
   $('#scrim').onclick = () => document.body.classList.remove('nav', 'mem');
-  $('#meBtn').onclick = $('#setBtn').onclick = $('#navSet').onclick = () => { document.body.classList.remove('anavopen'); guestPrompt(); };
+  $('#meBtn').onclick = () => { document.body.classList.remove('anavopen'); guestPrompt(); };
+  $('#setBtn').onclick = $('#navSet').onclick = () => { document.body.classList.remove('anavopen'); settings(); };
   $('#meMenu').onclick = e => userMenu(e.currentTarget);
   addEventListener('scroll', () => $('#topnav').classList.toggle('solid', scrollY > 30), { passive: true });
   const si = $('#sInp');
@@ -291,6 +299,7 @@ function route(force) {
   else if (a === 'kapcsolat') r = { mode: 'browse', view: 'kapcsolat' };
   else if (a === 'eszkozok') r = { mode: 'browse', view: 'eszkozok', id: h.slice(1).join('/') };
   else if (a === 'unlisted') r = { mode: 'browse', view: 'unlisted' };
+  else if (a === 'beallitasok') r = { mode: 'browse', view: 'beallitasok', id: b || '' };
   else if (a === 'otletek') r = { mode: 'browse', view: 'otletek', id: b || '' };
   else if (a === 'profil' && b) r = { mode: 'browse', view: 'profil', id: b };
   else if (a === 'party' && b) r = { mode: 'browse', view: 'party', id: b };
@@ -302,7 +311,7 @@ function route(force) {
   else r = { mode: 'browse', view: 'home' };
   r.mode ||= 'chat';
   // navigáció kiemelése
-  const nav = r.mode === 'chat' ? (r.sec === 'dm' ? 'dm' : 'chat') : r.view === 'admin' ? 'admin' : r.view === 'kereses' ? 'kereses' : r.view === 'tar' ? 'tar' : r.view === 'lista' ? 'lista' : r.view === 'zene' ? 'zene' : r.view === 'arcade' ? (Browse.UNL.includes(String(r.id).split('.')[0]) ? 'unlisted' : 'arcade') : r.view === 'unlisted' ? 'unlisted' : r.view === 'birodalom' ? 'unlisted' : r.view === 'kapcsolat' ? 'kapcsolat' : r.view === 'eszkozok' ? 'eszkozok' : r.view === 'otletek' ? 'otletek' : r.view === 'home' ? 'home' : '';
+  const nav = r.mode === 'chat' ? (r.sec === 'dm' ? 'dm' : 'chat') : r.view === 'admin' ? 'admin' : r.view === 'kereses' ? 'kereses' : r.view === 'tar' ? 'tar' : r.view === 'lista' ? 'lista' : r.view === 'zene' ? 'zene' : r.view === 'arcade' ? (Browse.UNL.includes(String(r.id).split('.')[0]) ? 'unlisted' : 'arcade') : r.view === 'unlisted' ? 'unlisted' : r.view === 'birodalom' ? 'unlisted' : r.view === 'kapcsolat' ? 'kapcsolat' : r.view === 'eszkozok' ? 'eszkozok' : r.view === 'otletek' ? 'otletek' : r.view === 'beallitasok' ? 'beallitasok' : r.view === 'home' ? 'home' : '';
   $$('[data-nav]').forEach(x => x.classList.toggle('on', x.dataset.nav === nav));
   $$('#seg [data-seg]').forEach(x => x.classList.toggle('on', x.dataset.seg === r.sec));
   const same = !force && S.route.mode === r.mode && S.route.view === r.view && S.route.id === r.id;
@@ -326,6 +335,7 @@ function route(force) {
       else if (r.view === 'kapcsolat') Browse.contact();
       else if (r.view === 'eszkozok') { Browse.cleanup(); Eszkozok.render(r.id); }
       else if (r.view === 'unlisted') Browse.unlisted();
+      else if (r.view === 'beallitasok') { Browse.cleanup(); Settings.render(r.id); }
       else if (r.view === 'otletek') Ideas.render(r.id);
       else if (r.view === 'profil') Profile.render(r.id);
       else if (r.view === 'party') Party.render(r.id);
@@ -531,7 +541,7 @@ function profile(id, anchor) {
   const p = popover(anchor, `<div class="prof" style="--pc:${u.color || '#e8b656'}"><div class="cv"></div><div class="pb">
     <div class="pa"><span class="avw">${avatar(u, 72)}<i class="on${isOnline(u) ? ' y' : ''}" style="width:18px;height:18px;border-width:4px;border-color:var(--bg3)"></i></span>${roleBadge(u)}</div>
     <h4>${esc(u.name)}</h4>
-    <div class="meta">${isOnline(u) ? '<span class="odot"></span>Online' : u.lastSeen ? 'Utoljára: ' + timeLabel(u.lastSeen) : ''}${u.createdAt ? ' · Tag ' + toDate(u.createdAt).toLocaleDateString('hu-HU', { year: 'numeric', month: 'short' }) + ' óta' : ''}</div>
+    <div class="meta">${isOnline(u) ? '<span class="odot"></span>Online' : u.lastSeen ? 'Utoljára: ' + timeLabel(u.lastSeen) : ''}${u.createdAt ? ' · Tag ' + toDate(u.createdAt).toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { year: 'numeric', month: 'short' }) + ' óta' : ''}</div>
     ${u.bio ? `<div class="bio">${esc(u.bio)}</div>` : ''}
     ${userTags(u).length || can('manageTags') ? `<div class="ptags"><small>TAGEK</small><div>${userTags(u).map(t => `<span class="utag lg" style="--tc:${esc(t.color)}">${esc(t.name)}</span>`).join('')}${can('manageTags') && (id !== OWNER_UID || isOwner()) ? '<button class="utag add" data-a="tags" title="Tagek kiosztása"><i class="ic ic-plus"></i></button>' : ''}</div></div>` : ''}
     ${u.banned ? '<div class="stat"><i class="ic ic-ban"></i> Kitiltva</div>' : muted ? `<div class="stat"><i class="ic ic-volume-x"></i> Némítva eddig: ${timeLabel(u.mutedUntil)}</div>` : ''}
@@ -560,7 +570,7 @@ async function installApp() {
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 function shellUi() {
-  Cmdk.init({ S, uid, can, isStaff, isOwner, settings: () => S.guest ? guestPrompt() : settings(),
+  Cmdk.init({ S, uid, can, isStaff, isOwner, settings: () => settings(),
     playTrack: id => Player.play(id, S.music.filter(t => t.visible !== false)), roleLabel: u => roleOf(roleKey(u)).label });
   const si = $('#sInp');
   si.readOnly = true;
@@ -614,58 +624,8 @@ function showZero() {
 }
 
 /* ===================== BEÁLLÍTÁSOK ===================== */
-function settings() {
-  const m = S.me, pwUser = S.user.providerData.some(p => p.providerId === 'password');
-  const notif = 'Notification' in window ? Notification.permission : 'unsupported';
-  const el = modal({ title: 'Profil és beállítások', body: `
-    <div style="display:flex;align-items:center;gap:1rem">${avatar(m, 64)}<div><b style="font-size:1.1rem">${esc(m.name)}</b><div class="hint">${esc(S.user.email || '')} · ${esc(roleOf(roleKey(m)).label)}</div></div></div>
-    <div class="field"><label>Megjelenített név</label><input class="inp" name="name" maxlength="32" value="${esc(m.name)}"></div>
-    <div class="field"><label>Bemutatkozás <em>(nem kötelező)</em></label><textarea class="inp" name="bio" maxlength="300" rows="3">${esc(m.bio || '')}</textarea></div>
-    <div class="field"><label>Színed</label><div class="swatches">${COLORS.map(c => `<button type="button" data-c="${c}" class="${c === m.color ? 'on' : ''}" style="background:${c}"></button>`).join('')}</div></div>
-    <div class="field"><label>Értesítések</label><div>${notif === 'granted' ? '<span class="hint"><i class="ic ic-circle-check"></i> Asztali értesítések bekapcsolva</span>' : notif === 'unsupported' ? '<span class="hint">A böngésződ nem támogatja.</span>' : notif === 'denied' ? '<span class="hint">A böngészőben le vannak tiltva.</span>' : '<button class="btn plain sm" data-notif><i class="ic ic-bell"></i> Asztali értesítések bekapcsolása</button>'}</div></div>
-    ${S.user.email ? `<details${pwUser ? '' : ' data-nopw'}><summary class="lbl" style="cursor:pointer">${pwUser ? 'Jelszó módosítása' : 'Jelszó beállítása'}</summary>
-      <form class="pwf" novalidate style="display:flex;flex-direction:column;gap:.6rem;margin-top:.7rem" autocomplete="on">
-      <input type="email" name="email" value="${esc(S.user.email)}" autocomplete="username" hidden>
-      ${pwUser ? `<input class="inp" type="password" name="old" placeholder="Jelenlegi jelszó" autocomplete="current-password" required>
-      <input class="inp" type="password" name="new" placeholder="Új jelszó (min. 8 karakter)" autocomplete="new-password" minlength="8" required>
-      <input class="inp" type="password" name="new2" placeholder="Új jelszó még egyszer" autocomplete="new-password" minlength="8" required>
-      <p class="pwmsg" role="alert" hidden></p>
-      <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center"><button class="btn plain sm" data-pw type="submit">Jelszó módosítása</button><button class="btn plain sm" type="button" data-reset>Elfelejtettem</button></div>`
-      : `<p class="pwmsg" role="alert" hidden></p><button class="btn plain sm" type="button" data-reset style="align-self:flex-start">Jelszó-beállító e-mail küldése</button>`}
-      </form></details>` : ''}`,
-    foot: `<button class="btn danger l" data-out>Kijelentkezés</button><button class="btn plain" data-x>Mégse</button><button class="btn goldb" data-save>Mentés</button>` });
-  let color = m.color;
-  el.querySelector('.swatches').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; color = b.dataset.c; $$('.swatches button', el).forEach(x => x.classList.toggle('on', x === b)); };
-  el.querySelector('[data-out]').onclick = () => signOutKeep();
-  const nb = el.querySelector('[data-notif]'); if (nb) nb.onclick = async () => { const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Értesítések bekapcsolva 🔔' : 'Nem kaptunk engedélyt.', p !== 'granted'); el.close(); };
-  const pf = el.querySelector('.pwf'), pmsg = el.querySelector('.pwmsg');
-  const pwSay = (t, ok) => { pmsg.textContent = t; pmsg.hidden = false; pmsg.style.color = ok ? 'var(--ok, #86d39a)' : '#ff8a7a'; pmsg.style.margin = '0'; pmsg.style.fontSize = '.85rem'; };
-  if (pf) pf.onsubmit = async e => {
-    e.preventDefault(); if (!pf.old) return;
-    const o = pf.old.value, n = pf.new.value, btn = pf.querySelector('[data-pw]');
-    if (!o) return pwSay('Add meg a jelenlegi jelszavad.');
-    if (n.length < 8) return pwSay('Az új jelszó legalább 8 karakter legyen.');
-    if (n !== pf.new2.value) return pwSay('A két új jelszó nem egyezik.');
-    if (n === o) return pwSay('Az új jelszó nem lehet ugyanaz, mint a régi.');
-    btn.disabled = true;
-    try { await FB.reauthenticateWithCredential(S.user, FB.EmailAuthProvider.credential(S.user.email, o)); await FB.updatePassword(S.user, n); toast('Jelszó módosítva ✓'); el.close(); }
-    catch (err) { pwSay(err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password' || err?.code === 'auth/invalid-login-credentials' ? 'A jelenlegi jelszó nem stimmel.' : errText(err)); }
-    finally { btn.disabled = false; }
-  };
-  const rb = el.querySelector('[data-reset]'); if (rb) rb.onclick = async () => {
-    rb.disabled = true;
-    try { await FB.sendPasswordResetEmail(auth, S.user.email); pwSay('Elküldtük a levelet ide: ' + S.user.email + '. A benne lévő linkkel állíthatsz be új jelszót.', true); }
-    catch (err) { pwSay(errText(err)); } finally { rb.disabled = false; }
-  };
-  el.querySelector('[data-save]').onclick = async () => {
-    const name = el.querySelector('[name=name]').value.trim(), bio = el.querySelector('[name=bio]').value.trim();
-    if (name.length < 2) return toast('A név legalább 2 karakter legyen.', true);
-    if (reservedName(name) && !isOwner()) return toast(RESERVED_MSG, true);
-    if (badName(name)) return toast(badMsg(name), true);
-    try { await FB.updateDoc(FB.doc(db, 'users', uid()), { name, nameLower: name.toLowerCase(), bio, color }); FB.updateProfile(S.user, { displayName: name }).catch(() => {}); toast('Mentve ✓'); el.close(); }
-    catch (e) { toast(errText(e), true); }
-  };
-}
+/* külön oldal: js/beallitasok.js (#/beallitasok) – vendégként is elérhető (nyelv, hang, téma) */
+function settings(sec) { location.hash = '#/beallitasok' + (sec ? '/' + sec : ''); }
 
 /* ===================== KÖTELEZŐ ÁTNEVEZÉS (trágár / sértő név) ===================== */
 let renaming = false;
@@ -778,7 +738,7 @@ function groupSettings(c) {
 }
 
 /* ===================== CSEVEGÉS ===================== */
-const DAY = d => d.toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+const DAY = d => d.toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 let mentionRe = null, mentionKey = '';
 function mentions() {
   const names = [...S.users.values()].map(u => u.name).filter(Boolean).sort((a, b) => b.length - a.length);
@@ -917,8 +877,8 @@ class Chat {
     const rx = Object.entries(m.reactions || {}).filter(([, l]) => l?.length);
     const rep = m.replyTo ? `<div class="rep" data-jump="${esc(m.replyTo.id)}">${avatar(U(m.replyTo.uid), 16)}<b>${esc(U(m.replyTo.uid).name)}</b><span>${esc(m.replyTo.text || '🎬 film')}</span></div>` : '';
     return `<div class="msg${cont ? ' cont' : ''}${me ? ' mention' : ''}" data-id="${esc(m.id)}">
-      <div class="mg">${cont ? `<time>${t ? t.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }) : ''}</time>` : `<span data-u="${esc(u.id)}">${avatar(u, 40)}</span>`}</div>
-      <div class="mb">${rep}${cont ? '' : `<div class="mh">${nameHtml(u)}${roleBadge(u)}${tagPills(u)}<time title="${t ? t.toLocaleString('hu-HU') : ''}">${m.pending ? 'küldés…' : timeLabel(m.createdAt)}</time></div>`}
+      <div class="mg">${cont ? `<time>${t ? t.toLocaleTimeString((globalThis.HG_LOC || 'hu-HU'), { hour: '2-digit', minute: '2-digit' }) : ''}</time>` : `<span data-u="${esc(u.id)}">${avatar(u, 40)}</span>`}</div>
+      <div class="mb">${rep}${cont ? '' : `<div class="mh">${nameHtml(u)}${roleBadge(u)}${tagPills(u)}<time title="${t ? t.toLocaleString((globalThis.HG_LOC || 'hu-HU')) : ''}">${m.pending ? 'küldés…' : timeLabel(m.createdAt)}</time></div>`}
         ${m.text ? `<div class="mt${onlyEmoji(m.text) ? ' big' : ''}">${fmt(m.text)}${m.editedAt ? '<span class="ed">(szerkesztve)</span>' : ''}</div>` : ''}
         ${m.sticker ? Stk.stickerHtml(m.sticker) : ''}${m.poll ? pollHtml(m) : ''}${m.film ? filmCard(m.film) : ''}${m.track ? trackCard(m.track) : ''}${m.poll ? '' : ytEmbeds(m.text)}
         ${rx.length ? `<div class="reacts">${rx.map(([e, l]) => `<button data-rx="${esc(e)}" class="${l.includes(uid()) ? 'me' : ''}" title="${esc(l.map(i => U(i).name).join(', '))}">${Stk.reactLabel(e)}<b>${l.length}</b></button>`).join('')}</div>` : ''}

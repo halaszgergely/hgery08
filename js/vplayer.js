@@ -1,6 +1,6 @@
 // HGWS saját videólejátszó – YouTube-forrásnál a YouTube IFrame API-t vezérli saját gombokkal
 // (a YouTube felülete nem kattintható, így a videó linkje sem érhető el egy kattintással), MP4-nél sima <video>.
-import { esc } from './core.js?v=202612011823';
+import { esc } from './core.js?v=202612012230';
 
 let ytLoad = null;
 function loadYT() {
@@ -80,7 +80,7 @@ export function mount(box, o) {
     subEl.innerHTML = txt ? txt.split('\n').map(l => `<span>${esc(l)}</span>`).join('<br>') : '';
   }
   let A = null, started = false, playing = false, ended = false, dead = false, poll = null, idleT = null, clickT = null, rateI = 0, seeking = false;
-  let vol = store.get('hgws_vol', 80), muted = store.get('hgws_muted', false);
+  let vol = store.get('hgws_vol', 80), muted = store.get('hgws_muted', false); if (!(vol >= 0)) vol = 80; else if (vol > 0 && vol <= 1 && !Number.isInteger(vol)) vol = Math.round(vol * 100);   // régi, 0–1 közötti érték (a zenelejátszó írta)
 
   /* ---------- források ---------- */
   function err(msg) { const e = q('.vp-err'); e.textContent = msg; e.hidden = false; q('.vp-spin').hidden = true; q('.vp-big').hidden = true; }

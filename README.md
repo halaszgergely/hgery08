@@ -7,7 +7,7 @@ Statikus oldal (GitHub Pages + Cloudflare), háttér: Firebase (`hgws-7629e`).
 | Hely | Mi van benne |
 |---|---|
 | `index.html`, `app.html`, `belepes.html`, `admin.html` | a közösségi oldal belépési pontjai |
-| `arcade.html` | a HGWS Arcade játékfuttatója (az oldal iframe-ben tölti be; saját lista nincs, kilépéskor az új Arcade-lista jön) |
+| `arcade.html` | a HGWS Arcade játékfuttatója (az oldal iframe-ben tölti be: `arcade.html#play=<id>`). Csak a játékablak van benne – a lista a `js/arcade-lista.js`, az adatai a `js/arcade-manifest.js` |
 | `404.html`, `offline.html`, `sw.js`, `manifest.webmanifest` | hibaoldal, offline oldal, telepíthető alkalmazás |
 | `css/`, `img/` | stílusok, ikonok, logók, matricák |
 | `js/` | a közösségi oldal moduljai (chat, profil, admin, Firebase…) |
@@ -21,6 +21,9 @@ Statikus oldal (GitHub Pages + Cloudflare), háttér: Firebase (`hgws-7629e`).
 | `zene/` | feltöltött mp3-ak (az admin innen listázza) |
 | `tools/` | segédszkriptek: verziózás, matricák, térképadat, szabályteszt |
 | `firestore.rules` | adatbázis-szabályok – módosítás után a Firebase Console-ban is közzé kell tenni |
+| `js/i18n.js`, `js/i18n/en.js` | nyelvválasztás (magyar / angol) – lásd lent |
+| `js/beallitasok.js`, `css/beallitasok.css` | a Beállítások oldal (`#/beallitasok/<szakasz>`), vendégként is elérhető |
+| `js/tema.js`, `js/tema-karacsony.js`, `css/tema-karacsony.css` | szezonális téma (karácsony) – lásd lent |
 | `js/premier.js` | élő premier (`#/premier/<film>`): várószoba visszaszámlálással, vezérlő zárral, csak visszatekerés + szinkron gomb, csevegés, nézők; a film a vége után 24 órával (vagy a megadott időpontban) kerül a filmtárba |
 
 ## Minden módosítás után
@@ -39,3 +42,32 @@ Közös, régiókra osztott világ (`#/birodalom`). A telek a kliensen szimulál
 - A `firestore.rules` „Öntöző Birodalom Online” szakaszának számai (korlátok, árak, élek) a `js/bo-data.js` táblázataival egyeznek – együtt kell módosítani.
 - Szabályteszt: `firebase emulators:exec --only firestore --project demo-hgws "node tools/birodalomteszt.mjs"`
 - Szezonzáráskor a „Vízmester” nevű taget kapják a legjobbak, ha létezik ilyen tag (Kezelés → Tagek).
+
+## Nyelv (magyar / angol)
+
+A felület magyarul készül. Angol nyelvnél a `js/i18n.js` a képernyőn megjelenő szövegeket a `js/i18n/en.js` szótár alapján cseréli le (szövegek, `title`, `placeholder`, `aria-label`, `alt`), és figyeli az oldal változásait is – az új nézetekhez nem kell külön kód.
+
+- **Új szöveg fordítása:** a magyar szöveg pontosan úgy, ahogy a képernyőn megjelenik → angol pár a `js/i18n/en.js`-ben. A változó részek helyére `{0}`, `{1}` kerül: `'Még {0} perc': '{0} min left'`.
+- **Kódból:** `import { t } from './i18n.js'` → `t('Mentés')`, `t('Még {0} perc', { 0: n })`.
+- **Nem fordítódik:** a felhasználói tartalom (üzenetek `.mt`, hozzászólások `.ct`, ötletválaszok `.irt`, bemutatkozás), a játékok belseje (`jatekok/`), a kezelőfelület egy része, a jogi oldalak (`oldalak/`), a játéknevek. Bármelyik elem kizárható a `translate="no"` vagy `data-noi18n` attribútummal.
+- **A nyelv forrása:** belépve a `users/{uid}.lang` mező (minden eszközön), vendégként a `localStorage.hgws_lang`; alapból magyar.
+- **Lefedettség:** `node tools/i18nteszt.mjs` (részletesen: `-v`). A böngésző konzoljában: `HGWS_I18N.missing()` – az adott oldalon lefordítatlan szövegek.
+- A számok és dátumok formátuma a `globalThis.HG_LOC`-ot követi (`hu-HU` / `en-GB`).
+
+## Ünnepi téma (karácsony)
+
+Automatikusan **december 1. és január 6.** között aktív. Kikapcsolva semmit nem tölt be (sem CSS-t, sem JS-t).
+
+- **Felhasználó:** Beállítások → Nyelv és megjelenés → Ünnepi téma (Automatikus / Be / Ki), Hóesés, Ünnepi animációk. Vendégként is működik.
+- **Admin (az egész oldalra):** Kezelés → Ünnepi téma (`meta/tema` → `{ mod: 'auto' | 'be' | 'ki' }`). A felhasználó „Ki” beállítása mindig győz.
+- **Előnézet:** `?tema=karacsony`, kikapcsolás: `?tema=ki` (csak az adott munkamenetre).
+- Minden animáció leáll film, játék, premier és közös nézés alatt, rejtett lapon, és ha a gépen mozgáscsökkentés van beállítva. Easter egg: gépeld be, hogy `hohoho`.
+- **Új szezonális téma** (pl. húsvét): egy új bejegyzés a `js/tema.js` `TEMAK` listájában (időszak + saját CSS/JS), a kapcsolók és a beállítások maguktól működnek.
+
+## Firestore-szabályok – közzététel
+
+A `firestore.rules` változott (`users/{uid}.lang`, `meta/tema`): a Firebase Console → Firestore → Rules alatt is közzé kell tenni. Szabályteszt: `firebase emulators:exec --only firestore --project demo-hgws "node tools/nyelvteszt.mjs"`.
+
+## Arcade-ellenőrzés
+
+`node tools/arcadeteszt.mjs` – minden, a listán (`js/arcade-manifest.js`) szereplő játék indítható-e az `arcade.html`-ben, és van-e bejegyzése a ranglistához (`js/browse.js`). Az Unlisted játékokat a manifest `unl: true` mezője jelöli (máshol nem kell felvenni).

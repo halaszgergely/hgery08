@@ -75,7 +75,7 @@ function countUp(el) {
   const t0 = performance.now(), dur = Math.min(1400, 500 + end * 6);
   const step = now => {
     const p = Math.min(1, (now - t0) / dur), v = Math.round(end * (1 - Math.pow(1 - p, 3)));
-    t.nodeValue = v.toLocaleString('hu-HU');
+    t.nodeValue = v.toLocaleString((globalThis.HG_LOC || 'hu-HU'));
     if (p < 1) requestAnimationFrame(step); else { el._cu = false; }
   };
   requestAnimationFrame(step);

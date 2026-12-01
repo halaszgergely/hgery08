@@ -1,9 +1,9 @@
 // HGWS – Öntöző Birodalom Online: felület (világtérkép, régiók, telkek, Vízvár, negyedek, ostrom).
-import { $, $$, esc, toast, errText, avatar } from './core.js?v=202612011823';
-import { modal, confirmBox } from './ui.js?v=202612011823';
-import * as D from './bo-data.js?v=202612011823';
-import * as B from './bo.js?v=202612011823';
-import * as Friends from './friends.js?v=202612011823';
+import { $, $$, esc, toast, errText, avatar } from './core.js?v=202612012230';
+import { modal, confirmBox } from './ui.js?v=202612012230';
+import * as D from './bo-data.js?v=202612012230';
+import * as B from './bo.js?v=202612012230';
+import * as Friends from './friends.js?v=202612012230';
 
 let C = null, off = null, tick = null, path = [], pend = false, plotM = null, data = {};
 export function init(ctx) { C = ctx; B.init(ctx); }
@@ -201,7 +201,7 @@ function marketTab(v) {
 function bankTab(v) {
   const rows = D.TRADE.filter(k => D.RES[k][2] > 0 && (v.inv[k] || 0) >= 1);
   return `<div class="bo-cols"><section class="bo-card"><h3>📜 Vízjog</h3><p>${v.inv.vjog || 0} vízjogod van, ebből ${B.pumps(v)} szivattyún.</p><button class="btn sm goldb" data-a="vjog"${v.ft < B.vjogPrice() ? ' disabled' : ''}>Vízjog · ${D.fmt(B.vjogPrice())} Ft</button></section>
-    <section class="bo-card"><h3>🏦 Állami felvásárló</h3>${rows.length ? rows.map(k => `<div class="bo-line"><span>${em(k)} <b>${esc(R(k)[0])}</b> <small>${D.fmt(v.inv[k])} db · ${B.sellPrice(k).toLocaleString('hu-HU')} Ft/db</small></span>
+    <section class="bo-card"><h3>🏦 Állami felvásárló</h3>${rows.length ? rows.map(k => `<div class="bo-line"><span>${em(k)} <b>${esc(R(k)[0])}</b> <small>${D.fmt(v.inv[k])} db · ${B.sellPrice(k).toLocaleString((globalThis.HG_LOC || 'hu-HU'))} Ft/db</small></span>
       <form class="bo-form" data-f="sell" data-res="${k}"><input type="number" name="q" min="1" max="${Math.floor(v.inv[k])}" value="${Math.floor(v.inv[k])}" required><button class="btn sm primary">Eladom</button></form></div>`).join('') : '<p class="bo-muted">Nincs eladható árud.</p>'}</section></div>`;
 }
 function topTab() {

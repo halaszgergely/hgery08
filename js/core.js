@@ -1,6 +1,6 @@
 // HGWS – közös Firebase-indítás és segédfüggvények
-import { firebaseConfig, notConfigured, useEmulator } from '../firebase-config.js?v=202612011823';
-import * as FB from './firebase.js?v=202612011823';
+import { firebaseConfig, notConfigured, useEmulator } from '../firebase-config.js?v=202612012230';
+import * as FB from './firebase.js?v=202612012230';
 
 export { FB, notConfigured };
 
@@ -86,21 +86,21 @@ export function timeLabel(t) {
   const d = toDate(t); if (!d) return '';
   const now = new Date(), same = d.toDateString() === now.toDateString();
   const y = new Date(now); y.setDate(now.getDate() - 1);
-  const hm = d.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
+  const hm = d.toLocaleTimeString((globalThis.HG_LOC || 'hu-HU'), { hour: '2-digit', minute: '2-digit' });
   if (same) return 'ma ' + hm;
   if (d.toDateString() === y.toDateString()) return 'tegnap ' + hm;
-  return d.toLocaleDateString('hu-HU', { year: now.getFullYear() === d.getFullYear() ? undefined : 'numeric', month: 'short', day: 'numeric' }) + ' ' + hm;
+  return d.toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { year: now.getFullYear() === d.getFullYear() ? undefined : 'numeric', month: 'short', day: 'numeric' }) + ' ' + hm;
 }
 export function shortTime(t) {
   const d = toDate(t); if (!d) return '';
   const diff = Date.now() - d;
   if (diff < 60e3) return 'most';
   if (diff < 3600e3) return Math.floor(diff / 60e3) + ' p';
-  if (diff < 86400e3 && d.getDate() === new Date().getDate()) return d.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
-  if (diff < 7 * 86400e3) return d.toLocaleDateString('hu-HU', { weekday: 'short' });
-  return d.toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' });
+  if (diff < 86400e3 && d.getDate() === new Date().getDate()) return d.toLocaleTimeString((globalThis.HG_LOC || 'hu-HU'), { hour: '2-digit', minute: '2-digit' });
+  if (diff < 7 * 86400e3) return d.toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { weekday: 'short' });
+  return d.toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { month: 'short', day: 'numeric' });
 }
-export const huDate = d => { try { return new Date(d + 'T00:00:00').toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric' }); } catch (_) { return d; } };
+export const huDate = d => { try { return new Date(d + 'T00:00:00').toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { year: 'numeric', month: 'long', day: 'numeric' }); } catch (_) { return d; } };
 export const isOnline = u => { const d = toDate(u?.lastSeen); return !!d && Date.now() - d < 3 * 60e3; };
 
 export function ytId(s) {
@@ -127,8 +127,8 @@ export const lbEnc = (v, lg) => { v = Math.floor(v || 0); if (typeof lg === 'num
   if (!(v > 0)) return 0; if (!isFinite(v)) v = 1e300; return v < LB_T ? v : Math.min(LB_MAX, LB_T + Math.round(Math.log10(v / LB_T) * LB_K)); };
 export const lbDec = s => { s = +s || 0; if (s < LB_T) return s; const lg = s > LB_MAX ? LB_SEG + (s - LB_MAX) / LB_K2 : LB_LG + (s - LB_T) / LB_K;
   if (lg < 300) return 10 ** lg; let e = Math.floor(lg), m = 10 ** (lg - e); if (m >= 9.99995) { m = 1; e++; } return m.toFixed(4) + 'e' + e; };
-export const bigNum = n => { n = Math.floor(n || 0); if (!isFinite(n)) return '∞'; if (n < 1e6) return n.toLocaleString('hu-HU');
-  const k = Math.floor(Math.log10(n) / 3) - 1, m = n / 10 ** (3 * (k + 1)), num = m.toLocaleString('hu-HU', { maximumFractionDigits: m < 10 ? 2 : m < 100 ? 1 : 0 });
+export const bigNum = n => { n = Math.floor(n || 0); if (!isFinite(n)) return '∞'; if (n < 1e6) return n.toLocaleString((globalThis.HG_LOC || 'hu-HU'));
+  const k = Math.floor(Math.log10(n) / 3) - 1, m = n / 10 ** (3 * (k + 1)), num = m.toLocaleString((globalThis.HG_LOC || 'hu-HU'), { maximumFractionDigits: m < 10 ? 2 : m < 100 ? 1 : 0 });
   const U = ['', 'U', 'D', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No'], T = ['', 'Dc', 'Vg', 'Tg', 'Qag', 'Qig', 'Sxg', 'Spg', 'Ocg', 'Nog'], F = ['', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No'];
   return k >= 100 ? num + ' × 10^' + 3 * (k + 1) : num + ' ' + (k < 10 ? F[k] : U[k % 10] + T[Math.floor(k / 10)]); };
 
@@ -157,7 +157,7 @@ export const errText = e => ({
 }[e?.code] || (e?.message || String(e)));
 
 /* Foglalt nevek – ugyanaz a szabály, mint a firestore.rules-ban (ott is ellenőrizve van) */
-import { badName } from './nevszuro.js?v=202612011823';
+import { badName } from './nevszuro.js?v=202612012230';
 export function reservedName(n) {
   const s = String(n || '').toLowerCase(), A = '[aáà4@]', E = '[eéè3]', sep = '[^a-z0-9áéíóöőúüű]*';
   const full = r => new RegExp('^(?:' + r + ')$').test(s);
@@ -167,7 +167,7 @@ export function reservedName(n) {
     || full('(.*[^a-z]|)h[^a-z]+[g69]' + sep + E + sep + 'r' + sep + '[g69]' + sep + E + sep + 'l' + sep + '[yií1].*')
     || full('.*h' + sep + A + sep + 'l' + sep + A + sep + 's' + sep + 'z[^a-z]+[g69]([^a-z].*|)');
 }
-export { badName, BAD_MSG, badMsg, badReason } from './nevszuro.js?v=202612011823';
+export { badName, BAD_MSG, badMsg, badReason } from './nevszuro.js?v=202612012230';
 export const RESERVED_MSG = 'Ez a név foglalt (a HGWS tulajdonosáé). Válassz másikat!';
 
 /* Bejelentkezett felhasználó profiljának létrehozása (ha még nincs) */

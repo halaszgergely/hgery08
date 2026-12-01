@@ -1,8 +1,8 @@
 // HGWS – tag profiloldala (#/profil/<uid>): rang, tagek, bemutatkozás, Arcade-rekordok, értékelései
-import { FB, db, $, esc, bigNum, lbDec, avatar, toDate, timeLabel, isOnline, roleOf, OWNER_UID, notify } from './core.js?v=202612011823';
-import { I, bgOf } from './fx.js?v=202612011823';
-import * as Admin from './admin.js?v=202612011823';
-import { GAMES } from './browse.js?v=202612011823';
+import { FB, db, $, esc, bigNum, lbDec, avatar, toDate, timeLabel, isOnline, roleOf, OWNER_UID, notify } from './core.js?v=202612012230';
+import { I, bgOf } from './fx.js?v=202612012230';
+import * as Admin from './admin.js?v=202612012230';
+import { GAMES } from './browse.js?v=202612012230';
 
 let C = null, gen = 0;
 export function init(ctx) { C = ctx; }
@@ -93,7 +93,7 @@ export async function render(id) {
           ${C.can('manageTags') && (id !== OWNER_UID || C.isOwner()) ? '<button class="pbtn info" data-tags><i class="ic ic-tag"></i>Tagek</button>' : ''}
           ${canMod ? '<button class="pbtn info" data-mod><i class="ic ic-shield"></i>Moderálás</button>' : ''}</div></div></div>
     <div class="pstats">
-      <div class="pst"><small>TAG</small><b>${since ? since.toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric' }) : '–'}</b><span>óta</span></div>
+      <div class="pst"><small>TAG</small><b>${since ? since.toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { year: 'numeric', month: 'long', day: 'numeric' }) : '–'}</b><span>óta</span></div>
       <div class="pst"><small>UTOLJÁRA</small><b>${isOnline(u) ? '<span class="odot"></span>Most online' : u.lastSeen ? timeLabel(u.lastSeen) : '–'}</b></div>
       <div class="pst"><small>RANG</small><b style="color:${esc(r.color)}">${esc(r.label)}</b></div>
       <div class="pst"><small>ÉRTÉKELÉSEK</small><b id="pRc">…</b><span>filmet értékelt</span></div>

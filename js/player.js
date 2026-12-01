@@ -1,5 +1,5 @@
 // HGWS – zenelejátszó (lapozás közben is szól tovább)
-import { $, esc, toast } from './core.js?v=202612011823';
+import { $, esc, toast } from './core.js?v=202612012230';
 
 const audio = new Audio();
 audio.preload = 'metadata';
@@ -8,7 +8,8 @@ const fmt = s => !isFinite(s) ? '0:00' : `${Math.floor(s / 60)}:${String(Math.fl
 
 export function init(tracksFn) {
   getTracks = tracksFn;
-  try { audio.volume = +(localStorage.getItem('hgws_vol') ?? .8); } catch (_) { audio.volume = .8; }
+  // a hgws_vol közös a filmlejátszóval (0–100); régebben itt 0–1 közötti érték került bele
+  try { const v = +(localStorage.getItem('hgws_vol') ?? 80); audio.volume = Math.max(0, Math.min(1, v > 1 ? v / 100 : v)); } catch (_) { audio.volume = .8; }
   const bar = $('#pbar');
   bar.innerHTML = `<div class="prog2"><i id="pProg"></i></div>
     <div class="pl"><span class="pc" id="pCover"></span><div class="pt"><b id="pTitle"></b><small id="pArtist"></small></div></div>
@@ -21,7 +22,7 @@ export function init(tracksFn) {
   $('#pShuf').onclick = () => { shuffle = !shuffle; $('#pShuf').classList.toggle('on', shuffle); };
   $('#pRep').onclick = () => { repeat = !repeat; $('#pRep').classList.toggle('on', repeat); };
   $('#pClose').onclick = () => { audio.pause(); bar.hidden = true; document.body.classList.remove('hasplayer'); idx = -1; mark(); };
-  $('#pVol').oninput = e => { audio.volume = +e.target.value; try { localStorage.setItem('hgws_vol', audio.volume); } catch (_) {} };
+  $('#pVol').oninput = e => { audio.volume = +e.target.value; try { localStorage.setItem('hgws_vol', Math.round(audio.volume * 100)); } catch (_) {} };
   let seeking = false;
   $('#pSeek').oninput = () => { seeking = true; $('#pCur').textContent = fmt($('#pSeek').value / 1000 * audio.duration); };
   $('#pSeek').onchange = () => { if (isFinite(audio.duration)) audio.currentTime = $('#pSeek').value / 1000 * audio.duration; seeking = false; };
