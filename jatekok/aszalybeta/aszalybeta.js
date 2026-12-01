@@ -1020,6 +1020,7 @@ const AszalyBeta = (() => {
     return [{ id: 'rr', x: l.x, y, w, h, t: 'ÚJRASORSOLÁS (' + S.rr + ')', off: S.rr <= 0 }, { id: 'skip', x: l.x + w + 12 * d, y, w, h, t: 'KIHAGYÁS' }]; }
 
   /* ---------- szünet ---------- */
+  const joyC = G => ({ x: G.W / 2, y: G.H - 92 * G.d }), TOUCH = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
   function togglePause() { if (!S || S.sel) return; S.paused = !S.paused; K.U = K.D = K.L = K.R = 0; joy = null; Sfx.blip(S.paused ? 500 : 700, .07, 'square', .04); }
   const pauseBtn = G => ({ x: G.W - 28 * G.d, y: 120 * G.d, r: 16 * G.d });
   function pauseBtns(G) { const d = G.d, w = Math.min(170 * d, (G.W - 40 * d) / 2), h = 46 * d, y = G.H - 76 * d; return [{ id: 'go', x: G.W / 2 - w - 6 * d, y, w, h, t: 'FOLYTATÁS' }, { id: 'end', x: G.W / 2 + 6 * d, y, w, h, t: 'BEFEJEZÉS' }]; }
@@ -1277,7 +1278,9 @@ const AszalyBeta = (() => {
       if (S.choose) { const c = cards(G).findIndex(c => inR(c, x, y)); if (c >= 0) return pick(G, c); const b = cardBtns(G).find(b => inR(b, x, y)); if (b) b.id === 'rr' ? reroll() : skip(); return; }
       const pb = pauseBtn(G); if (Math.hypot(x - pb.x, y - pb.y) < pb.r * 1.4) return togglePause();
       try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
-      joy = { id: e.pointerId, ox: x, oy: y, x, y, touch: e.pointerType !== 'mouse' };
+      // érintésnél a joystick fix helyen, lent középen van: az irány a középponthoz képest számít
+      if (e.pointerType !== 'mouse') { const c = joyC(G); S.touchUI = 1; joy = { id: e.pointerId, ox: c.x, oy: c.y, x, y, touch: 1, fixed: 1 }; }
+      else joy = { id: e.pointerId, ox: x, oy: y, x, y, touch: 0 };
     },
     move(G, x, y, pressed, e) { if (joy && pressed && (!e || e.pointerId === joy.id)) { joy.x = x; joy.y = y; } },
     up(G, x, y, e) { if (joy && (!e || e === true || e.pointerId === joy.id)) joy = null; },
@@ -1301,7 +1304,7 @@ const AszalyBeta = (() => {
       let mx = (K.R ? 1 : 0) - (K.L ? 1 : 0), my = (K.D ? 1 : 0) - (K.U ? 1 : 0);
       if (mx && my) { mx *= .7071; my *= .7071; }
       else if (!mx && !my && joy) { const dx = joy.x - joy.ox, dy = joy.y - joy.oy, m = Math.hypot(dx, dy), dz = 8 * G.d, mr = 46 * G.d;
-        if (m > dz) { const k = Math.min(1, (m - dz) / (mr - dz)) / m; mx = dx * k; my = dy * k; if (m > mr) { joy.ox = joy.x - dx / m * mr; joy.oy = joy.y - dy / m * mr; } } }
+        if (m > dz) { const k = Math.min(1, (m - dz) / (mr - dz)) / m; mx = dx * k; my = dy * k; if (m > mr && !joy.fixed) { joy.ox = joy.x - dx / m * mr; joy.oy = joy.y - dy / m * mr; } } }
       const mm = Math.hypot(mx, my);
       if (P.slowT > 0) P.slowT -= dt; const msp = st.speed * (P.slowT > 0 ? .55 : 1); if (mm > .05) { P.x += mx * msp * dt; P.y += my * msp * dt; if (Math.abs(mx) > .15) P.face = mx > 0 ? 1 : -1; P.walk += dt * mm * 11; P.mov = 1; } else P.mov = 0;
       if (has('vac') && (S.vacT2 = (S.vacT2 ?? 30) - dt) <= 0) { S.vacT2 = 30; for (const q of S.gems) if (q.k === 'x') q.pull = 1; }
@@ -1536,7 +1539,8 @@ const AszalyBeta = (() => {
       // sötétítés a szélek felé
       g.drawImage(VIG, 0, 0, W, H);
       if (S.heat > 0 || S.szRage) { g.fillStyle = `rgba(255,110,30,${.08 + .04 * Math.sin(t * 4)})`; g.fillRect(0, 0, W, H); }
-      if (joy && joy.touch && !S.choose && G.running) { g.fillStyle = 'rgba(255,255,255,.1)'; circ(g, joy.ox, joy.oy, 46 * d); g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2 * d; g.beginPath(); g.arc(joy.ox, joy.oy, 46 * d, 0, TAU); g.stroke(); g.fillStyle = 'rgba(255,226,154,.55)'; circ(g, joy.x, joy.y, 20 * d); }
+      if ((TOUCH || S.touchUI || (joy && joy.touch)) && !S.choose && !S.sel && !S.drop && !S.fuse && !S.paused && G.running) { const c = joyC(G), mr = 46 * d; g.fillStyle = 'rgba(255,255,255,.1)'; circ(g, c.x, c.y, mr); g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2 * d; g.beginPath(); g.arc(c.x, c.y, mr, 0, TAU); g.stroke();
+        let kx = c.x, ky = c.y; if (joy && joy.touch) { const dx = joy.x - c.x, dy = joy.y - c.y, m = Math.hypot(dx, dy) || 1, k = Math.min(1, mr / m); kx = c.x + dx * k; ky = c.y + dy * k; } g.fillStyle = joy && joy.touch ? 'rgba(255,226,154,.6)' : 'rgba(255,226,154,.3)'; circ(g, kx, ky, 20 * d); }
       // Szilárd szövegbuboréka
       const bubble = (x, y, txt) => { g.font = `800 ${13 * d}px Inter, sans-serif`; const w = Math.min(W - 20 * d, g.measureText(txt).width + 22 * d), bx = clamp(x - w / 2, 10 * d, W - w - 10 * d), by = y - 34 * d;
         g.fillStyle = 'rgba(255,244,214,.96)'; rrp(g, bx, by, w, 28 * d, 12 * d); g.beginPath(); g.moveTo(clamp(x, bx + 14 * d, bx + w - 14 * d) - 6 * d, by + 27 * d); g.lineTo(clamp(x, bx + 14 * d, bx + w - 14 * d), by + 37 * d); g.lineTo(clamp(x, bx + 14 * d, bx + w - 14 * d) + 6 * d, by + 27 * d); g.fill();
