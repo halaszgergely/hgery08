@@ -1,0 +1,142 @@
+/* HGWS – karácsonyi téma (csak akkor töltődik be, ha aktív; minden szabály html[data-tema="karacsony"] alatt).
+   Alapelv: a HGWS-arculat marad (éjkék + arany), erre jön egy ünnepi réteg. Minden mozgás lassú, csak transform/opacity,
+   villogás nincs, és a .tema-pause / .tema-static osztállyal minden megáll (lejátszás, játék, mozgáscsökkentés). */
+html[data-tema="karacsony"]{
+  --xred:#b3283a; --xred2:#e0475a; --xgreen:#1f6b4a; --xgreen2:#3fa077; --xsnow:#f4f1ea; --xglow:255,236,190;
+  --tint:236,196,120;
+  background:radial-gradient(120% 70% at 78% -10%,rgba(150,190,255,.10),transparent 55%),radial-gradient(80% 50% at 10% 0%,rgba(80,120,200,.08),transparent 60%),#04070f;
+  background-attachment:fixed;
+}
+/* a hó a tartalom mögött: a body háttere a html-re kerül, így a canvas a tartalom alatt, de a háttér fölött van */
+html[data-tema="karacsony"] body{background:transparent}
+
+/* ---------- hó-canvasok ---------- */
+#tema-ho,#tema-ho2{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 2.5s ease}
+#tema-ho{z-index:-1}
+#tema-ho2{z-index:39;filter:blur(1.5px)}
+#tema-ho.on,#tema-ho2.on{opacity:1}
+html.tema-pause #tema-ho,html.tema-pause #tema-ho2{opacity:0;transition-duration:.6s}
+
+/* ---------- égősor a felső sáv alján ---------- */
+.tema-egok{position:absolute;left:0;right:0;bottom:-9px;height:18px;pointer-events:none;overflow:visible;z-index:1}
+.tema-egok svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tema-egok path{fill:none;stroke:rgba(30,50,40,.9);stroke-width:1.2}
+.tema-egok i{position:absolute;top:var(--y);left:var(--x);width:6px;height:9px;margin-left:-3px;border-radius:50% 50% 45% 45%;background:var(--c);
+  box-shadow:0 0 6px 1px var(--c),0 0 14px 2px color-mix(in srgb,var(--c) 45%,transparent);opacity:.75;
+  animation:tema-leg var(--d) ease-in-out var(--dl) infinite alternate}
+.tema-egok i::before{content:"";position:absolute;left:1px;top:-3px;width:4px;height:3px;border-radius:1px;background:#3a4a40}
+.tema-egok.hullam i{animation:tema-leg var(--d) ease-in-out var(--dl) infinite alternate,tema-hullam 2.4s ease-in-out calc(var(--i) * 45ms) 1}
+@keyframes tema-leg{from{opacity:.55;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+@keyframes tema-hullam{0%,100%{filter:none}50%{filter:brightness(1.6) saturate(1.2)}}
+@media (max-width:760px){.tema-egok{bottom:-8px}.tema-egok i:nth-child(even){display:none}}
+
+/* ---------- mikulássapka a logón ---------- */
+.alogo,.tlogo{position:relative}
+.tema-sapka{position:absolute;pointer-events:none;width:30px;height:26px;transform-origin:30% 95%;z-index:2;
+  animation:tema-leng 6s ease-in-out infinite}
+.alogo .tema-sapka{left:13px;top:-12px}
+.tlogo .tema-sapka{left:6px;top:-9px;width:24px;height:21px}
+.tema-sapka svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.tema-sapka .pom{transform-box:fill-box;transform-origin:50% 0;animation:tema-pom 6s ease-in-out .35s infinite}
+.alogo:hover .tema-sapka,.tlogo:hover .tema-sapka{animation:tema-rand .7s cubic-bezier(.3,1.6,.5,1),tema-leng 6s ease-in-out .7s infinite}
+@keyframes tema-leng{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes tema-pom{0%,100%{transform:rotate(4deg)}50%{transform:rotate(-5deg)}}
+@keyframes tema-rand{0%{transform:rotate(0)}30%{transform:rotate(-14deg) translateY(-2px)}65%{transform:rotate(8deg)}100%{transform:rotate(-3deg)}}
+
+/* ---------- hósapka a kártyákon ---------- */
+html[data-tema="karacsony"] .acd,html[data-tema="karacsony"] .tile{position:relative}
+html[data-tema="karacsony"] .acd::before,html[data-tema="karacsony"] .tile::before{content:"";position:absolute;z-index:3;pointer-events:none;
+  left:4%;right:4%;top:-7px;height:14px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%23dfe8f2'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 12 C6 4 18 3 30 6 C42 1 58 2 70 5 C84 0 100 2 112 6 C126 1 142 2 154 5 C168 1 186 3 194 6 C198 8 200 10 200 12 L196 12 C193 14 189 14 186 12 L150 12 C146 14.5 141 14.5 138 12 L70 12 C66 14 62 14 59 12 Z' fill='url(%23g)'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.3));transition:transform .35s cubic-bezier(.2,.8,.2,1);transform-origin:50% 100%}
+html[data-tema="karacsony"] .tile::before{top:-6px;height:12px}
+html[data-tema="karacsony"] .acd:hover::before,html[data-tema="karacsony"] .tile:hover::before{transform:scaleY(.82) scaleX(1.02)}
+.tema-puff{position:fixed;z-index:41;pointer-events:none;width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:.9;
+  box-shadow:0 0 4px rgba(255,255,255,.8);animation:tema-puff var(--d) cubic-bezier(.3,.2,.6,1) forwards}
+@keyframes tema-puff{to{transform:translate(var(--dx),var(--dy)) rotate(120deg);opacity:0}}
+
+/* ---------- arany gombok: alig látható, hópelyhes csillogás hoverre ---------- */
+html[data-tema="karacsony"] .btn.goldb::after,html[data-tema="karacsony"] .btn.primary::after,html[data-tema="karacsony"] .pbtn.play::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;
+  background:radial-gradient(1.5px 1.5px at 18% 30%,#fff,transparent),radial-gradient(1.5px 1.5px at 62% 70%,#fff,transparent),radial-gradient(1px 1px at 82% 25%,#fff,transparent),radial-gradient(1px 1px at 38% 80%,#fff,transparent);
+  transition:opacity .5s}
+html[data-tema="karacsony"] .btn.goldb:hover::after,html[data-tema="karacsony"] .btn.primary:hover::after,html[data-tema="karacsony"] .pbtn.play:hover::after{opacity:.9;animation:tema-csillog 2.4s ease-in-out infinite}
+@keyframes tema-csillog{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
+
+/* ---------- csillagok és hullócsillag a főoldali hero tetején ---------- */
+.tema-eg{position:absolute;left:0;right:0;top:0;height:42%;z-index:-1;pointer-events:none;overflow:hidden;
+  -webkit-mask:linear-gradient(#000 40%,transparent);mask:linear-gradient(#000 40%,transparent)}
+.tema-eg i{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:.15;
+  box-shadow:0 0 4px rgba(255,255,255,.7);animation:tema-pisl var(--d) ease-in-out var(--dl) infinite}
+@keyframes tema-pisl{0%,100%{opacity:.12}50%{opacity:.75}}
+.tema-eg b{position:absolute;top:var(--y);left:var(--x);width:110px;height:1.5px;border-radius:2px;opacity:0;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.85));transform:rotate(-24deg);
+  animation:tema-hullo 1.6s ease-out forwards}
+@keyframes tema-hullo{0%{opacity:0;transform:rotate(-24deg) translateX(0)}15%{opacity:.9}100%{opacity:0;transform:rotate(-24deg) translateX(-260px)}}
+
+/* ---------- ünnepi sáv a főoldalon ---------- */
+.tema-sav{position:relative;margin:0 var(--pad,4vw) 3.2rem;padding:1rem 3.2rem 1rem 1.3rem;border-radius:18px;display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap;
+  background:linear-gradient(110deg,rgba(179,40,58,.22),rgba(14,22,40,.7) 40%,rgba(31,107,74,.22));border:1px solid rgba(236,196,120,.28);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 18px 40px -20px rgba(0,0,0,.6);overflow:visible;animation:tema-be .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes tema-be{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.tema-sav h3{font-family:var(--head);font-weight:900;font-size:clamp(1.05rem,2.4vw,1.4rem);letter-spacing:.03em;padding-top:.12em;
+  background:linear-gradient(180deg,var(--gold1),var(--gold2) 60%,var(--gold3));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tema-sav .tsz{display:flex;align-items:baseline;gap:.45rem;color:var(--ink2,#c9c3b5);font-size:.92rem}
+.tema-sav .tsz .num{display:inline-flex;overflow:hidden;height:1.3em;font-weight:800;font-size:1.25rem;color:#fff;font-variant-numeric:tabular-nums}
+.tema-sav .tsz .num span{display:block;animation:tema-gord .6s cubic-bezier(.2,.8,.2,1)}
+@keyframes tema-gord{from{transform:translateY(-100%);opacity:0}to{transform:none;opacity:1}}
+.tema-sav .tx{position:absolute;right:.7rem;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--ink2,#c9c3b5);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.tema-sav .tx:hover{background:rgba(255,255,255,.14);color:#fff}
+.tema-gomb{position:absolute;top:100%;width:2px;pointer-events:none;transform-origin:50% 0;animation:tema-gleng var(--d) ease-in-out infinite alternate}
+.tema-gomb::before{content:"";position:absolute;left:0;top:0;width:1px;height:var(--h);background:rgba(236,196,120,.45)}
+.tema-gomb::after{content:"";position:absolute;left:calc(50% - var(--r));top:var(--h);width:calc(var(--r) * 2);height:calc(var(--r) * 2);border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff 0 8%,var(--c) 30%,color-mix(in srgb,var(--c) 55%,#000) 100%);box-shadow:0 4px 10px rgba(0,0,0,.4)}
+.tema-gomb i{position:absolute;left:calc(50% - var(--r) * .55);top:calc(var(--h) + var(--r) * .35);width:calc(var(--r) * .5);height:calc(var(--r) * .5);border-radius:50%;background:#fff;opacity:0;filter:blur(1px)}
+.tema-gomb i.go{animation:tema-csill 1.2s ease-out}
+@keyframes tema-gleng{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+@keyframes tema-csill{0%,100%{opacity:0}40%{opacity:.95}}
+@media (max-width:640px){.tema-sav{padding-right:2.8rem}.tema-gomb.g3{display:none}}
+
+/* ---------- dér a sarkokban (csak asztali nézetben) ---------- */
+.tema-der{position:fixed;z-index:38;pointer-events:none;width:min(26vw,320px);aspect-ratio:1;opacity:0;transition:opacity 25s ease;
+  background:radial-gradient(closest-side at 0 0,rgba(220,235,255,.13),rgba(220,235,255,.05) 55%,transparent 75%),
+    repeating-conic-gradient(from 10deg at 0 0,rgba(235,245,255,.05) 0 2deg,transparent 2deg 7deg);
+  -webkit-mask:radial-gradient(closest-side at 0 0,#000 30%,transparent 100%);mask:radial-gradient(closest-side at 0 0,#000 30%,transparent 100%)}
+.tema-der.on{opacity:1}
+.tema-der.tr{right:0;top:0;transform:scaleX(-1)}
+.tema-der.bl{left:var(--side,0);bottom:0;transform:scaleY(-1)}
+@media (max-width:900px){.tema-der{display:none}}
+
+/* ---------- hópárkány a lábléc fölött ---------- */
+html[data-tema="karacsony"] .sitefoot{position:relative}
+.tema-parkany{position:absolute;left:0;right:0;top:-16px;height:20px;pointer-events:none;transform-origin:50% 100%;transform:scaleY(0)}
+.tema-parkany.on{animation:tema-puffle .9s cubic-bezier(.3,1.5,.5,1) forwards}
+.tema-parkany svg{width:100%;height:100%;display:block}
+@keyframes tema-puffle{0%{transform:scaleY(0)}100%{transform:scaleY(1)}}
+
+/* ---------- ajándék-ikon a jelvényeken (új értesítésnél egyszer megbillen) ---------- */
+html[data-tema="karacsony"] .tbdg.tema-billen,html[data-tema="karacsony"] .nbdg.tema-billen{animation:tema-billen .9s ease-in-out}
+@keyframes tema-billen{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg) scale(1.1)}55%{transform:rotate(10deg)}80%{transform:rotate(-4deg)}}
+
+/* ---------- oldalváltás: alig látható hópehely-áttűnés ---------- */
+html[data-tema="karacsony"] #page.pgin::before{content:"";position:fixed;inset:0;z-index:30;pointer-events:none;
+  background:radial-gradient(2px 2px at 20% 30%,rgba(255,255,255,.5),transparent),radial-gradient(2px 2px at 70% 20%,rgba(255,255,255,.45),transparent),radial-gradient(1.5px 1.5px at 45% 65%,rgba(255,255,255,.45),transparent),radial-gradient(2px 2px at 85% 75%,rgba(255,255,255,.4),transparent);
+  animation:tema-atun .5s ease-out forwards}
+@keyframes tema-atun{from{opacity:.8;transform:translateY(-6px)}to{opacity:0;transform:translateY(8px)}}
+
+/* ---------- „hohoho” easter egg ---------- */
+.tema-hohoho{position:fixed;left:50%;top:22%;z-index:90;transform:translateX(-50%);pointer-events:none;font-family:var(--head);font-weight:900;letter-spacing:.12em;
+  font-size:clamp(2rem,7vw,4.5rem);padding-top:.15em;background:linear-gradient(180deg,#fff,var(--gold2) 60%,var(--gold3));-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 24px rgba(var(--xglow),.55));animation:tema-hoho 3.6s ease forwards}
+@keyframes tema-hoho{0%{opacity:0;transform:translate(-50%,14px) scale(.96)}15%,75%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-10px)}}
+
+/* ---------- megállítás / statikus mód ---------- */
+html.tema-pause [class^="tema-"],html.tema-pause [class*=" tema-"],html.tema-pause [class^="tema-"] *,html.tema-pause .tema-egok i,
+html.tema-static [class^="tema-"],html.tema-static [class*=" tema-"],html.tema-static [class^="tema-"] *{animation-play-state:paused!important}
+html.tema-static .tema-egok i{opacity:.9;animation:none!important}
+html.tema-static .tema-sapka,html.tema-static .tema-gomb{animation:none!important}
+html.tema-static .tema-parkany{transform:none}
+html.tema-static #page.pgin::before{display:none}
+@media (prefers-reduced-motion:reduce){
+  [class^="tema-"],[class^="tema-"] *,html[data-tema="karacsony"] #page.pgin::before{animation:none!important;transition:none!important}
+  .tema-parkany{transform:none}.tema-egok i{opacity:.9}
+}

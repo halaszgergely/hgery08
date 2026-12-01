@@ -31,12 +31,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/base.css?v=202612011823">
-<link rel="stylesheet" href="css/app.css?v=202612011823">
-<link rel="stylesheet" href="css/browse.css?v=202612011823">
-<link rel="stylesheet" href="css/bo.css?v=202612011823">
-<link rel="stylesheet" href="css/icons.css?v=202612011823">
-<link rel="stylesheet" href="css/theme.css?v=202612011823">
+<link rel="stylesheet" href="css/base.css?v=202612012230">
+<link rel="stylesheet" href="css/app.css?v=202612012230">
+<link rel="stylesheet" href="css/browse.css?v=202612012230">
+<link rel="stylesheet" href="css/bo.css?v=202612012230">
+<link rel="stylesheet" href="css/icons.css?v=202612012230">
+<link rel="stylesheet" href="css/beallitasok.css?v=202612012230">
+<link rel="stylesheet" href="css/theme.css?v=202612012230">
 </head>
 <body>
 <div id="boot"><img src="img/logo.webp" alt="HGWS"></div>
@@ -58,7 +59,7 @@
       <a href="#/dm" data-nav="dm" title="Üzenetek"><i class="ic ic-message-circle"></i><span>Üzenetek</span><b class="nbdg" id="dmBadge" hidden></b></a>
       <a href="#/lista" data-nav="lista" title="Saját lista"><i class="ic ic-plus"></i><span>Saját lista</span></a>
       <a href="#/admin/tagok" data-nav="admin" id="navAdmin" title="Kezelés" hidden><i class="ic ic-shield"></i><span>Kezelés</span></a>
-      <button id="navSet" title="Beállítások"><i class="ic ic-settings"></i><span>Beállítások</span></button>
+      <button id="navSet" data-nav="beallitasok" title="Beállítások"><i class="ic ic-settings"></i><span>Beállítások</span></button>
     </nav>
     <div class="aonline" id="aonline"><button class="aoh" id="aoh" title="Online tagok – összecsukás">ONLINE <b id="onCount">0</b><i class="ic ic-chevron-down"></i></button><div id="onList"></div></div>
     <button class="ame" id="meMenu" title="Profil"></button>
@@ -122,6 +123,6 @@
 </div>
 
 <div id="toast"></div>
-<script type="module" src="js/app.js?v=202612011823"></script>
+<script type="module" src="js/app.js?v=202612012230"></script>
 </body>
 </html>

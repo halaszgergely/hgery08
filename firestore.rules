@@ -174,6 +174,8 @@ service cloud.firestore {
 
     // ---------- felhasználók ----------
     match /users/{uid} {
+      // a felület nyelve (Beállítások → Nyelv): csak 'hu' vagy 'en', vagy törölhető
+      function langOk() { return !('lang' in request.resource.data) || request.resource.data.lang in ['hu', 'en']; }
       // a nevek a hozzászólásokhoz kellenek, ezért a vendégek is olvashatják
       allow read: if signedIn();
 
@@ -186,14 +188,16 @@ service cloud.firestore {
 
       // A TULAJ profilját csak ő maga módosíthatja – senki nem tilthatja, némíthatja, nem veheti el a rangját.
       allow update: if (uid == ownerId() && isOwner()
-          && changed().hasOnly(['name', 'nameLower', 'bio', 'color', 'lastSeen', 'photoURL', 'role', 'tags', 'banned', 'mutedUntil'])
+          && changed().hasOnly(['name', 'nameLower', 'bio', 'color', 'lastSeen', 'photoURL', 'role', 'tags', 'banned', 'mutedUntil', 'lang'])
+          && langOk()
           && (!('role' in changed()) || request.resource.data.role == 'owner') && request.resource.data.get('banned', false) == false
           && validName(request.resource.data.name)
           && request.resource.data.get('bio', '').size() <= 300)
         || (uid != ownerId() && (
           // saját profil
           (signedIn() && request.auth.uid == uid
-            && changed().hasOnly(['name', 'nameLower', 'bio', 'color', 'lastSeen', 'photoURL'])
+            && changed().hasOnly(['name', 'nameLower', 'bio', 'color', 'lastSeen', 'photoURL', 'lang'])
+            && langOk()
             && validName(request.resource.data.name)
             && (!('name' in changed()) || nameAllowed(uid, request.resource.data.name))
             && request.resource.data.get('bio', '').size() <= 300)
@@ -467,6 +471,12 @@ service cloud.firestore {
     match /meta/arcade {
       allow read: if signedIn();
       allow write: if perm('manageTags');
+    }
+
+    // ünnepi téma az egész oldalon (Kezelés → Ünnepi téma); a vendégek is olvassák
+    match /meta/tema {
+      allow read: if true;
+      allow write: if perm('manageTags') && request.resource.data.keys().hasOnly(['mod']) && request.resource.data.mod in ['auto', 'be', 'ki'];
     }
 
     // tulajdonos jelölő (az első admin igénylésekor jön létre)

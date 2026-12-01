@@ -1,14 +1,15 @@
 // HGWS – Netflix-stílusú filmes felület: kezdőlap, filmtár, saját lista, keresés, részletek, lejátszó
-import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612011823';
-import { stageHtml, confirmBox, modal } from './ui.js?v=202612011823';
-import * as Player from './player.js?v=202612011823';
-import * as Party from './party.js?v=202612011823';
-import * as Premier from './premier.js?v=202612011823';
-import * as VP from './vplayer.js?v=202612011823';
-import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612011823';
-import * as Promo from './promo.js?v=202612011823';
-import * as ArcL from './arcade-lista.js?v=202612011823';
-import * as Tabs from './tabs.js?v=202612011823';
+import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612012230';
+import { stageHtml, confirmBox, modal } from './ui.js?v=202612012230';
+import * as Player from './player.js?v=202612012230';
+import * as Party from './party.js?v=202612012230';
+import * as Premier from './premier.js?v=202612012230';
+import * as VP from './vplayer.js?v=202612012230';
+import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612012230';
+import * as Promo from './promo.js?v=202612012230';
+import * as ArcL from './arcade-lista.js?v=202612012230';
+import { JATEKOK } from './arcade-manifest.js?v=202612012230';
+import * as Tabs from './tabs.js?v=202612012230';
 
 let C = null;
 export function init(ctx) { C = ctx; Promo.setup({ videos: () => C.S.videos, open: id => detail(id) }); }
@@ -269,7 +270,7 @@ function tickerHtml() {
 }
 export const GAMES = [
   { id: 'locsolo', name: 'Locsoló Mester', icon: '🌻', desc: 'Locsold meg a hervadó virágokat, mielőtt Szikkadt Szilárd kiszárítja a kertet!', c: '#5ee08a' },
-  { id: 'anya', name: 'Anyahajtó', icon: '🔧', unit: 'cm', fmt: v => ((+v || 0) / 10).toLocaleString('hu-HU', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' cm', desc: 'Hajtsd az anyát a végtelen menetes száron – hány centit bírsz egy perc alatt?', c: '#e8c46a' },
+  { id: 'anya', name: 'Anyahajtó', icon: '🔧', unit: 'cm', fmt: v => ((+v || 0) / 10).toLocaleString((globalThis.HG_LOC || 'hu-HU'), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' cm', desc: 'Hajtsd az anyát a végtelen menetes száron – hány centit bírsz egy perc alatt?', c: '#e8c46a' },
   { id: 'nyomas', name: 'Nyomásmester', icon: '🎛️', desc: 'Állítsd meg a mutatót a zöld zónában – a PLC rád bízta a szivattyút.', c: '#6cc6ff' },
   { id: 'vizagyu', name: 'Vízágyú', icon: '💦', desc: 'Kaktuszok és tűzgolyók zúdulnak a kertre. Célozz a vízágyúval!', c: '#ff7a6e' },
   { id: 'csepp', name: 'Csepp Futam', icon: '💧', desc: 'Repülj át a csövek között egy bátor vízcseppel – egy ütközés és vége!', c: '#e8b656' },
@@ -281,11 +282,11 @@ export const GAMES = [
   { id: 'waterblast', name: 'HGWS Water Blast', icon: '💧', unit: 'p', desc: 'Blokk-kirakós HGWS-víztömbökkel: teli sorok és oszlopok, kombók, tiszta tábla – rekord: a legnagyobb pontszám.', c: '#2a8fe0' },
   { id: 'locsolovaros', name: 'HGWS: Locsoló Város', icon: '🏙️', desc: 'Nyitott világú akciójáték egy Miskolc ihlette városban: küldetések Szilárd ellen, vízfegyverek, Trabanttól a helikopterig minden jármű.', c: '#ffd23a' },
   { id: 'flightsim', name: 'HGWS Légi Öntözés', icon: '✈️', unit: 'p', desc: '3D repülőszimulátor Magyarország felett: öntözés, tűzoltás, precíziós célok és vízikarikák – rekord: a legjobb küldetéspontszám.', c: '#2aa7d9' },
-  { id: 'szerver', name: 'Cable Horror', icon: '🖥️', unit: 'Ft', fmt: v => Math.floor(+v || 0).toLocaleString('hu-HU') + ' Ft', desc: 'Garázsszervertől az adatközpontig: szerverépítés, kábelezés, ügyfelek és kriptobányászat – rekord: az összes bevétel.', c: '#4cc9f0' },
+  { id: 'szerver', name: 'Cable Horror', icon: '🖥️', unit: 'Ft', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' Ft', desc: 'Garázsszervertől az adatközpontig: szerverépítés, kábelezés, ügyfelek és kriptobányászat – rekord: az összes bevétel.', c: '#4cc9f0' },
   { id: 'kohovar', name: 'Kohóvár', icon: '⛏️', unit: 'hullám', fmt: v => Math.floor(+v || 0) + '. hullám', desc: 'Gyárépítő toronyvédelem a Mindustry alapján – rekord: a szabad játék végtelen módjának legmagasabb hulláma.', c: '#ffd37f' },
-  { id: 'vasut', name: 'Derail Hungary', icon: '🚂', unit: 'Ft', fmt: v => Math.floor(+v || 0).toLocaleString('hu-HU') + ' Ft', desc: 'Teherfuvarozás Magyarország valódi vasúthálózatán – rekord: az összes megkeresett fuvardíj.', c: '#a9b4c2' },
+  { id: 'vasut', name: 'Derail Hungary', icon: '🚂', unit: 'Ft', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' Ft', desc: 'Teherfuvarozás Magyarország valódi vasúthálózatán – rekord: az összes megkeresett fuvardíj.', c: '#a9b4c2' },
   { id: 'atemelotelep', name: 'Az Átemelőtelep', icon: '🏭', desc: 'Éjszakai ügyelet egy szabotált szennyvízátemelőn – mielőtt túlcsordul a medence. Rekord: a leggyorsabb teljes idő.', c: '#e8b656', fmt: v => { const t = Math.max(0, 1e6 - v); return Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'); } },
-  { id: 'birodalom', name: 'Öntöző Birodalom', icon: '🌱', unit: 'Ft', fmt: v => { let m, e; if (typeof v === 'string' && /e/i.test(v)) { [m, e] = v.split(/e/i).map(Number); } else { v = +v || 0; if (v < 1e6) return Math.floor(v).toLocaleString('hu-HU') + ' Ft'; e = Math.floor(Math.log10(v)); m = v / 10 ** e; } if (m >= 9.995) { m /= 10; e++; } return m.toFixed(2).replace('.', ',') + 'E' + e + ' Ft'; }, desc: 'Építs csőhálózatot, ültess kertet és ültetvényt – a kerted akkor is termel, amikor nem vagy itt.', c: '#6fcf6a' },
+  { id: 'birodalom', name: 'Öntöző Birodalom', icon: '🌱', unit: 'Ft', fmt: v => { let m, e; if (typeof v === 'string' && /e/i.test(v)) { [m, e] = v.split(/e/i).map(Number); } else { v = +v || 0; if (v < 1e6) return Math.floor(v).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' Ft'; e = Math.floor(Math.log10(v)); m = v / 10 ** e; } if (m >= 9.995) { m /= 10; e++; } return m.toFixed(2).replace('.', ',') + 'E' + e + ' Ft'; }, desc: 'Építs csőhálózatot, ültess kertet és ültetvényt – a kerted akkor is termel, amikor nem vagy itt.', c: '#6fcf6a' },
   { id: 'aszaly', name: 'Aszálytúlélő', icon: '🌵', desc: 'Hordatúlélő hat karakterrel, saját fegyverekkel, a Vízügyi Tanács próbáival és az Aszály Istenével – a ranglista a régi eredményekkel folytatódik.', c: '#ff8a2a' }
 ];
 const EXTRA = [{ id: 'boonline', name: 'Öntöző Birodalom Online', icon: '🌍', desc: 'Közös világ 13 régióval: telkek, piac, vezetékek, szövetkezetek, heti ostrom.', c: '#e8b656', href: '#/birodalom' }, { id: 'aranylocsolofej', name: 'Az Arany Locsolófej', icon: '🏆', desc: 'Filmes kalandjáték: szerezd vissza az Arany Locsolófejet Szikkadt Szilárdtól!', c: '#e8b656', demo: 1, tag: 'ÚJ' }, { id: 'locsolohaboru', name: 'Locsolóháború', icon: '💦', desc: 'Első személyű vízipisztoly-aréna 2–8 játékosnak – barátokkal vagy botok ellen.', c: '#4aa8ff', demo: 1, tag: 'ONLINE' }, { id: 'vizagyuio', name: 'Vízágyú.io', icon: '🔫', desc: 'Valós idejű locsolóaréna 2–8 játékosnak – barátokkal vagy botok ellen.', c: '#6cc6ff', demo: 1, tag: 'ONLINE' }, { id: 'zerochip', name: 'Zero Chip', icon: '🔌', desc: 'Építs áramköröket a tranzisztortól a processzorig – 61 küldetés.', c: '#3ecf8e', demo: 1 }, { id: 'zerospace', name: 'Zero Space Demo', icon: '🚀', desc: 'Építs űrhajót modulról modulra és vezesd csatába – korai demó, egyjátékos sandbox.', c: '#b2382a', demo: 1 }];
@@ -295,7 +296,7 @@ const ZQ = { id: 'zeroquest', name: 'Zero Quest', icon: '⚔️', desc: 'A Szikk
 /* Unlisted: játékok, amikkel már nem foglalkozunk – mindenki elérheti őket, de nem az Arcade-ban, hanem a külön #/unlisted oldalon vannak */
 const OT = { id: 'olomtel', name: 'Ólomtél', icon: '☢️', desc: 'Nehézipar a nukleáris télben: reaktor, finomító, kohászat.', c: '#9fb0c0' };
 const MN = { id: 'melynyomas', name: 'Deep Pressure', icon: '⚓', desc: 'Tengeralattjáró egy idegen bolygó tengerében: reaktor, lékek, mélységi lények és négyfős legénység – angol nyelvű.', c: '#7fe3ee' };
-export const UNL = ['vizfuvar', 'olomtel', 'melynyomas', 'zeroquest', 'boonline'];
+export const UNL = JATEKOK.filter(g => g.unl).map(g => g.id);   // az Unlisted játékok listája a manifestből (unl: true)
 const extras = () => [...EXTRA, OT, MN, ZQ];
 /* „A Zerosites támogatásával” – minden játék, kivéve a három klasszikust */
 const NOSPON = ['locsolo', 'vizagyu', 'csepp', 'vizfuvar'];
