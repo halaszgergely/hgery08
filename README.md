@@ -62,6 +62,7 @@ Automatikusan **december 1. és január 6.** között aktív. Kikapcsolva semmit
 - **Admin (az egész oldalra):** Kezelés → Ünnepi téma (`meta/tema` → `{ mod: 'auto' | 'be' | 'ki' }`). A felhasználó „Ki” beállítása mindig győz.
 - **Előnézet:** `?tema=karacsony`, kikapcsolás: `?tema=ki` (csak az adott munkamenetre).
 - Minden animáció leáll film, játék, premier és közös nézés alatt, rejtett lapon, és ha a gépen mozgáscsökkentés van beállítva. Easter egg: gépeld be, hogy `hohoho`.
+- **Extrák** (`js/tema-extra.js`): adventi naptár (a fára, az ünnepi sáv gombjára vagy a Beállításokból nyílik; a megnyitott ablakok eszközönként tárolódnak), repülő szán a főoldal egén, karácsonyfa a jobb alsó sarokban, kikukucskáló hóember, hold és sarki fény, havas logó, sapka a csengőn, kattintásra hópelyhek, december 31-én visszaszámláló és tűzijáték éjfélkor. Konzolból kipróbálható: `HGWS_TEMA.szan()`, `.hoember()`, `.tuzijatek(10)`, `.advent()`.
 - **Új szezonális téma** (pl. húsvét): egy új bejegyzés a `js/tema.js` `TEMAK` listájában (időszak + saját CSS/JS), a kapcsolók és a beállítások maguktól működnek.
 
 ## Firestore-szabályok – közzététel

@@ -3,7 +3,8 @@
    - díszek: égősor, mikulássapka, ünnepi sáv díszgömbökkel és visszaszámlálóval, csillagos ég, dér, hópárkány
    - minden JS-animáció egyetlen requestAnimationFrame-ciklusban fut, és leáll: rejtett lapon, film / játék / premier /
      közös nézés alatt, teljes képernyőn, illetve ha a felhasználó kikapcsolta az animációkat vagy a gépen mozgáscsökkentés van. */
-import { t, lang } from './i18n.js?v=202612012230';
+import { t, lang } from './i18n.js?v=202612012250';
+import * as Extra from './tema-extra.js?v=202612012250';
 
 let cfg = { snow: true, anim: true }, running = false, raf = 0, mo = null, timers = [], unhook = [];
 const H = document.documentElement, $ = s => document.querySelector(s);
@@ -57,6 +58,11 @@ const Ho = (() => {
       if (f.y > H2 + 10) { flakes[i] = mk(i, false); continue; } if (f.x < -10) f.x = W + 8; else if (f.x > W + 10) f.x = -8;
       bx.globalAlpha = f.a; const sz = f.s.width; bx.drawImage(f.s, f.x - sz / 2, f.y - sz / 2); }
     bx.globalAlpha = 1;
+    // a főoldali hero képe a hátsó hóréteget eltakarja, ezért ott egy saját canvasra is rajzolunk
+    const hc = heroCv();
+    if (hc) { const r = hc.getBoundingClientRect(); if (r.bottom > 0 && r.height) { const hx = hc.getContext('2d'), w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+      if (hc.width !== w || hc.height !== h) { hc.width = w; hc.height = h; } hx.clearRect(0, 0, w, h); const ox = r.left * dpr, oy = r.top * dpr;
+      for (const f of flakes) { const sz = f.s.width, x = f.x - ox, y = f.y - oy; if (y < -sz || y > h + sz || x < -sz || x > w + sz) continue; hx.globalAlpha = f.a * .9; hx.drawImage(f.s, x - sz / 2, y - sz / 2); } hx.globalAlpha = 1; } }
     fx.clearRect(0, 0, W, H2);
     for (const b of big) { b.ph += .006 * k; b.y += b.vy * k; b.x += Math.sin(b.ph) * .3 * dpr * k + wind * .6 * dpr;
       if (b.y - b.r > H2) { b.y = -b.r * 2; b.x = Math.random() * W; } if (b.x < -40) b.x = W + 30; else if (b.x > W + 40) b.x = -30;
@@ -64,7 +70,9 @@ const Ho = (() => {
       fx.fillStyle = g; fx.beginPath(); fx.arc(b.x, b.y, b.r, 0, 6.283); fx.fill(); }
   }
   function burst(n) { for (let i = 0; i < n; i++) { const f = mk(0, false); f.y = -Math.random() * H2 * .5; f.vy *= 1.6; f.a = Math.min(.9, f.a + .2); flakes.push(f); } setTimeout(() => { flakes.length = Math.min(flakes.length, target); }, 6000); }
-  function destroy() { back?.remove(); front?.remove(); back = front = null; flakes = []; big = []; slow = 0; }
+  let hcv = null;
+  function heroCv() { const h = document.querySelector('#page .hero'); if (!h) return null; if (!hcv || !h.contains(hcv)) { hcv = document.createElement('canvas'); hcv.className = 'tema-hero-ho'; h.appendChild(hcv); } return hcv; }
+  function destroy() { hcv?.remove(); hcv = null; back?.remove(); front?.remove(); back = front = null; flakes = []; big = []; slow = 0; }
   function show(on) { back?.classList.toggle('on', on); front?.classList.toggle('on', on); }
   return { init, frame, destroy, burst, show, get ready() { return !!back; } };
 })();
@@ -111,7 +119,8 @@ function sav() {
   if (s.sub) { const [elo, uto = ''] = t(s.sub).split('{0}'); sub = `<span class="tsz">${esc(elo)}${s.n != null && s.sub.includes('{0}') ? `<span class="num"><span>${s.n}</span></span>` : ''}${esc(uto)}</span>`; }
   const gombok = [[70, 14, 8, '#c62b3c', 7], [78, 24, 6, '#e8b656', 9], [86, 10, 6, '#3fa077', 8]]
     .map(([l, h, r, c, d], i) => `<span class="tema-gomb${i === 2 ? ' g3' : ''}" style="left:${l}%;--h:${h}px;--r:${r}px;--c:${c};--d:${d}s"><i></i></span>`).join('');
-  el.innerHTML = `<h3>${esc(t(s.cim))}</h3>${sub}<button class="tx" aria-label="${esc(t('Sáv bezárása'))}"><i class="ic ic-x"></i></button>${gombok}`;
+  el.innerHTML = `<h3>${esc(t(s.cim))}</h3>${sub}<button class="btn plain sm tema-naptar"><i class="ic ic-gift"></i> ${esc(t('Adventi naptár'))}</button><button class="tx" aria-label="${esc(t('Sáv bezárása'))}"><i class="ic ic-x"></i></button>${gombok}`;
+  el.querySelector('.tema-naptar').onclick = () => Extra.advent();
   el.querySelector('.tx').onclick = () => { try { localStorage.setItem(savKey(), '1'); } catch (_) {} el.style.transition = 'opacity .4s,transform .4s'; el.style.opacity = '0'; el.style.transform = 'translateY(-6px)'; setTimeout(() => el.remove(), 420); };
   rows.prepend(el);
 }
@@ -132,7 +141,7 @@ function parkany() { const f = document.querySelector('#page .sitefoot'); if (!f
 /* ajándék-billenés új értesítésnél: a jelvények szövegének változását figyeljük */
 const badgeMO = new MutationObserver(list => { if (!cfg.anim) return; for (const r of list) { const b = (r.target.nodeType === 1 ? r.target : r.target.parentElement)?.closest?.('.tbdg,.nbdg'); if (b && !b.hidden && b.textContent.trim()) { b.classList.remove('tema-billen'); void b.offsetWidth; b.classList.add('tema-billen'); } } });
 
-function diszit() { egosor(); sapka(); eg(); sav(); der(); parkany(); }
+function diszit() { egosor(); sapka(); eg(); sav(); der(); parkany(); Extra.diszit(); }
 
 /* ---------- „hohoho” easter egg ---------- */
 let buf = '';
@@ -166,7 +175,9 @@ export function start(o) {
     setInterval(() => { if (!paused() && cfg.anim) { const e = document.querySelector('.tema-egok'); if (e) { e.classList.remove('hullam'); void e.offsetWidth; e.classList.add('hullam'); } } }, 3600e3));
   config(o);
   raf = requestAnimationFrame(loop);
+  Extra.start({ paused, anim: () => cfg.anim, puff, burst: n => Ho.burst(n) });
 }
+export const advent = () => Extra.advent();
 export function config(o) {
   cfg = { ...cfg, ...o };
   const hoOn = cfg.snow && cfg.anim;
@@ -175,8 +186,9 @@ export function config(o) {
   syncPause();
 }
 export function stop() {
+  Extra.stop();
   running = false; cancelAnimationFrame(raf); mo?.disconnect(); badgeMO.disconnect(); footIO?.disconnect();
   timers.forEach(clearInterval); timers = []; unhook.forEach(f => f()); unhook = [];
-  Ho.destroy(); document.querySelectorAll('.tema-egok,.tema-sapka,.tema-eg,.tema-sav,.tema-der,.tema-parkany,.tema-puff,.tema-hohoho').forEach(e => e.remove());
+  Ho.destroy(); document.querySelectorAll('.tema-hero-ho,.tema-egok,.tema-sapka,.tema-eg,.tema-sav,.tema-der,.tema-parkany,.tema-puff,.tema-hohoho').forEach(e => e.remove());
   H.classList.remove('tema-pause', 'tema-static');
 }

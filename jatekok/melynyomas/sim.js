@@ -1,8 +1,8 @@
 /* MÉLYNYOMÁS – szimuláció (DOM nélkül, node-ban is fut). Méter, másodperc, kW.
    A hajón belül minden a hajó helyi koordinátájában van; a hajón kívül világkoordinátában. */
-import { CW, DH, SZOBAK, AJTOK, LETRAK, KULSO_NYILAS, TEST, LOVEG_HELY, GEPEK, FOGYASZTAS, REAKTOR_MAX, LEGENYSEG, LENY, SZAKASZ, ROPPANAS } from './adat.js?v=202612012230';
-import { Szint } from './szint.js?v=202612012230';
-import { kiegeszit } from './terkep.js?v=202612012230';
+import { CW, DH, SZOBAK, AJTOK, LETRAK, KULSO_NYILAS, TEST, LOVEG_HELY, GEPEK, FOGYASZTAS, REAKTOR_MAX, LEGENYSEG, LENY, SZAKASZ, ROPPANAS } from './adat.js?v=202612012250';
+import { Szint } from './szint.js?v=202612012250';
+import { kiegeszit } from './terkep.js?v=202612012250';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sgn = Math.sign, rnd = Math.random;
 export const MAGAS = 1.75;                      // egy ember magassága
