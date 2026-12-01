@@ -1,22 +1,22 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202611302251';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202611302251';
-import * as Admin from './admin.js?v=202611302251';
-import * as Browse from './browse.js?v=202611302251';
-import * as Notif from './notif.js?v=202611302251';
-import * as Profile from './profile.js?v=202611302251';
-import * as Party from './party.js?v=202611302251';
-import * as Premier from './premier.js?v=202611302251';
-import * as Ideas from './ideas.js?v=202611302251';
-import * as Player from './player.js?v=202611302251';
-import * as Cmdk from './cmdk.js?v=202611302251';
-import * as Stk from './stickers.js?v=202611302251';
-import * as Friends from './friends.js?v=202611302251';
-import * as Bo from './bo-ui.js?v=202611302251';
-import * as Tabs from './tabs.js?v=202611302251';
-import * as Eszkozok from './eszkozok.js?v=202611302251';
-import { bootOut, pageIn, I } from './fx.js?v=202611302251';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612010748';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612010748';
+import * as Admin from './admin.js?v=202612010748';
+import * as Browse from './browse.js?v=202612010748';
+import * as Notif from './notif.js?v=202612010748';
+import * as Profile from './profile.js?v=202612010748';
+import * as Party from './party.js?v=202612010748';
+import * as Premier from './premier.js?v=202612010748';
+import * as Ideas from './ideas.js?v=202612010748';
+import * as Player from './player.js?v=202612010748';
+import * as Cmdk from './cmdk.js?v=202612010748';
+import * as Stk from './stickers.js?v=202612010748';
+import * as Friends from './friends.js?v=202612010748';
+import * as Bo from './bo-ui.js?v=202612010748';
+import * as Tabs from './tabs.js?v=202612010748';
+import * as Eszkozok from './eszkozok.js?v=202612010748';
+import { bootOut, pageIn, I } from './fx.js?v=202612010748';
 
 const S = {
   premieres: {},
@@ -68,7 +68,10 @@ const U = id => S.users.get(id) || { id, name: 'Ismeretlen', color: '#55606f' };
 const ms = t => toDate(t)?.getTime() || 0;
 const roleColor = u => roleKey(u) !== 'user' && ROLES[roleKey(u)] ? roleOf(roleKey(u)).color : null;
 const nameHtml = u => `<span class="nm" data-u="${esc(u.id)}" style="color:${roleColor(u) || u.color || '#ebe6da'}">${esc(u.name)}</span>`;
-const roleBadge = u => { const k = roleKey(u); return k !== 'user' && ROLES[k] ? `<span class="rb" style="--rc:${esc(roleOf(k).color)}">${k === 'owner' ? '<i class="ic ic-crown"></i> ' : ''}${esc(roleOf(k).label)}</span>` : ''; };
+/* egyedi jelvény a név mellett: aki legyőzte az Aszály Istenét (Aszályisten-legyőző tag) */
+const ISTEN_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8v2M8 13.2v2M.8 8h2M13.2 8h2M2.9 2.9l1.4 1.4M11.7 11.7l1.4 1.4M2.9 13.1l1.4-1.4M11.7 4.3l1.4-1.4" stroke="#ffb347" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="8" r="4.3" fill="#ff8a2a" stroke="#7a2a08" stroke-width=".8"/><path d="M8 5.5c-1.1 1.4-1.6 2.3-1.6 3a1.6 1.6 0 0 0 3.2 0c0-.7-.5-1.6-1.6-3z" fill="#bfe6ff"/></svg>';
+const istenBadge = u => (u?.tags || []).some(id => { const t = S.tags.find(x => x.id === id); return t && (t.id === 'aszalyisten' || t.name === 'Aszályisten-legyőző'); }) ? `<span class="ib" title="Legyőzte az Aszály Istenét">${ISTEN_SVG}</span>` : '';
+const roleBadge = u => { const k = roleKey(u); return (k !== 'user' && ROLES[k] ? `<span class="rb" style="--rc:${esc(roleOf(k).color)}">${k === 'owner' ? '<i class="ic ic-crown"></i> ' : ''}${esc(roleOf(k).label)}</span>` : '') + istenBadge(u); };
 function watchRoles() {
   FB.onSnapshot(FB.collection(db, 'roles'), s => {
     applyRoles(s.docs.map(d => ({ id: d.id, ...d.data() })));

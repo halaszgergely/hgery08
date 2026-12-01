@@ -1,14 +1,14 @@
 // HGWS – Netflix-stílusú filmes felület: kezdőlap, filmtár, saját lista, keresés, részletek, lejátszó
-import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202611302251';
-import { stageHtml, confirmBox, modal } from './ui.js?v=202611302251';
-import * as Player from './player.js?v=202611302251';
-import * as Party from './party.js?v=202611302251';
-import * as Premier from './premier.js?v=202611302251';
-import * as VP from './vplayer.js?v=202611302251';
-import { bgOf, applyTint, ambilight, I } from './fx.js?v=202611302251';
-import * as Promo from './promo.js?v=202611302251';
-import * as ArcL from './arcade-lista.js?v=202611302251';
-import * as Tabs from './tabs.js?v=202611302251';
+import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612010748';
+import { stageHtml, confirmBox, modal } from './ui.js?v=202612010748';
+import * as Player from './player.js?v=202612010748';
+import * as Party from './party.js?v=202612010748';
+import * as Premier from './premier.js?v=202612010748';
+import * as VP from './vplayer.js?v=202612010748';
+import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612010748';
+import * as Promo from './promo.js?v=202612010748';
+import * as ArcL from './arcade-lista.js?v=202612010748';
+import * as Tabs from './tabs.js?v=202612010748';
 
 let C = null;
 export function init(ctx) { C = ctx; Promo.setup({ videos: () => C.S.videos, open: id => detail(id) }); }
@@ -394,7 +394,7 @@ export function arcade(id) {
   $('#page').innerHTML = ''; // a játék a fül saját iframe-jében fut (másik fülre váltva is életben marad)
   const f = Tabs.mountGame(g.id, `arcade.html${new URL(import.meta.url).search}#play=${g.id}${rid && /^\w+$/.test(rid) ? '.' + rid : ''}`, g.name, g.icon);
   try { if (f && f.contentDocument?.readyState === 'complete') f.contentWindow.focus(); } catch (_) {}
-  awardChampions();
+  awardChampions(); awardIsten();
 }
 
 /* ---------- Arcade online ranglista ----------
@@ -576,6 +576,7 @@ addEventListener('message', async e => {
   if (e.origin !== location.origin || !e.data?.hgws) return;
   const fr = Tabs.frames().find(f => f.contentWindow === e.source); if (!fr) return;
   if (e.data.hgws === 'suspect') { saveSuspect(e.data.game, e.data.score, e.data.why); return; }
+  if (e.data.hgws === 'score' && e.data.game === 'aszaly' && e.data.win) istenWin(e.data.score);
   if (e.data.hgws === 'score' && e.data.game !== 'aszalybeta') { await saveScore(e.data.game, e.data.score, !!e.data.win, false, typeof e.data.lg === 'number' ? e.data.lg : undefined); sendBoards(fr.contentWindow); }
   if (e.data.hgws === 'lbreq') sendBoards(fr.contentWindow);
   if (e.data.hgws === 'play') countPlay(e.data.game);
@@ -590,6 +591,24 @@ addEventListener('message', async e => {
   if (e.data.hgws === 'ghostreq') fr.contentWindow.postMessage({ hgws: 'ghosts', data: await ghostList(e.data.tracks), guest: guest() }, location.origin);
   if (e.data.hgws === 'ghostsave') await ghostSave(e.data);
 });
+/* Aszályisten-legyőző: aki az Aszálytúlélőben legyőzi az Aszály Istenét, bekerül a leaderboards/aszaly_isten listába (a meglévő ranglista-szabályokkal írható),
+   a taget pedig – szerver híján – az első tagkezelő (moderátor+) osztja ki, aki megnyitja az Arcade-ot. A név melletti jelvényt az app.js rajzolja. */
+export const ISTEN_TAG = 'Aszályisten-legyőző', ISTEN_TID = 'aszalyisten';
+async function istenWin(score) { if (guest() || !C.uid()) return; const ref = FB.doc(db, 'leaderboards', 'aszaly_isten', 'scores', C.uid());
+  try { const s = await FB.getDoc(ref), o = s.data(); await FB.setDoc(ref, o ? { best: Math.max(o.best || 0, score), at: FB.serverTimestamp(), wins: (o.wins || 0) + 1 } : { best: score, at: FB.serverTimestamp(), wins: 1 });
+    if (!(S().me?.tags || []).some(id => istenTag()?.id === id)) toast('🌵 Legyőzted az Aszály Istenét! A jelvényt és a taget hamarosan megkapod.'); awardIsten(1); } catch (e) { console.warn('aszaly_isten', e); } }
+const istenTag = () => S().tags.find(t => t.id === ISTEN_TID || t.name === ISTEN_TAG);
+let istenDone = 0;
+async function awardIsten(force) {
+  if (!C.can('manageTags') || (istenDone && !force)) return; istenDone = 1;
+  try { let tag = istenTag();
+    if (!tag) { await FB.setDoc(FB.doc(db, 'tags', ISTEN_TID), { name: ISTEN_TAG, color: '#ff8a2a', order: 40, createdAt: FB.serverTimestamp() }); tag = { id: ISTEN_TID }; }
+    const ids = (await FB.getDocs(FB.collection(db, 'leaderboards', 'aszaly_isten', 'scores'))).docs.map(d => d.id)
+      .filter(u => S().users.has(u) && !(S().users.get(u).tags || []).includes(tag.id) && (S().users.get(u).tags || []).length < 10 && (u !== OWNER_UID || C.isOwner()));
+    if (!ids.length) return; const bt = FB.writeBatch(db); ids.forEach(u => bt.update(FB.doc(db, 'users', u), { tags: FB.arrayUnion(tag.id) })); await bt.commit();
+    ids.forEach(u => notify(u, 'tag', `🌵 Legyőzted az Aszály Istenét! Megkaptad az „${ISTEN_TAG}” taget és a jelvényt a neved mellé.`, '#/arcade/aszaly'));
+    audit('arcade.isten', ids.map(u => C.U(u).name).join(', '), '');
+  } catch (e) { console.warn('aszalyisten tag', e); } }
 /* heti bajnok: az előző hét játékonkénti győztesei megkapják az „Arcade-bajnok” taget.
    Szerver nincs, ezért az első tagkezelő (moderátor+) végzi el, aki a hét után megnyitja az Arcade-ot. */
 async function awardChampions() {
