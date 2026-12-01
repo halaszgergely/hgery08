@@ -2,7 +2,7 @@
    adventi naptár · repülő szán rénszarvasokkal · karácsonyfa a sarokban · kikukucskáló hóember · hold és sarki fény a hero-ban ·
    havas logó · sapka a csengőn · kattintásra hópelyhek · szilveszteri visszaszámláló és tűzijáték.
    Minden a közös szabályokat követi: lassú, nem takar tartalmat, lejátszás / játék / mozgáscsökkentés alatt nem indul. */
-import { t, lang } from './i18n.js?v=202612012250';
+import { t, lang } from './i18n.js?v=202612012330';
 
 let ctx = null;            // { paused(), anim(), puff(x, y, n), burst(n) } – a tema-karacsony.js adja
 const timers = [], unhook = [];
@@ -56,6 +56,8 @@ const nyitott = () => { try { return new Set(JSON.parse(localStorage.getItem(adv
 const mentes = s => { try { localStorage.setItem(advKey(), JSON.stringify([...s])); } catch (_) {} };
 /* meddig nyitható: decemberben a mai napig, januárban mind */
 const maxNap = () => { const d = new Date(); return d.getMonth() === 11 ? d.getDate() : d.getMonth() === 0 ? 24 : 0; };
+/* a mai nap ablaka, ha még nincs kinyitva (különben 0) – a sáv gombja jelzi */
+export function maiAblak() { const m = maxNap(), d = new Date(); return d.getMonth() === 11 && m <= 24 && !nyitott().has(m) ? m : 0; }
 export function advent() {
   if (document.querySelector('.tema-adv')) return;
   const nyit = nyitott(), max = maxNap(), en = lang() === 'en';
@@ -77,7 +79,7 @@ export function advent() {
   el.querySelector('.tema-adv-racs').onclick = e => {
     const b = e.target.closest('.tema-ajto'); if (!b) return; const n = +b.dataset.n;
     if (n > max) { b.classList.remove('rezeg'); void b.offsetWidth; b.classList.add('rezeg'); tart.innerHTML = `<p class="hint">${en ? `This one opens on ${n} December. 🤫` : `Ez december ${n}-én nyílik. 🤫`}</p>`; return; }
-    if (!nyit.has(n)) { nyit.add(n); mentes(nyit); b.classList.add('nyitva'); b.classList.remove('ma'); csengo(true);
+    if (!nyit.has(n)) { nyit.add(n); mentes(nyit); document.querySelectorAll('.tema-naptar.van').forEach(g => { if (n === maxNap()) { g.classList.remove('van'); g.querySelector('small').textContent = en ? 'See the surprises' : 'Nézd meg a meglepetéseket'; } }); document.querySelector('.tema-fa')?.classList.remove('uj'); b.classList.add('nyitva'); b.classList.remove('ma'); csengo(true);
       if (ctx.anim()) { const r = b.getBoundingClientRect(); ctx.puff(r.left + r.width / 2, r.top + r.height / 2, 10); szikra(r.left + r.width / 2, r.top + r.height / 2); } }
     mutat(n);
   };
