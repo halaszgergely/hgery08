@@ -8,6 +8,7 @@ import * as VP from './vplayer.js?v=202612011823';
 import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612011823';
 import * as Promo from './promo.js?v=202612011823';
 import * as ArcL from './arcade-lista.js?v=202612011823';
+import { JATEKOK } from './arcade-manifest.js?v=202612011823';
 import * as Tabs from './tabs.js?v=202612011823';
 
 let C = null;
@@ -295,7 +296,7 @@ const ZQ = { id: 'zeroquest', name: 'Zero Quest', icon: '⚔️', desc: 'A Szikk
 /* Unlisted: játékok, amikkel már nem foglalkozunk – mindenki elérheti őket, de nem az Arcade-ban, hanem a külön #/unlisted oldalon vannak */
 const OT = { id: 'olomtel', name: 'Ólomtél', icon: '☢️', desc: 'Nehézipar a nukleáris télben: reaktor, finomító, kohászat.', c: '#9fb0c0' };
 const MN = { id: 'melynyomas', name: 'Deep Pressure', icon: '⚓', desc: 'Tengeralattjáró egy idegen bolygó tengerében: reaktor, lékek, mélységi lények és négyfős legénység – angol nyelvű.', c: '#7fe3ee' };
-export const UNL = ['vizfuvar', 'olomtel', 'melynyomas', 'zeroquest', 'boonline'];
+export const UNL = JATEKOK.filter(g => g.unl).map(g => g.id);   // az Unlisted játékok listája a manifestből (unl: true)
 const extras = () => [...EXTRA, OT, MN, ZQ];
 /* „A Zerosites támogatásával” – minden játék, kivéve a három klasszikust */
 const NOSPON = ['locsolo', 'vizagyu', 'csepp', 'vizfuvar'];
