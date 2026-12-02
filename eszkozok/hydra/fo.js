@@ -70,7 +70,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612021924');
+  const core = await import('../../js/core.js?v=202612021926');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -98,13 +98,21 @@ async function fireApi() {
       // (így egy folyamatos beszélgetés nem csipog minden sornál, de ami később jön, arról is tudsz)
       const quiet = myDoc?.lastAt ? Date.now() - ms(myDoc.lastAt) > 3 * 60e3 : true;
       const notify = !ADMINS.includes(u.uid) && (!myDoc || !myDoc.unread || myDoc.t !== t || quiet);
-      const b = FB.writeBatch(db), at = FB.serverTimestamp();
-      b.set(FB.doc(FB.collection(db, 'hydra', u.uid, 'msgs')), { role: 'user', text, at, t });
-      b.set(FB.doc(db, 'hydra', u.uid), { lastAt: at, lastText: text.slice(0, 160), unread: true, model, name, t });
       const short = text.length > 120 ? text.slice(0, 117) + '…' : text;
-      if (notify) for (const a of ADMINS) b.set(FB.doc(FB.collection(db, 'users', a, 'notifs')),
-        { type: 'hydra', text: ('💧 Hydra – ' + name + ': ' + short).slice(0, 200), link: '#/eszkozok/hydra', by: u.uid, at, read: false });
-      await b.commit();
+      const commit = to => {
+        const b = FB.writeBatch(db), at = FB.serverTimestamp();
+        b.set(FB.doc(FB.collection(db, 'hydra', u.uid, 'msgs')), { role: 'user', text, at, t });
+        b.set(FB.doc(db, 'hydra', u.uid), { lastAt: at, lastText: text.slice(0, 160), unread: true, model, name, t });
+        for (const a of to) b.set(FB.doc(FB.collection(db, 'users', a, 'notifs')),
+          { type: 'hydra', text: ('💧 Hydra – ' + name + ': ' + short).slice(0, 200), link: '#/eszkozok/hydra', by: u.uid, at, read: false });
+        return b.commit();
+      };
+      // ha valamelyik csengő-értesítést a szabályok még nem engedik, az üzenet akkor is menjen el
+      try { await commit(notify ? ADMINS : []); }
+      catch (e) {
+        if (!notify || e.code !== 'permission-denied') throw e;
+        try { await commit([core.OWNER_UID]); } catch (e2) { if (e2.code !== 'permission-denied') throw e2; await commit([]); }
+      }
       if (notify && NTFY_TEMA) fetch('https://ntfy.sh/' + NTFY_TEMA, { method: 'POST', body: short,
         headers: { Title: 'Hydra - ' + name.normalize('NFD').replace(/[^\x20-\x7e]/g, ''), Tags: 'droplet', Click: 'https://hgery08.hu/#/eszkozok/hydra' } }).catch(() => {});
     },
