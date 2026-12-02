@@ -23,8 +23,9 @@ let n = 0, bad = 0;
 const t = async (name, p) => { n++; try { await p; console.log('✅', name); } catch (e) { bad++; console.log('❌', name, '–', e.message?.split('\n')[0]); } };
 
 // látogatói üzenet: üzenet + fő dokumentum egy batch-ben
-function send(db, uid, text, { t: th = 0, role = 'user', head = true, extra = {} } = {}) {
+function send(db, uid, text, { t: th = 0, role = 'user', head = true, extra = {}, notif = null } = {}) {
   const b = writeBatch(db);
+  if (notif) b.set(doc(collection(db, 'users', OWNER, 'notifs')), { type: 'hydra', text: 'Hydra – ' + text, link: '#/eszkozok/hydra', by: uid, at: serverTimestamp(), read: false, ...notif });
   b.set(doc(collection(db, 'hydra', uid, 'msgs')), { role, text, at: serverTimestamp(), t: th });
   if (head) b.set(doc(db, 'hydra', uid), { lastAt: serverTimestamp(), lastText: text.slice(0, 160), unread: true, model: 'Hydra 8 Ultra', name: 'x', t: th, ...extra });
   return b.commit();
@@ -48,6 +49,15 @@ await t('ismeretlen mező → tiltva', assertFails(send(guest('hedi'), 'hedi', '
 await t('olvasatlanság hamisítása (unread: false) → tiltva', assertFails(send(guest('ivan'), 'ivan', 'x', { extra: { unread: false } })));
 await t('tiltott tag → tiltva', assertFails(send(tiltott, 'tiltott', 'hali')));
 await t('kijelentkezve → tiltva', assertFails(send(anon, 'x', 'hali')));
+
+await t('vendég üzenet + értesítés a tulajnak', assertSucceeds(send(guest('jani'), 'jani', 'Hahó', { notif: {} })));
+await t('értesítés Hydra-üzenet nélkül → tiltva', assertFails(setDoc(doc(collection(guest('kati'), 'users', OWNER, 'notifs')), { type: 'hydra', text: 'spam', link: '#/eszkozok/hydra', by: 'kati', at: serverTimestamp(), read: false })));
+await t('értesítés más linkkel → tiltva', assertFails(send(guest('laci'), 'laci', 'x', { notif: { link: '#/rossz' } })));
+await t('hydra-értesítés nem a tulajnak → tiltva', assertFails((() => { const m = guest('mari'), b = writeBatch(m);
+  b.set(doc(collection(m, 'hydra', 'mari', 'msgs')), { role: 'user', text: 'x', at: serverTimestamp(), t: 0 });
+  b.set(doc(m, 'hydra', 'mari'), { lastAt: serverTimestamp(), lastText: 'x', unread: true, t: 0 });
+  b.set(doc(collection(m, 'users', 'anna', 'notifs')), { type: 'hydra', text: 'x', link: '#/eszkozok/hydra', by: 'mari', at: serverTimestamp(), read: false }); return b.commit(); })()));
+await t('tulaj olvassa a Hydra-értesítést', assertSucceeds(getDocs(collection(owner, 'users', OWNER, 'notifs'))));
 
 await t('saját beszélgetés olvasása', assertSucceeds(getDocs(collection(bela, 'hydra', 'bela', 'msgs'))));
 await t('saját fő dokumentum olvasása', assertSucceeds(getDoc(doc(bela, 'hydra', 'bela'))));

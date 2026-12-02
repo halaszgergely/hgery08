@@ -3,7 +3,11 @@
      hydra/{uid}            { lastAt, lastText, unread, model, name, t }   t = az aktuális beszélgetés (szál) sorszáma
      hydra/{uid}/msgs/{id}  { role: 'user' | 'ai', text, at, t }
      meta/hydra             { online, at }   – a tulaj jelenléte (percenkénti szívverés)
+   Értesítés a tulajnak, ha valaki ír (egy „olvasatlan sorozat” első üzeneténél):
+     – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
+     – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
+const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo');
 const $ = s => document.querySelector(s);
@@ -63,7 +67,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612021541');
+  const core = await import('../../js/core.js?v=202612021555');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const u = await new Promise(res => {
@@ -80,20 +84,28 @@ async function fireApi() {
   } catch (_) {}
   const est = { serverTimestamps: 'estimate' };
   const rows = snap => snap.docs.map(d => ({ id: d.id, ...d.data(est) }));
+  let myDoc = null;   // a látogató saját fő dokumentuma (az értesítés eldöntéséhez)
   const msgsQ = id => FB.query(FB.collection(db, 'hydra', id, 'msgs'), FB.orderBy('at'));
   return {
     me: { uid: u.uid, name: String(name).slice(0, 40), owner: u.uid === core.OWNER_UID },
-    sendUser(text, t, model, name) {
+    async sendUser(text, t, model, name) {
+      // csak akkor szólunk a tulajnak, ha ez egy új „olvasatlan sorozat” eleje (különben minden üzenet csipogna)
+      const notify = u.uid !== core.OWNER_UID && (!myDoc || !myDoc.unread || myDoc.t !== t);
       const b = FB.writeBatch(db), at = FB.serverTimestamp();
       b.set(FB.doc(FB.collection(db, 'hydra', u.uid, 'msgs')), { role: 'user', text, at, t });
       b.set(FB.doc(db, 'hydra', u.uid), { lastAt: at, lastText: text.slice(0, 160), unread: true, model, name, t });
-      return b.commit();
+      const short = text.length > 120 ? text.slice(0, 117) + '…' : text;
+      if (notify) b.set(FB.doc(FB.collection(db, 'users', core.OWNER_UID, 'notifs')),
+        { type: 'hydra', text: ('💧 Hydra – ' + name + ': ' + short).slice(0, 200), link: '#/eszkozok/hydra', by: u.uid, at, read: false });
+      await b.commit();
+      if (notify && NTFY_TEMA) fetch('https://ntfy.sh/' + NTFY_TEMA, { method: 'POST', body: short,
+        headers: { Title: 'Hydra - ' + name.normalize('NFD').replace(/[^\x20-\x7e]/g, ''), Tags: 'droplet', Click: 'https://hgery08.hu/#/eszkozok/hydra' } }).catch(() => {});
     },
     watchMine(cb) {
       // csak akkor szól először, ha a fő dokumentum és az üzenetek is megjöttek
       let doc = null, list = [], gotDoc = false, gotList = false;
       const go = () => { if (gotDoc && gotList) cb(list, doc); };
-      const a = FB.onSnapshot(FB.doc(db, 'hydra', u.uid), s => { doc = s.exists() ? s.data(est) : null; gotDoc = true; go(); }, () => { gotDoc = true; go(); });
+      const a = FB.onSnapshot(FB.doc(db, 'hydra', u.uid), s => { doc = myDoc = s.exists() ? s.data(est) : null; gotDoc = true; go(); }, () => { gotDoc = true; go(); });
       const b = FB.onSnapshot(msgsQ(u.uid), s => { list = rows(s); gotList = true; go(); }, e => { console.warn(e); gotList = true; go(); });
       return () => { a(); b(); };
     },

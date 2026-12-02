@@ -1,8 +1,8 @@
 // HGWS – tag profiloldala (#/profil/<uid>): rang, tagek, bemutatkozás, Arcade-rekordok, értékelései
-import { FB, db, $, esc, bigNum, lbDec, avatar, toDate, timeLabel, isOnline, roleOf, OWNER_UID, notify } from './core.js?v=202612021541';
-import { I, bgOf } from './fx.js?v=202612021541';
-import * as Admin from './admin.js?v=202612021541';
-import { GAMES } from './browse.js?v=202612021541';
+import { FB, db, $, esc, bigNum, lbDec, avatar, toDate, timeLabel, isOnline, roleOf, OWNER_UID, notify } from './core.js?v=202612021555';
+import { I, bgOf } from './fx.js?v=202612021555';
+import * as Admin from './admin.js?v=202612021555';
+import { GAMES } from './browse.js?v=202612021555';
 
 let C = null, gen = 0;
 export function init(ctx) { C = ctx; }

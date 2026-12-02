@@ -232,6 +232,14 @@ service cloud.firestore {
           && request.resource.data.link is string && request.resource.data.link.size() <= 200
           && request.resource.data.type in ['mention', 'idea', 'approve', 'reject', 'role', 'tag', 'premiere', 'party', 'vote', 'badge', 'friend', 'game', 'birodalom']
           && (request.resource.data.type != 'badge' || request.auth.uid == uid);   // kitüntetésről csak saját magának írhat
+        // Hydra: a látogató (vendég is) szólhat a tulajnak, hogy új üzenet jött – csak a Hydra-üzenettel egy batch-ben (így a 2 mp-es korlát rá is vonatkozik)
+        allow create: if signedIn() && uid == ownerId()
+          && request.resource.data.keys().hasOnly(['type', 'text', 'link', 'by', 'at', 'read'])
+          && request.resource.data.type == 'hydra' && request.resource.data.by == request.auth.uid
+          && request.resource.data.read == false && request.resource.data.at == request.time
+          && request.resource.data.text is string && request.resource.data.text.size() <= 200
+          && request.resource.data.link == '#/eszkozok/hydra'
+          && getAfter(/databases/$(db)/documents/hydra/$(request.auth.uid)).data.lastAt == request.time;
       }
     }
 
