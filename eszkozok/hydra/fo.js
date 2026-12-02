@@ -495,7 +495,8 @@ let direkt = Q.has('rele') ? false : null, rele = null, releN = 0;
 const releWait = new Map();
 addEventListener('message', e => {
   if (e.origin !== HID || !e.data || e.data.hydra !== 1) return;
-  if (e.data.type === 'kesz') { const uj = rele !== e.source; rele = e.source; if (uj && aiOn && !aiOk) aiCheck(); return; }
+  // a reléablak kész: ha a közvetlen út (még) nem bizonyított, innentől rajta megy minden, várakozás nélkül
+  if (e.data.type === 'kesz') { rele = e.source; if (aiOn && !aiOk) { if (direkt !== true) direkt = false; aiCheck(); } return; }
   const w = releWait.get(e.data.id); if (!w) return;
   releWait.delete(e.data.id); clearTimeout(w.t); w.res(e.data);
 });
@@ -508,12 +509,16 @@ function releCall(type, body, ms) {
 }
 async function hid(type, body) {
   if (direkt !== false) {
+    // van böngésző (Opera), ami a tiltott kérést nem utasítja el, hanem válasz nélkül lógva hagyja: ezért az időkorlát
+    const ac = new AbortController(), to = type === 'health' ? setTimeout(() => ac.abort(), 3500) : 0;
     try {
-      const r = type === 'health' ? await fetch(HID + '/health', { cache: 'no-store' })
+      const r = type === 'health' ? await fetch(HID + '/health', { cache: 'no-store', signal: ac.signal })
         : await fetch(HID + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      direkt = true;
-      return { ok: r.ok, status: r.status, data: await r.json() };
-    } catch (e) { if (direkt) throw e; direkt = false; }
+      const data = await r.json();
+      clearTimeout(to); direkt = true;
+      if (rele && !rele.closed) { try { rele.close(); } catch (_) {} rele = null; }   // megy közvetlenül: a reléablak nem kell
+      return { ok: r.ok, status: r.status, data };
+    } catch (e) { clearTimeout(to); if (direkt) throw e; direkt = false; }
   }
   if (!rele || rele.closed) throw new Error('nincs kapcsolat a híddal');
   return releCall(type, body, type === 'health' ? 6000 : 240e3);
@@ -541,19 +546,20 @@ async function aiSet(v) {
   if (!v) { aiRelease?.(); aiRelease = null; }
   aiOn = v; store.set('hgws_hydra_ai', v ? '1' : '0');
   clearInterval(aiTimer); if (v) aiTimer = setInterval(aiCheck, 20e3);
-  if (v && !Q.has('rele')) direkt = null;
+  if (v) direkt = releKell() ? false : null;
   await aiCheck();
-  // a közvetlen út nem megy: reléablak (kattintásból hívva a böngésző engedi megnyitni); ha kész, jelez, és aiCheck fut
   if (v && aiOn && !aiOk && direkt === false) store.set('hgws_hydra_rele', '1');
-  if (v && aiOn && !aiOk && gesture) openRele();
 }
-let gesture = false;
+// kell-e reléablak ezen a gépen: igen, ha legutóbb is azon át ment (vagy ?rele); '0' = a közvetlen út bizonyítottan megy
+const releKell = () => Q.has('rele') || store.get('hgws_hydra_rele') === '1';
 $('#aiBtn').onclick = () => {
-  const v = !aiOn; gesture = true;
-  // ha ezen a gépen legutóbb is a relé kellett, rögtön nyitjuk (a kattintás pillanatában biztosan engedi a böngésző)
-  if (v && (store.get('hgws_hydra_rele') === '1' || Q.has('rele'))) openRele();
+  // „nincs kapcsolat” állapotban az első kattintás újrapróbál (reléablakkal), nem kikapcsol
+  const retry = aiOn && !aiOk && !(rele && !rele.closed), v = retry || !aiOn;
+  // A reléablakot a kattintás pillanatában, várakozás nélkül kell megnyitni, különben a böngésző felugróként letiltja.
+  // Ha a közvetlen út megy, a hid() magától becsukja.
+  if (v && store.get('hgws_hydra_rele') !== '0') openRele();
   if (!v && rele && !rele.closed) { try { rele.close(); } catch (_) {} rele = null; }
-  aiSet(v).finally(() => { gesture = false; });
+  if (retry) { direkt = releKell() ? false : null; aiCheck(); } else aiSet(v);
 };
 function aiSweep() {
   if (!aiActive()) return;
