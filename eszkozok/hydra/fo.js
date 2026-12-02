@@ -3,7 +3,11 @@
      hydra/{uid}            { lastAt, lastText, unread, model, name, t }   t = az aktuális beszélgetés (szál) sorszáma
      hydra/{uid}/msgs/{id}  { role: 'user' | 'ai', text, at, t }
      meta/hydra             { online, at }   – a tulaj jelenléte (percenkénti szívverés)
+   Értesítés a tulajnak, ha valaki ír (egy „olvasatlan sorozat” első üzeneténél):
+     – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
+     – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
+const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo');
 const $ = s => document.querySelector(s);
@@ -63,7 +67,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612021541');
+  const core = await import('../../js/core.js?v=202612021558');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const u = await new Promise(res => {
@@ -80,20 +84,28 @@ async function fireApi() {
   } catch (_) {}
   const est = { serverTimestamps: 'estimate' };
   const rows = snap => snap.docs.map(d => ({ id: d.id, ...d.data(est) }));
+  let myDoc = null;   // a látogató saját fő dokumentuma (az értesítés eldöntéséhez)
   const msgsQ = id => FB.query(FB.collection(db, 'hydra', id, 'msgs'), FB.orderBy('at'));
   return {
     me: { uid: u.uid, name: String(name).slice(0, 40), owner: u.uid === core.OWNER_UID },
-    sendUser(text, t, model, name) {
+    async sendUser(text, t, model, name) {
+      // csak akkor szólunk a tulajnak, ha ez egy új „olvasatlan sorozat” eleje (különben minden üzenet csipogna)
+      const notify = u.uid !== core.OWNER_UID && (!myDoc || !myDoc.unread || myDoc.t !== t);
       const b = FB.writeBatch(db), at = FB.serverTimestamp();
       b.set(FB.doc(FB.collection(db, 'hydra', u.uid, 'msgs')), { role: 'user', text, at, t });
       b.set(FB.doc(db, 'hydra', u.uid), { lastAt: at, lastText: text.slice(0, 160), unread: true, model, name, t });
-      return b.commit();
+      const short = text.length > 120 ? text.slice(0, 117) + '…' : text;
+      if (notify) b.set(FB.doc(FB.collection(db, 'users', core.OWNER_UID, 'notifs')),
+        { type: 'hydra', text: ('💧 Hydra – ' + name + ': ' + short).slice(0, 200), link: '#/eszkozok/hydra', by: u.uid, at, read: false });
+      await b.commit();
+      if (notify && NTFY_TEMA) fetch('https://ntfy.sh/' + NTFY_TEMA, { method: 'POST', body: short,
+        headers: { Title: 'Hydra - ' + name.normalize('NFD').replace(/[^\x20-\x7e]/g, ''), Tags: 'droplet', Click: 'https://hgery08.hu/#/eszkozok/hydra' } }).catch(() => {});
     },
     watchMine(cb) {
       // csak akkor szól először, ha a fő dokumentum és az üzenetek is megjöttek
       let doc = null, list = [], gotDoc = false, gotList = false;
       const go = () => { if (gotDoc && gotList) cb(list, doc); };
-      const a = FB.onSnapshot(FB.doc(db, 'hydra', u.uid), s => { doc = s.exists() ? s.data(est) : null; gotDoc = true; go(); }, () => { gotDoc = true; go(); });
+      const a = FB.onSnapshot(FB.doc(db, 'hydra', u.uid), s => { doc = myDoc = s.exists() ? s.data(est) : null; gotDoc = true; go(); }, () => { gotDoc = true; go(); });
       const b = FB.onSnapshot(msgsQ(u.uid), s => { list = rows(s); gotList = true; go(); }, e => { console.warn(e); gotList = true; go(); });
       return () => { a(); b(); };
     },
@@ -135,7 +147,8 @@ const nearBottom = () => scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.c
 const toBottom = () => { scrollEl.scrollTop = scrollEl.scrollHeight; };
 function greeting() { const h = new Date().getHours(); return h < 10 ? 'Jó reggelt' : h < 18 ? 'Jó napot' : h < 22 ? 'Jó estét' : 'Késő van, de itt vagyok'; }
 function showWelcome() {
-  thread.innerHTML = `<div class="welcome" id="welcome"><h1>${logo(40)}${greeting()}!</h1><div class="chips">${CHIPS.map(c => `<button>${c}</button>`).join('')}</div></div>`;
+  thread.innerHTML = `<div class="welcome" id="welcome"><div class="hero"><span class="ring"></span><span class="ring"></span><span class="ring"></span>${logo(72)}</div>
+    <h1><span class="grad">Hydra</span></h1><p class="sub">${greeting()}! Miben segíthetek ma?</p><div class="chips">${CHIPS.map(c => `<button>${c}</button>`).join('')}</div></div>`;
   for (const b of thread.querySelectorAll('.chips button')) b.onclick = () => { input.value = b.textContent.replace(/^\S+\s/, ''); autosize(); input.focus(); };
 }
 
@@ -143,7 +156,7 @@ let thinkTimer = null;
 function showThinking() {
   if ($('#thinking')) return;
   const d = document.createElement('div'); d.className = 'thinking'; d.id = 'thinking';
-  d.innerHTML = `${logo(24, 'bob')}<span class="shimmer" id="thinkText">${THOUGHTS[0]}</span>`;
+  d.innerHTML = `<span class="tdrop"><span class="ring"></span><span class="ring"></span>${logo(24, 'bob')}</span><span class="shimmer" id="thinkText">${THOUGHTS[0]}</span>`;
   thread.appendChild(d); let k = 0;
   thinkTimer = setInterval(() => { k = (k + 1) % THOUGHTS.length; const t = $('#thinkText'); if (t) t.textContent = THOUGHTS[k]; }, 2600);
 }
@@ -311,6 +324,27 @@ async function sendReply() {
 }
 $('#replyBtn').onclick = sendReply;
 $('#reply').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendReply(); } });
+
+/* ---------- háttér: lassan felszálló buborékok ---------- */
+(() => {
+  const cv = $('#fx'); if (!cv || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const g = cv.getContext('2d'); let W, H, dpr; const B = [];
+  const size = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px'; };
+  size(); addEventListener('resize', size);
+  const add = y => B.push({ x: Math.random() * W, y: y ?? H + 20 * dpr, r: (1 + Math.random() * 3.5) * dpr, v: (0.15 + Math.random() * 0.5) * dpr, w: Math.random() * 6.28, a: 0.15 + Math.random() * 0.35 });
+  for (let i = 0; i < 40; i++) add(Math.random() * H);
+  (function loop() {
+    g.clearRect(0, 0, W, H);
+    for (const b of B) {
+      b.y -= b.v; b.w += 0.02; const x = b.x + Math.sin(b.w) * 8 * dpr;
+      g.beginPath(); g.arc(x, b.y, b.r, 0, 6.283);
+      g.strokeStyle = `rgba(140,215,255,${b.a})`; g.lineWidth = dpr; g.stroke();
+      g.fillStyle = `rgba(140,215,255,${b.a * 0.18})`; g.fill();
+      if (b.y < -10) { Object.assign(b, { y: H + 10 * dpr, x: Math.random() * W }); }
+    }
+    if (!document.hidden) requestAnimationFrame(loop); else setTimeout(() => requestAnimationFrame(loop), 500);
+  })();
+})();
 
 /* ============================================================
    INDÍTÁS
