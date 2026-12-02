@@ -1,10 +1,10 @@
 /* HGWS – Beállítások oldal (#/beallitasok/<szakasz>). Vendégként is elérhető: a nyelv, a hang, a téma és a helyi adatok
    ezen az eszközön tárolódnak; a profil, az értesítések és a fiók csak belépve látszik.
    Asztali nézetben bal oldalt a szakaszlista, jobbra a tartalom; mobilon előbb a lista, kattintásra a részletek. */
-import { FB, auth, db, $, $$, esc, avatar, COLORS, toast, errText, reservedName, RESERVED_MSG, badName, badMsg, signOutKeep } from './core.js?v=202612021531';
-import { confirmBox } from './ui.js?v=202612021531';
-import { t, lang, setLang } from './i18n.js?v=202612021531';
-import * as Tema from './tema.js?v=202612021531';
+import { FB, auth, db, $, $$, esc, avatar, COLORS, toast, errText, reservedName, RESERVED_MSG, badName, badMsg, signOutKeep } from './core.js?v=202612021534';
+import { confirmBox } from './ui.js?v=202612021534';
+import { t, lang, setLang } from './i18n.js?v=202612021534';
+import * as Tema from './tema.js?v=202612021534';
 
 let C = null;
 export function init(ctx) { C = ctx; }
