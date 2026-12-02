@@ -3,7 +3,7 @@
      hydra/{uid}            { lastAt, lastText, unread, model, name, t }   t = az aktuális beszélgetés (szál) sorszáma
      hydra/{uid}/msgs/{id}  { role: 'user' | 'ai', text, at, t }
      meta/hydra             { online, at }   – a tulaj jelenléte (percenkénti szívverés)
-   Értesítés a tulajnak, ha valaki ír (egy „olvasatlan sorozat” első üzeneténél):
+   Értesítés a tulajnak, ha valaki ír (egy „olvasatlan sorozat” első üzeneténél, és ha 3 percnél több szünet volt):
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
@@ -67,7 +67,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612021604');
+  const core = await import('../../js/core.js?v=202612021611');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const u = await new Promise(res => {
@@ -89,8 +89,10 @@ async function fireApi() {
   return {
     me: { uid: u.uid, name: String(name).slice(0, 40), owner: u.uid === core.OWNER_UID },
     async sendUser(text, t, model, name) {
-      // csak akkor szólunk a tulajnak, ha ez egy új „olvasatlan sorozat” eleje (különben minden üzenet csipogna)
-      const notify = u.uid !== core.OWNER_UID && (!myDoc || !myDoc.unread || myDoc.t !== t);
+      // szólunk a tulajnak, ha ez egy új „olvasatlan sorozat” eleje, vagy ha az előző üzenet óta eltelt 3 perc
+      // (így egy folyamatos beszélgetés nem csipog minden sornál, de ami később jön, arról is tudsz)
+      const quiet = myDoc?.lastAt ? Date.now() - ms(myDoc.lastAt) > 3 * 60e3 : true;
+      const notify = u.uid !== core.OWNER_UID && (!myDoc || !myDoc.unread || myDoc.t !== t || quiet);
       const b = FB.writeBatch(db), at = FB.serverTimestamp();
       b.set(FB.doc(FB.collection(db, 'hydra', u.uid, 'msgs')), { role: 'user', text, at, t });
       b.set(FB.doc(db, 'hydra', u.uid), { lastAt: at, lastText: text.slice(0, 160), unread: true, model, name, t });

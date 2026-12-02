@@ -1,9 +1,9 @@
 /* MÉLYNYOMÁS – kezelőfelület, bevitel, játékciklus, mentés (csak állomáson, helyben). */
-import { Jatek, ujAllas } from './sim.js?v=202612021604';
-import { Rajz } from './rajz.js?v=202612021604';
-import { Hang } from './hang.js?v=202612021604';
-import { PARANCS, TARGY, AR, LEGENYSEG, GEPEK, REAKTOR_MAX, LENY, CW, SZEREP } from './adat.js?v=202612021604';
-import { terkepEpit, szomszedok, jaratKeszit, ajanlatok, kiegeszit, TIPUS, FEJL, FEJL_AR, KULD_MAX } from './terkep.js?v=202612021604';
+import { Jatek, ujAllas } from './sim.js?v=202612021611';
+import { Rajz } from './rajz.js?v=202612021611';
+import { Hang } from './hang.js?v=202612021611';
+import { PARANCS, TARGY, AR, LEGENYSEG, GEPEK, REAKTOR_MAX, LENY, CW, SZEREP } from './adat.js?v=202612021611';
+import { terkepEpit, szomszedok, jaratKeszit, ajanlatok, kiegeszit, TIPUS, FEJL, FEJL_AR, KULD_MAX } from './terkep.js?v=202612021611';
 
 const $ = id => document.getElementById(id), KULCS = 'hgws-melynyomas-v1', LEP = 1 / 60, TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
