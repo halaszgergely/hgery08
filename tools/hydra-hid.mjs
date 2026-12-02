@@ -16,7 +16,8 @@ import http from 'node:http';
 const PORT = Number(process.env.HYDRA_PORT) || 8766;
 const MODEL = process.env.HYDRA_MODEL || 'qwen2.5-coder:14b';
 const OLLAMA = { host: '127.0.0.1', port: 11434 };
-const ORIGINS = new Set(['https://hgery08.hu', ...(process.env.HYDRA_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean)]);
+// az oldal a www-s címen él (CNAME: www.hgery08.hu), a www nélküli oda irányít át – mindkettő megengedett
+const ORIGINS = new Set(['https://www.hgery08.hu', 'https://hgery08.hu', ...(process.env.HYDRA_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean)]);
 const MAX_BODY = 64 * 1024, MAX_MSGS = 16, MAX_CHARS = 4000, MAX_TOKENS = 700;
 
 const SYSTEM = `A neved Hydra. Te vagy a HGWS (Halász Gergely Watering Solutions) weboldal mesterséges intelligenciája, a HGWS saját modellje.
