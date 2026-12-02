@@ -859,7 +859,7 @@ a.eszk:hover{transform:translateY(-4px);border-color:var(--c)}
 @keyframes hfabBob{50%{transform:translateY(-2px)}}
 @keyframes hfabIn{from{transform:scale(.3);opacity:0}}
 .pbar:not([hidden]) ~ .hfab{bottom:98px}
-body.chatmode .hfab,body.onhydra .hfab{display:none}
+body.chatmode .hfab,body.onhydra .hfab,body.tabgame .hfab{display:none}
 @media (max-width:860px){
   .thydra{display:none}
   .hfab{right:14px;bottom:calc(72px + env(safe-area-inset-bottom));width:54px;height:54px}

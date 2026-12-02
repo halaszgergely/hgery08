@@ -176,7 +176,9 @@ html.tema-static #page.pgin::before{display:none}
 @keyframes tema-csillag{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.15) rotate(8deg)}}
 @keyframes tema-rezeg{0%,100%{transform:rotate(0)}20%{transform:rotate(-6deg)}45%{transform:rotate(5deg)}70%{transform:rotate(-3deg)}}
 body.hasplayer .tema-fa{bottom:96px}
-body.chatmode .tema-fa,body.hastabs .tema-fa,body.tabgame .tema-fa,body.tabgame .tema-hoember,body.tabgame .tema-der{display:none}
+body.chatmode .tema-fa,body.hastabs .tema-fa{display:none}
+/* játék közben semmi lebegő díszítés (hó, fa, hóember, dér, szán, tűzijáték stb.) */
+body.tabgame #tema-ho,body.tabgame #tema-ho2,body.tabgame [class^="tema-"]:not(.tema-adv){display:none!important}
 
 /* ---------- kikukucskáló hóember ---------- */
 .tema-hoember{position:fixed;bottom:-84px;z-index:37;width:66px;pointer-events:none;animation:tema-kuk 7s cubic-bezier(.4,0,.2,1) forwards}
