@@ -18,6 +18,31 @@ const MODEL = process.env.HYDRA_MODEL || 'qwen2.5-coder:14b';
 const OLLAMA = { host: '127.0.0.1', port: 11434 };
 // az oldal a www-s címen él (CNAME: www.hgery08.hu), a www nélküli oda irányít át – mindkettő megengedett
 const ORIGINS = new Set(['https://www.hgery08.hu', 'https://hgery08.hu', ...(process.env.HYDRA_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean)]);
+// a híd saját címe: innen csak a reléablak (/rele) hívhat
+const SAJAT = new Set([`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`]);
+
+/* Reléablak – arra az esetre, ha a böngésző (pl. Opera, Brave) nem engedi, hogy a weboldal közvetlenül elérje a gépet.
+   A vezérlőpult felugró ablakként nyitja meg; ez a lap a hídról töltődik be, ezért szabadon hívhatja. A vezérlőpulttal
+   postMessage-en beszél, és csak a megengedett oldalról (ORIGINS) jövő üzenetre válaszol. */
+const RELE = `<!doctype html><html lang="hu"><head><meta charset="utf-8"><title>Hydra-híd</title>
+<style>body{margin:0;height:100vh;display:grid;place-items:center;background:#080d18;color:#eef2f8;font:15px/1.5 system-ui,"Segoe UI",sans-serif;text-align:center}
+div{max-width:340px;padding:20px}b{font-size:18px}p{color:#8a9bb4;margin:8px 0 0}#s{color:#3ddc84}</style></head><body><div>
+<b>💧 Hydra-híd</b><p>Hagyd nyitva ezt az ablakot, amíg a Hydra a gépedről válaszol. Nyugodtan a háttérbe teheted.</p><p id="s">Kapcsolódás…</p></div>
+<script>
+const OK = ${JSON.stringify([...ORIGINS])}, s = document.getElementById('s'); let n = 0;
+addEventListener('message', async e => {
+  if (!OK.includes(e.origin) || !e.data || e.data.hydra !== 1) return;
+  const { id, type, body } = e.data, back = m => e.source.postMessage({ hydra: 1, id, ...m }, e.origin);
+  try {
+    if (type === 'health') { const r = await fetch('/health', { method: 'POST' }); back({ ok: r.ok, status: r.status, data: await r.json() }); s.textContent = 'Összekapcsolva a vezérlőpulttal' + (n ? ' · ' + n + ' válasz' : ''); }
+    else if (type === 'chat') { const r = await fetch('/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); back({ ok: r.ok, status: r.status, data: await r.json() }); if (r.ok) n++; }
+  } catch (err) { back({ ok: false, status: 0, data: { error: String(err) } }); }
+});
+// jelzés a megnyitó lapnak, hogy kész (újratöltés után is megtalálja) – titok nincs benne
+const hello = () => { try { if (opener && !opener.closed) opener.postMessage({ hydra: 1, type: 'kesz' }, '*'); else s.textContent = 'A vezérlőpult bezárult – kapcsold be újra a Qwen gombot.'; } catch (_) {} };
+hello(); setInterval(hello, 5000);
+</script></body></html>`;
+
 const MAX_BODY = 64 * 1024, MAX_MSGS = 16, MAX_CHARS = 4000, MAX_TOKENS = 700;
 
 const SYSTEM = `A neved Hydra. Te vagy a HGWS (Halász Gergely Watering Solutions) weboldal mesterséges intelligenciája, a HGWS saját modellje.
@@ -81,9 +106,16 @@ async function chat(raw) {
 
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin || '';
+  // HYDRA_NAPLO=1: minden kérés egy sorban (hibakereséshez) – az üzenetek tartalma soha nem kerül a naplóba
+  if (process.env.HYDRA_NAPLO) console.log(`${new Date().toLocaleTimeString('hu-HU')}  ${req.method} ${req.url}  origin=${origin || '-'}  site=${req.headers['sec-fetch-site'] || '-'}  ${ORIGINS.has(origin) || SAJAT.has(origin) ? 'megengedett' : 'origin nélkül / idegen'}`);
   const send = (status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
+  // a reléablak: sima oldalbetöltés, bárhonnan megnyitható – magától semmit nem csinál, csak a megengedett oldal üzeneteire felel
+  if (req.method === 'GET' && (req.url || '').split('?')[0] === '/rele') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
+    return res.end(RELE);
+  }
   // Origin nélküli (nem böngészőből jövő) és idegen oldalról jövő kérés nem kap semmit
-  if (!ORIGINS.has(origin)) return send(403, { error: 'tiltott' });
+  if (!ORIGINS.has(origin) && !SAJAT.has(origin)) return send(403, { error: 'tiltott' });
   res.setHeader('Access-Control-Allow-Origin', origin);
   res.setHeader('Vary', 'Origin');
   if (req.method === 'OPTIONS') {
@@ -93,7 +125,7 @@ const server = http.createServer(async (req, res) => {
   }
   const path = (req.url || '').split('?')[0];
   try {
-    if (req.method === 'GET' && path === '/health') {
+    if ((req.method === 'GET' || req.method === 'POST') && path === '/health') {
       const r = await ollama('/api/tags');
       const ok = r.status === 200 && (r.json.models || []).some(m => m.name === MODEL || m.name === MODEL + ':latest');
       return send(200, { ok });
@@ -107,7 +139,7 @@ const server = http.createServer(async (req, res) => {
     }
     send(404, { error: 'nincs ilyen' });
   } catch (e) {
-    if (req.method === 'GET') return send(200, { ok: false });
+    if ((req.url || '').split('?')[0] === '/health') return send(200, { ok: false });
     console.log('hiba:', e.message);
     send(e.status || 502, { error: e.message });
   }

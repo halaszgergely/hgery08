@@ -482,16 +482,52 @@ const aiActive = () => online && aiOn && aiOk;
 function drawAi() {
   const b = $('#aiBtn'); b.classList.toggle('on', aiOn && aiOk); b.classList.toggle('warn', aiOn && !aiOk);
   $('#ait').textContent = !aiOn ? 'Qwen: ki' : !aiOk ? 'Qwen: nincs kapcsolat' : aiRule ? 'Qwen: válaszol' : 'Qwen: válaszol (a szabály nincs közzétéve)';
-  b.title = !aiOn ? 'Automata válasz a gépeden futó modellel' : !aiOk ? 'A Hydra-híd vagy az Ollama nem fut ezen a gépen (node tools/hydra-hid.mjs)'
+  b.title = !aiOn ? 'Automata válasz a gépeden futó modellel' : !aiOk ? 'A Hydra-híd nem érhető el. Fut a gépen (node tools/hydra-hid.mjs)? Ha igen, kapcsold ki, majd be a gombot: megnyílik a kis reléablak, azt hagyd nyitva.'
     : aiRule ? 'A beérkező kérdésekre a géped modellje válaszol' : 'A válasz megy, de a látogatók „Csatlakozási hibát” látnak, amíg a firestore.rules új változata nincs közzétéve';
 }
 function beatNow() {
   const ai = aiActive();
   return Promise.resolve(api.setOnline(online, ai)).then(r => { if (ai) { aiRule = r !== false; drawAi(); } });
 }
+/* A híd elérése. Először közvetlenül (fetch); ha a böngésző ezt nem engedi (Opera, Brave: a weboldal nem hívhatja a
+   saját gépet), akkor a hídról betöltött kis reléablakon át, postMessage-dzsel – azt a böngészők nem tiltják. */
+let direkt = Q.has('rele') ? false : null, rele = null, releN = 0;
+const releWait = new Map();
+addEventListener('message', e => {
+  if (e.origin !== HID || !e.data || e.data.hydra !== 1) return;
+  if (e.data.type === 'kesz') { const uj = rele !== e.source; rele = e.source; if (uj && aiOn && !aiOk) aiCheck(); return; }
+  const w = releWait.get(e.data.id); if (!w) return;
+  releWait.delete(e.data.id); clearTimeout(w.t); w.res(e.data);
+});
+function releCall(type, body, ms) {
+  return new Promise((res, rej) => {
+    const id = ++releN, t = setTimeout(() => { releWait.delete(id); rej(new Error('a reléablak nem válaszol')); }, ms);
+    releWait.set(id, { res, t });
+    try { rele.postMessage({ hydra: 1, id, type, body }, HID); } catch (e) { clearTimeout(t); releWait.delete(id); rej(e); }
+  });
+}
+async function hid(type, body) {
+  if (direkt !== false) {
+    try {
+      const r = type === 'health' ? await fetch(HID + '/health', { cache: 'no-store' })
+        : await fetch(HID + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      direkt = true;
+      return { ok: r.ok, status: r.status, data: await r.json() };
+    } catch (e) { if (direkt) throw e; direkt = false; }
+  }
+  if (!rele || rele.closed) throw new Error('nincs kapcsolat a híddal');
+  return releCall(type, body, type === 'health' ? 6000 : 240e3);
+}
+function openRele() {
+  if (rele && !rele.closed) return true;
+  rele = window.open(HID + '/rele', 'hydra-rele', 'popup,width=440,height=300');
+  if (!rele) toast('Engedélyezd a felugró ablakot ennél az oldalnál, majd kapcsold be újra.');
+  return !!rele;
+}
 async function aiCheck() {
   let ok = false;
-  if (aiOn) try { const r = await fetch(HID + '/health', { cache: 'no-store' }); ok = r.ok && (await r.json()).ok === true; } catch (_) {}
+  if (aiOn) try { const r = await hid('health'); ok = r.ok && r.data?.ok === true; } catch (_) {}
+  if (aiOn && ok) store.set('hgws_hydra_rele', direkt === false ? '1' : '0');
   const ch = ok !== aiOk; aiOk = ok; drawAi();
   if (ch && online) beatNow();
   if (ok) aiSweep();
@@ -505,9 +541,20 @@ async function aiSet(v) {
   if (!v) { aiRelease?.(); aiRelease = null; }
   aiOn = v; store.set('hgws_hydra_ai', v ? '1' : '0');
   clearInterval(aiTimer); if (v) aiTimer = setInterval(aiCheck, 20e3);
+  if (v && !Q.has('rele')) direkt = null;
   await aiCheck();
+  // a közvetlen út nem megy: reléablak (kattintásból hívva a böngésző engedi megnyitni); ha kész, jelez, és aiCheck fut
+  if (v && aiOn && !aiOk && direkt === false) store.set('hgws_hydra_rele', '1');
+  if (v && aiOn && !aiOk && gesture) openRele();
 }
-$('#aiBtn').onclick = () => aiSet(!aiOn);
+let gesture = false;
+$('#aiBtn').onclick = () => {
+  const v = !aiOn; gesture = true;
+  // ha ezen a gépen legutóbb is a relé kellett, rögtön nyitjuk (a kattintás pillanatában biztosan engedi a böngésző)
+  if (v && (store.get('hgws_hydra_rele') === '1' || Q.has('rele'))) openRele();
+  if (!v && rele && !rele.closed) { try { rele.close(); } catch (_) {} rele = null; }
+  aiSet(v).finally(() => { gesture = false; });
+};
 function aiSweep() {
   if (!aiActive()) return;
   for (const c of chats) {
@@ -523,9 +570,9 @@ async function aiAnswer(c) {
   const list = await mine();
   if (!list.length || list[list.length - 1].role !== 'user') return;
   const messages = list.slice(-12).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: String(m.text).slice(0, 4000) }));
-  const r = await fetch(HID + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages }) });
+  const r = await hid('chat', { messages });
   if (!r.ok) throw new Error('híd: ' + r.status);
-  const text = String((await r.json()).text || '').trim().slice(0, 4000);
+  const text = String(r.data?.text || '').trim().slice(0, 4000);
   if (!text || !aiOn) return;
   // közben válaszolhatott valaki kézzel
   const now = await mine(); if (!now.length || now[now.length - 1].role !== 'user') return;
