@@ -57,6 +57,8 @@ function toList() { if (/[?&]bo=/.test(location.search)) return; if (window.top 
 window.HGWS_TO_LIST = toList;
 function closeExt() { EXT.hidden = true; EXF.src = 'about:blank'; document.body.classList.remove('locked'); toList(); }
 $('#extX').onclick = closeExt;
+// a webhelyen belül (iframe-ben) a játékot a fülek/navigáció zárja, a sarokban lévő X csak kitakarna
+try { if (window.top !== window) $('#extX').hidden = true; } catch (_) { $('#extX').hidden = true; }
 function deep() { const m = location.hash.match(/^#play=(\w+)(?:\.(\w+))?/); if (m && m[1] === 'aszalybeta') m[1] = 'aszaly'; const gm = m && GAMES.find(x => x.id === m[1]); if (!gm && window.top !== window && !/[?&]bo=/.test(location.search)) { toList(); return; } if (gm) { gm.room = m[2] || ''; launch(gm); history.replaceState(null, '', location.pathname + location.search); } }
 deep(); addEventListener('hashchange', deep);
 /* online ranglista: az adatokat a HGWS főoldal küldi (ott van a bejelentkezés) */
