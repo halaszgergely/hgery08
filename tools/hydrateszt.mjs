@@ -1,0 +1,72 @@
+// Firestore-szabályok tesztje: Hydra „AI” (eszkozok/hydra) – hydra/{uid}, hydra/{uid}/msgs, meta/hydra.
+// Futtatás a repó gyökeréből:
+//   npm i --no-save @firebase/rules-unit-testing firebase
+//   firebase emulators:exec --only firestore --project demo-hgws "node tools/hydrateszt.mjs"
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import { doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, collection, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore';
+
+const OWNER = 'bzKz3gAS55hLmf3pru7Ljw0NETN2';
+const env = await initializeTestEnvironment({ projectId: 'demo-hgws', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
+await env.clearFirestore();
+await env.withSecurityRulesDisabled(async c => {
+  const db = c.firestore();
+  await setDoc(doc(db, 'users', 'anna'), { name: 'anna', role: 'user', banned: false });
+  await setDoc(doc(db, 'users', 'tiltott'), { name: 'tiltott', role: 'user', banned: true });
+  await setDoc(doc(db, 'users', OWNER), { name: 'Hgery', role: 'owner', banned: false });
+  // béla 1 perce írt utoljára (a 2 mp-es korlát nem fogja meg)
+  await setDoc(doc(db, 'hydra', 'bela'), { lastAt: Timestamp.fromMillis(Date.now() - 60e3), lastText: 'szia', unread: true, t: 0 });
+});
+const as = id => env.authenticatedContext(id, { email_verified: true }).firestore();
+const guest = id => env.authenticatedContext(id, { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+let n = 0, bad = 0;
+const t = async (name, p) => { n++; try { await p; console.log('✅', name); } catch (e) { bad++; console.log('❌', name, '–', e.message?.split('\n')[0]); } };
+
+// látogatói üzenet: üzenet + fő dokumentum egy batch-ben
+function send(db, uid, text, { t: th = 0, role = 'user', head = true, extra = {} } = {}) {
+  const b = writeBatch(db);
+  b.set(doc(collection(db, 'hydra', uid, 'msgs')), { role, text, at: serverTimestamp(), t: th });
+  if (head) b.set(doc(db, 'hydra', uid), { lastAt: serverTimestamp(), lastText: text.slice(0, 160), unread: true, model: 'Hydra 8 Ultra', name: 'x', t: th, ...extra });
+  return b.commit();
+}
+
+const anna = as('anna'), bela = guest('bela'), csaba = guest('csaba'), owner = as(OWNER), tiltott = as('tiltott');
+const anon = env.unauthenticatedContext().firestore();
+
+await t('tag első üzenete', assertSucceeds(send(anna, 'anna', 'Mi a PLC?')));
+await t('tag 2 mp-en belül újra → tiltva', assertFails(send(anna, 'anna', 'hahó')));
+await t('vendég üzenete (1 perc után)', assertSucceeds(send(bela, 'bela', 'Szia Hydra!')));
+await t('új vendég, új szál (t=3)', assertSucceeds(send(csaba, 'csaba', 'helló', { t: 3 })));
+await t('üzenet fő dokumentum nélkül → tiltva', assertFails(send(guest('dani'), 'dani', 'x', { head: false })));
+await t('más nevében írni → tiltva', assertFails(send(csaba, 'anna', 'én vagyok anna')));
+await t('látogató „ai” üzenetet ír → tiltva', assertFails(send(guest('eva'), 'eva', 'Hamis AI', { role: 'ai' })));
+await t('szálszám eltér a fő dokumentumtól → tiltva', assertFails((() => { const f = guest('feri'), b = writeBatch(f);
+  b.set(doc(collection(f, 'hydra', 'feri', 'msgs')), { role: 'user', text: 'x', at: serverTimestamp(), t: 1 });
+  b.set(doc(f, 'hydra', 'feri'), { lastAt: serverTimestamp(), lastText: 'x', unread: true, t: 2 }); return b.commit(); })()));
+await t('túl hosszú üzenet → tiltva', assertFails(send(guest('gabi'), 'gabi', 'a'.repeat(4001))));
+await t('ismeretlen mező → tiltva', assertFails(send(guest('hedi'), 'hedi', 'x', { extra: { admin: true } })));
+await t('olvasatlanság hamisítása (unread: false) → tiltva', assertFails(send(guest('ivan'), 'ivan', 'x', { extra: { unread: false } })));
+await t('tiltott tag → tiltva', assertFails(send(tiltott, 'tiltott', 'hali')));
+await t('kijelentkezve → tiltva', assertFails(send(anon, 'x', 'hali')));
+
+await t('saját beszélgetés olvasása', assertSucceeds(getDocs(collection(bela, 'hydra', 'bela', 'msgs'))));
+await t('saját fő dokumentum olvasása', assertSucceeds(getDoc(doc(bela, 'hydra', 'bela'))));
+await t('más beszélgetésének olvasása → tiltva', assertFails(getDocs(collection(anna, 'hydra', 'bela', 'msgs'))));
+await t('más fő dokumentuma → tiltva', assertFails(getDoc(doc(anna, 'hydra', 'bela'))));
+await t('listázás látogatóként → tiltva', assertFails(getDocs(collection(anna, 'hydra'))));
+await t('látogató nem törölhet', assertFails(deleteDoc(doc(bela, 'hydra', 'bela'))));
+
+await t('tulaj listázza a beszélgetéseket', assertSucceeds(getDocs(collection(owner, 'hydra'))));
+await t('tulaj olvassa bárkiét', assertSucceeds(getDocs(collection(owner, 'hydra', 'bela', 'msgs'))));
+await t('tulaj „ai” választ ír', assertSucceeds(setDoc(doc(collection(owner, 'hydra', 'bela', 'msgs')), { role: 'ai', text: 'Szia! Én a Hydra vagyok.', at: serverTimestamp(), t: 0 })));
+await t('tulaj olvasottnak jelöli', assertSucceeds(updateDoc(doc(owner, 'hydra', 'bela'), { unread: false, lastText: '🤖 Szia!' })));
+await t('tulaj más mezőt nem írhat át (t)', assertFails(updateDoc(doc(owner, 'hydra', 'bela'), { t: 5 })));
+await t('tulaj nem létező beszélgetésbe nem válaszol', assertFails(setDoc(doc(collection(owner, 'hydra', 'senki', 'msgs')), { role: 'ai', text: 'x', at: serverTimestamp(), t: 0 })));
+await t('tulaj törli a beszélgetést', assertSucceeds(deleteDoc(doc(owner, 'hydra', 'csaba'))));
+
+await t('tulaj jelenléte (meta/hydra)', assertSucceeds(setDoc(doc(owner, 'meta', 'hydra'), { online: true, at: serverTimestamp() })));
+await t('jelenlét olvasható kijelentkezve is', assertSucceeds(getDoc(doc(anon, 'meta', 'hydra'))));
+await t('más nem írhatja a jelenlétet', assertFails(setDoc(doc(anna, 'meta', 'hydra'), { online: false, at: serverTimestamp() })));
+
+await env.cleanup();
+console.log(`\n${n - bad}/${n} zöld`); process.exit(bad ? 1 : 0);
