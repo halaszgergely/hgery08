@@ -7,6 +7,7 @@ import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebas
 import { doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, collection, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore';
 
 const OWNER = 'bzKz3gAS55hLmf3pru7Ljw0NETN2';
+const ZERO = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';   // ő is válaszolhat a Hydra nevében
 const env = await initializeTestEnvironment({ projectId: 'demo-hgws', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
 await env.clearFirestore();
 await env.withSecurityRulesDisabled(async c => {
@@ -73,6 +74,21 @@ await t('tulaj olvasottnak jelöli', assertSucceeds(updateDoc(doc(owner, 'hydra'
 await t('tulaj más mezőt nem írhat át (t)', assertFails(updateDoc(doc(owner, 'hydra', 'bela'), { t: 5 })));
 await t('tulaj nem létező beszélgetésbe nem válaszol', assertFails(setDoc(doc(collection(owner, 'hydra', 'senki', 'msgs')), { role: 'ai', text: 'x', at: serverTimestamp(), t: 0 })));
 await t('tulaj törli a beszélgetést', assertSucceeds(deleteDoc(doc(owner, 'hydra', 'csaba'))));
+
+const zero = as(ZERO);
+await t('Zero listázza a beszélgetéseket', assertSucceeds(getDocs(collection(zero, 'hydra'))));
+await t('Zero „ai” választ ír (by: saját)', assertSucceeds(setDoc(doc(collection(zero, 'hydra', 'bela', 'msgs')), { role: 'ai', text: 'Itt a Hydra!', at: serverTimestamp(), t: 0, by: ZERO })));
+await t('Zero nem írhat a tulaj nevében (by: tulaj)', assertFails(setDoc(doc(collection(zero, 'hydra', 'bela', 'msgs')), { role: 'ai', text: 'x', at: serverTimestamp(), t: 0, by: OWNER })));
+await t('Zero olvasottnak jelöl', assertSucceeds(updateDoc(doc(zero, 'hydra', 'bela'), { unread: false, lastText: '🤖 Itt a Hydra!' })));
+await t('Zero jelenléte (meta/hydra)', assertSucceeds(setDoc(doc(zero, 'meta', 'hydra'), { online: true, at: serverTimestamp() })));
+await t('Zero értesítést kap (batch-ben)', assertSucceeds(send(guest('nora'), 'nora', 'Szia Zero', { notif: {} }).then(() => null) ));
+await t('látogató értesítése Zerónak', assertSucceeds((() => { const g = guest('olga'), b = writeBatch(g);
+  b.set(doc(collection(g, 'hydra', 'olga', 'msgs')), { role: 'user', text: 'x', at: serverTimestamp(), t: 0 });
+  b.set(doc(g, 'hydra', 'olga'), { lastAt: serverTimestamp(), lastText: 'x', unread: true, t: 0 });
+  b.set(doc(collection(g, 'users', OWNER, 'notifs')), { type: 'hydra', text: 'x', link: '#/eszkozok/hydra', by: 'olga', at: serverTimestamp(), read: false });
+  b.set(doc(collection(g, 'users', ZERO, 'notifs')), { type: 'hydra', text: 'x', link: '#/eszkozok/hydra', by: 'olga', at: serverTimestamp(), read: false }); return b.commit(); })()));
+await t('látogató „by” mezővel nem írhat másnak', assertFails(send(guest('pali'), 'pali', 'x', { extra: {} }).then(() => setDoc(doc(collection(guest('pali'), 'hydra', 'pali', 'msgs')), { role: 'user', text: 'x', at: serverTimestamp(), t: 0, by: ZERO }))));
+await t('más tag nem válaszolhat a Hydra nevében', assertFails(setDoc(doc(collection(anna, 'hydra', 'bela', 'msgs')), { role: 'ai', text: 'x', at: serverTimestamp(), t: 0 })));
 
 await t('tulaj jelenléte (meta/hydra)', assertSucceeds(setDoc(doc(owner, 'meta', 'hydra'), { online: true, at: serverTimestamp() })));
 await t('jelenlét olvasható kijelentkezve is', assertSucceeds(getDoc(doc(anon, 'meta', 'hydra'))));
