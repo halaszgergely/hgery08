@@ -1,7 +1,7 @@
 // HGWS – Online eszközeink (#/eszkozok): a lista az eszkozok/lista.js-ből jön, az eszközök az eszkozok/<id>/ mappákban vannak.
 // Leírás és új eszköz felvétele: eszkozok/README.md
-import { $, esc } from './core.js?v=202612021250';
-import { ESZKOZOK } from '../eszkozok/lista.js?v=202612021250';
+import { $, esc } from './core.js?v=202612021328';
+import { ESZKOZOK } from '../eszkozok/lista.js?v=202612021328';
 
 const STATUSZ = { uj: 'ÚJ', beta: 'BÉTA', hamarosan: 'HAMAROSAN' };
 const kulso = e => /^https?:/.test(e.link || '');
