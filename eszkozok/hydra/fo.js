@@ -7,6 +7,8 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
+// akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
+const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo');
@@ -49,6 +51,7 @@ function demoApi() {
   let n = 0;
   return {
     me: { uid, name: 'Teszt Elek', owner: Q.has('owner') },
+    admins: {},
     sendUser(text, t, model, name) {
       const c = chats[uid]; c.msgs.push({ id: 'm' + (++n), role: 'user', text, at: Date.now(), t });
       c.doc = { lastAt: Date.now(), lastText: text.slice(0, 160), unread: true, model, name, t }; fire();
@@ -67,9 +70,10 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612021611');
+  const core = await import('../../js/core.js?v=202612021924');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
+  const ADMINS = [core.OWNER_UID, ZERO_UID];
   const u = await new Promise(res => {
     const off = FB.onAuthStateChanged(auth, async u => {
       if (u) { off(); res(u); return; }
@@ -87,17 +91,18 @@ async function fireApi() {
   let myDoc = null;   // a látogató saját fő dokumentuma (az értesítés eldöntéséhez)
   const msgsQ = id => FB.query(FB.collection(db, 'hydra', id, 'msgs'), FB.orderBy('at'));
   return {
-    me: { uid: u.uid, name: String(name).slice(0, 40), owner: u.uid === core.OWNER_UID },
+    me: { uid: u.uid, name: String(name).slice(0, 40), owner: ADMINS.includes(u.uid) },
+    admins: { [core.OWNER_UID]: 'Hgery', [ZERO_UID]: 'Zero' },
     async sendUser(text, t, model, name) {
       // szólunk a tulajnak, ha ez egy új „olvasatlan sorozat” eleje, vagy ha az előző üzenet óta eltelt 3 perc
       // (így egy folyamatos beszélgetés nem csipog minden sornál, de ami később jön, arról is tudsz)
       const quiet = myDoc?.lastAt ? Date.now() - ms(myDoc.lastAt) > 3 * 60e3 : true;
-      const notify = u.uid !== core.OWNER_UID && (!myDoc || !myDoc.unread || myDoc.t !== t || quiet);
+      const notify = !ADMINS.includes(u.uid) && (!myDoc || !myDoc.unread || myDoc.t !== t || quiet);
       const b = FB.writeBatch(db), at = FB.serverTimestamp();
       b.set(FB.doc(FB.collection(db, 'hydra', u.uid, 'msgs')), { role: 'user', text, at, t });
       b.set(FB.doc(db, 'hydra', u.uid), { lastAt: at, lastText: text.slice(0, 160), unread: true, model, name, t });
       const short = text.length > 120 ? text.slice(0, 117) + '…' : text;
-      if (notify) b.set(FB.doc(FB.collection(db, 'users', core.OWNER_UID, 'notifs')),
+      if (notify) for (const a of ADMINS) b.set(FB.doc(FB.collection(db, 'users', a, 'notifs')),
         { type: 'hydra', text: ('💧 Hydra – ' + name + ': ' + short).slice(0, 200), link: '#/eszkozok/hydra', by: u.uid, at, read: false });
       await b.commit();
       if (notify && NTFY_TEMA) fetch('https://ntfy.sh/' + NTFY_TEMA, { method: 'POST', body: short,
@@ -115,7 +120,7 @@ async function fireApi() {
     watchChats(cb) { return FB.onSnapshot(FB.query(FB.collection(db, 'hydra'), FB.orderBy('lastAt', 'desc'), FB.limit(100)), s => cb(rows(s)), e => toast('Hiba: ' + e.code)); },
     watchMsgs(id, cb) { return FB.onSnapshot(msgsQ(id), s => cb(rows(s)), () => {}); },
     async reply(id, text, t) {
-      await FB.addDoc(FB.collection(db, 'hydra', id, 'msgs'), { role: 'ai', text, at: FB.serverTimestamp(), t });
+      await FB.addDoc(FB.collection(db, 'hydra', id, 'msgs'), { role: 'ai', text, at: FB.serverTimestamp(), t, by: u.uid });
       await FB.updateDoc(FB.doc(db, 'hydra', id), { unread: false, lastText: ('🤖 ' + text).slice(0, 160) });
     },
     markRead(id) { FB.updateDoc(FB.doc(db, 'hydra', id), { unread: false }).catch(() => {}); },
@@ -307,7 +312,7 @@ function openChat(id) {
   offMsgs?.(); offMsgs = api.watchMsgs(id, list => {
     const box = $('#amsgs'); let t = null;
     box.innerHTML = list.map(m => { const sep = m.t !== t ? `<div class="tsep">— ${m.t + 1}. beszélgetés —</div>` : ''; t = m.t;
-      return sep + `<div class="m ${m.role}">${esc(m.text)}<small>${m.role === 'ai' ? 'Hydra (te)' : 'Látogató'} · ${when(m.at)}</small></div>`; }).join('') || '<div class="empty">Üres beszélgetés.</div>';
+      return sep + `<div class="m ${m.role}">${esc(m.text)}<small>${m.role === 'ai' ? 'Hydra (' + (!m.by || m.by === api.me.uid ? 'te' : api.admins?.[m.by] || 'társ') + ')' : 'Látogató'} · ${when(m.at)}</small></div>`; }).join('') || '<div class="empty">Üres beszélgetés.</div>';
     box.scrollTop = box.scrollHeight;
   });
   if (c?.unread) api.markRead(id);

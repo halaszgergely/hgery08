@@ -232,8 +232,8 @@ service cloud.firestore {
           && request.resource.data.link is string && request.resource.data.link.size() <= 200
           && request.resource.data.type in ['mention', 'idea', 'approve', 'reject', 'role', 'tag', 'premiere', 'party', 'vote', 'badge', 'friend', 'game', 'birodalom']
           && (request.resource.data.type != 'badge' || request.auth.uid == uid);   // kitüntetésről csak saját magának írhat
-        // Hydra: a látogató (vendég is) szólhat a tulajnak, hogy új üzenet jött – csak a Hydra-üzenettel egy batch-ben (így a 2 mp-es korlát rá is vonatkozik)
-        allow create: if signedIn() && uid == ownerId()
+        // Hydra: a látogató (vendég is) szólhat a tulajnak és Zerónak, hogy új üzenet jött – csak a Hydra-üzenettel egy batch-ben (így a 2 mp-es korlát rá is vonatkozik)
+        allow create: if signedIn() && (uid == ownerId() || uid == 'JTOz7H2at9SYP6ARzMorWlaVhpw2')
           && request.resource.data.keys().hasOnly(['type', 'text', 'link', 'by', 'at', 'read'])
           && request.resource.data.type == 'hydra' && request.resource.data.by == request.auth.uid
           && request.resource.data.read == false && request.resource.data.at == request.time
@@ -487,10 +487,12 @@ service cloud.firestore {
       allow write: if perm('manageTags') && request.resource.data.keys().hasOnly(['mod']) && request.resource.data.mod in ['auto', 'be', 'ki'];
     }
 
-    // Hydra „AI” (eszkozok/hydra): a tulaj jelenléte – a látogatók ebből látják, „ébren van-e” a Hydra
+    // Hydra „AI” (eszkozok/hydra): ki válaszolhat a Hydra nevében – a tulaj és Zero
+    function hydraAdmin() { return signedIn() && (isOwner() || request.auth.uid == 'JTOz7H2at9SYP6ARzMorWlaVhpw2'); }
+    // a válaszolók jelenléte – a látogatók ebből látják, „ébren van-e” a Hydra
     match /meta/hydra {
       allow read: if true;
-      allow write: if isOwner() && request.resource.data.keys().hasOnly(['online', 'at'])
+      allow write: if hydraAdmin() && request.resource.data.keys().hasOnly(['online', 'at'])
         && request.resource.data.online is bool && request.resource.data.at == request.time;
     }
 
@@ -1159,9 +1161,9 @@ service cloud.firestore {
     }
 
     // ---------- Hydra „AI” (eszkozok/hydra) ----------
-    // A látogató a saját beszélgetését írja (vendég is), a válaszokat („ai”) csak a tulaj. Más beszélgetését senki nem látja.
+    // A látogató a saját beszélgetését írja (vendég is), a válaszokat („ai”) csak a tulaj és Zero (hydraAdmin). Más beszélgetését senki nem látja.
     //   hydra/{uid}            { lastAt, lastText, unread, model, name, t }   – t: a beszélgetés (szál) sorszáma
-    //   hydra/{uid}/msgs/{id}  { role: 'user' | 'ai', text, at, t }
+    //   hydra/{uid}/msgs/{id}  { role: 'user' | 'ai', text, at, t, by? }   – by: ki írta az „ai” választ
     // Látogatói üzenet csak a fő dokumentummal együtt (batch) írható, és legfeljebb 2 másodpercenként.
     match /hydra/{uid} {
       function hydraBanned() { return hasProfile() && me().get('banned', false) == true; }
@@ -1173,24 +1175,25 @@ service cloud.firestore {
           && d.get('model', '') is string && d.get('model', '').size() <= 40
           && d.get('name', '') is string && d.get('name', '').size() <= 40;
       }
-      allow get: if signedIn() && (request.auth.uid == uid || isOwner());
-      allow list, delete: if isOwner();
+      allow get: if signedIn() && (request.auth.uid == uid || hydraAdmin());
+      allow list, delete: if hydraAdmin();
       allow create, update: if (signedIn() && request.auth.uid == uid && !hydraBanned() && hydraDoc()
             && (resource == null || resource.data.lastAt < request.time - duration.value(2, 's')))
-        || (isOwner() && resource != null && changed().hasOnly(['unread', 'lastText'])
+        || (hydraAdmin() && resource != null && changed().hasOnly(['unread', 'lastText'])
             && request.resource.data.unread is bool && request.resource.data.lastText is string && request.resource.data.lastText.size() <= 160);
 
       match /msgs/{mid} {
         function hydraParent() { return /databases/$(db)/documents/hydra/$(uid); }
-        allow read: if signedIn() && (request.auth.uid == uid || isOwner());
+        allow read: if signedIn() && (request.auth.uid == uid || hydraAdmin());
         allow create: if signedIn()
-          && request.resource.data.keys().hasOnly(['role', 'text', 'at', 't']) && request.resource.data.keys().hasAll(['role', 'text', 'at', 't'])
+          && request.resource.data.keys().hasOnly(['role', 'text', 'at', 't', 'by']) && request.resource.data.keys().hasAll(['role', 'text', 'at', 't'])
+          && request.resource.data.get('by', request.auth.uid) == request.auth.uid
           && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 4000
           && request.resource.data.at == request.time && request.resource.data.t is int
           && ((request.auth.uid == uid && request.resource.data.role == 'user'
                 && getAfter(hydraParent()).data.lastAt == request.time && getAfter(hydraParent()).data.t == request.resource.data.t)
-            || (isOwner() && request.resource.data.role == 'ai' && exists(hydraParent())));
-        allow delete: if isOwner();
+            || (hydraAdmin() && request.resource.data.role == 'ai' && exists(hydraParent())));
+        allow delete: if hydraAdmin();
       }
     }
   }
