@@ -75,42 +75,42 @@ const AszalyBeta = (() => {
   /* fejlesztések: w = fegyver (szintenkénti leírás), a többi passzív; evo = fejlődött fegyver; mx = szintkorlát */
   const UP = {
     pisztoly: { n: 'Vízpisztoly', w: 1, d: ['A legközelebbi ellenségre lő', '+1 lövedék', 'Átüt még egy ellenségen', '+1 lövedék', 'Gyorsabb tüzelés, +1 átütés'] },
-    szoro: { n: 'Szórófej', w: 1, d: ['Körülötted keringő vízcseppek', '+1 csepp, erősebb', '+1 csepp, erősebb', '+1 csepp, erősebb', '+1 csepp, erősebb'] },
+    szoro: { n: 'Szórófej', w: 1, d: ['Körülötted keringő vízcseppek', '+1 csepp, több sebzés', '+1 csepp, több sebzés', '+1 csepp, több sebzés', '+1 csepp, több sebzés'] },
     orbpajzs: { n: 'Keringő pajzs', w: 1, d: ['Körülötted keringő pajzslemez: blokkolja a lövedékeket', '+1 lemez', 'Nagyobb, erősebb lemezek', '+1 lemez', '+1 lemez, a lövedékeket visszaveri'] },
-    kasza: { n: 'Aszálykasza', w: 1, d: ['Széles kaszacsapás előtted', 'Nagyobb ív, erősebb', 'Gyorsabb', 'Szinte körbe arat', 'Kettős csapás'] },
-    kalapacs: { n: 'Szivattyúkalapács', w: 1, d: ['Lecsapó kalapács: lökéshullám és kábítás', 'Nagyobb hullám', 'Erősebb, tovább kábít', 'Gyakoribb', 'Két becsapódás'] },
-    kard: { n: 'Vízpenge', w: 1, d: ['Hármas kardkombó a legközelebbire', 'Nagyobb pengeív', 'Gyorsabb kombó', 'Négyes kombó', 'Erősebb, a végén szúrás'] },
-    lanc: { n: 'Láncos csőgolyó', w: 1, d: ['Nehéz golyó pörög láncon körülötted', 'Nagyobb golyó, erősebb', 'Gyorsabban pörög', 'Hosszabb lánc', 'Hatalmas lökés'] },
+    kasza: { n: 'Aszálykasza', w: 1, d: ['Széles kaszacsapás előtted', 'Nagyobb ív, több sebzés', 'Gyakrabban támad', 'Szinte körbe arat', 'Kettős csapás'] },
+    kalapacs: { n: 'Szivattyúkalapács', w: 1, d: ['Lecsapó kalapács: lökéshullám és kábítás', 'Nagyobb hullám', 'Több sebzés, tovább kábít', 'Gyakrabban támad', 'Két becsapódás'] },
+    kard: { n: 'Vízpenge', w: 1, d: ['Hármas kardkombó a legközelebbire', 'Nagyobb pengeív', 'Gyorsabb kombó', 'Négyes kombó', 'Több sebzés, a végén szúrás'] },
+    lanc: { n: 'Láncos csőgolyó', w: 1, d: ['Nehéz golyó pörög láncon körülötted', 'Nagyobb golyó, több sebzés', 'Gyorsabban pörög', 'Hosszabb lánc', 'Hatalmas lökés'] },
     ostor: { n: 'Slagostor', w: 1, d: ['Célzott slagcsapás, a végén csattanó robbanás', 'Hosszabb és erősebb', 'Hátrafelé is csap', 'Hosszabb és gyorsabb', 'Négyirányú csapássorozat'] },
-    bomba: { n: 'Vízibomba', w: 1, d: ['Felrobbanó vízibombát dob', 'Nagyobb robbanás', '+1 bomba', 'Nagyobb robbanás', '+1 bomba'] },
-    felho: { n: 'Esőfelhő', w: 1, d: ['Áztat és lelassít egy területet', 'Tovább tart', 'Nagyobb és erősebb', '+1 felhő', 'Sokkal tovább tart'] },
-    pocsolya: { n: 'Pocsolya', w: 1, d: ['Sebző tócsa a lábad körül', 'Nagyobb és erősebb', 'Nagyobb és erősebb', 'Nagyobb és erősebb', 'Nagyobb és erősebb'] },
-    sugar: { n: 'Nagynyomású sugár', w: 1, d: ['Folyamatos sugár a legközelebbi ellenségre', 'Erősebb sugár', '+1 sugár', 'Erősebb, messzebb ér', 'Átüt mindenen'] },
-    rainbird: { n: 'Rain Bird szektorszóró', w: 1, d: ['Söprő vízív és körkörös cseppzápor', 'Szélesebb söprés, erősebb', 'A sugár lassít', 'Gyakoribb cseppzápor, messzebb ér', 'Szinte teljes kör, átütő cseppek'] },
-    kanna: { n: 'Visszatérő locsolókanna', w: 1, d: ['Kidobod, visszajön, oda-vissza sebez', 'Erősebb, messzebb repül', '+1 kanna', 'Erősebb és gyorsabb', '+1 kanna'] },
-    gejzir: { n: 'Gejzír', w: 1, d: ['Vízoszlop tör fel az ellenség alatt', '+1 gejzír', 'Nagyobb és erősebb', '+1 gejzír', 'Sűrűbb kitörések'] },
-    jeg: { n: 'Jégkocka-szóró', w: 1, d: ['Legyezőben szórt, fagyasztó jégkockák', '+1 jégkocka', 'Hosszabb fagyasztás', '+1 jégkocka', 'Erősebb, hosszabb fagyasztás'] },
+    bomba: { n: 'Vízibomba', w: 1, d: ['Felrobbanó vízibombát dob', 'Nagyobb területen robban', '+1 bomba', 'Nagyobb területen robban', '+1 bomba'] },
+    felho: { n: 'Esőfelhő', w: 1, d: ['Áztat és lelassít egy területet', 'A felhő tovább megmarad', 'Nagyobb terület, több sebzés', '+1 felhő', 'A felhő sokkal tovább megmarad'] },
+    pocsolya: { n: 'Pocsolya', w: 1, d: ['Sebző tócsa a lábad körül', 'Nagyobb terület, több sebzés', 'Nagyobb terület, több sebzés', 'Nagyobb terület, több sebzés', 'Nagyobb terület, több sebzés'] },
+    sugar: { n: 'Nagynyomású sugár', w: 1, d: ['Folyamatos sugár a legközelebbi ellenségre', 'A sugár többet sebez', '+1 sugár', 'Több sebzés, messzebb ér', 'Átüt mindenen'] },
+    rainbird: { n: 'Rain Bird szektorszóró', w: 1, d: ['Söprő vízív és körkörös cseppzápor', 'Szélesebb söprés, több sebzés', 'A sugár lassít', 'Gyakoribb cseppzápor, messzebb ér', 'Szinte teljes kör, átütő cseppek'] },
+    kanna: { n: 'Visszatérő locsolókanna', w: 1, d: ['Kidobod, visszajön, oda-vissza sebez', 'Több sebzés, messzebb repül', '+1 kanna', 'Erősebb és gyorsabb', '+1 kanna'] },
+    gejzir: { n: 'Gejzír', w: 1, d: ['Vízoszlop tör fel az ellenség alatt', '+1 gejzír', 'Nagyobb terület, több sebzés', '+1 gejzír', 'Sűrűbb kitörések'] },
+    jeg: { n: 'Jégkocka-szóró', w: 1, d: ['Legyezőben szórt, fagyasztó jégkockák', '+1 jégkocka', 'Hosszabb fagyasztás', '+1 jégkocka', 'Több sebzés, hosszabb fagyasztás'] },
     heli: { n: 'HGWS Ka-26 mini helikopter', w: 1, d: ['Permetez alattad és vízbombát dob', 'Szélesebb permetsáv, nagyobb bombák', 'Gyakoribb bombázás', '+1 helikopter', 'Ikergéppuska a bombák mellé'] },
-    cso: { n: 'Csepegtető cső', w: 1, d: ['Sebző vízcsík a nyomodban', 'Erősebb', 'Hosszabb nyom', 'Erősebb', 'Szélesebb, hosszabb nyom'] },
+    cso: { n: 'Csepegtető cső', w: 1, d: ['Sebző vízcsík a nyomodban', 'Többet sebez', 'Hosszabb nyom', 'Többet sebez', 'Szélesebb, hosszabb nyom'] },
     por: { n: 'Porszóró kanna', w: 1, hid: 1, d: ['Homokot szór a legközelebbi ellenségre', '+1 lövedék', 'Átüt még egy ellenségen', '+1 lövedék', 'Gyorsabb szórás, +1 átütés'] },
-    csizma: { n: 'Gumicsizma', d: '+12% mozgási sebesség' },
-    vitamin: { n: 'Tápoldat', d: '+25 max. élet és gyógyulás' },
-    magnes: { n: 'Cseppmágnes', d: '+45% gyűjtési távolság' },
-    nyomas: { n: 'Nyomásfokozó', d: '+15% sebzés' },
-    idozito: { n: 'Öntözőóra', d: '−8% töltési idő' },
-    fuvoka: { n: 'Széles fúvóka', d: '+13% hatóterület' },
-    kesztyu: { n: 'Kerti kesztyű', d: '−1,5 kapott sebzés' },
-    gyujto: { n: 'Esővíz-gyűjtő', d: '+0,45 élet/mp' },
-    tartaly: { n: 'Tartalék tartály', d: '+1 lövedék a lövedékes fegyverekre', mx: 2 },
-    lohere: { n: 'Négylevelű lóhere', d: 'Több ritka csepp, 5. szinten 4 kártya' },
-    hosszabbito: { n: 'Hosszabbító', d: '+20% időtartam' },
+    csizma: { n: 'Gumicsizma', d: 'Gyorsabban futsz: +12% mozgási sebesség' },
+    vitamin: { n: 'Tápoldat', d: '+25 maximális élet, és azonnal gyógyít is' },
+    magnes: { n: 'Cseppmágnes', d: 'Messzebbről szeded fel az XP-cseppeket: +45% gyűjtési távolság' },
+    nyomas: { n: 'Nyomásfokozó', d: 'Minden fegyvered 15%-kal többet sebez' },
+    idozito: { n: 'Öntözőóra', d: 'Minden fegyvered 8%-kal gyakrabban támad' },
+    fuvoka: { n: 'Széles fúvóka', d: 'A robbanások, csapások és tócsák 13%-kal nagyobbak' },
+    kesztyu: { n: 'Kerti kesztyű', d: 'Minden találat 1,5-tel kevesebbet sebez rajtad' },
+    gyujto: { n: 'Esővíz-gyűjtő', d: 'Folyamatosan gyógyulsz: +0,45 élet másodpercenként' },
+    tartaly: { n: 'Tartalék tartály', d: 'A lövedékes fegyvereid eggyel több lövedéket lőnek', mx: 2 },
+    lohere: { n: 'Négylevelű lóhere', d: 'Gyakrabban esik nagyobb XP-csepp; 5. szinten szintlépéskor 4 kártyából választhatsz' },
+    hosszabbito: { n: 'Hosszabbító', d: 'A felhők, tócsák és más tartós hatások 20%-kal tovább maradnak' },
     pajzs: { n: 'Vízpajzs', d: '+12 pajzs: elnyeli a sebzést, 5 mp nyugalom után visszatöltődik' },
-    vert: { n: 'Bádogvért', d: '+2 páncél, −3% sebesség', mx: 3 },
-    sisak: { n: 'Rohamsisak', d: '−5% minden kapott sebzésből' },
-    kopeny: { n: 'Esőköpeny', d: '−8% lövedék-, hullám- és robbanássebzés' },
-    tuskevert: { n: 'Tüskés vért', d: '+1 páncél, aki hozzád ér 8 sebzést kap' },
-    gyogy: { n: 'Friss víz', sp: 1, d: '+40 élet' },
-    pont: { n: 'Aranycsepp', sp: 1, d: '+500 pont' },
+    vert: { n: 'Bádogvért', d: 'Minden találat 2-vel kevesebbet sebez rajtad (+2 páncél), de 3%-kal lassabban futsz', mx: 3 },
+    sisak: { n: 'Rohamsisak', d: 'Mindenből 5%-kal kevesebb sebzést kapsz' },
+    kopeny: { n: 'Esőköpeny', d: 'A lövedékek, hullámok és robbanások 8%-kal kevesebbet sebeznek rajtad' },
+    tuskevert: { n: 'Tüskés vért', d: 'Minden találat 1-gyel kevesebbet sebez rajtad, és aki hozzád ér, 8 sebzést kap' },
+    gyogy: { n: 'Friss víz', sp: 1, d: 'Azonnal visszatölt 40 életet' },
+    pont: { n: 'Aranycsepp', sp: 1, d: 'Azonnal +500 pont a végeredményhez' },
     vizagyu: { n: 'VÍZÁGYÚ', w: 1, evo: 1, from: 'pisztoly', d: 'Hatalmas, mindenen átütő lövedék, hátralökéssel' },
     korforgo: { n: 'KÖRFORGÓ ESŐZTETŐ', w: 1, evo: 1, from: 'szoro', d: 'Két ellentétes irányban forgó cseppgyűrű' },
     tuzolto: { n: 'TŰZOLTÓCSŐ', w: 1, evo: 1, from: 'ostor', d: '360°-os vízcsapás és tíz átütő vízsugár körbe' },
@@ -125,18 +125,18 @@ const AszalyBeta = (() => {
     legiflotta: { n: 'HGWS LÉGIFLOTTA', w: 1, evo: 1, from: 'heli', d: 'Négy helikopter: erős permet, bombázás és géppuska' },
     csatorna: { n: 'ÖNTÖZŐCSATORNA', w: 1, evo: 1, from: 'cso', d: 'Széles, hosszan sebző és lassító vízcsatorna' },
     /* saját fegyverek: csak a saját karakterük kapja meg */
-    aranyfej: { n: 'Arany locsolófej', w: 1, mx: 8, sig: 'gh', d: ['Forgó, átütő aranysugarak', '+1 sugár', 'Messzebb ér, gyorsabban forog', '+1 sugár, erősebb', 'Kritikus találatok', '+1 sugár', 'Gyorsabb forgás, erősebb', 'Átütőbb, nagyobb kritikus esély'] },
-    rele: { n: 'Relékocka', w: 1, mx: 8, sig: 'rl', d: ['Keringő kocka, ami rálő a legközelebbire', '+1 kocka', 'Gyorsabb tüzelés', '+1 kocka, átütés', '+1 kocka, erősebb', 'Erősebb lövések', 'Gyorsabb tüzelés', 'Átütő lövések, erősebb'] },
-    veszgomb: { n: 'Vészleállító', w: 1, mx: 8, sig: 'gt', d: ['Megállító mező: sebez és megfagyaszt', 'Nagyobb mező', 'Erősebb, tovább fagyaszt', 'Gyakoribb', 'Egyszerre két mező', 'Nagyobb mező', 'Gyakoribb, erősebb', 'Három mező egyszerre'] },
-    pid: { n: 'PID-örvény', w: 1, mx: 8, sig: 'kt', d: ['Vízörvény-legyező; ismételt találatnál erősödik', 'Gyorsabban erősödik', '+1 legyező', 'Szélesebb, messzebb ér', '+1 legyező, erősebb', 'Gyorsabb örvény', 'Szélesebb legyező', '+1 legyező, erősebb'] },
-    ak63: { n: 'Magas nyomású AK63', w: 1, mx: 8, sig: 'zr', d: ['Gyors sorozat a legközelebbire', '+2 lövés a sorozatban', 'Átüt egy ellenségen', 'Gyakoribb sorozat', '+3 lövés, hátralökés', '+2 lövés', 'Gyorsabb sorozat', 'Átütőbb, erősebb'] },
-    pkm: { n: 'Magas nyomású PKM', w: 1, mx: 8, sig: 'bt', d: ['Folyamatos géppuskatűz', 'Erősebb lövedékek', 'Pontosabb, gyorsabb', 'Két csőből tüzel', 'Lassító, átütő lövedékek', 'Erősebb lövedékek', 'Gyorsabb tűz', 'Három csőből tüzel'] },
+    aranyfej: { n: 'Arany locsolófej', w: 1, mx: 8, sig: 'gh', d: ['Forgó, átütő aranysugarak', '+1 sugár', 'Messzebb ér, gyorsabban forog', '+1 sugár, több sebzés', 'Kritikus találatok', '+1 sugár', 'Gyorsabb forgás, több sebzés', 'Átütőbb, nagyobb kritikus esély'] },
+    rele: { n: 'Relékocka', w: 1, mx: 8, sig: 'rl', d: ['Keringő kocka, ami rálő a legközelebbire', '+1 kocka', 'Gyakrabban lő', '+1 kocka, átütés', '+1 kocka, több sebzés', 'A lövések többet sebeznek', 'Gyakrabban lő', 'Átütő lövések, több sebzés'] },
+    veszgomb: { n: 'Vészleállító', w: 1, mx: 8, sig: 'gt', d: ['Megállító mező: sebez és megfagyaszt', 'Nagyobb mező', 'Több sebzés, tovább fagyaszt', 'Gyakrabban támad', 'Egyszerre két mező', 'Nagyobb mező', 'Gyakrabban támad, több sebzés', 'Három mező egyszerre'] },
+    pid: { n: 'PID-örvény', w: 1, mx: 8, sig: 'kt', d: ['Vízörvény-legyező; ismételt találatnál erősödik', 'Gyorsabban erősödik', '+1 legyező', 'Szélesebb, messzebb ér', '+1 legyező, több sebzés', 'Gyorsabb örvény', 'Szélesebb legyező', '+1 legyező, több sebzés'] },
+    ak63: { n: 'Magas nyomású AK63', w: 1, mx: 8, sig: 'zr', d: ['Gyors sorozat a legközelebbire', '+2 lövés a sorozatban', 'Átüt egy ellenségen', 'Gyakoribb sorozat', '+3 lövés, hátralökés', '+2 lövés', 'Gyorsabb sorozat', 'Átütőbb, több sebzés'] },
+    pkm: { n: 'Magas nyomású PKM', w: 1, mx: 8, sig: 'bt', d: ['Folyamatos géppuskatűz', 'A lövedékek többet sebeznek', 'Pontosabb, gyorsabb', 'Két csőből tüzel', 'Lassító, átütő lövedékek', 'A lövedékek többet sebeznek', 'Gyorsabb tűz', 'Három csőből tüzel'] },
     // a legyőzött bossok saját fegyverei (csak az adott boss-karakterrel)
-    orjarat: { n: 'Őrkutya-impulzus', w: 1, mx: 8, sig: 'wd', d: ['Lökéshullám körülötted: sebez, hátralök, megbénít', 'Erősebb impulzus', 'Nagyobb hatókör', 'Dupla impulzus', 'Hosszabb bénítás', 'Gyakoribb impulzus', 'Még nagyobb hatókör', 'Hármas impulzus'] },
-    tuskeszor: { n: 'Tüskezápor', w: 1, mx: 8, sig: 'kk', d: ['Tüskék minden irányba', 'Erősebb tüskék', '12 tüske', 'Átütő tüskék', 'Még erősebb tüskék', '16 tüske', 'Gyorsabb zápor', 'Dupla zápor'] },
-    letra: { n: 'Létravillám', w: 1, mx: 8, sig: 'lm', d: ['Villám, ami 3 ellenségen ugrik végig', 'Erősebb villám', '5 ugrás', 'Két villám egyszerre', 'Még erősebb villám', 'Gyorsabb töltés', '8 ugrás', 'Három villám, bénító ütés'] },
-    homokhullam: { n: 'Homokhullám', w: 1, mx: 8, sig: 'hf', d: ['Átütő homokhullám a legközelebbi felé', 'Erősebb hullám', 'Két hullám legyezőben', 'Szélesebb hullám', 'Még több ellenségen tör át', 'Gyakoribb hullám', 'Három hullám', 'Hátrafelé is indul hullám'] },
-    kodatok: { n: 'Kódátok', w: 1, mx: 8, sig: 'st', d: ['Megátkoz 2 ellenséget, majd felrobbannak', 'Erősebb átok', '3 átok', 'Nagyobb robbanás', '4 átok', 'Gyorsabb átkozás', 'Erősebb, nagyobb robbanás', '6 átok'] },
+    orjarat: { n: 'Őrkutya-impulzus', w: 1, mx: 8, sig: 'wd', d: ['Lökéshullám körülötted: sebez, hátralök, megbénít', 'Az impulzus többet sebez', 'Nagyobb hatókör', 'Dupla impulzus', 'Hosszabb bénítás', 'Gyakoribb impulzus', 'Még nagyobb hatókör', 'Hármas impulzus'] },
+    tuskeszor: { n: 'Tüskezápor', w: 1, mx: 8, sig: 'kk', d: ['Tüskék minden irányba', 'A tüskék többet sebeznek', '12 tüske', 'Átütő tüskék', 'A tüskék még többet sebeznek', '16 tüske', 'Gyorsabb zápor', 'Dupla zápor'] },
+    letra: { n: 'Létravillám', w: 1, mx: 8, sig: 'lm', d: ['Villám, ami 3 ellenségen ugrik végig', 'A villám többet sebez', '5 ugrás', 'Két villám egyszerre', 'A villám még többet sebez', 'Gyorsabb töltés', '8 ugrás', 'Három villám, bénító ütés'] },
+    homokhullam: { n: 'Homokhullám', w: 1, mx: 8, sig: 'hf', d: ['Átütő homokhullám a legközelebbi felé', 'A hullám többet sebez', 'Két hullám legyezőben', 'Szélesebb hullám', 'Még több ellenségen tör át', 'Gyakoribb hullám', 'Három hullám', 'Hátrafelé is indul hullám'] },
+    kodatok: { n: 'Kódátok', w: 1, mx: 8, sig: 'st', d: ['Megátkoz 2 ellenséget, majd felrobbannak', 'Az átok többet sebez', '3 átok', 'Nagyobb területen robban', '4 átok', 'Gyorsabb átkozás', 'Több sebzés, nagyobb robbanás', '6 átok'] },
     egisz: { n: 'VÍZÉGISZ', w: 1, evo: 1, from: 'orbpajzs', d: 'Hat nagy lemez, mindent visszaver, és időnként szétlöki az ellenséget' },
     aratas: { n: 'NAGY ARATÁS', w: 1, evo: 1, from: 'kasza', d: 'Két teljes körű aranykasza-csapás, ami mindent letarol' },
     foldindulas: { n: 'FÖLDINDULÁS', w: 1, evo: 1, from: 'kalapacs', d: 'Hármas becsapódás egyre nagyobb rengéshullámokkal' },
@@ -158,17 +158,17 @@ const AszalyBeta = (() => {
   /* karakterek */
   const CH = [
     { id: 'gh', n: 'Gergő, a HGWS-től', w: 'aranyfej', b: '+10% XP' },
-    { id: 'rl', n: 'Relé', w: 'rele', b: '+10% hatóterület' },
+    { id: 'rl', n: 'Relé', w: 'rele', b: '10%-kal nagyobb robbanások és csapások' },
     { id: 'gt', n: 'Gergő, a Tanácsból', w: 'veszgomb', b: '+1 páncél, +20 max. élet' },
     { id: 'kt', n: 'Kitty', w: 'pid', b: '+8% mozgási sebesség' },
-    { id: 'zr', n: 'Zero', w: 'ak63', b: '−10% töltési idő' },
+    { id: 'zr', n: 'Zero', w: 'ak63', b: 'A fegyverek 10%-kal gyakrabban támadnak' },
     { id: 'bt', n: 'Botond', w: 'pkm', b: '+30 max. élet, −6% sebesség' },
     // a bossok: elég sokszor legyőzve válnak játszhatóvá (a szükséges szám rejtett, Szilárd nem játszható)
     { id: 'wd', n: 'Watchdog Lovag', w: 'orjarat', b: '+2 páncél, +40 max. élet, −10% sebesség', boss: 'watchdog', need: 6, secret: 1, st: { arm: 2, hp: 40, spd: -.1 } },
     { id: 'kk', n: 'Kaktuszkirály', w: 'tuskeszor', b: '+60 max. élet, −15% sebesség, tüskés bőr', boss: 'kiraly', need: 5, secret: 1, st: { hp: 60, spd: -.15, thorns: 1 } },
-    { id: 'lm', n: 'Ladder Mester', w: 'letra', b: '−15% töltési idő, −20 max. élet', boss: 'ladder', need: 4, secret: 1, st: { cd: -.15, hp: -20 } },
+    { id: 'lm', n: 'Ladder Mester', w: 'letra', b: 'A fegyverek 15%-kal gyakrabban támadnak, −20 max. élet', boss: 'ladder', need: 4, secret: 1, st: { cd: -.15, hp: -20 } },
     { id: 'hf', n: 'Homokféreg', w: 'homokhullam', b: '+18% sebesség, +10% sebzés, −10 max. élet', boss: 'fereg', need: 4, secret: 1, st: { spd: .18, dmg: .1, hp: -10 } },
-    { id: 'st', n: 'Structured Text Boszorkány', w: 'kodatok', b: '+20% hatóterület, +10% XP, −15 max. élet', boss: 'boszi', need: 3, secret: 1, st: { area: .2, xp: .1, hp: -15 } }
+    { id: 'st', n: 'Structured Text Boszorkány', w: 'kodatok', b: '20%-kal nagyobb robbanások és csapások, +10% XP, −15 max. élet', boss: 'boszi', need: 3, secret: 1, st: { area: .2, xp: .1, hp: -15 } }
   ];
   if (location.hostname === 'localhost') window.__ASZ = { get S() { return S; }, CH, UP, lv: k => lv(k) };   // csak helyi teszthez
   const bkGet = () => { try { return JSON.parse(localStorage.getItem('hgws_aszb_bk') || '{}') || {}; } catch (e) { return {}; } }, bkSet = m => { try { localStorage.setItem('hgws_aszb_bk', JSON.stringify(m)); } catch (e) {} };
@@ -177,10 +177,10 @@ const AszalyBeta = (() => {
     { id: 'hp', n: 'Mélyebb kút', d: '+10 max. élet', mx: 5, c: 8 }, { id: 'dmg', n: 'Erősebb nyomás', d: '+5% sebzés', mx: 5, c: 10 },
     { id: 'spd', n: 'Könnyű csizma', d: '+3% sebesség', mx: 5, c: 8 }, { id: 'mag', n: 'Vízérzék', d: '+10% gyűjtési távolság', mx: 5, c: 6 },
     { id: 'arm', n: 'Vastag kesztyű', d: '+1 páncél', mx: 3, c: 18 }, { id: 'reg', n: 'Esővíz-tároló', d: '+0,2 élet/mp', mx: 3, c: 14 },
-    { id: 'cd', n: 'Pontos óra', d: '−3% töltési idő', mx: 5, c: 12 }, { id: 'xp', n: 'Tapasztalat', d: '+5% XP', mx: 5, c: 10 },
+    { id: 'cd', n: 'Pontos óra', d: 'A fegyverek 3%-kal gyakrabban támadnak', mx: 5, c: 12 }, { id: 'xp', n: 'Tapasztalat', d: '+5% XP', mx: 5, c: 10 },
     { id: 'rr', n: 'Új sorsolás', d: '+1 újrasorsolás körönként', mx: 3, c: 15 }, { id: 'gold', n: 'Aranyér', d: '+25% arany', mx: 3, c: 20 },
-    { id: 'area', n: 'Széles permet', d: '+5% hatóterület', mx: 2, c: 25 }, { id: 'dur', n: 'Lassú párolgás', d: '+10% időtartam', mx: 2, c: 22 },
-    { id: 'amt', n: 'Ikerfúvóka', d: '+1 lövedék a lövedékes fegyverekre', mx: 1, c: 120 }, { id: 'luck', n: 'Négylevelű kert', d: '+10% szerencse', mx: 3, c: 16 },
+    { id: 'area', n: 'Széles permet', d: '5%-kal nagyobb robbanások és csapások', mx: 2, c: 25 }, { id: 'dur', n: 'Lassú párolgás', d: 'A felhők és tócsák 10%-kal tovább maradnak', mx: 2, c: 22 },
+    { id: 'amt', n: 'Ikerfúvóka', d: '+1 lövedék a lövedékes fegyverekre', mx: 1, c: 120 }, { id: 'luck', n: 'Négylevelű kert', d: '+10% szerencse (több nagy XP-csepp)', mx: 3, c: 16 },
     { id: 'cap', n: 'Mesterfok', d: '+1 maximális szint minden fegyvernek és tárgynak', mx: 2, c: 120 },
     { id: 'shield', n: 'Kútpajzs', d: '+8 visszatöltődő pajzs', mx: 3, c: 20 },
     { id: 'rev', n: 'Forrásvíz', d: 'Egyszer feltámadsz fél élettel', mx: 1, c: 150 }, { id: 'curse', n: 'Szilárd átka', d: '+10% ellenség, +5% XP és arany', mx: 5, c: 6 }
@@ -224,14 +224,14 @@ const AszalyBeta = (() => {
   const lv = k => S.up[k] || 0;
   /* Mesterfok: a 6. és 7. szint (sajátnál 9. és 10.) egyedi képességet ad */
   const MSD = { crit: 'Kritikus: 15% esély dupla sebzésre', dmg: 'Túlnyomás: +35% sebzés', knock: 'Lökés: kétszeres hátralökés', freeze: 'Fagyos: a találat egy pillanatra megfagyaszt',
-    wet: 'Átáztat: a célpont +20% sebzést kap mindentől', cd: 'Pörgés: 20%-kal gyorsabb', burst: 'Robbanás: 15% eséllyel felrobban a találat', chain: 'Villám: 20% eséllyel átugrik egy közeli ellenségre',
+    wet: 'Átáztat: a célpont +20% sebzést kap mindentől', cd: 'Pörgés: ez a fegyver 20%-kal gyakrabban támad', burst: 'Robbanás: 15% eséllyel felrobban a találat', chain: 'Villám: 20% eséllyel átugrik egy közeli ellenségre',
     heal: 'Életszívás: a találatok gyógyítanak', execute: 'Kivégzés: a 15% élet alatti ellenséget azonnal megöli', xp: 'Bőség: az általa megöltek dupla XP-t adnak',
     gold: 'Aranyvadász: ölésnél 3% esély aranyra', boss: 'Óriásölő: +40% sebzés bossok ellen',
     dodge: 'Kitérés: 10% esély elkerülni a sebzést', spd: 'Szélroham: +10% sebesség', lvlheal: 'Szintlépéskor 25% gyógyulás', regen: '+0,6 élet/mp', vac: '30 mp-enként minden csepp hozzád repül',
-    xpb: '+12% XP', gcrit: 'Minden fegyver: 10% esély dupla sebzésre', gboss: 'Minden fegyver: +25% sebzés bossok ellen', reset: 'Ölésnél 1% eséllyel minden fegyver azonnal újratölt', gcd: '−6% töltési idő',
-    gknock: '+50% hátralökés minden fegyverrel', area: '+10% hatóterület', thorns: 'Aki hozzád ér, 25 sebzést kap', cap: 'Egy találat legfeljebb az életed 35%-át viheti el',
-    killheal: 'Ölésnél 3% esély +3 életre', extra: '+1 lövedék', gdmg: '+10% sebzés minden fegyverrel', luck: '+40% szerencse', dblchest: 'A ládák 25% eséllyel duplán adnak',
-    dur: '+15% időtartam', fastsh: 'A pajzs 2 mp-cel hamarabb kezd töltődni (3 mp)', shnova: 'Ha a pajzs megtörik, lökéshullám tör ki', armx: 'Páncél ×1,5', inv: '50%-kal hosszabb sérthetetlenség találat után' };
+    xpb: '+12% XP', gcrit: 'Minden fegyver: 10% esély dupla sebzésre', gboss: 'Minden fegyver: +25% sebzés bossok ellen', reset: 'Ölésnél 1% eséllyel minden fegyver azonnal újratölt', gcd: 'A fegyverek 6%-kal gyakrabban támadnak',
+    gknock: '+50% hátralökés minden fegyverrel', area: '10%-kal nagyobb robbanások és csapások', thorns: 'Aki hozzád ér, 25 sebzést kap', cap: 'Egy találat legfeljebb az életed 35%-át viheti el',
+    killheal: 'Ölésnél 3% esély +3 életre', extra: '+1 lövedék', gdmg: '+10% sebzés minden fegyverrel', luck: '+40% szerencse (több nagy XP-csepp)', dblchest: 'A ládák 25% eséllyel duplán adnak',
+    dur: 'A tartós hatások (felhő, tócsa) 15%-kal tovább maradnak', fastsh: 'A pajzs 2 mp-cel hamarabb kezd töltődni (3 mp)', shnova: 'Ha a pajzs megtörik, lökéshullám tör ki', armx: 'Páncél ×1,5', inv: '50%-kal hosszabb sérthetetlenség találat után' };
   const MS = { pisztoly: ['crit', 'dmg'], szoro: ['knock', 'freeze'], ostor: ['wet', 'cd'], bomba: ['burst', 'dmg'], felho: ['chain', 'wet'], pocsolya: ['heal', 'execute'], sugar: ['chain', 'crit'],
     rainbird: ['cd', 'wet'], kanna: ['knock', 'gold'], gejzir: ['burst', 'boss'], jeg: ['freeze', 'execute'], heli: ['xp', 'cd'], cso: ['wet', 'heal'], kasza: ['execute', 'crit'], kalapacs: ['boss', 'burst'],
     kard: ['crit', 'chain'], lanc: ['knock', 'boss'], aranyfej: ['gold', 'heal'], rele: ['chain', 'cd'], veszgomb: ['boss', 'freeze'], pid: ['wet', 'execute'], ak63: ['crit', 'knock'], pkm: ['execute', 'dmg'], orjarat: ['knock', 'boss'], tuskeszor: ['crit', 'execute'], letra: ['chain', 'cd'], homokhullam: ['knock', 'dmg'], kodatok: ['crit', 'boss'],
@@ -955,8 +955,8 @@ const AszalyBeta = (() => {
   function fuseCands() { if (S.fz) return []; const [w, e] = sigKeys(); if (!(lv(w) >= mxl(w) || lv(e))) return [];
     return Object.keys(S.up).filter(k => isW(k) && k !== w && k !== e && FZ[baseW(k)] && (UP[k].evo || lv(k) >= mxl(k))); }
   /* tárgyfúzió: két kimaxolt passzív egy helyen, és mindkettő ad egy extra bónuszt */
-  const PB = { csizma: '+15% sebesség', vitamin: '+50 max. élet', magnes: '20 mp-enként minden csepp hozzád repül', nyomas: '12% esély dupla sebzésre', idozito: '−10% töltési idő',
-    fuvoka: '+15% hatóterület', kesztyu: 'A rád támadók 30 sebzést kapnak', gyujto: '+1 élet/mp', tartaly: '+1 lövedék', lohere: '+50% szerencse és arany', hosszabbito: '+25% időtartam',
+  const PB = { csizma: '+15% sebesség', vitamin: '+50 max. élet', magnes: '20 mp-enként minden csepp hozzád repül', nyomas: '12% esély dupla sebzésre', idozito: 'A fegyverek 10%-kal gyakrabban támadnak',
+    fuvoka: '15%-kal nagyobb robbanások és csapások', kesztyu: 'A rád támadók 30 sebzést kapnak', gyujto: '+1 élet/mp', tartaly: '+1 lövedék', lohere: '+50% szerencse (több nagy XP-csepp) és arany', hosszabbito: 'A tartós hatások (felhő, tócsa) 25%-kal tovább maradnak',
     pajzs: '+20 pajzs, gyorsabb töltés', sisak: 'A bossok 20%-kal kevesebbet sebeznek', kopeny: '−20% lövedék- és robbanássebzés', tuskevert: 'Kétszeres tüskesebzés', vert: '+3 páncél' };
   const maxed = k => UP[k] && !UP[k].sp && !S.fused.includes(k) && (UP[k].evo || lv(k) >= bmx(k));
   function fuseOpts() { const sg = sigKeys(), o = [];
@@ -1585,7 +1585,7 @@ const AszalyBeta = (() => {
           g.textAlign = 'left'; g.font = `800 ${16 * d}px Inter, sans-serif`; g.fillStyle = ev || u.fz ? '#ffd23f' : '#fff'; g.fillText(u.n, c.x + 80 * d, c.y + c.h / 2 - (ev ? 16 : 12) * d, c.w - (ev ? 92 : 150) * d);
           g.font = `500 ${12.5 * d}px Inter, sans-serif`; g.fillStyle = '#c9c3b5';
           if (ev) { g.fillText(u.d, c.x + 80 * d, c.y + c.h / 2 + 8 * d, c.w - 92 * d); g.font = `700 ${11 * d}px Inter, sans-serif`; g.fillStyle = '#e8b656'; g.fillText(UP[ev[0]].n + ' + ' + UP[ev[1]].n, c.x + 80 * d, c.y + c.h / 2 + 28 * d, c.w - 92 * d); }
-          else g.fillText(MS[c.k] && cur >= bmx(c.k) ? 'Mesterfok: ' + MSD[MS[c.k][cur - bmx(c.k)]] : u.w && !u.evo ? u.d[cur] : u.d, c.x + 80 * d, c.y + c.h / 2 + 11 * d, c.w - 92 * d);
+          else { const tx = MS[c.k] && cur >= bmx(c.k) ? 'Mesterfok: ' + MSD[MS[c.k][cur - bmx(c.k)]] : u.w && !u.evo ? u.d[cur] : u.d, mw = c.w - 92 * d; let l1 = tx, l2 = ''; if (g.measureText(tx).width > mw) { const ws = tx.split(' '); l1 = ''; let i = 0; for (; i < ws.length; i++) { const n = l1 ? l1 + ' ' + ws[i] : ws[i]; if (l1 && g.measureText(n).width > mw) break; l1 = n; } l2 = ws.slice(i).join(' '); } if (l2) { g.fillText(l1, c.x + 80 * d, c.y + c.h / 2 + 6 * d, mw); g.fillText(l2, c.x + 80 * d, c.y + c.h / 2 + 22 * d, mw); } else g.fillText(l1, c.x + 80 * d, c.y + c.h / 2 + 11 * d, mw); }
           if (!u.sp && !ev) { const tag = nw ? (isW(c.k) ? 'ÚJ FEGYVER' : 'ÚJ') : (cur + 1) + '. SZINT'; g.font = `800 ${10.5 * d}px Inter, sans-serif`; const tw = g.measureText(tag).width + 14 * d; g.fillStyle = nw ? '#e8b656' : 'rgba(120,190,255,.22)'; rrp(g, c.x + c.w - tw - 10 * d, c.y + 10 * d, tw, 18 * d, 9 * d); g.fillStyle = nw ? '#1a1004' : '#bfe6ff'; g.textAlign = 'center'; g.fillText(tag, c.x + c.w - tw / 2 - 10 * d, c.y + 19.5 * d); } }
         for (const b of cardBtns(G)) btn(g, G, b);
         g.globalAlpha = 1; }
