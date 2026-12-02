@@ -67,7 +67,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612021558');
+  const core = await import('../../js/core.js?v=202612021604');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const u = await new Promise(res => {
