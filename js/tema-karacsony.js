@@ -3,8 +3,8 @@
    - díszek: égősor, mikulássapka, ünnepi sáv díszgömbökkel és visszaszámlálóval, csillagos ég, dér, hópárkány
    - minden JS-animáció egyetlen requestAnimationFrame-ciklusban fut, és leáll: rejtett lapon, film / játék / premier /
      közös nézés alatt, teljes képernyőn, illetve ha a felhasználó kikapcsolta az animációkat vagy a gépen mozgáscsökkentés van. */
-import { t, lang } from './i18n.js?v=202612021328';
-import * as Extra from './tema-extra.js?v=202612021328';
+import { t, lang } from './i18n.js?v=202612021345';
+import * as Extra from './tema-extra.js?v=202612021345';
 
 let cfg = { snow: true, anim: true }, running = false, raf = 0, mo = null, timers = [], unhook = [];
 const H = document.documentElement, $ = s => document.querySelector(s);
