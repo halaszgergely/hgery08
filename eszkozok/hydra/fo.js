@@ -67,7 +67,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612021555');
+  const core = await import('../../js/core.js?v=202612021558');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const u = await new Promise(res => {
@@ -147,7 +147,8 @@ const nearBottom = () => scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.c
 const toBottom = () => { scrollEl.scrollTop = scrollEl.scrollHeight; };
 function greeting() { const h = new Date().getHours(); return h < 10 ? 'Jó reggelt' : h < 18 ? 'Jó napot' : h < 22 ? 'Jó estét' : 'Késő van, de itt vagyok'; }
 function showWelcome() {
-  thread.innerHTML = `<div class="welcome" id="welcome"><h1>${logo(40)}${greeting()}!</h1><div class="chips">${CHIPS.map(c => `<button>${c}</button>`).join('')}</div></div>`;
+  thread.innerHTML = `<div class="welcome" id="welcome"><div class="hero"><span class="ring"></span><span class="ring"></span><span class="ring"></span>${logo(72)}</div>
+    <h1><span class="grad">Hydra</span></h1><p class="sub">${greeting()}! Miben segíthetek ma?</p><div class="chips">${CHIPS.map(c => `<button>${c}</button>`).join('')}</div></div>`;
   for (const b of thread.querySelectorAll('.chips button')) b.onclick = () => { input.value = b.textContent.replace(/^\S+\s/, ''); autosize(); input.focus(); };
 }
 
@@ -155,7 +156,7 @@ let thinkTimer = null;
 function showThinking() {
   if ($('#thinking')) return;
   const d = document.createElement('div'); d.className = 'thinking'; d.id = 'thinking';
-  d.innerHTML = `${logo(24, 'bob')}<span class="shimmer" id="thinkText">${THOUGHTS[0]}</span>`;
+  d.innerHTML = `<span class="tdrop"><span class="ring"></span><span class="ring"></span>${logo(24, 'bob')}</span><span class="shimmer" id="thinkText">${THOUGHTS[0]}</span>`;
   thread.appendChild(d); let k = 0;
   thinkTimer = setInterval(() => { k = (k + 1) % THOUGHTS.length; const t = $('#thinkText'); if (t) t.textContent = THOUGHTS[k]; }, 2600);
 }
@@ -323,6 +324,27 @@ async function sendReply() {
 }
 $('#replyBtn').onclick = sendReply;
 $('#reply').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendReply(); } });
+
+/* ---------- háttér: lassan felszálló buborékok ---------- */
+(() => {
+  const cv = $('#fx'); if (!cv || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const g = cv.getContext('2d'); let W, H, dpr; const B = [];
+  const size = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px'; };
+  size(); addEventListener('resize', size);
+  const add = y => B.push({ x: Math.random() * W, y: y ?? H + 20 * dpr, r: (1 + Math.random() * 3.5) * dpr, v: (0.15 + Math.random() * 0.5) * dpr, w: Math.random() * 6.28, a: 0.15 + Math.random() * 0.35 });
+  for (let i = 0; i < 40; i++) add(Math.random() * H);
+  (function loop() {
+    g.clearRect(0, 0, W, H);
+    for (const b of B) {
+      b.y -= b.v; b.w += 0.02; const x = b.x + Math.sin(b.w) * 8 * dpr;
+      g.beginPath(); g.arc(x, b.y, b.r, 0, 6.283);
+      g.strokeStyle = `rgba(140,215,255,${b.a})`; g.lineWidth = dpr; g.stroke();
+      g.fillStyle = `rgba(140,215,255,${b.a * 0.18})`; g.fill();
+      if (b.y < -10) { Object.assign(b, { y: H + 10 * dpr, x: Math.random() * W }); }
+    }
+    if (!document.hidden) requestAnimationFrame(loop); else setTimeout(() => requestAnimationFrame(loop), 500);
+  })();
+})();
 
 /* ============================================================
    INDÍTÁS
