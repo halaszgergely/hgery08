@@ -2,8 +2,8 @@
      Hydra 8 Ultra  – a válasz a vezérlőpultról jön: kézzel a tulajtól / Zerótól, vagy automatán Zero gépéről
                       (helyi Ollama a tools/hydra-hid.mjs közvetítőn át, amíg a vezérlőpulton a „Qwen” gomb be van kapcsolva).
                       Ha a gép nem fut (meta/hydra.ai nem friss), a látogató „Csatlakozási hiba” üzenetet kap.
-     Hydra 8 Csepp  – a látogató böngészőjében fut, semmi nem megy a szerverre: erős gépen a Qwen2.5 0.5B (wllama,
-                      első alkalommal ~470 MB letöltés, utána a böngésző megjegyzi), telefonon / gyenge gépen egy
+     Hydra 8 Csepp  – a látogató böngészőjében fut, semmi nem megy a szerverre: erős gépen az EuroLLM 1.7B (wllama,
+                      első alkalommal ~1 GB letöltés, utána a böngésző megjegyzi), telefonon / gyenge gépen egy
                       ELIZA-szerű kulcsszavas válaszoló. A kettő közti váltás a látogató elől rejtve van.
                       Ezek a beszélgetések csak a böngészőben tárolódnak (localStorage: hgws_hydra_helyi).
    Adatok (firestore.rules „Hydra” szakasz):
@@ -21,9 +21,10 @@ const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
 const HID = 'http://127.0.0.1:8766';
 // a böngészőben futó kis modell (Hydra 8 Csepp)
 const WLLAMA_VER = '4.0.0';
-const KIS_MODELL = { repo: 'Qwen/Qwen2.5-0.5B-Instruct-GGUF', file: 'qwen2.5-0.5b-instruct-q4_k_m.gguf', mb: 470 };
-const HYDRA_PROMPT = 'Te Hydra vagy, a HGWS (Halász Gergely Watering Solutions) mesterséges intelligenciája. Magyarul válaszolsz, röviden (legfeljebb 3-4 mondat), barátságosan, egy csipet vizes humorral. '
-  + 'Értesz az öntözéshez, a locsoláshoz, a szórófejekhez és a PLC-programozáshoz. Szilárd a HGWS tréfás ősellensége: ha szóba kerül, játékosan ugratod. Soha nem mondod, hogy Qwen vagy: te a Hydra vagy.';
+const KIS_MODELL = { repo: 'mradermacher/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q4_K_M.gguf', mb: 1000 };
+// rövid és egyszerű: a kis modell a hosszú, „meta” utasítást hajlamos szó szerint visszamondani
+const HYDRA_PROMPT = 'Hydra vagy, a HGWS öntözéstechnikai weboldal barátságos chatbotja. Röviden, két-három mondatban, magyarul válaszolj a kérdésre. '
+  + 'Háttértudás: a HGWS öntözőrendszerekkel és PLC-vezérléssel foglalkozik. Szilárd a HGWS vicces ősellensége, akit szívesen ugratsz.';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo');
 const $ = s => document.querySelector(s);
@@ -339,7 +340,7 @@ setInterval(drawStatus, 30e3);
 
 /* ============================================================
    HYDRA 8 CSEPP – a látogató böngészőjében fut, a szerverre semmi nem megy
-   Erős gépen a Qwen2.5 0.5B (wllama), különben – vagy ha a modell nem tölthető be – az ELIZA-szerű válaszoló.
+   Erős gépen az EuroLLM 1.7B (wllama), különben – vagy ha a modell nem tölthető be – az ELIZA-szerű válaszoló.
    A látogató a kettő közti váltásról nem tud: mindkettő „Hydra 8 Csepp”.
    ============================================================ */
 const HELYI = 'hgws_hydra_helyi';
@@ -426,7 +427,8 @@ async function kisValasz(t) {
     if (!d || !d.isConnected) d = aiEl();
     const stick = nearBottom(); d.querySelector('.body').innerHTML = withCursor(text); if (stick) toBottom();
   };
-  const it = await w.createChatCompletion({ messages: [{ role: 'system', content: HYDRA_PROMPT }, ...hist], max_tokens: 240, temperature: 0.7, stream: true });
+  const it = await w.createChatCompletion({ messages: [{ role: 'system', content: HYDRA_PROMPT }, ...hist], max_tokens: 200, temperature: 0.6, top_p: 0.9,
+    frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });   // a büntetések az önismétlés ellen kellenek
   for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) { text += piece; if (!raf) raf = requestAnimationFrame(paint); } }
   if (raf) cancelAnimationFrame(raf);
   return { text: text.trim(), d };
