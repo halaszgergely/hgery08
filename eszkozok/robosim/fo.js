@@ -1,9 +1,9 @@
 /* HGWS RoboSim – felület, 3D jelenet, mozgatás és programfuttatás. A kinematika és az .LS formátum a kin.js-ben van. */
-import * as THREE from '../../jatekok/atemelotelep/lib/three.module.min.js?v=202612022112';
-import { DIM, LIM, VMAX, fk, ik, inLimits, wpr2m, slerpM, angM, lineText, toLS, fromLS } from './kin.js?v=202612022112';
+import * as THREE from '../../jatekok/atemelotelep/lib/three.module.min.js?v=202612022132';
+import { DIM, LIM, VMAX, fk, ik, inLimits, wpr2m, slerpM, angM, lineText, toLS, fromLS } from './kin.js?v=202612022132';
 
 const $ = s => document.querySelector(s), KEY = 'hgws_robosim_v1', HOME = [0, 0, 0, 0, -90, 0], mm = v => v / 1000;
-const S = { j: HOME.slice(), grip: false, held: null, ovr: 100, mode: 'joint', step: 10, sel: -1, run: null, R: {}, trace: true };
+const S = { j: HOME.slice(), grip: false, held: null, ovr: 100, mode: 'joint', step: 10, sel: -1, run: null, R: {}, trace: true, giz: 'move', live: false };
 let P = { name: 'HGWS_DEMO', lines: [], pos: {} };
 
 /* ---------- jelenet ---------- */
@@ -35,13 +35,20 @@ const axes = new THREE.AxesHelper(.18); W.add(axes);
 const TRN = 4000, trPos = new Float32Array(TRN * 3), trGeo = new THREE.BufferGeometry(); trGeo.setAttribute('position', new THREE.BufferAttribute(trPos, 3)); const trLine = new THREE.Line(trGeo, new THREE.LineBasicMaterial({ color: 0xffd23f })); trLine.frustumCulled = false; W.add(trLine); let trN = 0;
 const trClear = () => { trN = 0; trGeo.setDrawRange(0, 0); }, trAdd = p => { if (!S.trace) return; if (trN >= TRN) { trPos.copyWithin(0, 3); trN--; } trPos.set([mm(p[0]), mm(p[1]), mm(p[2])], trN * 3); trN++; trGeo.setDrawRange(0, trN); trGeo.attributes.position.needsUpdate = true; };
 const ptG = new THREE.Group(); W.add(ptG);
+/* gizmó a TCP-n: nyilak (eltolás X/Y/Z mentén) és gyűrűk (forgatás W/P/R); húzásra a kar visszafelé számolt kinematikával követi */
+const GZ = new THREE.Group(), gzPick = [], GCOL = [0xff5a4d, 0x5ee08a, 0x3aa7ff], gzVis = []; W.add(GZ);
+{ const bm = c => new THREE.MeshBasicMaterial({ color: c, depthTest: false, transparent: true }), pm = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false }), ori = (m, ax) => { if (ax === 0) m.rotation.z = -Math.PI / 2; else if (ax === 2) m.rotation.x = Math.PI / 2; return m; }, at = (m, ax, d) => { m.position.setComponent(ax, d); return m; };
+  for (let ax = 0; ax < 3; ax++) { const mt = bm(GCOL[ax]), sh = at(ori(new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .15, 10), mt), ax), ax, .075), hd = at(ori(new THREE.Mesh(new THREE.ConeGeometry(.02, .055, 14), mt), ax), ax, .175), pk = at(ori(new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .21, 8), pm), ax), ax, .105);
+    const rg = new THREE.Mesh(new THREE.TorusGeometry(.14, .006, 8, 48), mt), rp = new THREE.Mesh(new THREE.TorusGeometry(.14, .026, 6, 32), pm); for (const r of [rg, rp]) { if (ax === 0) r.rotation.y = Math.PI / 2; else if (ax === 1) r.rotation.x = Math.PI / 2; }
+    for (const m of [sh, hd, rg]) { m.renderOrder = 20; GZ.add(m); } pk.userData = { ax, k: 'move' }; rp.userData = { ax, k: 'rot' }; GZ.add(pk, rp); gzPick.push(pk, rp); gzVis.push({ k: 'move', ms: [sh, hd, pk], mt }, { k: 'rot', ms: [rg, rp], mt }); } }
+function gzUp() { const on = S.giz !== 'off' && !(S.run && !S.run.paused); GZ.visible = on; for (const v of gzVis) for (const m of v.ms) m.visible = on && v.k === S.giz; GZ.position.set(mm(F.pos[0]), mm(F.pos[1]), mm(F.pos[2])); GZ.scale.setScalar(Math.max(.6, O.d * .3)); }
 function drawPoints() { ptG.clear(); for (const n in P.pos) { const p = P.pos[n], s = new THREE.Mesh(new THREE.SphereGeometry(.014, 10, 10), new THREE.MeshBasicMaterial({ color: 0x6cc6ff })); s.position.set(mm(p.x), mm(p.y), mm(p.z)); ptG.add(s); } }
 
 let F = fk(S.j);
 function pose() { const d = Math.PI / 180, j = S.j; g1.rotation.z = j[0] * d; g2.rotation.y = j[1] * d; g3.rotation.y = (-j[2] - j[1]) * d; g4.rotation.x = j[3] * d; g5.rotation.y = -j[4] * d; g6.rotation.x = j[5] * d; F = fk(j);
   tcpDot.position.set(mm(F.pos[0]), mm(F.pos[1]), mm(F.pos[2])); axes.position.copy(tcpDot.position); const M = F.M; axes.setRotationFromMatrix(new THREE.Matrix4().set(M[0][0], M[0][1], M[0][2], 0, M[1][0], M[1][1], M[1][2], 0, M[2][0], M[2][1], M[2][2], 0, 0, 0, 0, 1));
   const gap = S.grip ? (S.held ? BS / 2 + 7 : 12) : 70; for (const [f, s] of fing) f.position.y = s * mm(gap);
-  if (S.held) { const b = S.held; b.x = F.pos[0] + b.ox; b.y = F.pos[1] + b.oy; b.z = F.pos[2] + b.oz; } putBoxes(); hud(); }
+  if (S.held) { const b = S.held; b.x = F.pos[0] + b.ox; b.y = F.pos[1] + b.oy; b.z = F.pos[2] + b.oz; } putBoxes(); hud(); gzUp(); }
 const f1 = v => (Math.abs(v) < .05 ? 0 : v).toFixed(1).padStart(8);
 function hud() { $('#hud').textContent = `J1${f1(S.j[0])}  J2${f1(S.j[1])}  J3${f1(S.j[2])}\nJ4${f1(S.j[3])}  J5${f1(S.j[4])}  J6${f1(S.j[5])}\nX ${f1(F.pos[0])}  Y ${f1(F.pos[1])}  Z ${f1(F.pos[2])}\nW ${f1(F.wpr[0])}  P ${f1(F.wpr[1])}  R ${f1(F.wpr[2])}`; }
 
@@ -60,7 +67,7 @@ function drawJog(valsOnly) { const el = $('#p-jog'); if (valsOnly && el.dataset.
   el.dataset.mode = S.mode; const names = S.mode === 'joint' ? ['J1', 'J2', 'J3', 'J4', 'J5', 'J6'] : ['X', 'Y', 'Z', 'W', 'P', 'R'];
   el.innerHTML = `<div class="row"><button data-a="mode" data-v="joint" class="${S.mode === 'joint' ? 'on' : ''}">JOINT</button><button data-a="mode" data-v="world" class="${S.mode === 'world' ? 'on' : ''}">WORLD</button><label>Lépés</label>${[1, 10, 50].map(s => `<button data-a="step" data-v="${s}" class="${S.step === s ? 'on' : ''}">${s}</button>`).join('')}</div>` +
     names.map((n, i) => `<div class="jog"><b>${n}</b><button data-a="jog" data-i="${i}" data-d="-1">−</button>${S.mode === 'joint' ? `<input type="range" data-i="${i}" min="${LIM[i][0]}" max="${LIM[i][1]}" step="0.5" value="${S.j[i]}">` : '<span></span>'}<button data-a="jog" data-i="${i}" data-d="1">+</button><span data-val="${i}"></span></div>`).join('') +
-    `<div class="row"><button data-a="home">HOME</button><button data-a="grip" class="${S.grip ? 'on' : ''}">Megfogó: ${S.grip ? 'ZÁRVA' : 'NYITVA'}</button></div><div class="row"><button data-a="trace" class="${S.trace ? 'on' : ''}">Nyomvonal</button><button data-a="trclr">Nyomvonal törlése</button><button data-a="cell">Cella alaphelyzet</button></div>`;
+    `<div class="row"><label>Gizmó</label>${[['off', 'Ki'], ['move', 'Mozgatás'], ['rot', 'Forgatás']].map(([v, t]) => `<button data-a="giz" data-v="${v}" class="${S.giz === v ? 'on' : ''}">${t}</button>`).join('')}</div><div class="row"><button data-a="home">HOME</button><button data-a="grip" class="${S.grip ? 'on' : ''}">Megfogó: ${S.grip ? 'ZÁRVA' : 'NYITVA'}</button></div><div class="row"><button data-a="trace" class="${S.trace ? 'on' : ''}">Nyomvonal</button><button data-a="trclr">Nyomvonal törlése</button><button data-a="cell">Cella alaphelyzet</button></div>`;
   drawJog(1); }
 
 /* ---------- program ---------- */
@@ -68,7 +75,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch
 const nextP = () => { let n = 1; while (P.pos[n]) n++; return n; }, curPos = () => ({ x: F.pos[0], y: F.pos[1], z: F.pos[2], w: F.wpr[0], p: F.wpr[1], r: F.wpr[2], j: S.j.slice() });
 function addLine(l) { const at = S.sel >= 0 ? S.sel + 1 : P.lines.length; P.lines.splice(at, 0, l); S.sel = at; save(); drawProg(); drawPoints(); }
 function drawProg() { const el = $('#p-prg'), run = S.run, L = S.sel >= 0 ? P.lines[S.sel] : null;
-  let ed = ''; if (L && !run) { if (L.t === 'J' || L.t === 'L') ed = `<div class="row"><label>P[</label><input type="number" data-e="p" value="${L.p}" min="1" step="1" style="width:60px"><label>]</label><label>${L.t === 'J' ? '%' : 'mm/sec'}</label><input type="number" data-e="v" value="${L.v}" min="1" max="${L.t === 'J' ? 100 : 2000}"><select data-e="cnt"><option value="" ${L.cnt == null ? 'selected' : ''}>FINE</option>${[0, 50, 100].map(c => `<option value="${c}" ${L.cnt === c ? 'selected' : ''}>CNT${c}</option>`).join('')}</select></div><div class="row"><button data-a="touch">TOUCHUP</button><button data-a="goto">MOVE TO</button><button data-a="kind">${L.t === 'J' ? 'J → L' : 'L → J'}</button></div>`;
+  let ed = ''; if (L && !run) { if (L.t === 'J' || L.t === 'L') ed = `<div class="row"><label>P[</label><input type="number" data-e="p" value="${L.p}" min="1" step="1" style="width:60px"><label>]</label><label>${L.t === 'J' ? '%' : 'mm/sec'}</label><input type="number" data-e="v" value="${L.v}" min="1" max="${L.t === 'J' ? 100 : 2000}"><select data-e="cnt"><option value="" ${L.cnt == null ? 'selected' : ''}>FINE</option>${[0, 50, 100].map(c => `<option value="${c}" ${L.cnt === c ? 'selected' : ''}>CNT${c}</option>`).join('')}</select></div><div class="row"><button data-a="touch">TOUCHUP</button><button data-a="goto">MOVE TO</button><button data-a="live" class="${S.live ? 'on' : ''}">GIZMO</button><button data-a="kind">${L.t === 'J' ? 'J → L' : 'L → J'}</button></div>`;
     else if (L.t === 'WAIT') ed = `<div class="row"><label>sec</label><input type="number" data-e="s" value="${L.s}" min="0" step="0.1"></div>`;
     else if (L.t === 'LBL' || L.t === 'JMP') ed = `<div class="row"><label>LBL[</label><input type="number" data-e="n" value="${L.n}" min="1" step="1" style="width:60px"><label>]</label></div>`;
     else if (L.t === 'R') ed = `<div class="row"><label>R[</label><input type="number" data-e="n" value="${L.n}" min="1" style="width:60px"><label>] =</label><input type="text" data-e="expr" value="${L.a}${L.op ? L.op + L.b : ''}" style="width:130px"></div>`;
@@ -89,8 +96,8 @@ function demo() { const dn = (x, y, z) => ({ x, y, z, w: 180, p: 0, r: 0 }), zt 
 /* ---------- futtatás ---------- */
 const jOf = n => { const p = P.pos[n]; if (!p) return null; return ik([p.x, p.y, p.z], wpr2m(p.w, p.p, p.r), S.j); };
 function fault(t) { if (S.run) S.run.paused = true, S.run.mv = null; say(t, 'err'); drawProg(); }
-function startRun(single) { if (!P.lines.length) return; if (!S.run) { S.run = { pc: S.sel >= 0 && single ? S.sel : 0, mv: null, wait: 0, n: 0, paused: false }; S.R = {}; } S.run.paused = false; S.run.single = !!single; say(''); drawProg(); }
-function stopRun() { S.run = null; drawProg(); }
+function startRun(single) { if (!P.lines.length) return; S.live = false; if (!S.run) { S.run = { pc: S.sel >= 0 && single ? S.sel : 0, mv: null, wait: 0, n: 0, paused: false }; S.R = {}; } S.run.paused = false; S.run.single = !!single; say(''); drawProg(); }
+function stopRun() { S.run = null; drawProg(); gzUp(); }
 const rv = t => /^R\[/.test(t) ? (S.R[+t.slice(2, -1)] || 0) : +t;
 function exec() { const r = S.run; for (let guard = 0; guard < 200; guard++) { if (r.pc >= P.lines.length) { say('Program vége', 'ok'); return stopRun(); } const l = P.lines[r.pc], next = () => { r.pc++; if (r.single) { r.paused = true; S.sel = Math.min(r.pc, P.lines.length - 1); drawProg(); return true; } return false; };
     if (l.t === 'J' || l.t === 'L') { const p = P.pos[l.p]; if (!p) return fault(`${r.pc + 1}. sor: P[${l.p}] nincs betanítva`); const to = jOf(l.p); if (!to) return fault(`${r.pc + 1}. sor: P[${l.p}] nem érhető el`);
@@ -117,12 +124,13 @@ let hold = 0; const stopHold = () => { clearInterval(hold); hold = 0; };
 $('#p-jog').addEventListener('pointerdown', e => { const b = e.target.closest('[data-a="jog"]'); if (!b || S.run && !S.run.paused) return; const i = +b.dataset.i, d = +b.dataset.d, go = () => S.mode === 'joint' ? jogJoint(i, d * Math.min(S.step, 10)) : jogWorld(i, d * (i < 3 ? S.step : Math.min(S.step, 10))); go(); stopHold(); let n = 0; hold = setInterval(() => { if (++n > 3) go(); }, 90); });
 addEventListener('pointerup', stopHold); addEventListener('pointercancel', stopHold);
 $('#p-jog').addEventListener('input', e => { const r = e.target; if (r.type !== 'range' || (S.run && !S.run.paused)) return; S.j[+r.dataset.i] = +r.value; pose(); trAdd(F.pos); drawJog(1); });
-$('#p-jog').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; if (a === 'mode') S.mode = b.dataset.v; else if (a === 'step') S.step = +b.dataset.v; else if (a === 'home') { if (S.run && !S.run.paused) return; S.j = HOME.slice(); pose(); } else if (a === 'grip') setGrip(!S.grip); else if (a === 'trace') S.trace = !S.trace; else if (a === 'trclr') trClear(); else if (a === 'cell') resetCell(); else return; drawJog(); };
-$('#p-prg').onclick = e => { const ln = e.target.closest('[data-ln]'); if (ln && !(S.run && !S.run.paused)) { S.sel = +ln.dataset.ln === S.sel ? -1 : +ln.dataset.ln; return drawProg(); } const b = e.target.closest('[data-a]'); if (!b || b.tagName === 'SELECT') return; const a = b.dataset.a, L = P.lines[S.sel];
+$('#p-jog').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; if (a === 'mode') S.mode = b.dataset.v; else if (a === 'giz') { S.giz = b.dataset.v; gzUp(); } else if (a === 'step') S.step = +b.dataset.v; else if (a === 'home') { if (S.run && !S.run.paused) return; S.j = HOME.slice(); pose(); } else if (a === 'grip') setGrip(!S.grip); else if (a === 'trace') S.trace = !S.trace; else if (a === 'trclr') trClear(); else if (a === 'cell') resetCell(); else return; drawJog(); };
+$('#p-prg').onclick = e => { const ln = e.target.closest('[data-ln]'); if (ln && !(S.run && !S.run.paused)) { S.sel = +ln.dataset.ln === S.sel ? -1 : +ln.dataset.ln; S.live = false; return drawProg(); } const b = e.target.closest('[data-a]'); if (!b || b.tagName === 'SELECT') return; const a = b.dataset.a, L = P.lines[S.sel];
   if (a === 'run') return startRun(false); if (a === 'stepRun') return startRun(true); if (a === 'pause') { S.run.paused = true; return drawProg(); } if (a === 'stop') return stopRun();
   if (a === 'addJ' || a === 'addL') { const n = nextP(); P.pos[n] = curPos(); return addLine(a === 'addJ' ? { t: 'J', p: n, v: 100, cnt: null } : { t: 'L', p: n, v: 500, cnt: null }); }
   if (a === 'addW') return addLine({ t: 'WAIT', s: .5 }); if (a === 'addRO1' || a === 'addRO0') return addLine({ t: 'RO', n: 1, on: a === 'addRO1' }); if (a === 'addLBL') return addLine({ t: 'LBL', n: 1 }); if (a === 'addJMP') return addLine({ t: 'JMP', n: 1 }); if (a === 'addR') return addLine({ t: 'R', n: 1, a: 'R[1]', op: '+', b: '1' }); if (a === 'addIF') return addLine({ t: 'IF', n: 1, cmp: '<', v: 3, lbl: 1 }); if (a === 'addREM') return addLine({ t: 'REM', txt: '' });
-  if (!L) return; if (a === 'touch') { P.pos[L.p] = curPos(); say(`P[${L.p}] betanítva`, 'ok'); drawPoints(); } else if (a === 'goto') { const j = jOf(L.p); if (!j) return say(`P[${L.p}] ${P.pos[L.p] ? 'nem érhető el' : 'nincs betanítva'}`, 'err'); S.j = j; pose(); drawJog(1); } else if (a === 'kind') { L.t = L.t === 'J' ? 'L' : 'J'; L.v = L.t === 'J' ? 100 : 500; }
+  if (!L) return; if (a === 'live') { if (!S.live) { const j = jOf(L.p); if (j) { S.j = j; pose(); drawJog(1); } if (S.giz === 'off') S.giz = 'move'; } S.live = !S.live; gzUp(); return drawProg(); }
+  if (a === 'touch') { P.pos[L.p] = curPos(); say(`P[${L.p}] betanítva`, 'ok'); drawPoints(); } else if (a === 'goto') { const j = jOf(L.p); if (!j) return say(`P[${L.p}] ${P.pos[L.p] ? 'nem érhető el' : 'nincs betanítva'}`, 'err'); S.j = j; pose(); drawJog(1); } else if (a === 'kind') { L.t = L.t === 'J' ? 'L' : 'J'; L.v = L.t === 'J' ? 100 : 500; }
   else if (a === 'del') { P.lines.splice(S.sel, 1); S.sel = Math.min(S.sel, P.lines.length - 1); } else if (a === 'up' && S.sel > 0) { P.lines.splice(S.sel - 1, 0, P.lines.splice(S.sel, 1)[0]); S.sel--; } else if (a === 'down' && S.sel < P.lines.length - 1) { P.lines.splice(S.sel + 1, 0, P.lines.splice(S.sel, 1)[0]); S.sel++; } save(); drawProg(); };
 $('#p-prg').addEventListener('change', e => { const t = e.target; if (t.dataset.a === 'ovr') { S.ovr = +t.value; return; } const k = t.dataset.e, L = P.lines[S.sel]; if (!k || !L) return;
   if (k === 'expr') { const x = t.value.replace(/\s/g, '').toUpperCase().match(/^(R\[\d+\]|-?[\d.]+)(?:([+\-*\/])(R\[\d+\]|-?[\d.]+))?$/); if (!x) { say('Így add meg: R[1]+1 vagy 5', 'err'); return drawProg(); } L.a = x[1]; L.op = x[2] || ''; L.b = x[3] || ''; }
@@ -135,13 +143,22 @@ $('#p-fil').addEventListener('change', async e => { const t = e.target; if (t.da
 
 /* kamera: húzás = forgatás, görgő / csippentés = közelítés, jobb gomb vagy két ujj = eltolás */
 const O = { th: -.9, ph: 1.05, d: 3.4, t: new THREE.Vector3(.35, .05, 0) }, ptr = new Map(); let pinch = 0;
-function camUp() { const s = Math.sin(O.ph), c = Math.cos(O.ph); cam.position.set(O.t.x + O.d * s * Math.sin(O.th), O.t.y + O.d * c, O.t.z + O.d * s * Math.cos(O.th)); cam.lookAt(O.t); }
-cv.addEventListener('pointerdown', e => { ptr.set(e.pointerId, [e.clientX, e.clientY, e.button]); cv.setPointerCapture(e.pointerId); pinch = 0; });
-cv.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
+function camUp() { gzUp(); const s = Math.sin(O.ph), c = Math.cos(O.ph); cam.position.set(O.t.x + O.d * s * Math.sin(O.th), O.t.y + O.d * c, O.t.z + O.d * s * Math.cos(O.th)); cam.lookAt(O.t); }
+const rayc = new THREE.Raycaster(), AX3 = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0)], m3 = (a, b) => a.map((r, i) => [0, 1, 2].map(j => r[0] * b[0][j] + r[1] * b[1][j] + r[2] * b[2][j])); let gd = null;
+const rayOf = e => { const r = cv.getBoundingClientRect(); rayc.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam); return rayc.ray; };
+function gzParam(ray, G) { const n = AX3[G.ax]; if (G.k === 'move') { const w0 = ray.origin.clone().sub(G.o), b = ray.direction.dot(n), d = ray.direction.dot(w0), e2 = n.dot(w0), den = 1 - b * b; return den < 1e-5 ? null : (e2 - b * d) / den; }
+  const den = ray.direction.dot(n); if (Math.abs(den) < 1e-4) return null; const t = G.o.clone().sub(ray.origin).dot(n) / den, p = ray.origin.clone().addScaledVector(ray.direction, t).sub(G.o); return Math.atan2(p.dot(G.v), p.dot(G.u)); }
+function gzDown(e) { if (!GZ.visible || e.button === 2) return false; const ray = rayOf(e), hit = rayc.intersectObjects(gzPick.filter(m => m.visible), false)[0]; if (!hit) return false; const { ax, k } = hit.object.userData, o = new THREE.Vector3(); GZ.getWorldPosition(o); const n = AX3[ax], u = new THREE.Vector3().crossVectors(n, Math.abs(n.y) > .9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize(), v = new THREE.Vector3().crossVectors(n, u);
+  gd = { ax, k, o, u, v, pos: F.pos.slice(), M: F.M.map(r => r.slice()), id: e.pointerId }; gd.t0 = gzParam(ray, gd); if (gd.t0 == null) { gd = null; return false; } cv.setPointerCapture(e.pointerId); return true; }
+function gzMove(e) { const t = gzParam(rayOf(e), gd); if (t == null) return; let d = t - gd.t0, pos = gd.pos.slice(), M = gd.M; if (gd.k === 'move') pos[gd.ax] += d * 1000; else { while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; const a = d * 180 / Math.PI; M = m3(wpr2m(gd.ax === 0 ? a : 0, gd.ax === 1 ? a : 0, gd.ax === 2 ? a : 0), gd.M); }
+  const j = ik(pos, M, S.j); for (const v of gzVis) v.mt.opacity = j ? 1 : .35; if (!j) return say('Nem érhető el', 'err'); say(''); S.j = j; pose(); trAdd(F.pos); drawJog(1); }
+function gzEnd() { gd = null; for (const v of gzVis) v.mt.opacity = 1; const L = P.lines[S.sel]; if (S.live && L && (L.t === 'J' || L.t === 'L')) { P.pos[L.p] = curPos(); save(); drawPoints(); say(`P[${L.p}] betanítva`, 'ok'); } }
+cv.addEventListener('pointerdown', e => { if (!ptr.size && gzDown(e)) return; ptr.set(e.pointerId, [e.clientX, e.clientY, e.button]); cv.setPointerCapture(e.pointerId); pinch = 0; });
+cv.addEventListener('pointermove', e => { if (gd && gd.id === e.pointerId) return gzMove(e); const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
   if (ptr.size >= 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) O.d = Math.max(1, Math.min(9, O.d * pinch / d)); pinch = d; pan(dx / 2, dy / 2); }
   else if (p[2] === 2 || e.shiftKey) pan(dx, dy); else { O.th -= dx * .006; O.ph = Math.max(.15, Math.min(1.5, O.ph - dy * .006)); } camUp(); });
 const pan = (dx, dy) => { const r = new THREE.Vector3().setFromMatrixColumn(cam.matrix, 0), u = new THREE.Vector3().setFromMatrixColumn(cam.matrix, 1), k = O.d * .0012; O.t.addScaledVector(r, -dx * k).addScaledVector(u, dy * k); };
-for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, e => { ptr.delete(e.pointerId); pinch = 0; });
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, e => { if (gd && gd.id === e.pointerId) return gzEnd(); ptr.delete(e.pointerId); pinch = 0; });
 cv.addEventListener('wheel', e => { e.preventDefault(); O.d = Math.max(1, Math.min(9, O.d * (e.deltaY > 0 ? 1.1 : .9))); camUp(); }, { passive: false }); cv.addEventListener('contextmenu', e => e.preventDefault());
 function resize() { const v = $('#view'), w = v.clientWidth, h = v.clientHeight; if (!w || !h) return; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
 addEventListener('resize', resize);
@@ -151,4 +168,4 @@ try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.
 if (!P.lines.length && !Object.keys(P.pos).length) demo();
 resize(); camUp(); pose(); drawJog(); drawProg(); drawFile(); drawPoints();
 let last = performance.now(); (function loop(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; tick(dt); ren.render(scene, cam); requestAnimationFrame(loop); })(last);
-if (location.hostname === 'localhost') window.__RS = { S, get P() { return P; }, fk, ik, boxes, startRun, tick, pose };
+if (location.hostname === 'localhost') window.__RS = { S, get P() { return P; }, fk, ik, boxes, startRun, tick, pose, scr: p => { const v = new THREE.Vector3(mm(p[0]), mm(p[1]), mm(p[2])); W.localToWorld(v); v.project(cam); const r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; } };
