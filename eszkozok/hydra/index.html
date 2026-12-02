@@ -161,6 +161,30 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 #send:not(:disabled):active{transform:scale(.94)}
 .hist.on{box-shadow:inset 2px 0 0 #5fd8ff}
 .m.ai{background:linear-gradient(135deg,#13406e,#103458)}
+/* modellválasztó a beviteli doboz alján: a menü felfelé nyílik */
+.crow .model{margin-left:auto;margin-right:8px}
+.crow .model>button{font-size:13.5px;font-weight:500;color:var(--muted);padding:6px 9px}
+.crow .model>button:hover{color:var(--text)}
+.crow .menu{top:auto;bottom:40px;left:auto;right:0;max-width:calc(100vw - 48px)}
+/* csatlakozási hiba (a Hydra 8 Ultra gépe nem érhető el) */
+.connerr{display:flex;gap:12px;align-items:flex-start;margin:22px 0;padding:13px 16px;border-radius:14px;border:1px solid rgba(255,120,100,.4);background:rgba(120,30,25,.22);animation:rise .35s ease-out both}
+.connerr .ce{font-size:19px;line-height:1.3}
+.connerr b{display:block;color:#ffb3a6}
+.connerr span{font-size:14px;color:#d9c2be}
+.connerr button{display:block;margin-top:9px;font-size:13.5px;padding:6px 13px;border-radius:999px;border:1px solid rgba(95,216,255,.45);color:#bfe9ff}
+.connerr button:hover{background:var(--hover)}
+/* „Hydra ébred”: a böngészőben futó modell első betöltése */
+.wake{display:flex;align-items:center;gap:6px;margin:22px 0;animation:rise .35s ease-out both}
+.wake .hero{width:84px;height:84px;margin:0;flex:none}
+.wake .hero .ring{bottom:10px;width:44px;height:14px;margin-left:-22px}
+.wtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.wtxt b{font-size:17px}
+.wtxt span{font-size:13.5px;color:var(--muted)}
+.bar{height:6px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:7px;max-width:420px}
+.bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#2f8cff,#5fd8ff);transition:width .3s}
+/* vezérlőpult: automata válasz kapcsolója */
+.sw.warn .d{background:#e0a03b;box-shadow:0 0 8px #e0a03b}
+#aiBtn{flex:1;justify-content:center}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important}}
 </style></head><body>
 <div class="caustic"></div><canvas id="fx"></canvas>
@@ -179,9 +203,6 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
   <main>
     <header>
       <div class="mob brand" style="padding:0;font-size:17px"><span class="logo"></span>Hydra</div>
-      <div class="model"><button id="modelBtn"><span id="modelName"></span>
-        <svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3" stroke="currentColor" fill="none" stroke-width="1.5"/></svg></button>
-        <div class="menu" id="menu"></div></div>
       <button class="ownbar" id="toAdmin" hidden>👑 Vezérlőpult</button>
       <button class="mob navbtn" style="width:auto" id="newBtnM"><span class="plus">+</span></button>
     </header>
@@ -191,6 +212,9 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
       <div class="composer">
         <textarea id="input" rows="1" placeholder="Írj a Hydrának…" maxlength="4000"></textarea>
         <div class="crow"><button class="tool" id="fileBtn">＋ Fájl</button>
+          <div class="model"><button id="modelBtn" aria-label="Modell választása"><span id="modelName"></span>
+            <svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 7.5l3-3 3 3" stroke="currentColor" fill="none" stroke-width="1.5"/></svg></button>
+            <div class="menu" id="menu"></div></div>
           <button id="send" disabled aria-label="Küldés"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       </div>
       <div class="foot">A Hydra tévedhet. A fontos információkat érdemes ellenőrizni.</div>
@@ -203,7 +227,9 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
   <div class="alist">
     <div class="atop"><span class="logo"></span><b>Beszélgetések</b><button class="pill sw" id="sw"><span class="d"></span><span id="swt">Offline</span></button></div>
     <div id="chats"></div>
-    <div class="atop" style="border-top:1px solid var(--line);border-bottom:0">
+    <div class="atop" style="border-top:1px solid var(--line);border-bottom:0;padding-bottom:0">
+      <button class="pill sw" id="aiBtn"><span class="d"></span><span id="ait">Qwen: ki</span></button></div>
+    <div class="atop" style="border-bottom:0">
       <button class="pill" id="notifBtn">🔔 Értesítések</button><button class="pill" id="toChat" style="margin-left:auto">👁 Látogatói nézet</button></div>
   </div>
   <div class="conv">
@@ -216,5 +242,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612022215"></script>
+<script type="module" src="fo.js?v=202612022357"></script>
 </body></html>

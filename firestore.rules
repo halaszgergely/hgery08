@@ -490,10 +490,12 @@ service cloud.firestore {
     // Hydra „AI” (eszkozok/hydra): ki válaszolhat a Hydra nevében – a tulaj és Zero
     function hydraAdmin() { return signedIn() && (isOwner() || request.auth.uid == 'JTOz7H2at9SYP6ARzMorWlaVhpw2'); }
     // a válaszolók jelenléte – a látogatók ebből látják, „ébren van-e” a Hydra
+    // ai: megy-e az automata válasz (Zero gépén futó modell) – nélküle a látogató „Csatlakozási hibát” lát a Hydra 8 Ultránál
     match /meta/hydra {
       allow read: if true;
-      allow write: if hydraAdmin() && request.resource.data.keys().hasOnly(['online', 'at'])
-        && request.resource.data.online is bool && request.resource.data.at == request.time;
+      allow write: if hydraAdmin() && request.resource.data.keys().hasOnly(['online', 'at', 'ai'])
+        && request.resource.data.online is bool && request.resource.data.at == request.time
+        && request.resource.data.get('ai', false) is bool;
     }
 
     // tulajdonos jelölő (az első admin igénylésekor jön létre)

@@ -81,6 +81,9 @@ await t('Zero „ai” választ ír (by: saját)', assertSucceeds(setDoc(doc(col
 await t('Zero nem írhat a tulaj nevében (by: tulaj)', assertFails(setDoc(doc(collection(zero, 'hydra', 'bela', 'msgs')), { role: 'ai', text: 'x', at: serverTimestamp(), t: 0, by: OWNER })));
 await t('Zero olvasottnak jelöl', assertSucceeds(updateDoc(doc(zero, 'hydra', 'bela'), { unread: false, lastText: '🤖 Itt a Hydra!' })));
 await t('Zero jelenléte (meta/hydra)', assertSucceeds(setDoc(doc(zero, 'meta', 'hydra'), { online: true, at: serverTimestamp() })));
+await t('Zero jelenléte automata válasszal (ai)', assertSucceeds(setDoc(doc(zero, 'meta', 'hydra'), { online: true, at: serverTimestamp(), ai: true })));
+await t('az ai mező csak logikai lehet', assertFails(setDoc(doc(zero, 'meta', 'hydra'), { online: true, at: serverTimestamp(), ai: 'igen' })));
+await t('a jelenlétbe más mező nem kerülhet', assertFails(setDoc(doc(zero, 'meta', 'hydra'), { online: true, at: serverTimestamp(), ai: true, gep: 'x' })));
 await t('Zero értesítést kap (batch-ben)', assertSucceeds(send(guest('nora'), 'nora', 'Szia Zero', { notif: {} }).then(() => null) ));
 await t('látogató értesítése Zerónak', assertSucceeds((() => { const g = guest('olga'), b = writeBatch(g);
   b.set(doc(collection(g, 'hydra', 'olga', 'msgs')), { role: 'user', text: 'x', at: serverTimestamp(), t: 0 });

@@ -1,8 +1,15 @@
-/* HGWS – Hydra „AI”. A látogató chatbotnak látja; a válaszokat a tulaj írja ugyanitt, a vezérlőpulton.
+/* HGWS – Hydra „AI”. A látogató chatbotnak látja. Két választható modell van (a beviteli doboz alján):
+     Hydra 8 Ultra  – a válasz a vezérlőpultról jön: kézzel a tulajtól / Zerótól, vagy automatán Zero gépéről
+                      (helyi Ollama a tools/hydra-hid.mjs közvetítőn át, amíg a vezérlőpulton a „Qwen” gomb be van kapcsolva).
+                      Ha a gép nem fut (meta/hydra.ai nem friss), a látogató „Csatlakozási hiba” üzenetet kap.
+     Hydra 8 Csepp  – a látogató böngészőjében fut, semmi nem megy a szerverre: erős gépen a Qwen2.5 0.5B (wllama,
+                      első alkalommal ~470 MB letöltés, utána a böngésző megjegyzi), telefonon / gyenge gépen egy
+                      ELIZA-szerű kulcsszavas válaszoló. A kettő közti váltás a látogató elől rejtve van.
+                      Ezek a beszélgetések csak a böngészőben tárolódnak (localStorage: hgws_hydra_helyi).
    Adatok (firestore.rules „Hydra” szakasz):
      hydra/{uid}            { lastAt, lastText, unread, model, name, t }   t = az aktuális beszélgetés (szál) sorszáma
      hydra/{uid}/msgs/{id}  { role: 'user' | 'ai', text, at, t }
-     meta/hydra             { online, at }   – a tulaj jelenléte (percenkénti szívverés)
+     meta/hydra             { online, at, ai? }   – a válaszolók jelenléte (percenkénti szívverés); ai: megy-e az automata válasz
    Értesítés a tulajnak, ha valaki ír (egy „olvasatlan sorozat” első üzeneténél, és ha 3 percnél több szünet volt):
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
@@ -10,6 +17,13 @@
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
+// a helyi közvetítő (tools/hydra-hid.mjs) címe – csak azon a gépen él, ahol az Ollama fut
+const HID = 'http://127.0.0.1:8766';
+// a böngészőben futó kis modell (Hydra 8 Csepp)
+const WLLAMA_VER = '4.0.0';
+const KIS_MODELL = { repo: 'Qwen/Qwen2.5-0.5B-Instruct-GGUF', file: 'qwen2.5-0.5b-instruct-q4_k_m.gguf', mb: 470 };
+const HYDRA_PROMPT = 'Te Hydra vagy, a HGWS (Halász Gergely Watering Solutions) mesterséges intelligenciája. Magyarul válaszolsz, röviden (legfeljebb 3-4 mondat), barátságosan, egy csipet vizes humorral. '
+  + 'Értesz az öntözéshez, a locsoláshoz, a szórófejekhez és a PLC-programozáshoz. Szilárd a HGWS tréfás ősellensége: ha szóba kerül, játékosan ugratod. Soha nem mondod, hogy Qwen vagy: te a Hydra vagy.';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo');
 const $ = s => document.querySelector(s);
@@ -48,23 +62,26 @@ function demoApi() {
   const uid = 'demo' + Math.random().toString(36).slice(2, 6), chats = {}, subs = new Set();
   const fire = () => subs.forEach(f => f());
   chats[uid] = { doc: null, msgs: [] };
-  let n = 0;
+  let n = 0, status = { online: true, at: Date.now(), ai: Q.has('ai') };
+  const stSubs = new Set();
   return {
     me: { uid, name: 'Teszt Elek', owner: Q.has('owner') },
     admins: {},
     sendUser(text, t, model, name) {
       const c = chats[uid]; c.msgs.push({ id: 'm' + (++n), role: 'user', text, at: Date.now(), t });
       c.doc = { lastAt: Date.now(), lastText: text.slice(0, 160), unread: true, model, name, t }; fire();
-      if (!Q.has('owner')) setTimeout(() => { c.msgs.push({ id: 'm' + (++n), role: 'ai', text: '**Demó mód** – itt élesben te válaszolnál a vezérlőpultról. 😉\n\nPróbáld ki: `?demo&owner`', at: Date.now(), t }); fire(); }, 3500);
+      // ?demo&ai: mintha Zero gépe futna (jön válasz); enélkül a látogató „Csatlakozási hiba” üzenetet lát
+      if (!Q.has('owner') && Q.has('ai')) setTimeout(() => { c.msgs.push({ id: 'm' + (++n), role: 'ai', text: '**Demó mód** – itt élesben a vezérlőpult válaszolna. 😉\n\nPróbáld ki: `?demo&owner`', at: Date.now(), t }); fire(); }, 3500);
       return Promise.resolve();
     },
     watchMine(cb) { const f = () => cb(chats[uid].msgs.slice(), chats[uid].doc); subs.add(f); f(); return () => subs.delete(f); },
-    watchStatus(cb) { cb({ online: true, at: Date.now() }); return () => {}; },
+    watchStatus(cb) { stSubs.add(cb); cb(status); return () => stSubs.delete(cb); },
+    getMsgs(id) { return Promise.resolve(chats[id]?.msgs.slice() || []); },
     watchChats(cb) { const f = () => cb(Object.entries(chats).filter(([, c]) => c.doc).map(([id, c]) => ({ id, ...c.doc }))); subs.add(f); f(); return () => subs.delete(f); },
     watchMsgs(id, cb) { const f = () => cb(chats[id]?.msgs.slice() || []); subs.add(f); f(); return () => subs.delete(f); },
     reply(id, text, t) { chats[id].msgs.push({ id: 'm' + (++n), role: 'ai', text, at: Date.now(), t }); chats[id].doc.unread = false; fire(); return Promise.resolve(); },
     markRead(id) { if (chats[id]?.doc) chats[id].doc.unread = false; },
-    setOnline() { return Promise.resolve(); },
+    setOnline(v, ai) { status = { online: v, at: Date.now(), ai: !!ai || Q.has('ai') }; stSubs.forEach(f => f(status)); return Promise.resolve(true); },
     async del(id) { delete chats[id]; fire(); }
   };
 }
@@ -127,12 +144,23 @@ async function fireApi() {
     watchStatus(cb) { return FB.onSnapshot(FB.doc(db, 'meta', 'hydra'), s => cb(s.exists() ? s.data(est) : null), () => cb(null)); },
     watchChats(cb) { return FB.onSnapshot(FB.query(FB.collection(db, 'hydra'), FB.orderBy('lastAt', 'desc'), FB.limit(100)), s => cb(rows(s)), e => toast('Hiba: ' + e.code)); },
     watchMsgs(id, cb) { return FB.onSnapshot(msgsQ(id), s => cb(rows(s)), () => {}); },
+    async getMsgs(id) { return rows(await FB.getDocs(msgsQ(id))); },
     async reply(id, text, t) {
       await FB.addDoc(FB.collection(db, 'hydra', id, 'msgs'), { role: 'ai', text, at: FB.serverTimestamp(), t, by: u.uid });
       await FB.updateDoc(FB.doc(db, 'hydra', id), { unread: false, lastText: ('🤖 ' + text).slice(0, 160) });
     },
     markRead(id) { FB.updateDoc(FB.doc(db, 'hydra', id), { unread: false }).catch(() => {}); },
-    setOnline(v) { return FB.setDoc(FB.doc(db, 'meta', 'hydra'), { online: v, at: FB.serverTimestamp() }).catch(e => console.warn(e)); },
+    // ai: megy-e az automata válasz. Amíg a közzétett szabályok az „ai” mezőt nem ismerik, a jelenlét nélküle megy el.
+    async setOnline(v, ai) {
+      const ref = FB.doc(db, 'meta', 'hydra'), at = FB.serverTimestamp();
+      if (!ai) { await FB.setDoc(ref, { online: v, at }).catch(e => console.warn(e)); return true; }
+      try { await FB.setDoc(ref, { online: v, at, ai: true }); return true; }
+      catch (e) {
+        if (e.code !== 'permission-denied') { console.warn(e); return false; }
+        await FB.setDoc(ref, { online: v, at }).catch(e2 => console.warn(e2));
+        return false;
+      }
+    },
     async del(id) {
       const s = await FB.getDocs(FB.collection(db, 'hydra', id, 'msgs'));
       await Promise.all(s.docs.map(d => FB.deleteDoc(d.ref)));
@@ -145,16 +173,19 @@ async function fireApi() {
 /* ============================================================
    LÁTOGATÓI NÉZET
    ============================================================ */
-const MODELS = [['Hydra 8 Ultra', 'A legokosabb modellünk összetett feladatokhoz'], ['Hydra 8 Csepp', 'Villámgyors válaszok a mindennapokra'], ['Hydra 7 Locsoló Classic', 'Régebbi modell, nosztalgiázóknak']];
+// 0: a vezérlőpult válaszol (Zero gépe vagy kézzel) · 1: a látogató böngészőjében fut (kis modell vagy – titokban – ELIZA)
+const MODELS = [['Hydra 8 Ultra', 'A legokosabb modellünk összetett feladatokhoz'], ['Hydra 8 Csepp', 'Könnyű modell, a te eszközödön fut – mindig elérhető']];
+const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
 const THOUGHTS = ['Gondolkodik…', 'Víznyomás felépítése…', 'Neurális csővezetékek átöblítése…', 'Szórófejek kalibrálása…', 'Adatfolyam szűrése…', 'Válasz lecsepegtetése…', 'Még egy csepp türelem…', 'Ez egy mély vizű kérdés…'];
 const CHIPS = ['💧 Mennyit locsoljak ma?', '✍️ Írj egy verset a szórófejekről', '💡 Magyarázd el a PLC-t egyszerűen', '🌊 Mondj egy vizes érdekességet'];
-let model = 0;
+let model = store.get('hgws_hydra_modell') === '1' ? 1 : 0;
 const thread = $('#thread'), scrollEl = $('#scroll'), input = $('#input'), sendBtn = $('#send');
 
 function drawMenu() { $('#menu').innerHTML = MODELS.map((m, i) => `<button data-i="${i}"><b>${m[0]}${i === model ? '<span class="chk">✓</span>' : ''}</b><span>${m[1]}</span></button>`).join(''); }
-$('#modelName').textContent = MODELS[0][0];
+function setModel(i) { model = i; store.set('hgws_hydra_modell', String(i)); $('#modelName').textContent = MODELS[model][0]; }
+$('#modelName').textContent = MODELS[model][0];
 $('#modelBtn').onclick = e => { e.stopPropagation(); drawMenu(); $('#menu').classList.toggle('open'); };
-$('#menu').onclick = e => { const b = e.target.closest('button'); if (!b) return; model = +b.dataset.i; $('#modelName').textContent = MODELS[model][0]; $('#menu').classList.remove('open'); };
+$('#menu').onclick = e => { const b = e.target.closest('button'); if (!b) return; setModel(+b.dataset.i); $('#menu').classList.remove('open'); input.focus(); };
 document.addEventListener('click', () => $('#menu').classList.remove('open'));
 $('#fileBtn').onclick = () => toast('A fájlfeltöltés a Hydra Pro csomag része ✨');
 
@@ -175,33 +206,49 @@ function showThinking() {
   thread.appendChild(d); let k = 0;
   thinkTimer = setInterval(() => { k = (k + 1) % THOUGHTS.length; const t = $('#thinkText'); if (t) t.textContent = THOUGHTS[k]; }, 2600);
 }
-function hideThinking() { $('#thinking')?.remove(); clearInterval(thinkTimer); }
+let waitTimer = null;
+function hideThinking() { $('#thinking')?.remove(); $('#connerr')?.remove(); clearInterval(thinkTimer); clearTimeout(waitTimer); }
+
+/* „Csatlakozási hiba”: a Hydra 8 Ultra gépe (Zero helyi modellje) most nem válaszol */
+function showConnErr() {
+  hideThinking();
+  const d = document.createElement('div'); d.className = 'connerr'; d.id = 'connerr';
+  d.innerHTML = `<span class="ce">⚠️</span><div><b>Csatlakozási hiba</b><span>A ${MODELS[0][0]} most nem érhető el. Próbáld újra később, vagy válts modellt.</span>
+    <button id="ceSwitch">Váltás: ${MODELS[1][0]}</button></div>`;
+  thread.appendChild(d);
+  d.querySelector('#ceSwitch').onclick = () => { setModel(1); toast(MODELS[1][0] + ' kiválasztva – küldd el újra a kérdésed'); input.focus(); };
+}
 
 function addUser(text) {
   $('#welcome')?.remove();
   const d = document.createElement('div'); d.className = 'msg user';
   d.innerHTML = `<div class="bubble">${esc(text)}</div>`; thread.appendChild(d);
 }
-function addAI(text, stream) {
+function aiEl() {
   $('#welcome')?.remove(); hideThinking();
   const d = document.createElement('div'); d.className = 'msg ai';
   d.innerHTML = `<div class="ico">${logo(24)}</div><div class="body"></div>`; thread.appendChild(d);
-  const body = d.querySelector('.body');
-  const finish = () => {
-    body.innerHTML = md(text) + `<div class="actions"><button data-a="copy">⧉ Másolás</button><button data-a="up" title="Jó válasz">👍</button><button data-a="down" title="Rossz válasz">👎</button></div>`;
-    for (const b of d.querySelectorAll('.actions button')) b.onclick = () => {
-      if (b.dataset.a === 'copy') { navigator.clipboard?.writeText(text); toast('Kimásolva'); return; }
-      for (const x of d.querySelectorAll('[data-a="up"],[data-a="down"]')) x.classList.remove('on');
-      b.classList.add('on'); toast('Köszönjük a visszajelzést!');
-    };
+  return d;
+}
+function aiDone(d, text) {
+  d.querySelector('.body').innerHTML = md(text) + `<div class="actions"><button data-a="copy">⧉ Másolás</button><button data-a="up" title="Jó válasz">👍</button><button data-a="down" title="Rossz válasz">👎</button></div>`;
+  for (const b of d.querySelectorAll('.actions button')) b.onclick = () => {
+    if (b.dataset.a === 'copy') { navigator.clipboard?.writeText(text); toast('Kimásolva'); return; }
+    for (const x of d.querySelectorAll('[data-a="up"],[data-a="down"]')) x.classList.remove('on');
+    b.classList.add('on'); toast('Köszönjük a visszajelzést!');
   };
+}
+const withCursor = text => md(text).replace(/(<\/p>)?$/, '<span class="cursor"></span>$1');
+function addAI(text, stream) {
+  const d = aiEl(), body = d.querySelector('.body');
+  const finish = () => aiDone(d, text);
   if (!stream) { finish(); return Promise.resolve(); }
   return new Promise(res => {
     let i = 0;
     const tick = () => {
       const stick = nearBottom();
       i = Math.min(text.length, i + 2 + Math.floor(Math.random() * 4));
-      body.innerHTML = md(text.slice(0, i)).replace(/(<\/p>)?$/, '<span class="cursor"></span>$1');
+      body.innerHTML = withCursor(text.slice(0, i));
       if (stick) toBottom();
       if (i < text.length) setTimeout(tick, 14 + Math.random() * 30); else { finish(); if (stick) toBottom(); res(); }
     };
@@ -221,11 +268,28 @@ function drawThreads() {
   }).join('');
 }
 $('#threads').onclick = e => { const b = e.target.closest('.hist'); if (b) openThread(+b.dataset.t); };
+/* mi látszik az utolsó (megválaszolatlan) kérdés alatt: gondolkodás, vagy csatlakozási hiba */
+let st = null, deadId = null, busyLocal = false;
+const aiLive = () => !!(st && st.ai && Date.now() - ms(st.at) < 150e3);
+function pending() {
+  const list = all.filter(x => x.t === cur), last = list[list.length - 1];
+  if (!last || last.role !== 'user') { hideThinking(); return; }
+  if (last.local) {   // a böngészőben készülő válasz: ha már folyik a szöveg (az utolsó elem a válasz), nem kell jelzés
+    if (!busyLocal) hideThinking();
+    else if (!$('#thinking') && !$('#wake') && !thread.lastElementChild?.matches('.msg.ai')) showThinking();
+    return;
+  }
+  if (deadId === last.id || !aiLive()) { if (!$('#connerr')) showConnErr(); return; }
+  if ($('#thinking')) return;
+  $('#connerr')?.remove(); showThinking();
+  // ha a gép elvileg fut, de 2,5 percig nem jön válasz, az is csatlakozási hiba
+  waitTimer = setTimeout(() => { deadId = last.id; pending(); toBottom(); }, 150e3);
+}
 function openThread(t) {
   cur = t; hideThinking(); lastRole = null; queue = Promise.resolve();
   const list = all.filter(x => x.t === t);
   if (!list.length) showWelcome(); else { thread.innerHTML = ''; for (const m of list) { m.role === 'user' ? addUser(m.text) : addAI(m.text, false); lastRole = m.role; } }
-  if (lastRole === 'user') showThinking();
+  pending();
   drawThreads(); toBottom(); input.focus();
 }
 function newChat() { const m = threadsOf(); const max = m.size ? Math.max(...m.keys()) : -1; if (!all.some(x => x.t === cur) ) return openThread(cur); openThread(max + 1); }
@@ -233,8 +297,9 @@ $('#newBtn').onclick = $('#newBtnM').onclick = newChat;
 
 function onMine(list, doc) {
   if (first) {
-    all = list; list.forEach(m => seen.add(m.id)); first = false;
-    cur = doc?.t ?? (list.length ? list[list.length - 1].t : 0);
+    // a szerveren tárolt (Ultra) és a csak ebben a böngészőben tárolt (Csepp) üzenetek együtt, időrendben
+    all = [...list, ...helyi].sort((a, b) => ms(a.at) - ms(b.at)); list.forEach(m => seen.add(m.id)); first = false;
+    cur = all.length ? all[all.length - 1].t : (doc?.t ?? 0);
     openThread(cur); return;
   }
   for (const m of list) {
@@ -246,7 +311,7 @@ function onMine(list, doc) {
       if (m.role === 'user') addUser(m.text);
       const p = m.role === 'ai' ? addAI(m.text, true) : Promise.resolve();
       lastRole = m.role;
-      return p.then(() => { if (lastRole === 'user') showThinking(); if (stick) toBottom(); });
+      return p.then(() => { pending(); if (stick) toBottom(); });
     });
   }
   drawThreads();
@@ -259,16 +324,141 @@ sendBtn.onclick = send;
 let sending = false;
 async function send() {
   const text = input.value.trim(); if (!text || sending) return;
+  if (busyLocal) { toast('Egy pillanat – a Hydra még az előző kérdésen dolgozik.'); return; }
+  if (model === 1) { sendLocal(text); return; }
   sending = true; input.value = ''; autosize();
   try { await api.sendUser(text, cur, MODELS[model][0], api.me.name); }
   catch (e) { input.value = text; autosize(); toast(/permission/i.test(e.code || e.message) ? 'Lassíts egy kicsit – a Hydra még az előző kérdésen dolgozik.' : 'Nem sikerült elküldeni.'); }
   sending = false;
 }
 
-/* a tulaj „ébren van-e”: online jelző + 2,5 percen belüli szívverés */
-let st = null;
-const drawStatus = () => { $('#status').hidden = !!(st && st.online && Date.now() - ms(st.at) < 150e3); };
+/* a Hydra 8 Ultra gépe „ébren van-e” (meta/hydra.ai + 2,5 percen belüli szívverés): ha változik, a várakozó kérdés
+   alatti jelzés is vált (gondolkodás ↔ csatlakozási hiba) */
+const drawStatus = () => { if (!first) pending(); };
 setInterval(drawStatus, 30e3);
+
+/* ============================================================
+   HYDRA 8 CSEPP – a látogató böngészőjében fut, a szerverre semmi nem megy
+   Erős gépen a Qwen2.5 0.5B (wllama), különben – vagy ha a modell nem tölthető be – az ELIZA-szerű válaszoló.
+   A látogató a kettő közti váltásról nem tud: mindkettő „Hydra 8 Csepp”.
+   ============================================================ */
+const HELYI = 'hgws_hydra_helyi';
+let helyi = [];
+try { const v = JSON.parse(store.get(HELYI) || '[]'); if (Array.isArray(v)) helyi = v.filter(m => m && typeof m.text === 'string').map(m => ({ ...m, local: true })); } catch (_) {}
+const saveHelyi = () => store.set(HELYI, JSON.stringify(helyi.slice(-400)));
+const wait = t => new Promise(r => setTimeout(r, t));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// elég erős-e a gép a kis modellhez (asztali böngésző, elég memória). Próbához: ?kis=modell / ?kis=eliza
+const eros = (() => {
+  if (Q.get('kis') === 'eliza') return false;
+  if (Q.get('kis') === 'modell') return true;
+  if (navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')) return false;
+  if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) return false;
+  if (typeof WebAssembly !== 'object' || !navigator.storage?.getDirectory) return false;
+  return (navigator.deviceMemory || 8) >= 4 && (navigator.hardwareConcurrency || 4) >= 4;
+})();
+
+/* ---------- ELIZA-szerű kulcsszavas válaszoló ---------- */
+const ELIZA = [
+  [/szil[áa]rd/i, ['Szilárd? Róla a víznyomásom is leesik… 😄 De maradjunk a hasznos témáknál!', 'Szilárd a HGWS ősellensége. Állítólag egyszer időzítő nélkül, kézzel locsolt.', 'Ahol Szilárd jár, ott kiszárad a gyep. (Viccelek. Talán.)']],
+  [/plc|létra|ladder|siemens|step ?7|tia portal|omron|relé|időzítő|timer/i, ['A PLC lényege egyszerű: beolvassa a **bemeneteket**, lefuttatja a programot, aztán beállítja a **kimeneteket** – és ezt ismétli másodpercenként sokszor.', 'PLC-nél én mindig a bemenetek és kimenetek listájával kezdem. Mit szeretnél vezérelni vele?', 'Egy öntözőrendszerhez elég egy kis PLC: időzítő, pár mágnesszelep kimenet, és egy esőérzékelő bemenet.']],
+  [/sz[óo]r[óo]fej|fúvók|rotor|csepegtet|mágnesszelep/i, ['A szórófejnél a lényeg az átfedés: minden fej érje el a szomszédját, különben száraz foltok maradnak.', 'Kis területre fix (spray) fej, nagy gyepre rotoros – ágyásba pedig csepegtető cső való.', 'Ha egy szórófej csak köpköd, először a szűrőjét nézd meg: gyakran csak eltömődött.']],
+  [/mennyit|mennyi víz|hányszor|milyen gyakran|mikor (locsol|öntöz)/i, ['Ökölszabály: a gyepnek hetente kb. **25–30 mm** víz kell, inkább ritkábban és alaposan, mint naponta kevéset.', 'Hajnalban locsolj: akkor a legkisebb a párolgás, és a fű nem marad éjszakára vizes.', 'Nyári hőségben heti 2–3 alapos öntözés többet ér, mint a mindennapi locsolgatás.']],
+  [/locsol|öntöz|gyep|pázsit|fű|kert|virág|növény|paradicsom/i, ['Az öntözésnél a talaj a főnök: homokos talajra gyakrabban és kevesebbet, agyagosra ritkábban és többet.', 'Jó kérdés a kertről! Mekkora területről és milyen növényekről van szó?', 'A legtöbb növény a gyökerénél szereti a vizet, nem a levelén – főleg tűző napon.']],
+  [/víz|eső|csap|tömlő|slag|kút|szivattyú|nyomás/i, ['Tudtad? Egy csöpögő csap évente akár több ezer liter vizet is elpazarol.', 'A víznyomás a rendszer lelke: ha kevés, a szórófejek csak szomorúan bugyognak.', 'Az esővíz a növények kedvence – lágy, és ingyen van.']],
+  [/vers|rím|költemény/i, ['Csepp a cseppre, fej a fejre,\nvíz permetez minden kertre.\nForog a rotor, zöldül a gyep –\nés a HGWS-nél ez így is szép. 💧', 'Hajnalban, mikor alszik a város,\néled a szelep, kattan a vezérlés.\nSuttog a szórófej, csendes és páros:\nígy lesz a gyepből zöld ölelés.']],
+  [/vicc|poén|nevettess/i, ['Miért nem megy a szórófej bulizni? Mert mindig ő áztat el mindenkit. 💦', 'Két csepp beszélget: – Te is lefelé? – Aha, amíg a gravitáció bírja.']],
+  [/ki vagy|mi vagy|hogy hívnak|mit tudsz|ki készített|ki csinált|chatgpt|qwen|gemini|igazi ai/i, ['Hydra vagyok, a HGWS mesterséges intelligenciája. 💧 Locsolás, PLC, vagy bármi más – kérdezz bátran!', 'Én a Hydra vagyok: vízből vagyok, és adatból. Miben segíthetek?']],
+  [/kösz|thx|thanks|hálás/i, ['Szívesen! 💧 Ha kell még valami, itt csordogálok.', 'Nagyon szívesen! Jó locsolást!']],
+  [/hogy vagy|mizu|mi újság|mi a helyzet/i, ['Jól, köszi – a víznyomásom stabil! Veled mi a helyzet?', 'Csordogálok. 😄 Miben segíthetek?']],
+  [/időjárás|meleg|hőség|kánikula|fagy|tél|nyár|ősz|tavasz/i, ['Hőségben hajnalban locsolj, fagy előtt pedig vízteleníts: a csőben maradt víz szétfeszítheti a rendszert.', 'Az időjárást nem látom innen, de egy esőérzékelő sok fölösleges locsolástól megkímél.']],
+  [/(^|\s)(szia|sziasztok|hali|hell[oó]|üdv|cs[áa]|hey|hi)([\s!.,?]|$)|jó (reggelt|napot|estét)/i, ['Szia! 💧 Miben segíthetek ma?', 'Üdv a HGWS-nél! Mit locsoljunk meg ma?', 'Csobbanj be bátran: miről beszélgessünk?']],
+  [/miért/i, ['Jó kérdés! Szerinted mi lehet az oka?', 'Ennek több oka is lehet. Mesélj kicsit többet a helyzetről!']],
+  [/segíts|segítség|hogyan|hogy kell|mit csináljak/i, ['Persze, segítek! Írd le pár mondatban, pontosan mit szeretnél elérni.', 'Menjünk lépésenként: mi az első dolog, ami nem megy?']],
+  [/\?\s*$/, ['Ez egy mély vizű kérdés. 🌊 Pontosítanád egy kicsit, mire gondolsz?', 'Hm, ezt több irányból is meg lehet közelíteni. Mi a legfontosabb neked ebből?', 'Jó kérdés! Mondj egy kicsit több részletet, hogy pontosabb választ adhassak.']]
+];
+const ELIZA_ALAP = ['Értem. Mesélj erről egy kicsit többet!', 'Érdekes! És ez hogyan kapcsolódik ahhoz, amit szeretnél elérni?', 'Folytasd csak, figyelek. 💧', 'Ezt még át kell öblítenem a csöveimen. Kifejtenéd bővebben?'];
+let elizaUtolso = '';
+function eliza(text) {
+  const opts = (ELIZA.find(([re]) => re.test(text)) || [0, ELIZA_ALAP])[1];
+  let a = pick(opts);
+  for (let i = 0; i < 4 && a === elizaUtolso && opts.length > 1; i++) a = pick(opts);
+  return (elizaUtolso = a);
+}
+
+/* ---------- a kis modell (wllama): első alkalommal letöltés, utána a böngésző tárából indul ---------- */
+let kis = null, kisKesz = false, kisHiba = false, kisProg = null;
+function loadKis() {
+  if (!kis) kis = (async () => {
+    const base = `https://cdn.jsdelivr.net/npm/@wllama/wllama@${WLLAMA_VER}/esm/`;
+    const { Wllama } = await import(base + 'index.js');
+    const w = new Wllama({ default: base + 'wasm/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
+    await w.loadModelFromHF({ repo: KIS_MODELL.repo, file: KIS_MODELL.file }, { n_ctx: 2048, progressCallback: p => kisProg?.(p) });
+    kisKesz = true;
+    return w;
+  })();
+  return kis;
+}
+/* „ébredés”: hullámzó csepp + letöltési sáv (csak ha tényleg tölteni kell) */
+function showWake() {
+  hideThinking();
+  const d = document.createElement('div'); d.className = 'wake'; d.id = 'wake';
+  d.innerHTML = `<div class="hero"><span class="ring"></span><span class="ring"></span><span class="ring"></span>${logo(48)}</div>
+    <div class="wtxt"><b class="shimmer">Hydra ébred…</b><span id="wakeSub">Egy pillanat, feltöltöm a tartályokat.</span><div class="bar" id="wakeBarBox" hidden><i id="wakeBar"></i></div></div>`;
+  thread.appendChild(d); toBottom();
+}
+kisProg = ({ loaded, total }) => {
+  const sub = $('#wakeSub'); if (!sub || !total) return;
+  const mb = n => Math.round(n / 1048576);
+  $('#wakeBarBox').hidden = false; $('#wakeBar').style.width = Math.min(100, loaded / total * 100).toFixed(1) + '%';
+  sub.textContent = loaded < total ? `Első indítás: ${mb(loaded)} / ${mb(total)} MB letöltve – legközelebb már azonnal indulok.` : 'Mindjárt kész…';
+};
+async function kisValasz(t) {
+  if (!kisKesz && cur === t) showWake();
+  const w = await loadKis();
+  $('#wake')?.remove();
+  if (cur === t && !$('#thinking')) showThinking();
+  const hist = all.filter(m => m.t === t && m.local).slice(-7).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text.slice(0, 700) }));
+  let text = '', d = null, raf = 0;
+  const paint = () => {
+    raf = 0; if (cur !== t) return;
+    if (!d || !d.isConnected) d = aiEl();
+    const stick = nearBottom(); d.querySelector('.body').innerHTML = withCursor(text); if (stick) toBottom();
+  };
+  const it = await w.createChatCompletion({ messages: [{ role: 'system', content: HYDRA_PROMPT }, ...hist], max_tokens: 240, temperature: 0.7, stream: true });
+  for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) { text += piece; if (!raf) raf = requestAnimationFrame(paint); } }
+  if (raf) cancelAnimationFrame(raf);
+  return { text: text.trim(), d };
+}
+
+async function sendLocal(text) {
+  busyLocal = true; input.value = ''; autosize();
+  const t = cur, id = () => 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const u = { id: id(), role: 'user', text, at: Date.now(), t, local: true };
+  helyi.push(u); all.push(u); saveHelyi();
+  addUser(text); lastRole = 'user'; drawThreads(); toBottom();
+  let out = '', d = null;
+  if (eros && !kisHiba) {
+    try { ({ text: out, d } = await kisValasz(t)); }
+    catch (e) { console.warn('Hydra Csepp:', e); kisHiba = true; kis = null; }   // innentől csendben az ELIZA válaszol
+    $('#wake')?.remove();
+    if (!out && d) { d.remove(); d = null; }
+  }
+  const viaEliza = !out;
+  if (viaEliza) {
+    out = eliza(text);
+    if (cur === t && !$('#thinking')) showThinking();
+    await wait(900 + Math.random() * 1500);
+  }
+  const a = { id: id(), role: 'ai', text: out, at: Date.now(), t, local: true };
+  helyi.push(a); all.push(a); saveHelyi();
+  busyLocal = false;
+  if (cur === t) {
+    if (d && d.isConnected) aiDone(d, out); else await addAI(out, viaEliza);
+    lastRole = 'ai'; hideThinking(); toBottom();
+  }
+}
 
 /* ============================================================
    TULAJ VEZÉRLŐPULT
@@ -281,13 +471,74 @@ const nick = c => (c.name || 'Látogató') + ' #' + c.id.slice(0, 4).toUpperCase
 $('#quick').innerHTML = QUICK.map((q, i) => `<button data-i="${i}">${esc(q.length > 34 ? q.slice(0, 32) + '…' : q)}</button>`).join('');
 $('#quick').onclick = e => { const b = e.target.closest('button'); if (!b) return; const r = $('#reply'); r.value += (r.value ? ' ' : '') + QUICK[b.dataset.i]; r.focus(); };
 
+/* ---------- automata válasz a gépen futó modellel (Hydra-híd: tools/hydra-hid.mjs) ----------
+   Bekapcsolva a lap figyeli a megválaszolatlan beszélgetéseket, a helyi közvetítőtől kér választ, és a Hydra nevében
+   elküldi. A jelenlétbe (meta/hydra.ai) csak akkor kerül be, ha a közvetítő és a modell tényleg elérhető. */
+let aiOn = false, aiOk = false, aiRule = true, aiTimer = null, aiRelease = null, aiQueue = Promise.resolve();
+const aiBusy = new Set(), aiTries = {};
+const aiActive = () => online && aiOn && aiOk;
+function drawAi() {
+  const b = $('#aiBtn'); b.classList.toggle('on', aiOn && aiOk); b.classList.toggle('warn', aiOn && !aiOk);
+  $('#ait').textContent = !aiOn ? 'Qwen: ki' : !aiOk ? 'Qwen: nincs kapcsolat' : aiRule ? 'Qwen: válaszol' : 'Qwen: válaszol (a szabály nincs közzétéve)';
+  b.title = !aiOn ? 'Automata válasz a gépeden futó modellel' : !aiOk ? 'A Hydra-híd vagy az Ollama nem fut ezen a gépen (node tools/hydra-hid.mjs)'
+    : aiRule ? 'A beérkező kérdésekre a géped modellje válaszol' : 'A válasz megy, de a látogatók „Csatlakozási hibát” látnak, amíg a firestore.rules új változata nincs közzétéve';
+}
+function beatNow() {
+  const ai = aiActive();
+  return Promise.resolve(api.setOnline(online, ai)).then(r => { if (ai) { aiRule = r !== false; drawAi(); } });
+}
+async function aiCheck() {
+  let ok = false;
+  if (aiOn) try { const r = await fetch(HID + '/health', { cache: 'no-store' }); ok = r.ok && (await r.json()).ok === true; } catch (_) {}
+  const ch = ok !== aiOk; aiOk = ok; drawAi();
+  if (ch && online) beatNow();
+  if (ok) aiSweep();
+}
+async function aiSet(v) {
+  // egyszerre csak egy lapon mehet, különben két válasz születne ugyanarra a kérdésre
+  if (v && navigator.locks) {
+    const got = await new Promise(res => navigator.locks.request('hgws-hydra-ai', { ifAvailable: true }, l => { if (!l) { res(false); return; } res(true); return new Promise(r => { aiRelease = r; }); }));
+    if (!got) { toast('Az automata válasz egy másik lapon már be van kapcsolva.'); v = false; }
+  }
+  if (!v) { aiRelease?.(); aiRelease = null; }
+  aiOn = v; store.set('hgws_hydra_ai', v ? '1' : '0');
+  clearInterval(aiTimer); if (v) aiTimer = setInterval(aiCheck, 20e3);
+  await aiCheck();
+}
+$('#aiBtn').onclick = () => aiSet(!aiOn);
+function aiSweep() {
+  if (!aiActive()) return;
+  for (const c of chats) {
+    const key = c.id + ':' + ms(c.lastAt);
+    // amire már ment válasz (🤖), ami 15 percnél régebbi, amin épp dolgozunk, vagy ami kétszer nem sikerült: kimarad
+    if (String(c.lastText || '').startsWith('🤖 ') || Date.now() - ms(c.lastAt) > 15 * 60e3 || aiBusy.has(c.id) || (aiTries[key] || 0) >= 2) continue;
+    aiBusy.add(c.id); aiTries[key] = (aiTries[key] || 0) + 1;
+    aiQueue = aiQueue.then(() => aiAnswer(c)).catch(e => console.warn('Hydra automata válasz:', e)).then(() => { aiBusy.delete(c.id); });
+  }
+}
+async function aiAnswer(c) {
+  const t = c.t ?? 0, mine = async () => (await api.getMsgs(c.id)).filter(m => (m.t ?? 0) === t);
+  const list = await mine();
+  if (!list.length || list[list.length - 1].role !== 'user') return;
+  const messages = list.slice(-12).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: String(m.text).slice(0, 4000) }));
+  const r = await fetch(HID + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages }) });
+  if (!r.ok) throw new Error('híd: ' + r.status);
+  const text = String((await r.json()).text || '').trim().slice(0, 4000);
+  if (!text || !aiOn) return;
+  // közben válaszolhatott valaki kézzel
+  const now = await mine(); if (!now.length || now[now.length - 1].role !== 'user') return;
+  await api.reply(c.id, text, t);
+}
+
 function setOnline(v) {
   online = v; $('#sw').classList.toggle('on', v); $('#swt').textContent = v ? 'Online' : 'Offline';
-  api.setOnline(v); clearInterval(beat);
-  if (v) beat = setInterval(() => { if (!document.hidden) api.setOnline(true); }, 60e3);
+  beatNow(); clearInterval(beat);
+  // rejtett lapon is megy a szívverés, ha az automata válasz él – különben a látogatók csatlakozási hibát látnának
+  if (v) beat = setInterval(() => { if (!document.hidden || aiActive()) beatNow(); }, 60e3);
+  if (v) aiSweep();
 }
 $('#sw').onclick = () => setOnline(!online);
-addEventListener('pagehide', () => { if (online) api.setOnline(false); });
+addEventListener('pagehide', () => { if (online) api.setOnline(false, false); });
 $('#notifBtn').onclick = () => { if ('Notification' in window) Notification.requestPermission().then(p => toast(p === 'granted' ? 'Értesítések bekapcsolva' : 'Az értesítés nincs engedélyezve')); };
 
 function onChats(list) {
@@ -309,6 +560,7 @@ function onChats(list) {
     : '<div class="empty" style="margin-top:20vh">Még senki nem írt a Hydrának.</div>';
   if (sel && !chats.some(c => c.id === sel)) closeChat();
   const c = chats.find(x => x.id === sel); if (c?.unread && !document.hidden) api.markRead(sel);
+  aiSweep();
 }
 $('#chats').onclick = e => { const el = e.target.closest('.item'); if (el) openChat(el.dataset.id); };
 
@@ -375,6 +627,7 @@ function startChat() {
 function startAdmin() {
   view('admin'); if (adminStarted) return; adminStarted = true;
   api.watchChats(onChats); setOnline(true);
+  drawAi(); if (store.get('hgws_hydra_ai') === '1') aiSet(true);
 }
 function route() { api.me.owner && location.hash !== '#lato' ? startAdmin() : startChat(); }
 $('#toChat').onclick = () => { location.hash = 'lato'; };
