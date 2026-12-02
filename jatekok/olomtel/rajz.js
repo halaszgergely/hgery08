@@ -1,9 +1,9 @@
 /* ÓLOMTÉL – megjelenítés: izometrikus kamera, alacsony felbontású kép körvonallal és szűkített palettával (pixelszűrő),
    hó, füst, lángok, vezetékek, hőtérkép. */
 import * as THREE from 'three';
-import { W, H } from './sim.js?v=202612021926';
-import { U, M, REAKTOR } from './adat.js?v=202612021926';
-import { Epito, epuletGeo, allvanyGeo, SZIN } from './epulet.js?v=202612021926';
+import { W, H } from './sim.js?v=202612022112';
+import { U, M, REAKTOR } from './adat.js?v=202612022112';
+import { Epito, epuletGeo, allvanyGeo, SZIN } from './epulet.js?v=202612022112';
 
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 const FS = `
