@@ -16,6 +16,7 @@ Statikus oldal (GitHub Pages + Cloudflare), háttér: Firebase (`hgws-7629e`).
 | `jatekok/arcade/` | az Arcade közös kerete (`mag.js`) és a játéklista, ranglista (`arcade.js`) |
 | `jatekok/holtvaros/terkep/` | a Holtváros térképei vármegyénként (OpenStreetMap-ból generálva) és a nyers OSM-kivonat 4 részben |
 | `eszkozok/` | **Online eszközeink** (`#/eszkozok`): az eszközök listája (`lista.js`) és az eszközök mappái – leírás: [`eszkozok/README.md`](eszkozok/README.md) |
+| `eszkozok/hydra/` | **Hydra „AI”** (`#/eszkozok/hydra`): a látogatók chatbotnak hiszik, a válaszokat a tulaj írja. Tulajként ugyanitt a vezérlőpult jön elő (`#lato`: látogatói előnézet, `?demo`: Firebase nélküli előnézet). Adatok: `hydra/{uid}`, `hydra/{uid}/msgs`, `meta/hydra`. Szabályteszt: `node tools/hydrateszt.mjs` (emulátorral, mint a többi) |
 | `oldalak/` | önálló oldalak (Ma miért igyál?, vizsgagyakorló) |
 | `adat/` | kezdő adatok (filmlista) |
 | `zene/` | feltöltött mp3-ak (az admin innen listázza) |
