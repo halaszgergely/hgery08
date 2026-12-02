@@ -839,3 +839,31 @@ a.eszk:hover{transform:translateY(-4px);border-color:var(--c)}
 .eszfej a{color:var(--muted);text-decoration:none;font-weight:600;display:inline-flex;align-items:center;gap:.3rem}.eszfej a:hover{color:var(--ink)}
 .eszfut iframe{flex:1;width:100%;border:0;background:#080d18}
 @media (max-width:760px){.eszfut{padding-bottom:calc(3.6rem + env(safe-area-inset-bottom))}}
+
+/* ---------- Hydra AI gombjai (menüpont, felső sáv, lebegő gomb) ---------- */
+.anav .nhydra i{color:#5fd8ff;filter:drop-shadow(0 0 6px rgba(95,216,255,.6))}
+.anav .nhydra .nnew{margin-left:auto;font-size:.62rem;font-weight:800;letter-spacing:.06em;padding:.1rem .4rem;border-radius:6px;background:linear-gradient(135deg,#3aa7ff,#1565c0);color:#fff}
+.thydra{display:inline-flex;align-items:center;gap:.5rem;height:46px;padding:0 1.1rem;border-radius:999px;text-decoration:none;color:#fff;font-weight:600;white-space:nowrap;
+  background:linear-gradient(135deg,rgba(58,167,255,.9),rgba(21,101,192,.9));border:1px solid rgba(140,215,255,.45);box-shadow:0 4px 18px rgba(58,167,255,.35);transition:transform .15s,box-shadow .2s}
+.thydra:hover{transform:translateY(-1px);box-shadow:0 6px 26px rgba(58,167,255,.55)}
+.thydra i{font-size:1.05rem}
+.hfab{position:fixed;right:22px;bottom:22px;z-index:44;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;text-decoration:none;
+  background:radial-gradient(circle at 30% 25%,#5fd8ff,#1e7be0 55%,#0d47a1);box-shadow:0 10px 30px rgba(30,123,224,.5),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .2s;animation:hfabIn .5s ease-out both}
+.hfab svg{width:30px;height:30px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25));animation:hfabBob 3.2s ease-in-out infinite}
+.hfab::before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid rgba(95,216,255,.7);animation:hfabPing 2.6s ease-out infinite}
+.hfab:hover{transform:scale(1.08)}
+.hfab-tip{position:absolute;right:72px;top:50%;transform:translateY(-50%) translateX(6px);white-space:nowrap;padding:.45rem .8rem;border-radius:10px;font-size:.9rem;font-weight:600;color:#fff;
+  background:rgba(10,20,36,.92);border:1px solid rgba(95,216,255,.35);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.hfab:hover .hfab-tip{opacity:1;transform:translateY(-50%)}
+@keyframes hfabPing{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.55);opacity:0}}
+@keyframes hfabBob{50%{transform:translateY(-2px)}}
+@keyframes hfabIn{from{transform:scale(.3);opacity:0}}
+.pbar:not([hidden]) ~ .hfab{bottom:98px}
+body.chatmode .hfab,body.onhydra .hfab{display:none}
+@media (max-width:860px){
+  .thydra{display:none}
+  .hfab{right:14px;bottom:calc(72px + env(safe-area-inset-bottom));width:54px;height:54px}
+  .pbar:not([hidden]) ~ .hfab{bottom:calc(136px + env(safe-area-inset-bottom))}
+  .hfab-tip{display:none}
+}
+@media (prefers-reduced-motion:reduce){.hfab,.hfab svg,.hfab::before{animation:none}}
