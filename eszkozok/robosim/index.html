@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: RoboSim. Hattengelyes robotkar szimulátora betanítópult-szerű programszerkesztővel és .LS (FANUC TP szöveges programformátum) exporttal/importtal.
+     Saját, kitalált robotmodell; nem a FANUC terméke és nem használja a FANUC szoftverét. -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>RoboSim · HGWS</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%}
+  body{background:#080d18;color:#f4efe2;font:14px/1.4 system-ui,sans-serif;overflow:hidden;display:flex}
+  #view{flex:1 1 auto;min-width:0;position:relative}
+  #cv{width:100%;height:100%;display:block;touch-action:none}
+  #hud{position:absolute;left:10px;top:10px;font:600 12px/1.5 ui-monospace,Menlo,Consolas,monospace;background:rgba(8,13,24,.72);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px 10px;pointer-events:none;white-space:pre}
+  #msg{position:absolute;left:10px;right:10px;bottom:10px;padding:8px 12px;border-radius:10px;background:rgba(8,13,24,.85);border:1px solid rgba(255,255,255,.14);font-weight:600;display:none}
+  #msg.err{border-color:#ff5a4d;color:#ffb1aa}#msg.ok{border-color:#3ddc84;color:#b6f5d2}
+  #side{flex:0 0 380px;max-width:100%;display:flex;flex-direction:column;border-left:1px solid rgba(255,255,255,.1);background:linear-gradient(180deg,rgba(16,26,46,.95),rgba(8,13,24,.98))}
+  .tabs{display:flex;gap:6px;padding:10px 10px 0}
+  .tabs button{flex:1}
+  .pane{flex:1 1 auto;overflow:auto;padding:10px;display:none}.pane.on{display:block}
+  button{font:inherit;font-weight:700;padding:.45rem .7rem;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:#141d30;color:#f4efe2;cursor:pointer;touch-action:manipulation}
+  button:hover{border-color:rgba(255,255,255,.3)}button:disabled{opacity:.4;cursor:default}
+  button.on{border-color:#e8b656;color:#ffe29a}button.pr{background:#e8b656;color:#1a1004;border-color:#e8b656}button.dn{background:#3a1512;border-color:#ff5a4d;color:#ffb1aa}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center}.row>label{color:#aeb6c4;font-size:12px}
+  .jog{display:grid;grid-template-columns:34px 44px 1fr 44px 78px;gap:6px;align-items:center;margin-bottom:6px}
+  .jog b{font:700 13px ui-monospace,Menlo,Consolas,monospace;color:#ffe29a}.jog span{font:600 13px ui-monospace,Menlo,Consolas,monospace;text-align:right}
+  .jog input[type=range]{width:100%}.jog button{padding:.35rem 0}
+  h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#aeb6c4;margin:12px 0 6px}
+  #prog{border:1px solid rgba(255,255,255,.12);border-radius:10px;overflow:hidden;font:600 13px/1.2 ui-monospace,Menlo,Consolas,monospace;background:#0a101d;margin-bottom:8px;max-height:44vh;overflow-y:auto}
+  .ln{display:flex;gap:8px;padding:6px 8px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.05);align-items:center}
+  .ln i{flex:0 0 26px;text-align:right;color:#69738a;font-style:normal}.ln.sel{background:#1b2740}.ln.run{background:#234b2f}.ln.raw span{color:#7d879b}
+  .ln span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  input[type=number],input[type=text],select{font:inherit;width:84px;padding:.35rem .5rem;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:#0a101d;color:#f4efe2}
+  input[type=text]{width:100%}
+  #edit{border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px;margin-bottom:8px;display:none}
+  small{color:#8f99ab}
+  @media (max-width:820px){body{flex-direction:column}#view{flex:0 0 44vh}#side{flex:1 1 auto;border-left:0;border-top:1px solid rgba(255,255,255,.1);min-height:0}#hud{font-size:10px}}
+</style></head><body>
+<div id="view"><canvas id="cv"></canvas><div id="hud"></div><div id="msg"></div></div>
+<div id="side">
+  <div class="tabs"><button data-tab="jog" class="on">Mozgatás</button><button data-tab="prg">Program</button><button data-tab="fil">Fájl</button></div>
+  <div class="pane on" id="p-jog"></div>
+  <div class="pane" id="p-prg"></div>
+  <div class="pane" id="p-fil"></div>
+</div>
+<script type="module" src="fo.js?v=202612022112"></script>
+</body></html>
