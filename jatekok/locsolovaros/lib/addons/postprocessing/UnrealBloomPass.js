@@ -9,9 +9,9 @@ import {
 	Vector3,
 	WebGLRenderTarget
 } from 'three';
-import { Pass, FullScreenQuad } from './Pass.js?v=202612021459';
-import { CopyShader } from '../shaders/CopyShader.js?v=202612021459';
-import { LuminosityHighPassShader } from '../shaders/LuminosityHighPassShader.js?v=202612021459';
+import { Pass, FullScreenQuad } from './Pass.js?v=202612021504';
+import { CopyShader } from '../shaders/CopyShader.js?v=202612021504';
+import { LuminosityHighPassShader } from '../shaders/LuminosityHighPassShader.js?v=202612021504';
 
 /**
  * UnrealBloomPass is inspired by the bloom pass of Unreal Engine. It creates a
