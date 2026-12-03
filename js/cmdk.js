@@ -1,6 +1,6 @@
 // HGWS – gyorskereső (Ctrl+K vagy /): filmek, zenék, tagok és oldalak egy helyen, billentyűzettel is
-import { $, esc, avatar } from './core.js?v=202612032328';
-import { bgOf, I } from './fx.js?v=202612032328';
+import { $, esc, avatar } from './core.js?v=202612040001';
+import { bgOf, I } from './fx.js?v=202612040001';
 
 let C = null, el = null, items = [], cur = 0;
 export function init(ctx) {
