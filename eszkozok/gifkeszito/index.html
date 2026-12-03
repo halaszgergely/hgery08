@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: GIF-készítő. Videókból GIF, egyszerre több fájlból, teljesen a böngészőben.
+     Felület és képkocka-kinyerés: fo.js · kódolás (külön szálon): munkas.js → gif.js -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GIF-készítő · HGWS</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  [hidden]{display:none!important}
+  body{min-height:100vh;background:#080d18;color:#f4efe2;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:20px 14px 40px}
+  .wrap{max-width:900px;margin:0 auto}
+  h1{font-size:1.35rem;color:#ffe29a;margin-bottom:.8rem}
+  .card{padding:18px;border-radius:18px;background:linear-gradient(180deg,rgba(16,26,46,.92),rgba(8,13,24,.96));border:1px solid rgba(255,255,255,.12);margin-bottom:14px}
+  button{font:inherit;padding:.55rem 1.1rem;border-radius:999px;border:0;background:#e8b656;color:#1a1004;font-weight:700;cursor:pointer}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.ghost{background:rgba(255,255,255,.07);color:#f4efe2;border:1px solid rgba(255,255,255,.14)}
+  .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;padding:26px 12px;border:2px dashed rgba(232,182,86,.45);border-radius:16px;text-align:center;cursor:pointer;color:#cfc7b4}
+  .drop.on{background:rgba(232,182,86,.08);border-color:#e8b656}
+  .drop b{color:#ffe29a;font-size:1.05rem}
+  .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 14px;margin-top:14px}
+  .opts label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:#cfc7b4}
+  .opts label.chk{flex-direction:row;align-items:center;gap:.45rem;font-size:.92rem}
+  select,input[type=number]{font:inherit;padding:.45rem .6rem;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);color:#f4efe2}
+  input[type=number]{width:5.2rem}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+  .kart{padding:14px;border-radius:16px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);margin-bottom:10px}
+  .fej{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+  .nev{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .kis{color:#8d97ad;font-size:.85rem}
+  .x{padding:0 .55rem;background:none;color:#ff7a6e;font-size:1.3rem;line-height:1}
+  .test{display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:14px;align-items:start}
+  video{width:100%;border-radius:10px;background:#000;max-height:220px}
+  .oldal{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .vag{display:flex;gap:6px 8px;align-items:center;flex-wrap:wrap}
+  .vag label{display:flex;gap:6px;align-items:center;font-size:.88rem;color:#cfc7b4}
+  .kis-g{padding:.35rem .75rem;font-size:.82rem}
+  .sav{height:10px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .sav i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e8b656,#ffe29a);transition:width .2s}
+  .hiba{color:#ff7a6e;font-size:.9rem}
+  .kesz img{max-width:100%;max-height:260px;border-radius:10px;display:block;background:repeating-conic-gradient(#222 0 25%,#2c2c2c 0 50%) 0 0/16px 16px}
+  .kesz .sor{display:flex;gap:10px;align-items:center;margin-top:8px}
+  @media (max-width:600px){ .test{grid-template-columns:1fr} }
+</style></head><body><div class="wrap">
+<h1>🎞️ GIF-készítő</h1>
+<div class="card">
+  <label class="drop" id="drop"><b>Videók kiválasztása</b><span>vagy húzd ide őket</span><input type="file" id="fajl" accept="video/*" multiple hidden></label>
+  <div class="opts">
+    <label>Szélesség<select id="szel"><option value="240">240 px</option><option value="320">320 px</option><option value="480" selected>480 px</option><option value="640">640 px</option><option value="800">800 px</option><option value="0">Eredeti</option></select></label>
+    <label>Képkocka / mp<select id="fps"><option>5</option><option>8</option><option selected>10</option><option>12</option><option>15</option><option>20</option><option>25</option></select></label>
+    <label>Színek<select id="szinek"><option value="256" selected>256</option><option value="128">128</option><option value="64">64</option><option value="32">32</option><option value="16">16</option></select></label>
+    <label>Sebesség<select id="seb"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    <label class="chk"><input type="checkbox" id="dither" checked> Simítás (dither)</label>
+    <label class="chk"><input type="checkbox" id="oda"> Oda-vissza</label>
+    <label class="chk"><input type="checkbox" id="loop" checked> Ismétlés</label>
+  </div>
+</div>
+<div id="lista"></div>
+<div class="row"><button id="indit" disabled>GIF készítése</button><button class="ghost" id="mind" hidden>Összes letöltése</button></div>
+</div>
+<script type="module" src="fo.js?v=202612032313"></script>
+</body></html>
