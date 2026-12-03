@@ -1,6 +1,6 @@
 /* HGWS RoboSim – felület, 3D jelenet, mozgatás és programfuttatás. A kinematika és az .LS formátum a kin.js-ben van. */
-import * as THREE from '../../jatekok/atemelotelep/lib/three.module.min.js?v=202612032321';
-import { DIM, LIM, VMAX, fk, ik, inLimits, wpr2m, slerpM, angM, lineText, toLS, fromLS } from './kin.js?v=202612032321';
+import * as THREE from '../../jatekok/atemelotelep/lib/three.module.min.js?v=202612032328';
+import { DIM, LIM, VMAX, fk, ik, inLimits, wpr2m, slerpM, angM, lineText, toLS, fromLS } from './kin.js?v=202612032328';
 
 const $ = s => document.querySelector(s), KEY = 'hgws_robosim_v1', HOME = [0, 0, 0, 0, -90, 0], mm = v => v / 1000;
 const S = { j: HOME.slice(), grip: false, held: null, ovr: 100, mode: 'joint', step: 10, sel: -1, run: null, R: {}, trace: true, giz: 'move', live: false };

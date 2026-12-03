@@ -28,7 +28,16 @@ export function paletta(rgba, maszk, n) {
     let fel = d.w / 2, i = 0; for (; i < d.l.length - 2; i++) { fel -= hist[d.l[i]]; if (fel <= 0) break; }
     D.splice(bi, 1, doboz(d.l.slice(0, i + 1)), doboz(d.l.slice(i + 1)));
   }
-  return D.map(d => d.m.map(x => Math.max(0, Math.min(255, Math.round(x)))));
+  // finomítás: néhány k-közép lépés a hisztogram-rekeszeken (a medián-vágás dobozai így pontosabb színre húzódnak)
+  let P = D.map(d => d.m.slice());
+  const B = L.map(k => ({ w: hist[k], c: atl(k) }));
+  for (let it = 0; it < 3; it++) {
+    const S = P.map(() => [0, 0, 0, 0]);
+    for (const b of B) { let bd = 1e12, bi = 0; for (let i = 0; i < P.length; i++) { const p = P[i], dr = p[0] - b.c[0], dg = p[1] - b.c[1], db = p[2] - b.c[2], d = dr * dr * 3 + dg * dg * 6 + db * db * 1.5; if (d < bd) { bd = d; bi = i; } }
+      const s = S[bi]; s[0] += b.c[0] * b.w; s[1] += b.c[1] * b.w; s[2] += b.c[2] * b.w; s[3] += b.w; }
+    P = P.map((p, i) => S[i][3] ? [S[i][0] / S[i][3], S[i][1] / S[i][3], S[i][2] / S[i][3]] : p);
+  }
+  return P.map(c => c.map(x => Math.max(0, Math.min(255, Math.round(x)))));
 }
 
 // ---------- LZW (a GIF változata, 12 bites kódokig) ----------
@@ -54,7 +63,7 @@ function lzw(idx, n, minK, ki) {
 }
 
 export class GifIro {
-  constructor(w, h, { szinek = 256, dither = true, loop = 0, kuszob = 7 } = {}) {
+  constructor(w, h, { szinek = 256, dither = true, loop = 0, kuszob = 2 } = {}) {
     Object.assign(this, { w, h, n: Math.min(255, szinek), dither, k2: kuszob * kuszob * 3, ki: [], disp: null, cache: new Int16Array(HN) });
     const fej = [...'GIF89a'].map(c => c.charCodeAt(0)); fej.push(w & 255, w >> 8, h & 255, h >> 8, 0, 0, 0);   // nincs közös paletta
     if (loop >= 0) fej.push(0x21, 0xff, 0x0b, ...[...'NETSCAPE2.0'].map(c => c.charCodeAt(0)), 3, 1, loop & 255, loop >> 8, 0);
