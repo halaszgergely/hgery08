@@ -617,16 +617,18 @@ service cloud.firestore {
     }
     // ---- játékmentések (egyelőre Az Átemelőtelep): mindenki csak a sajátját írja, ritkán, kis méretben ----
     // ---------- felhőmentés idle játékokhoz (Öntöző Birodalom): csak a saját, és csak nagyobb/egyenlő összbevétellel írható felül ----------
+    // Aszálytúlélő ('aszalyb'): a haladás (arany, fejlesztések, bestiárium) eszközök között összeadódik; csak szigorúan növekvő verzióval (lg) írható,
+    // így ha közben egy másik eszköz mentett, az írás elutasul, és a játék újra egyeztet.
     match /cloudsaves/{uid}/g/{game} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow delete: if signedIn() && request.auth.uid == uid;
-      allow create, update: if active() && request.auth.uid == uid && game in ['birodalom', 'flightsim', 'vizfuvar', 'szerver', 'szerver2', 'szerver3', 'kohovar']
+      allow create, update: if active() && request.auth.uid == uid && game in ['birodalom', 'flightsim', 'vizfuvar', 'szerver', 'szerver2', 'szerver3', 'kohovar', 'aszalyb']
         && request.resource.data.keys().hasOnly(['life', 'lg', 'st', 'updatedAt'])
         && request.resource.data.life is number && request.resource.data.life >= 0 && request.resource.data.life <= 9000000000000000
         && request.resource.data.get('lg', 0) is number
         && request.resource.data.st is string && request.resource.data.st.size() <= 900000
         && request.resource.data.updatedAt == request.time
-        && (resource == null || ((request.resource.data.get('lg', 0) >= resource.data.get('lg', 0) || resource.data.life > 9000000000000000) && resource.data.updatedAt < request.time - duration.value(10, 's')));
+        && (resource == null || ((((game != 'aszalyb' && request.resource.data.get('lg', 0) >= resource.data.get('lg', 0)) || (game == 'aszalyb' && request.resource.data.get('lg', 0) > resource.data.get('lg', 0))) || resource.data.life > 9000000000000000) && resource.data.updatedAt < request.time - duration.value(10, 's')));
     }
 
     match /gamesaves/{uid} {
