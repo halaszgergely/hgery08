@@ -64,6 +64,9 @@ function demoApi() {
   const fire = () => subs.forEach(f => f());
   chats[uid] = { doc: null, msgs: [] };
   let n = 0, status = { online: true, at: Date.now(), ai: Q.has('ai') };
+  // ?demo&owner&sor: három megválaszolatlan beszélgetés a sorban állás kipróbálásához
+  if (Q.has('owner') && Q.has('sor')) ['Anna', 'Béla', 'Cili'].forEach((nev, i) => { const at = Date.now() - (3 - i) * 1000, text = nev + ' kérdése: mennyi víz kell a paradicsomnak?';
+    chats['d' + i] = { doc: { lastAt: at, lastText: text, unread: true, model: 'Hydra 8 Ultra', name: nev, t: 0 }, msgs: [{ id: 'd' + i, role: 'user', text, at, t: 0 }] }; });
   const stSubs = new Set();
   return {
     me: { uid, name: 'Teszt Elek', owner: Q.has('owner') },
@@ -72,7 +75,10 @@ function demoApi() {
       const c = chats[uid]; c.msgs.push({ id: 'm' + (++n), role: 'user', text, at: Date.now(), t });
       c.doc = { lastAt: Date.now(), lastText: text.slice(0, 160), unread: true, model, name, t }; fire();
       // ?demo&ai: mintha Zero gépe futna (jön válasz); enélkül a látogató „Csatlakozási hiba” üzenetet lát
-      if (!Q.has('owner') && Q.has('ai')) setTimeout(() => { c.msgs.push({ id: 'm' + (++n), role: 'ai', text: '**Demó mód** – itt élesben a vezérlőpult válaszolna. 😉\n\nPróbáld ki: `?demo&owner`', at: Date.now(), t }); fire(); }, 3500);
+      // ?demo&ai&sor: előbb sorban állás (ketten, aztán egy van előtte), utána jön a válasz
+      const varj = Q.has('sor') ? 9000 : 0;
+      if (varj && Q.has('ai') && !Q.has('owner')) [2, 1, 0].forEach((k, i) => setTimeout(() => { c.doc.lastText = (k ? '⏳' + k + ' ' : '') + text.slice(0, 150); fire(); }, 500 + i * 4000));
+      if (!Q.has('owner') && Q.has('ai')) setTimeout(() => { c.msgs.push({ id: 'm' + (++n), role: 'ai', text: '**Demó mód** – itt élesben a vezérlőpult válaszolna. 😉\n\nPróbáld ki: `?demo&owner`', at: Date.now(), t }); fire(); }, 3500 + varj);
       return Promise.resolve();
     },
     watchMine(cb) { const f = () => cb(chats[uid].msgs.slice(), chats[uid].doc); subs.add(f); f(); return () => subs.delete(f); },
@@ -80,8 +86,9 @@ function demoApi() {
     getMsgs(id) { return Promise.resolve(chats[id]?.msgs.slice() || []); },
     watchChats(cb) { const f = () => cb(Object.entries(chats).filter(([, c]) => c.doc).map(([id, c]) => ({ id, ...c.doc }))); subs.add(f); f(); return () => subs.delete(f); },
     watchMsgs(id, cb) { const f = () => cb(chats[id]?.msgs.slice() || []); subs.add(f); f(); return () => subs.delete(f); },
-    reply(id, text, t) { chats[id].msgs.push({ id: 'm' + (++n), role: 'ai', text, at: Date.now(), t }); chats[id].doc.unread = false; fire(); return Promise.resolve(); },
+    reply(id, text, t) { chats[id].msgs.push({ id: 'm' + (++n), role: 'ai', text, at: Date.now(), t }); chats[id].doc.unread = false; chats[id].doc.lastText = ('🤖 ' + text).slice(0, 160); fire(); return Promise.resolve(); },
     markRead(id) { if (chats[id]?.doc) chats[id].doc.unread = false; },
+    sor(id, lastText) { if (chats[id]?.doc) { chats[id].doc.lastText = lastText; fire(); } },
     setOnline(v, ai) { status = { online: v, at: Date.now(), ai: !!ai || Q.has('ai') }; stSubs.forEach(f => f(status)); return Promise.resolve(true); },
     async del(id) { delete chats[id]; fire(); }
   };
@@ -111,11 +118,12 @@ async function fireApi() {
   return {
     me: { uid: u.uid, name: String(name).slice(0, 40), owner: ADMINS.includes(u.uid) },
     admins: { [core.OWNER_UID]: 'Hgery', [ZERO_UID]: 'Zero' },
-    async sendUser(text, t, model, name) {
+    async sendUser(text, t, model, name, csendben) {
       // szólunk a tulajnak, ha ez egy új „olvasatlan sorozat” eleje, vagy ha az előző üzenet óta eltelt 3 perc
       // (így egy folyamatos beszélgetés nem csipog minden sornál, de ami később jön, arról is tudsz)
       const quiet = myDoc?.lastAt ? Date.now() - ms(myDoc.lastAt) > 3 * 60e3 : true;
-      const notify = !ADMINS.includes(u.uid) && (!myDoc || !myDoc.unread || myDoc.t !== t || quiet);
+      // csendben: az automata (a gépen futó modell) válaszol, ilyenkor senkit nem zavarunk értesítéssel
+      const notify = !csendben && !ADMINS.includes(u.uid) && (!myDoc || !myDoc.unread || myDoc.t !== t || quiet);
       const short = text.length > 120 ? text.slice(0, 117) + '…' : text;
       const commit = to => {
         const b = FB.writeBatch(db), at = FB.serverTimestamp();
@@ -151,6 +159,8 @@ async function fireApi() {
       await FB.updateDoc(FB.doc(db, 'hydra', id), { unread: false, lastText: ('🤖 ' + text).slice(0, 160) });
     },
     markRead(id) { FB.updateDoc(FB.doc(db, 'hydra', id), { unread: false }).catch(() => {}); },
+    // sorban állás jelzése a látogatónak: a fő dokumentum lastText mezőjének elejére kerül a hely (⏳2 …)
+    sor(id, lastText) { FB.updateDoc(FB.doc(db, 'hydra', id), { lastText }).catch(() => {}); },
     // ai: megy-e az automata válasz. Amíg a közzétett szabályok az „ai” mezőt nem ismerik, a jelenlét nélküle megy el.
     async setOnline(v, ai) {
       const ref = FB.doc(db, 'meta', 'hydra'), at = FB.serverTimestamp();
@@ -205,8 +215,14 @@ function showThinking() {
   const d = document.createElement('div'); d.className = 'thinking'; d.id = 'thinking';
   d.innerHTML = `<span class="tdrop"><span class="ring"></span><span class="ring"></span>${logo(24, 'bob')}</span><span class="shimmer" id="thinkText">${THOUGHTS[0]}</span>`;
   thread.appendChild(d); let k = 0;
-  thinkTimer = setInterval(() => { k = (k + 1) % THOUGHTS.length; const t = $('#thinkText'); if (t) t.textContent = THOUGHTS[k]; }, 2600);
+  thinkTimer = setInterval(() => { k = (k + 1) % THOUGHTS.length; const t = $('#thinkText'); if (t) t.textContent = sor > 0 ? sorSzoveg() : THOUGHTS[k]; }, 2600);
+  drawSor();
 }
+/* sorban állás: a Hydra 8 Ultra egyszerre egy kérdésen dolgozik – sor = ennyi kérdés van még a látogató előtt */
+let sor = 0;
+const SOR_RE = /^⏳(\d+) /;
+const sorSzoveg = () => `A Hydra éppen másnak válaszol – előtted ${sor} kérdés van a sorban…`;
+function drawSor() { const t = $('#thinkText'); if (t && (sor > 0 || t.textContent.startsWith('A Hydra éppen'))) t.textContent = sor > 0 ? sorSzoveg() : THOUGHTS[0]; }
 let waitTimer = null;
 function hideThinking() { $('#thinking')?.remove(); $('#connerr')?.remove(); clearInterval(thinkTimer); clearTimeout(waitTimer); }
 
@@ -284,8 +300,14 @@ function pending() {
   if ($('#thinking')) return;
   $('#connerr')?.remove(); showThinking();
   // ha a gép elvileg fut, de 2,5 percig nem jön válasz, az is csatlakozási hiba
-  waitTimer = setTimeout(() => { deadId = last.id; pending(); toBottom(); }, 150e3);
+  armWait(last.id);
 }
+// amíg a látogató sorban áll, az idő nem telik: a 2,5 perc onnan számít, hogy rá került a sor
+function armWait(id) {
+  waitId = id; clearTimeout(waitTimer);
+  waitTimer = setTimeout(() => { if (sor > 0) return armWait(id); deadId = id; pending(); toBottom(); }, 150e3);
+}
+let waitId = null;
 function openThread(t) {
   cur = t; hideThinking(); lastRole = null; queue = Promise.resolve();
   const list = all.filter(x => x.t === t);
@@ -297,6 +319,8 @@ function newChat() { const m = threadsOf(); const max = m.size ? Math.max(...m.k
 $('#newBtn').onclick = $('#newBtnM').onclick = newChat;
 
 function onMine(list, doc) {
+  const m0 = doc && doc.unread ? SOR_RE.exec(String(doc.lastText || '')) : null, s0 = m0 && (first || doc.t === cur) ? Math.min(+m0[1], 99) : 0;
+  if (s0 !== sor) { sor = s0; drawSor(); if ($('#thinking') && waitId) armWait(waitId); }
   if (first) {
     // a szerveren tárolt (Ultra) és a csak ebben a böngészőben tárolt (Csepp) üzenetek együtt, időrendben
     all = [...list, ...helyi].sort((a, b) => ms(a.at) - ms(b.at)); list.forEach(m => seen.add(m.id)); first = false;
@@ -328,7 +352,7 @@ async function send() {
   if (busyLocal) { toast('Egy pillanat – a Hydra még az előző kérdésen dolgozik.'); return; }
   if (model === 1) { sendLocal(text); return; }
   sending = true; input.value = ''; autosize();
-  try { await api.sendUser(text, cur, MODELS[model][0], api.me.name); }
+  try { await api.sendUser(text, cur, MODELS[model][0], api.me.name, aiLive()); }
   catch (e) { input.value = text; autosize(); toast(/permission/i.test(e.code || e.message) ? 'Lassíts egy kicsit – a Hydra még az előző kérdésen dolgozik.' : 'Nem sikerült elküldeni.'); }
   sending = false;
 }
@@ -561,15 +585,47 @@ $('#aiBtn').onclick = () => {
   if (!v && rele && !rele.closed) { try { rele.close(); } catch (_) {} rele = null; }
   if (retry) { direkt = releKell() ? false : null; aiCheck(); } else aiSet(v);
 };
+/* Sorban állás: egyszerre egy válasz készül (aiMost), a többi érkezési sorrendben vár (aiSor). A várakozó látogató a saját
+   fő dokumentumának lastText mezőjéből tudja meg, hányadik (⏳2 … = ketten vannak előtte) – ehhez nem kell új szabály. */
+const aiSor = []; let aiMost = null;
+const sorNelkul = s => String(s || '').replace(SOR_RE, '');
 function aiSweep() {
   if (!aiActive()) return;
-  for (const c of chats) {
+  for (const c of [...chats].reverse()) {   // a legrégebbi kérdés kerül előre
     const key = c.id + ':' + ms(c.lastAt);
-    // amire már ment válasz (🤖), ami 15 percnél régebbi, amin épp dolgozunk, vagy ami kétszer nem sikerült: kimarad
+    // amire már ment válasz (🤖), ami 15 percnél régebbi, amin épp dolgozunk / ami már vár, vagy ami kétszer nem sikerült: kimarad
     if (String(c.lastText || '').startsWith('🤖 ') || Date.now() - ms(c.lastAt) > 15 * 60e3 || aiBusy.has(c.id) || (aiTries[key] || 0) >= 2) continue;
-    aiBusy.add(c.id); aiTries[key] = (aiTries[key] || 0) + 1;
-    aiQueue = aiQueue.then(() => aiAnswer(c)).catch(e => console.warn('Hydra automata válasz:', e)).then(() => { aiBusy.delete(c.id); });
+    aiBusy.add(c.id); aiSor.push({ id: c.id, c, key });
   }
+  aiJelez(); aiPump();
+}
+function aiJelez() {
+  const ir = (id, elol) => {
+    const d = chats.find(x => x.id === id); if (!d || String(d.lastText || '').startsWith('🤖 ')) return;
+    const kell = (elol + sorNelkul(d.lastText)).slice(0, 160);
+    if (d.lastText !== kell) api.sor(id, kell);
+  };
+  if (aiMost) ir(aiMost.id, '');
+  aiSor.forEach((q, i) => ir(q.id, `⏳${i + (aiMost ? 1 : 0)} `));
+}
+async function aiPump() {
+  if (aiMost) return;
+  let volt = false;
+  while (aiSor.length && aiActive()) {
+    volt = true;
+    const q = aiMost = aiSor.shift(); aiJelez();
+    aiTries[q.key] = (aiTries[q.key] || 0) + 1;
+    try { await aiAnswer(chats.find(x => x.id === q.id) || q.c); }
+    catch (e) {
+      console.warn('Hydra automata válasz:', e);
+      // kétszer nem sikerült: innentől kézi válasz kell, erről viszont már szólunk
+      if (aiTries[q.key] >= 2) { api.blip?.(); if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification('Hydra – ' + nick(q.c), { body: 'Az automata válasz nem sikerült: ' + sorNelkul(q.c.lastText) }); }
+    }
+    aiBusy.delete(q.id); aiMost = null;
+  }
+  // kikapcsolták / megszakadt a kapcsolat: a várakozók jelzése lekerül, a látogató „Csatlakozási hibát” lát
+  if (aiSor.length) { const maradt = aiSor.splice(0); for (const q of maradt) aiBusy.delete(q.id); for (const q of maradt) { const d = chats.find(x => x.id === q.id); if (d && SOR_RE.test(String(d.lastText || ''))) api.sor(q.id, sorNelkul(d.lastText)); } }
+  else if (volt && aiActive()) aiSweep();   // ami közben nem sikerült, kap még egy próbát
 }
 async function aiAnswer(c) {
   const t = c.t ?? 0, mine = async () => (await api.getMsgs(c.id)).filter(m => (m.t ?? 0) === t);
@@ -602,7 +658,8 @@ function onChats(list) {
   for (const c of chats) {
     if (c.unread) unread++;
     const t = ms(c.lastAt);
-    if (!firstChats && c.unread && lastSeenAt[c.id] !== t) {
+    // ha az automata válaszol, a kérdésről nem megy értesítés (csak ha a válasz nem sikerül – lásd aiPump)
+    if (!firstChats && c.unread && lastSeenAt[c.id] !== t && !aiActive()) {
       api.blip?.();
       if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification('Hydra – ' + nick(c), { body: c.lastText || '' });
     }
