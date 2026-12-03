@@ -87,7 +87,7 @@ async function alakit(j, b, jelez) {
   const { w, h } = meretei(j, b), T = idopontok(j, b); if (!T.length) throw Object.assign(new Error('ures'), { uzenet: 'Túl rövid szakasz.' });
   const cv = new OffscreenCanvas(w, h), g = cv.getContext('2d', { willReadFrequently: true });
   const kocka = async t => { await lepes(v, Math.min(t, Math.max(0, j.dur - .001))); g.drawImage(v, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
-  const wk = new Worker(new URL('./munkas.js?v=202612032310', import.meta.url), { type: 'module' });
+  const wk = new Worker(new URL('./munkas.js?v=' + (new URL(import.meta.url).searchParams.get('v') || ''), import.meta.url), { type: 'module' });
   let var1 = null; wk.onmessage = e => { const r = var1; var1 = null; r && r(e.data); };
   const kuld = (m, tr) => new Promise((res, rej) => { var1 = d => d.t === 'hiba' ? rej(Object.assign(new Error(d.uzenet), { uzenet: 'Hiba a GIF kódolása közben.' })) : res(d); wk.postMessage(m, tr || []); });
   try {
