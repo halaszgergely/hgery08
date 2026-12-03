@@ -1,7 +1,7 @@
 // HGWS GIF-készítő – videókból GIF, több fájl egyszerre. Minden a böngészőben fut, semmi nem töltődik fel.
 // Képkockák: <video> + pontos léptetés (currentTime) + canvas; kódolás: munkas.js (gif.js) külön szálon.
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const MAX_KOCKA = 1500, MINTA = 24;
+const MAX_KOCKA = 1500;
 const meret = b => b < 1024 ? b + ' B' : b < 1024 ** 2 ? (b / 1024).toFixed(0) + ' KB' : (b / 1024 ** 2).toFixed(1) + ' MB';
 const mp = s => (Math.round(s * 10) / 10).toFixed(1).replace('.', ',') + ' mp';
 const L = []; let fut = false, uid = 0;
@@ -86,20 +86,24 @@ async function alakit(j, b, jelez) {
   await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(Object.assign(new Error('load'), { uzenet: 'Ezt a videóformátumot a böngésző nem tudja lejátszani.' })); });
   const { w, h } = meretei(j, b), T = idopontok(j, b); if (!T.length) throw Object.assign(new Error('ures'), { uzenet: 'Túl rövid szakasz.' });
   const cv = new OffscreenCanvas(w, h), g = cv.getContext('2d', { willReadFrequently: true });
-  const kocka = async t => { await lepes(v, Math.min(t, Math.max(0, j.dur - .001))); g.drawImage(v, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  const kocka = async t => {
+    // a kért képkocka kirajzolását a léptetés ELŐTT kérjük (requestVideoFrameCallback), hogy ne fekete/előző kép kerüljön be
+    let kesz = null; const rajzolt = v.requestVideoFrameCallback ? new Promise(r => { kesz = r; v.requestVideoFrameCallback(() => r()); }) : null;
+    await lepes(v, Math.min(t, Math.max(0, j.dur - .001)));
+    if (v.readyState < 2) await new Promise(r => { v.addEventListener('canplay', r, { once: true }); setTimeout(r, 2000); });
+    if (rajzolt) await Promise.race([rajzolt, new Promise(r => setTimeout(r, 120))]);
+    g.drawImage(v, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
   const wk = new Worker(new URL('./munkas.js?v=' + (new URL(import.meta.url).searchParams.get('v') || ''), import.meta.url), { type: 'module' });
   let var1 = null; wk.onmessage = e => { const r = var1; var1 = null; r && r(e.data); };
   const kuld = (m, tr) => new Promise((res, rej) => { var1 = d => d.t === 'hiba' ? rej(Object.assign(new Error(d.uzenet), { uzenet: 'Hiba a GIF kódolása közben.' })) : res(d); wk.postMessage(m, tr || []); });
   try {
-    // 1. kör: mintakockák a közös palettához
-    const ms = [], n = Math.min(MINTA, T.length);
-    for (let i = 0; i < n; i++) { ms.push((await kocka(T[Math.floor(i * T.length / n)])).buffer); jelez(.1 * (i + 1) / n, 'Színek elemzése…'); }
-    await kuld({ t: 'kezd', w, h, mintak: ms, szinek: b.szinek, dither: b.dither, loop: b.loop }, ms);
+    await kuld({ t: 'kezd', w, h, szinek: b.szinek, dither: b.dither, loop: b.loop });
     // 2. kör: képkockák sorban, kódolás a munkás szálon
     for (let i = 0; i < T.length; i++) {
       const d = await kocka(T[i]), kes = Math.round((i + 1) * 100 / b.fps) - Math.round(i * 100 / b.fps);
       await kuld({ t: 'kocka', rgba: d.buffer, kes }, [d.buffer]);
-      jelez(.1 + .9 * (i + 1) / T.length, `Képkocka ${i + 1} / ${T.length}`);
+      jelez((i + 1) / T.length, `Képkocka ${i + 1} / ${T.length}`);
     }
     return (await kuld({ t: 'vege' })).blob;
   } finally { wk.terminate(); v.removeAttribute('src'); v.load(); }
