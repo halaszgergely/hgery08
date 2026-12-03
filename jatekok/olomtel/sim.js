@@ -1,5 +1,5 @@
 /* ÓLOMTÉL – szimuláció (DOM nélkül, node-ban is fut). Idő: játékóra; a step(dt) dt-je is óra. */
-import { M, U, FOLY, SZIL, KESZLET, IMPORT, TECH, REAKTOR, GOZ_NEVL, RENDELES, NAPOK, homerseklet } from './adat.js?v=202612031115';
+import { M, U, FOLY, SZIL, KESZLET, IMPORT, TECH, REAKTOR, GOZ_NEVL, RENDELES, NAPOK, homerseklet } from './adat.js?v=202612031214';
 
 export const W = 60, H = 60;
 export const CSOKAP = 60;                 // egy vezeték áteresztése, t/óra

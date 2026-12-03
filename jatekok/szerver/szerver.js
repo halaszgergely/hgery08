@@ -55,9 +55,14 @@
     st8: { n: 'Elosztó 8-as', k: 'pw', u: 1, c: 11e3, out: 8, max: 3680, d: '8 aljzat · 3,7 kW' },
     pdu: { n: 'PDU 12-es', k: 'pw', u: 1, c: 48e3, out: 12, max: 7400, d: '12 aljzat · 7,4 kW' },
     pdx: { n: 'PDU 3 fázis', k: 'pw', u: 2, c: 22e4, out: 24, max: 22000, d: '24 aljzat · 22 kW' },
+    pd2: { n: 'Nagyáramú PDU 2-es', k: 'pw', u: 1, c: 16e4, out: 2, max: 22000, d: '2 aljzat · 22 kW · nagy fogyasztású gépekhez' },
+    pdh: { n: 'Nagyáramú PDU 6-os', k: 'pw', u: 2, c: 48e4, out: 6, max: 44000, d: '6 aljzat · 44 kW' },
+    pdi: { n: 'Ipari tápelosztó 8-as', k: 'pw', u: 3, c: 11e5, out: 8, max: 88000, d: '8 aljzat · 88 kW' },
     upt: { n: 'Asztali UPS 600 W', k: 'ups', u: 2, c: 38e3, out: 3, max: 600, wh: 200, d: '3 aljzat · 600 W · 200 Wh' },
     ab3: { n: 'Alap akkumodul 3U', k: 'ups', bm: 1, base: 1, hide: 1, u: 3, c: 18e5, out: 6, max: 10000, wh: 10000, d: '6 aljzat · 10 kW · 10 kWh · az akkumulátorszekrény közepén' },
     ab2: { n: 'Bővítő akkumodul 2U', k: 'ups', bm: 1, u: 2, c: 9e5, out: 3, max: 6000, wh: 10000, d: '3 aljzat · +6 kW · +10 kWh · csak akkumulátorszekrénybe, közös kapacitás az alapmodullal' },
+    ab4: { n: 'Nagy akkumodul 4U', k: 'ups', bm: 1, u: 4, c: 24e5, out: 4, max: 15000, wh: 30000, d: '4 aljzat · +15 kW · +30 kWh · csak akkumulátorszekrénybe' },
+    ab6: { n: 'Ipari akkumodul 6U', k: 'ups', bm: 1, u: 6, c: 52e5, out: 6, max: 30000, wh: 80000, d: '6 aljzat · +30 kW · +80 kWh · csak akkumulátorszekrénybe' },
     bat: { n: 'Akkumulátorszekrény (régi)', hide: 1, k: 'ups', floor: 1, dp: .8, u: 42, c: 45e5, out: 16, max: 40000, wh: 20000, mod: 20000, modC: 12e5, modMax: 12, d: '16 aljzat · 40 kW · 20 kWh, modulokkal 260 kWh-ig · a padlón áll' },
     cf: { n: 'Ipari ventilátor', k: 'cool', floor: 1, dp: .3, u: 12, c: 12e3, v: 800, w: 60, d: '0,8 kW hűtés · 60 W · konnektorba kell dugni' }, cm: { n: 'Mobilklíma', k: 'cool', floor: 1, dp: .45, u: 18, c: 15e4, v: 3000, w: 1000, d: '3 kW hűtés · 1 kW' }, cs: { n: 'Álló klíma', k: 'cool', floor: 1, dp: .4, u: 40, c: 6e5, v: 8000, w: 2200, d: '8 kW hűtés · 2,2 kW' },
     wr2: { n: 'Tartály + pumpa 2U', k: 'wc', u: 2, dp: .6, c: 18e4, w: 40, flow: 6000, wp: 6, d: 'vízkör szíve · 6 kW keringetés · 6 csőcsatlakozó' }, wr4: { n: 'Tartály + pumpa 4U', k: 'wc', u: 4, dp: .7, c: 5e5, w: 90, flow: 25000, wp: 12, d: '25 kW keringetés · 12 csőcsatlakozó' },
@@ -645,7 +650,7 @@
     rackTo: (ctx, i, k) => drawTo(ctx, k, 0, 0, rwOf(S.racks[i]) + 28, RACK[S.racks[i].t].u * U + 14, () => drawRack(i)), wallTo: (ctx, k, key) => { const W = wallDim(key); drawTo(ctx, k, 0, 0, W.w, W.h, () => drawWall(key)); }, wallKeys, dw, rwOf, fitsRack: (d, ri) => (!DEV[d.t].wide || !!RACK[S.racks[ri].t].wide) && !!DEV[d.t].bm === !!RACK[S.racks[ri].t].bat, offX, maxOf, ubase, looseTo: (ctx, d, k) => drawTo(ctx, k, 0, 0, dw(d), DEV[d.t].u * U, () => drawLoose(d)) };
   function toggle3D(on) { if (on === undefined) on = !(F3 && F3.on); if (!on) { if (F3) F3.stop(); $('#c3').hidden = true; cv.hidden = false; return; }
     const go = () => { $('#c3').hidden = false; cv.hidden = true; F3.start(); }; if (F3) return go(); if (f3load) return; f3load = 1;
-    import('./fps.js?v=202612031115').then(m => { F3 = m; m.init($('#c3'), window.SZ3); go(); }).catch(e => { console.error(e); f3load = 0; toast('A 3D nézet nem indult el (WebGL kell hozzá).', 1); }); }
+    import('./fps.js?v=202612031214').then(m => { F3 = m; m.init($('#c3'), window.SZ3); go(); }).catch(e => { console.error(e); f3load = 0; toast('A 3D nézet nem indult el (WebGL kell hozzá).', 1); }); }
   $('#bPh').onclick = () => view ? closeP() : openP(lastApp, '');
 
   /* ---------- főciklus ---------- */
