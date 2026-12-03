@@ -1,15 +1,15 @@
 // HGWS – Netflix-stílusú filmes felület: kezdőlap, filmtár, saját lista, keresés, részletek, lejátszó
-import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612022215';
-import { stageHtml, confirmBox, modal } from './ui.js?v=202612022215';
-import * as Player from './player.js?v=202612022215';
-import * as Party from './party.js?v=202612022215';
-import * as Premier from './premier.js?v=202612022215';
-import * as VP from './vplayer.js?v=202612022215';
-import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612022215';
-import * as Promo from './promo.js?v=202612022215';
-import * as ArcL from './arcade-lista.js?v=202612022215';
-import { JATEKOK } from './arcade-manifest.js?v=202612022215';
-import * as Tabs from './tabs.js?v=202612022215';
+import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612031056';
+import { stageHtml, confirmBox, modal } from './ui.js?v=202612031056';
+import * as Player from './player.js?v=202612031056';
+import * as Party from './party.js?v=202612031056';
+import * as Premier from './premier.js?v=202612031056';
+import * as VP from './vplayer.js?v=202612031056';
+import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612031056';
+import * as Promo from './promo.js?v=202612031056';
+import * as ArcL from './arcade-lista.js?v=202612031056';
+import { JATEKOK } from './arcade-manifest.js?v=202612031056';
+import * as Tabs from './tabs.js?v=202612031056';
 
 let C = null;
 export function init(ctx) { C = ctx; Promo.setup({ videos: () => C.S.videos, open: id => detail(id) }); }
@@ -283,6 +283,7 @@ export const GAMES = [
   { id: 'locsolovaros', name: 'HGWS: Locsoló Város', icon: '🏙️', desc: 'Nyitott világú akciójáték egy Miskolc ihlette városban: küldetések Szilárd ellen, vízfegyverek, Trabanttól a helikopterig minden jármű.', c: '#ffd23a' },
   { id: 'flightsim', name: 'HGWS Légi Öntözés', icon: '✈️', unit: 'p', desc: '3D repülőszimulátor Magyarország felett: öntözés, tűzoltás, precíziós célok és vízikarikák – rekord: a legjobb küldetéspontszám.', c: '#2aa7d9' },
   { id: 'szerver', name: 'Cable Horror', icon: '🖥️', unit: 'Ft', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' Ft', desc: 'Garázsszervertől az adatközpontig: szerverépítés, kábelezés, ügyfelek és kriptobányászat – rekord: az összes bevétel.', c: '#4cc9f0' },
+  { id: 'formagyar', name: 'Formagyár', icon: '🔷', unit: 'szint', fmt: v => Math.floor(+v || 0) + '. szint', desc: 'Gyárépítő alakzatokkal a shapez 2 alapján – rekord: a legmagasabb teljesített szint.', c: '#4a9dff' },
   { id: 'kohovar', name: 'Kohóvár', icon: '⛏️', unit: 'hullám', fmt: v => Math.floor(+v || 0) + '. hullám', desc: 'Gyárépítő toronyvédelem a Mindustry alapján – rekord: a szabad játék végtelen módjának legmagasabb hulláma.', c: '#ffd37f' },
   { id: 'vasut', name: 'Derail Hungary', icon: '🚂', unit: 'Ft', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' Ft', desc: 'Teherfuvarozás Magyarország valódi vasúthálózatán – rekord: az összes megkeresett fuvardíj.', c: '#a9b4c2' },
   { id: 'atemelotelep', name: 'Az Átemelőtelep', icon: '🏭', desc: 'Éjszakai ügyelet egy szabotált szennyvízátemelőn – mielőtt túlcsordul a medence. Rekord: a leggyorsabb teljes idő.', c: '#e8b656', fmt: v => { const t = Math.max(0, 1e6 - v); return Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'); } },
