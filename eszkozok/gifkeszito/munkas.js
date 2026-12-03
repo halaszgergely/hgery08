@@ -1,7 +1,7 @@
 // HGWS GIF-készítő – munkás szál: palettát számol és képkockánként kódol, hogy a felület ne akadjon meg.
 // Üzenetek: {t:'kezd', w, h, mintak:[ArrayBuffer], szinek, dither, loop} → {t:'kesz-kezd'}
 //           {t:'kocka', rgba:ArrayBuffer, kes} → {t:'ok'}      {t:'vege'} → {t:'gif', blob}
-import { paletta, GifIro } from './gif.js?v=202612032313';
+import { paletta, GifIro } from './gif.js?v=202612032314';
 let iro = null;
 onmessage = e => {
   const m = e.data;
