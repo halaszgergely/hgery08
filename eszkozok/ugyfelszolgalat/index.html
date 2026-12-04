@@ -1,0 +1,137 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: HGWS „Ügyfélszolgálat” – sosem ér a sor végére. Várakozó zene: Web Audio API (saját dallam). -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HGWS Ügyfélszolgálat · HGWS</title>
+<link rel="stylesheet" href="../kozos.css?v=202612041201">
+<style>
+  body{background:radial-gradient(ellipse at 50% 0,#14213b,#080d18 65%)}
+  .wrap{max-width:420px}
+  .telefon{border-radius:34px;padding:18px 16px 22px;background:linear-gradient(180deg,#1a2236,#0c111d);border:1px solid rgba(255,255,255,.14);box-shadow:0 20px 60px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)}
+  .kijelzo{border-radius:20px;padding:14px;background:linear-gradient(180deg,#0e2b1f,#08170f);border:1px solid #1d4a34;color:#b8f5cf;font-family:ui-monospace,Menlo,Consolas,monospace;min-height:250px;display:flex;flex-direction:column;gap:8px;box-shadow:inset 0 0 30px rgba(0,0,0,.6)}
+  .kijelzo .fej{display:flex;justify-content:space-between;font-size:.75rem;color:#6fcf97;opacity:.85}
+  .kijelzo .szoveg{font-size:.95rem;line-height:1.5;flex:1;white-space:pre-line}
+  .kijelzo .sor{font-size:1.6rem;font-weight:800;color:#e9ffe9;text-align:center}
+  .kijelzo .bemond{font-size:.85rem;color:#ffd27a;min-height:1.3em;text-align:center}
+  .kijelzo .be{letter-spacing:.3em;text-align:right;min-height:1.3em;color:#e9ffe9}
+  .gombsor{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+  .gombsor button{aspect-ratio:1.6;border-radius:16px;background:linear-gradient(180deg,#273149,#1a2235);color:#f4efe2;font-size:1.45rem;font-weight:700;border:1px solid rgba(255,255,255,.1);flex-direction:column;gap:0;line-height:1.05;box-shadow:0 3px 0 #0a0e18}
+  .gombsor button small{font-size:.55rem;letter-spacing:.15em;color:var(--muted);font-weight:600}
+  .gombsor button:active{transform:translateY(2px);box-shadow:0 1px 0 #0a0e18}
+  .also{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:10px}
+  .hivas{flex:1;padding:.85rem;border-radius:999px;font-size:1.05rem}
+  .hivas.indit{background:#25c26e;color:#022412}
+  .hivas.bont{background:#e5484d;color:#fff}
+  .pazarolt{text-align:center;margin-top:18px}
+  .pazarolt .big{font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,monospace}
+  .rang{color:var(--muted);font-size:.85rem;margin-top:4px}
+  @keyframes villog{50%{opacity:.35}}
+  .villog{animation:villog 1s steps(1) infinite}
+</style></head><body><div class="wrap">
+<h1 style="text-align:center">☎️ HGWS Ügyfélszolgálat</h1>
+<div class="telefon">
+  <div class="kijelzo">
+    <div class="fej"><span id="allapot">Nincs hívás</span><span id="ido">00:00</span></div>
+    <div class="szoveg" id="szoveg">Hívja a HGWS ügyfélszolgálatát!
+A hívás díja: 1 db locsolófej / perc.</div>
+    <div class="sor" id="sor" hidden></div>
+    <div class="bemond" id="bemond"></div>
+    <div class="be" id="be"></div>
+  </div>
+  <div class="gombsor" id="gombok"></div>
+  <div class="also"><button class="ghost" id="nemit" title="Némítás">🔊</button><button class="hivas indit" id="hivas">📞 Hívás</button></div>
+</div>
+<div class="pazarolt"><span class="lab">Elpazarolt idő összesen</span><div class="big" id="ossz">0 mp</div><div class="rang" id="rang"></div></div>
+</div>
+<script type="module">
+import { $, tar } from '../kozos.js?v=202612041201';
+const BETUK = { 2: 'ABC', 3: 'DEF', 4: 'GHI', 5: 'JKL', 6: 'MNO', 7: 'PQRS', 8: 'TUV', 9: 'WXYZ', 0: '+' };
+$('#gombok').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '*', 0, '#'].map(k => `<button data-k="${k}">${k}<small>${BETUK[k] || '&nbsp;'}</small></button>`).join('');
+
+/* ---- menüfa: a pontok egymásba vezetnek és körbeérnek ---- */
+const MENU = {
+  fo: { t: 'Üdvözöljük a Halász Gergely Watering Solutions ügyfélszolgálatán!\n\n1 – A locsolófejem nem locsol\n2 – Számlázás\n3 – Arany Edition szállítás\n4 – Szikkadt Szilárd bejelentése\n9 – Ügyintéző\n0 – A menü megismétlése',
+    1: 'nemlocsol', 2: 'szamla', 3: 'szallitas', 4: 'szilard', 9: 'sor', 0: 'fo' },
+  nemlocsol: { t: 'Kérjük, ellenőrizze, hogy a locsolófej be van-e kapcsolva.\n\n1 – Be van kapcsolva\n2 – Nincs bekapcsolva\n3 – Nincs rajta kapcsoló\n* – Vissza',
+    1: 'nemlocsol2', 2: 'kapcsold', 3: 'nemlocsol2', '*': 'fo' },
+  kapcsold: { t: 'Kapcsolja be.\n\nSegített ez a válasz?\n1 – Igen\n2 – Nem', 1: 'koszonjuk', 2: 'nemlocsol' },
+  nemlocsol2: { t: 'Próbálta már ki- és bekapcsolni?\n\n1 – Igen\n2 – Nem\n3 – Mondtam, hogy nincs rajta kapcsoló', 1: 'viz', 2: 'kapcsold', 3: 'szamla' },
+  viz: { t: 'Van víz a csőben?\n\n1 – Igen\n2 – Nem\n3 – Honnan tudjam?', 1: 'sor', 2: 'vizdij', 3: 'nemlocsol' },
+  vizdij: { t: 'A víz hiánya a vízdíj elmaradására utalhat. Átkapcsoljuk a számlázásra.\n\n# – Tovább', '#': 'szamla' },
+  szamla: { t: 'Számlázás.\n\n1 – Miért ilyen magas a számlám?\n2 – Miért ilyen alacsony a számlám?\n3 – Nem kaptam számlát\n* – Vissza', 1: 'magas', 2: 'magas', 3: 'nemkapott', '*': 'fo' },
+  magas: { t: 'A számla összege a locsolás mennyiségétől, a holdállástól és Zero hangulatától függ.\n\n1 – Értem\n2 – Nem értem', 1: 'koszonjuk', 2: 'nemlocsol' },
+  nemkapott: { t: 'A számlát postagalambbal küldtük. Kérjük, nézzen fel az égre.\n\n1 – Látom\n2 – Nem látom', 1: 'koszonjuk', 2: 'szallitas' },
+  szallitas: { t: 'Arany Edition szállítás.\n\nA becsült szállítási idő: 2087. harmadik negyedév.\n1 – Gyorsítani szeretném\n2 – Lemondanám\n* – Vissza', 1: 'gyors', 2: 'lemond', '*': 'fo' },
+  gyors: { t: 'Expressz szállítás: 2086. negyedik negyedév. Felár: 4 990 000 Ft.\n\n1 – Kérem\n2 – Mégse', 1: 'sor', 2: 'szallitas' },
+  lemond: { t: 'Lemondáshoz kérjük, adja meg 48 jegyű ügyfélazonosítóját, majd nyomja meg a kettőskeresztet.\n\n# – Megvan', '#': 'hibas' },
+  hibas: { t: 'A megadott azonosító érvénytelen.\n\n# – Újra', '#': 'fo' },
+  szilard: { t: 'Szikkadt Szilárd bejelentése.\n\n1 – Aszályt okozott\n2 – Elzárta a csapot\n3 – Most is itt áll mögöttem', 1: 'sor', 2: 'nemlocsol2', 3: 'mogotte' },
+  mogotte: { t: 'Ne forduljon meg.\n\nVárakozzon csendben, amíg kollégánk felveszi a hívást.\n\n# – Tovább', '#': 'sor' },
+  koszonjuk: { t: 'Köszönjük, hogy a HGWS-t választotta!\n\nMielőtt bontana, kérjük, értékelje ügyintézőnket 1-től 5-ig.\n(Ügyintézővel nem beszélt.)', 1: 'fo', 2: 'fo', 3: 'fo', 4: 'fo', 5: 'fo' }
+};
+const BEMOND = ['Hívása fontos számunkra.', 'Átlagos várakozási idő: 3 év.', 'Kérjük, ne tegye le, mert elveszíti helyét a sorban.', 'Tudta? Honlapunkon is elérhető minden információ. Nincs.',
+  'Ügyintézőink jelenleg más ügyfeleket hagynak várni.', 'A hívás minőségbiztosítási okokból locsolásra kerül.', 'Ön egy fontos ügyfél. Mint mindenki más.', 'Kollégánk hamarosan… nem.',
+  'A várakozás ideje alatt kérjük, öntözze meg virágait.', 'Szikkadt Szilárd is ebben a sorban áll. Előtte.', 'Átlagos várakozási idő: ∞ perc.', 'Kapcsoljuk… kapcsoljuk… nem kapcsoljuk.'];
+const OPERATOR = ['Jó napot, HGWS ügyfélszolgálat, Gergő vagyok, miben seg—', 'Halló? Halló! Nem hall—', 'Igen, tessék, a locsolófej ügyében hívott? Egy pillana—', 'Jó napot, Kitty vagyok, átkapcsolom a megfele—'];
+const S = { hivas: false, csomopont: 'fo', sor: 0, mp: 0, be: '', nem: false, ossz: tar.get('hgws_ugyfel_ido', 0) };
+let tick, bemondT;
+
+/* ---- várakozó zene: idegesítő, ismétlődő, kicsit hamis dallam „telefonvonalon” ---- */
+let ac, fo, zeneT, lep = 0;
+const DALLAM = [72, 76, 79, 76, 74, 77, 81, 77, 72, 76, 79, 84, 83, 79, 76, 74];   // MIDI hangok – saját, egyszerű arpeggio
+function zeneIndit() {
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); fo = ac.createGain(); const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = .7; fo.connect(bp); bp.connect(ac.destination); }
+  ac.resume(); fo.gain.value = S.nem ? 0 : .18; clearInterval(zeneT); lep = 0;
+  zeneT = setInterval(() => { const n = DALLAM[lep % DALLAM.length] + (Math.floor(lep / DALLAM.length) % 3 === 2 ? -1 : 0), f = 440 * Math.pow(2, (n - 69) / 12) * (1 + (Math.random() - .5) * .012), t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.5, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + .22); o.connect(g); g.connect(fo); o.start(t); o.stop(t + .25);
+    if (lep % 4 === 0) { const b = ac.createOscillator(), bg = ac.createGain(); b.type = 'triangle'; b.frequency.value = f / 4; bg.gain.setValueAtTime(.6, t); bg.gain.exponentialRampToValueAtTime(.001, t + .5); b.connect(bg); bg.connect(fo); b.start(t); b.stop(t + .5); }
+    lep++; }, 230);
+}
+function zeneStop() { clearInterval(zeneT); }
+function hang(fr, hossz = .12, tipus = 'sine', v = .3) { if (!ac || S.nem) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = tipus; o.frequency.value = fr; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + hossz); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + hossz); }
+const DTMF = { 1: [697, 1209], 2: [697, 1336], 3: [697, 1477], 4: [770, 1209], 5: [770, 1336], 6: [770, 1477], 7: [852, 1209], 8: [852, 1336], 9: [852, 1477], '*': [941, 1209], 0: [941, 1336], '#': [941, 1477] };
+
+/* ---- állapotok ---- */
+function menu(id) { S.csomopont = id; zeneStop(); $('#sor').hidden = true; $('#bemond').textContent = ''; clearInterval(bemondT);
+  if (id === 'sor') return sorba(); $('#allapot').textContent = 'Menü'; $('#szoveg').textContent = MENU[id].t; }
+function sorba(hely) {
+  S.csomopont = 'sor'; S.sor = hely || 3 + Math.floor(Math.random() * 3); $('#allapot').textContent = 'Várakozás'; $('#szoveg').textContent = 'Kapcsoljuk ügyintéző kollégánkat.\nKérjük, tartsa a vonalat.\n\n0 – Vissza a főmenübe';
+  $('#sor').hidden = false; sorKiir(); zeneIndit(); clearInterval(bemondT); bemondT = setInterval(sorLep, 5200);
+}
+function sorKiir() { $('#sor').innerHTML = `Ön a <span class="${S.sor <= 1 ? 'villog' : ''}">${S.sor}.</span> a sorban`; }
+function sorLep() {
+  if (S.csomopont !== 'sor') return;
+  if (Math.random() < .55) $('#bemond').textContent = BEMOND[Math.floor(Math.random() * BEMOND.length)];
+  if (S.sor > 1) { S.sor -= S.sor > 10 ? Math.ceil(Math.random() * 4) : 1; sorKiir(); return; }
+  if (Math.random() < .25) return operator();
+  S.sor = [47, 112, 63, 1024, 88, 9999][Math.floor(Math.random() * 6)]; sorKiir(); $('#bemond').textContent = 'Rendszerünk újraszámolta a sort. Köszönjük türelmét.'; hang(220, .5, 'sawtooth', .15);
+}
+function operator() {
+  clearInterval(bemondT); zeneStop(); $('#allapot').textContent = 'Kapcsolva!'; $('#sor').hidden = true; $('#bemond').textContent = '';
+  const o = OPERATOR[Math.floor(Math.random() * OPERATOR.length)]; let i = 0; $('#szoveg').textContent = '';
+  const ir = setInterval(() => { if (!S.hivas) return clearInterval(ir); $('#szoveg').textContent = '🎧 ' + o.slice(0, ++i); if (i >= o.length) { clearInterval(ir);
+    setTimeout(() => { if (!S.hivas) return; hang(480, .25); setTimeout(() => hang(480, .25), 350); setTimeout(() => hang(480, .25), 700); $('#szoveg').textContent = '*kattanás*\n\nA vonal megszakadt.\nVisszahelyeztük Önt a sorba.';
+      setTimeout(() => { if (S.hivas) sorba(30 + Math.floor(Math.random() * 90)); }, 2600); }, 400); } }, 45);
+}
+function gomb(k) {
+  if (!S.hivas) return; const d = DTMF[k]; if (d) { hang(d[0], .12, 'sine', .15); hang(d[1], .12, 'sine', .15); }
+  S.be = (S.be + k).slice(-12); $('#be').textContent = S.be;
+  if (S.csomopont === 'sor') { if (k === 0 || k === '0') menu('fo'); else $('#bemond').textContent = 'A gombnyomás nem gyorsítja a várakozást. De azért köszönjük.'; return; }
+  const cel = MENU[S.csomopont][k]; if (cel) setTimeout(() => menu(cel), 250); else $('#bemond').textContent = 'Érvénytelen választás. Kérjük, próbálja újra később. Sokkal később.';
+}
+$('#gombok').onclick = e => { const b = e.target.closest('button'); if (b) gomb(b.dataset.k); };
+addEventListener('keydown', e => { if (/^[0-9*#]$/.test(e.key)) gomb(e.key); });
+function fmt(mp) { const o = Math.floor(mp / 3600), p = Math.floor(mp % 3600 / 60), s = mp % 60; return (o ? o + ' ó ' : '') + (o || p ? p + ' p ' : '') + s + ' mp'; }
+function osszKiir() { $('#ossz').textContent = fmt(S.ossz);
+  $('#rang').textContent = S.ossz < 60 ? 'Kezdő várakozó' : S.ossz < 300 ? 'Türelmes ügyfél' : S.ossz < 900 ? 'Törzsvárakozó' : S.ossz < 3600 ? 'A sor legendája' : 'Tiszteletbeli HGWS-dolgozó'; }
+$('#hivas').onclick = () => {
+  S.hivas = !S.hivas; const b = $('#hivas');
+  if (S.hivas) { b.className = 'hivas bont'; b.textContent = '📵 Bontás'; S.mp = 0; S.be = ''; $('#be').textContent = ''; zeneIndit(); zeneStop();
+    $('#allapot').textContent = 'Hívás…'; $('#szoveg').textContent = 'Kicseng…'; hang(425, .9, 'sine', .2); setTimeout(() => S.hivas && menu('fo'), 1400);
+    tick = setInterval(() => { S.mp++; S.ossz++; $('#ido').textContent = String(Math.floor(S.mp / 60)).padStart(2, '0') + ':' + String(S.mp % 60).padStart(2, '0'); osszKiir(); if (S.mp % 5 === 0) tar.set('hgws_ugyfel_ido', S.ossz); }, 1000); }
+  else { b.className = 'hivas indit'; b.textContent = '📞 Hívás'; clearInterval(tick); clearInterval(bemondT); zeneStop(); tar.set('hgws_ugyfel_ido', S.ossz);
+    $('#allapot').textContent = 'Bontva'; $('#sor').hidden = true; $('#bemond').textContent = ''; $('#szoveg').textContent = `A hívás ${fmt(S.mp)} után megszakadt.\nKöszönjük, hogy várt.\n\nÜgye nem oldódott meg.`; }
+};
+$('#nemit').onclick = () => { S.nem = !S.nem; $('#nemit').textContent = S.nem ? '🔇' : '🔊'; if (fo) fo.gain.value = S.nem ? 0 : .18; };
+addEventListener('pagehide', () => tar.set('hgws_ugyfel_ido', S.ossz));
+osszKiir();
+</script>
+</body></html>

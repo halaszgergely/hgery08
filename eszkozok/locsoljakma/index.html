@@ -1,0 +1,76 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: „Locsoljak ma?” – Open-Meteo alapján IGEN / NEM / MAJD ESTE. Időjárás: ../idojaras.js -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Locsoljak ma? · HGWS</title>
+<link rel="stylesheet" href="../kozos.css?v=202612041201">
+<style>
+  .wrap{max-width:760px}
+  .fej{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .hely{font-weight:700;color:var(--gold2);font-size:1.05rem}
+  .valasz{text-align:center;padding:34px 12px 28px;border-radius:24px;margin:14px 0;border:1px solid var(--line);background:var(--card);position:relative;overflow:hidden}
+  .valasz::before{content:"";position:absolute;inset:-40%;background:radial-gradient(circle at 50% 40%,var(--c,#3aa7ff) 0,transparent 45%);opacity:.22;pointer-events:none}
+  .valasz .szo{font-size:clamp(3.4rem,16vw,7.5rem);font-weight:900;letter-spacing:-.02em;line-height:1;color:var(--c,#fff);text-shadow:0 6px 40px color-mix(in srgb,var(--c,#fff) 45%,transparent);position:relative}
+  .valasz .em{font-size:.6em;vertical-align:.12em}
+  .valasz .ok{font-size:1.15rem;margin-top:14px;position:relative}
+  .valasz .poen{margin-top:10px;color:var(--muted);font-style:italic;position:relative}
+  .kartyak{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .k{padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+  .k .ert{font-size:1.4rem;font-weight:800;margin-top:2px}
+  .k .kis{margin-top:2px}
+  @media (max-width:560px){.kartyak{grid-template-columns:repeat(2,1fr)}}
+</style></head><body><div class="wrap">
+<div class="fej"><h1>🌦️ Locsoljak ma?</h1><span class="hely" id="helyNev"></span></div>
+<div id="helyVal"></div>
+<div id="uz" style="margin-top:10px" hidden></div>
+<div class="valasz" id="valasz"><div class="szo">…</div><div class="ok">Időjárás betöltése…</div></div>
+<div class="kartyak" id="kartyak"></div>
+</div>
+<script type="module">
+import { helyValaszto, idojaras } from '../idojaras.js?v=202612041201';
+import { $, tar, ft, esc } from '../kozos.js?v=202612041201';
+
+const ALAP = { nev: 'Sajóörös', hely: 'Borsod-Abaúj-Zemplén, Magyarország', lat: 47.9483, lon: 21.0333 };
+const POEN = {
+  igen: ['A Locsolófej Zrt. jóváhagyta.', 'A kerti csap már izgatottan várja.', 'Halász Gergely bólintott. Indulhat.', 'A fű szomjasan néz rád.', 'A HGWS minőségbiztosítás 100%-os locsolási alkalmasságot mért.', 'Szilárd dühöng: ma sem lesz aszály.', 'A locsolófej bemelegítő köröket fut.'],
+  nem: ['Az ég ma ingyen dolgozik a HGWS helyett.', 'A Locsolófej Zrt. pihenőnapot rendelt el.', 'Hagyd, majd az eső elintézi. Közben igyál egy kávét.', 'A felhők alvállalkozóként vették át a munkát.', 'A kerti tömlő ma szabadnapos.', 'Szilárd ma is vesztett: esik.'],
+  este: ['Napközben a víz fele elpárologna – a HGWS ezt nem engedheti.', 'Este a locsolófej is hűvösebben dolgozik.', 'A Locsolófej Zrt. naplemente utánra ütemezte a műszakot.', 'Most csak a napnak öntöznél. Este a növénynek.']
+};
+const SZIN = { igen: '#3aa7ff', nem: '#8d97ad', este: '#e8b656' };
+const SZO = { igen: 'IGEN <span class="em">💧</span>', nem: 'NEM <span class="em">☔</span>', este: 'MAJD ESTE <span class="em">🌙</span>' };
+const vel = a => a[Math.floor(Math.random() * a.length)];
+const mm = x => ft(x, x < 10 ? 1 : 0) + ' mm';
+
+function dont(v) {
+  if (v.esoMult >= 5) return ['nem', `Tegnap óta ${mm(v.esoMult)} eső esett, a talaj még nedves.`];
+  if (v.eso24 >= 3) return ['nem', `A következő 24 órában ${mm(v.eso24)} eső várható.`];
+  if (v.eso48 >= 8 && v.esoMult >= 1) return ['nem', `Holnapután is jön ${mm(v.eso48)} eső – kibírja addig.`];
+  const ora = v.ora;
+  if (v.tmax >= 28 && ora >= 9 && ora < 18) return ['este', `Ma ${ft(v.tmax)} °C lesz – napközben elpárologna a víz, öntözz este.`];
+  if (v.szel >= 25) return ['igen', `Kell a víz, de ${ft(v.szel)} km/h-s szél fúj: ne szórófejjel, inkább csepegtetővel vagy tövön.`];
+  if (ora >= 11 && ora < 17 && v.most >= 24) return ['este', `Kell a víz, de most ${ft(v.most)} °C van – estére hűl le.`];
+  return ['igen', v.esoMult + v.eso48 < 1 ? 'Napok óta nem esett, és nem is fog.' : `Kevés eső volt (${mm(v.esoMult)}) és kevés is jön (${mm(v.eso48)}).`];
+}
+
+async function betolt(h) {
+  tar.set('hgws_locsoljak_hely', h); $('#helyNev').textContent = h.nev; $('#uz').hidden = true;
+  $('#valasz').innerHTML = '<div class="szo">…</div><div class="ok">Időjárás betöltése…</div>';
+  try {
+    const j = await idojaras(h.lat, h.lon, { current: 'temperature_2m,wind_speed_10m,wind_gusts_10m', hourly: 'precipitation', daily: 'precipitation_sum,temperature_2m_max,wind_speed_10m_max', past_days: 1, forecast_days: 3 });
+    const now = j.current.time.slice(0, 13); let i0 = j.hourly.time.findIndex(t => t.slice(0, 13) === now); if (i0 < 0) i0 = 24;
+    const sum = (a, b) => j.hourly.precipitation.slice(a, b).reduce((s, x) => s + (x || 0), 0);
+    const d = j.daily;
+    const v = { tegnap: d.precipitation_sum[0] || 0, maEddig: sum(24, i0 + 1), eso24: sum(i0 + 1, i0 + 25), eso48: sum(i0 + 1, i0 + 49),
+      tmax: d.temperature_2m_max[1], most: j.current.temperature_2m, szel: Math.max(j.current.wind_speed_10m, (j.current.wind_gusts_10m || 0) * 0.6), lokes: j.current.wind_gusts_10m, ora: +j.current.time.slice(11, 13) };
+    v.esoMult = v.tegnap + v.maEddig;
+    const [k, ok] = dont(v);
+    $('#valasz').style.setProperty('--c', SZIN[k]);
+    $('#valasz').innerHTML = `<div class="szo">${SZO[k]}</div><div class="ok">${esc(ok)}</div><div class="poen">${esc(vel(POEN[k]))}</div>`;
+    const K = [['Tegnapi eső', mm(v.tegnap), ''], ['Ma eddig', mm(v.maEddig), ''], ['Következő 24 óra', mm(v.eso24), 'várható eső'], ['Következő 48 óra', mm(v.eso48), 'várható eső'],
+      ['Hőmérséklet', ft(v.most) + ' °C', 'ma max. ' + ft(v.tmax) + ' °C'], ['Szél', ft(j.current.wind_speed_10m) + ' km/h', 'lökések ' + ft(v.lokes || 0) + ' km/h']];
+    $('#kartyak').innerHTML = K.map(x => `<div class="k"><span class="lab">${x[0]}</span><div class="ert">${x[1]}</div>${x[2] ? `<div class="kis">${x[2]}</div>` : ''}</div>`).join('');
+  } catch (e) { $('#valasz').innerHTML = '<div class="szo">?</div><div class="ok">Nem sikerült lekérni az időjárást.</div>'; hiba(e.message); $('#kartyak').innerHTML = ''; }
+}
+function hiba(m) { $('#uz').hidden = false; $('#uz').className = 'uzenet hiba'; $('#uz').textContent = m; }
+helyValaszto($('#helyVal'), betolt, hiba);
+betolt(tar.get('hgws_locsoljak_hely') || ALAP);
+</script>
+</body></html>

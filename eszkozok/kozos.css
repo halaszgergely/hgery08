@@ -1,0 +1,47 @@
+/* HGWS – Online eszközeink: közös alapstílus az eszközökhöz (<link rel="stylesheet" href="../kozos.css">).
+   Az eszköz saját <style>-ja felülírhatja. */
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+:root{--bg:#080d18;--ink:#f4efe2;--muted:#8d97ad;--soft:#cfc7b4;--gold:#e8b656;--gold2:#ffe29a;--line:rgba(255,255,255,.12);--red:#ff7a6e;--green:#5ee08a;--blue:#3aa7ff;
+  --card:linear-gradient(180deg,rgba(16,26,46,.92),rgba(8,13,24,.96))}
+html{-webkit-text-size-adjust:100%}
+body{min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:20px 14px 48px}
+.wrap{max-width:960px;margin:0 auto}
+h1{font-size:1.4rem;color:var(--gold2);margin-bottom:.9rem;line-height:1.25}
+h2{font-size:1.05rem;color:var(--gold2);margin-bottom:.6rem}
+.card{padding:18px;border-radius:18px;background:var(--card);border:1px solid var(--line);margin-bottom:14px}
+.kis{color:var(--muted);font-size:.85rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 14px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--soft)}
+label.chk{display:flex;flex-direction:row;align-items:center;gap:.45rem;font-size:.92rem;color:var(--ink);cursor:pointer}
+input[type=text],input[type=number],input[type=url],input[type=password],input[type=email],input[type=tel],input[type=search],select,textarea{
+  font:inherit;padding:.5rem .65rem;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);color:var(--ink);width:100%;min-width:0}
+textarea{resize:vertical;min-height:90px}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(232,182,86,.55);outline-offset:1px}
+input[type=range]{width:100%;accent-color:var(--gold)}
+input[type=checkbox],input[type=radio]{accent-color:var(--gold);width:1.05rem;height:1.05rem}
+input[type=color]{width:44px;height:36px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:none;padding:2px;cursor:pointer}
+button,.btn{font:inherit;padding:.55rem 1.1rem;border-radius:999px;border:0;background:var(--gold);color:#1a1004;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:.35rem;white-space:nowrap}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.ghost,.btn.ghost{background:rgba(255,255,255,.07);color:var(--ink);border:1px solid rgba(255,255,255,.14)}
+button.ghost:hover:not(:disabled){background:rgba(255,255,255,.12)}
+button.kicsi{padding:.32rem .75rem;font-size:.82rem}
+button.piros{background:var(--red);color:#1a0603}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{background:rgba(255,255,255,.06);color:var(--soft);border:1px solid rgba(255,255,255,.1)}
+.tabs button.on{background:var(--gold);color:#1a1004;border-color:var(--gold)}
+.uzenet{padding:.6rem .9rem;border-radius:12px;font-size:.92rem;background:rgba(58,167,255,.12);border:1px solid rgba(58,167,255,.35)}
+.uzenet.hiba{background:rgba(255,122,110,.12);border-color:rgba(255,122,110,.4);color:#ffc4bd}
+.uzenet.ok{background:rgba(94,224,138,.1);border-color:rgba(94,224,138,.35);color:#c8f5d6}
+/* tiszavirág-üzenet a képernyő alján (soha nem böngésző-felugró) */
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:999;padding:.6rem 1.1rem;border-radius:12px;background:rgba(14,22,40,.96);border:1px solid rgba(232,182,86,.45);color:var(--ink);font-size:.92rem;transition:opacity .2s,transform .2s;max-width:calc(100vw - 28px);text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+details.nyit{border-radius:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);padding:.7rem .9rem}
+details.nyit summary{cursor:pointer;font-weight:700;color:var(--gold2)}
+details.nyit[open] summary{margin-bottom:.5rem}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+.lab{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.big{font-size:1.6rem;font-weight:800;color:var(--gold2);line-height:1.15}
+@media (max-width:520px){ body{padding:14px 10px 40px} .card{padding:14px} }
+.talalat{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}

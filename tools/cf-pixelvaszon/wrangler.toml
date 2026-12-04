@@ -1,0 +1,26 @@
+# HGWS Pixelvászon – Cloudflare Worker + Durable Object. Telepítés: lásd README.md
+name = "hgws-pixelvaszon"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+routes = [
+  { pattern = "hgery08.hu/pixel-api/*", zone_name = "hgery08.hu" }
+]
+
+[[durable_objects.bindings]]
+name = "VASZON"
+class_name = "Vaszon"
+
+# SQLite-alapú Durable Object – ez az ingyenes Workers-csomagban is használható
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Vaszon"]
+
+[vars]
+SZELES = "256"        # a vászon mérete pixelben (legfeljebb 1024 × 1024)
+MAGAS = "256"
+COOLDOWN_MP = "30"    # ennyi másodpercenként tehet le egy pixelt egy látogató (IP-cím alapján)
+MENTES_PERC = "10"    # ilyen gyakran készül mentés (snapshot), ha változott a vászon
+# titkok (NEM ide írandók, hanem: wrangler secret put …):
+#   ADMIN_JELSZO – az admin eszközök jelszava
+#   SO           – tetszőleges hosszú véletlen szöveg az IP-címek hash-eléséhez

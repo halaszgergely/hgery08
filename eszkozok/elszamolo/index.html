@@ -1,0 +1,208 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: Közös kiadás-elszámoló (Splitwise-szerű). Mentés: localStorage (hgws_elszamolo).
+     Megosztás szerver nélkül: a csoport tömörítve az URL-ben utazik – #/eszkozok/elszamolo/m=<adat> -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Közös kiadás-elszámoló · HGWS</title>
+<link rel="stylesheet" href="../kozos.css?v=202612041201">
+<style>
+  .wrap{max-width:1000px}
+  .csoportok{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .csoportok button{background:rgba(255,255,255,.06);color:var(--soft);border:1px solid rgba(255,255,255,.1)}
+  .csoportok button.on{background:var(--gold);color:#1a1004;border-color:var(--gold)}
+  .ket{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;align-items:start}
+  .tagok{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .tag{display:inline-flex;align-items:center;gap:4px;padding:.3rem .45rem .3rem .75rem;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);font-weight:600}
+  .tag button{padding:0 .4rem;background:none;color:var(--muted);font-size:1rem}
+  .tag button:hover{color:var(--red)}
+  .urlap{display:grid;gap:10px}
+  .sor2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .osztas{display:grid;gap:6px;padding:10px;border-radius:12px;background:rgba(0,0,0,.25)}
+  .osztas .o{display:grid;grid-template-columns:auto 1fr 110px;gap:8px;align-items:center}
+  .osztas .o input[type=number]{padding:.35rem .5rem}
+  .osztas .kis{text-align:right}
+  .kiadas{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+  .kiadas .mi{font-weight:600}.kiadas .ki{font-size:.82rem;color:var(--muted)}
+  .kiadas .o{font-weight:800;color:var(--gold2);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .kiadas.rend .o{color:var(--green)}
+  .egyenleg{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}
+  .egyenleg .sav{grid-column:1/-1;height:6px;border-radius:99px;background:rgba(255,255,255,.06);position:relative;margin-bottom:6px}
+  .egyenleg .sav i{position:absolute;top:0;bottom:0;border-radius:99px}
+  .plusz{color:var(--green)}.minusz{color:var(--red)}
+  .utal{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.04);margin-bottom:6px}
+  .utal b{color:var(--gold2)}
+  .ures{color:var(--muted);font-size:.9rem;padding:6px 0}
+  .x{padding:0 .5rem;background:none;color:var(--muted);font-size:1.1rem}.x:hover{color:var(--red)}
+  .megosztott{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+  @media (max-width:820px){.ket{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<h1>🧾 Közös kiadás-elszámoló</h1>
+<div id="bejovo" class="uzenet megosztott" style="margin-bottom:14px" hidden></div>
+<div class="csoportok" id="csoportok"></div>
+<div id="nincs" class="card" hidden><h2>Hozz létre egy csoportot</h2><div class="row"><input type="text" id="ujNev" placeholder="pl. Balatoni nyaralás" style="flex:1;min-width:180px"><button id="ujCsop">Létrehozás</button></div>
+  <div class="row" style="margin-top:12px"><button class="ghost kicsi" id="impBtn0">Importálás JSON-ből</button></div></div>
+<div id="csop" hidden>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><input type="text" id="csNev" style="font-size:1.1rem;font-weight:700;max-width:340px">
+      <div class="row"><select id="penz" style="width:auto"><option>HUF</option><option>EUR</option><option>USD</option><option>GBP</option><option>CHF</option><option>CZK</option><option>PLN</option><option>RON</option><option>HRK</option></select>
+        <button class="ghost kicsi" id="megoszt">Megosztás</button><button class="ghost kicsi" id="exp">Export</button><button class="ghost kicsi" id="impBtn">Import</button><button class="ghost kicsi" id="csTorol">Csoport törlése</button></div></div>
+    <div class="tagok" id="tagok" style="margin-top:12px"></div>
+    <div class="row" style="margin-top:8px"><input type="text" id="ujTag" placeholder="Új tag neve" style="max-width:220px"><button class="ghost kicsi" id="tagHozza">Hozzáadás</button></div>
+  </div>
+  <div class="ket">
+    <div>
+      <div class="card"><h2>Új kiadás</h2>
+        <div class="urlap">
+          <input type="text" id="kMi" placeholder="Mire? (pl. Bevásárlás)">
+          <div class="sor2"><label class="f">Összeg<input type="number" id="kOssz" min="0" step="any" inputmode="decimal"></label><label class="f">Ki fizette?<select id="kKi"></select></label></div>
+          <div class="tabs" id="mod" style="margin:0"><button data-m="egyenlo" class="on">Egyenlően</button><button data-m="szazalek">Százalékosan</button><button data-m="egyedi">Egyedi összegek</button></div>
+          <div class="osztas" id="osztas"></div>
+          <div id="kUz" hidden></div>
+          <button id="kHozza">Kiadás hozzáadása</button>
+        </div>
+      </div>
+      <div class="card"><h2>Kiadások</h2><div id="kiadasok"></div></div>
+    </div>
+    <div>
+      <div class="card"><h2>Egyenlegek</h2><div class="egyenleg" id="egyenleg"></div></div>
+      <div class="card"><h2>Ki kinek fizessen?</h2><div id="utalasok"></div></div>
+    </div>
+  </div>
+</div>
+<input type="file" id="impF" accept="application/json,.json" hidden>
+</div>
+<script type="module">
+import { $, $$, toast, masol, tar, esc, letolt } from '../kozos.js?v=202612041201';
+const KULCS = 'hgws_elszamolo';
+let A = tar.get(KULCS, { csoportok: [], akt: null });
+const TIZ = { HUF: 0, CZK: 0 };
+const tizedes = p => TIZ[p] ?? 2;
+const egys = c => Math.pow(10, tizedes(c.penz));
+const fmt = (c, v) => new Intl.NumberFormat('hu-HU', { style: 'currency', currency: c.penz, minimumFractionDigits: tizedes(c.penz), maximumFractionDigits: tizedes(c.penz) }).format(v / egys(c));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const ment = () => tar.set(KULCS, A);
+const akt = () => A.csoportok.find(c => c.id === A.akt);
+let mod = 'egyenlo';
+
+/* ---- egyenlegek és minimális utalás (minden összeg egész „fillérben”) ---- */
+function egyenlegek(c) {
+  const e = Object.fromEntries(c.tagok.map(t => [t.id, 0]));
+  c.kiadasok.forEach(k => { e[k.ki] = (e[k.ki] || 0) + k.osszeg; Object.entries(k.reszek).forEach(([t, v]) => { e[t] = (e[t] || 0) - v; }); });
+  return e;
+}
+function utalasok(e) {
+  // 1. pontosan kiegyenlítő párok (ugyanannyival tartozik, mint amennyit kap) – egy utalással rendeződnek
+  const p = Object.entries(e).filter(x => x[1] > 0).map(x => [...x]), m = Object.entries(e).filter(x => x[1] < 0).map(x => [x[0], -x[1]]), u = [];
+  for (const a of m) { const b = p.find(x => x[1] === a[1] && a[1] > 0); if (b) { u.push([a[0], b[0], a[1]]); b[1] = 0; a[1] = 0; } }
+  // 2. mohó: mindig a legnagyobb adós fizet a legnagyobb hitelezőnek → legfeljebb n−1 utalás
+  for (;;) { p.sort((x, y) => y[1] - x[1]); m.sort((x, y) => y[1] - x[1]); if (!p[0] || !m[0] || p[0][1] <= 0 || m[0][1] <= 0) break;
+    const v = Math.min(p[0][1], m[0][1]); u.push([m[0][0], p[0][0], v]); p[0][1] -= v; m[0][1] -= v; }
+  return u;
+}
+const nev = (c, id) => c.tagok.find(t => t.id === id)?.nev || '?';
+
+/* ---- megjelenítés ---- */
+function rajz() {
+  $('#csoportok').innerHTML = A.csoportok.map(c => `<button data-c="${c.id}" class="${c.id === A.akt ? 'on' : ''}">${esc(c.nev)}</button>`).join('') + '<button class="ghost kicsi" id="plusz">+ Új csoport</button>';
+  const c = akt(); $('#nincs').hidden = !!c; $('#csop').hidden = !c; if (!c) return;
+  $('#csNev').value = c.nev; $('#penz').value = c.penz;
+  $('#tagok').innerHTML = c.tagok.map(t => `<span class="tag">${esc(t.nev)}<button data-t="${t.id}" aria-label="Törlés">✕</button></span>`).join('') || '<span class="ures">Adj hozzá tagokat.</span>';
+  $('#kKi').innerHTML = c.tagok.map(t => `<option value="${t.id}">${esc(t.nev)}</option>`).join('');
+  osztasUI();
+  $('#kiadasok').innerHTML = c.kiadasok.length ? [...c.kiadasok].reverse().map(k => `<div class="kiadas ${k.rendezes ? 'rend' : ''}"><div><div class="mi">${esc(k.mi)}</div><div class="ki">${k.rendezes ? esc(nev(c, k.ki)) + ' → ' + esc(nev(c, Object.keys(k.reszek)[0])) : esc(nev(c, k.ki)) + ' fizette · ' + Object.keys(k.reszek).length + ' fő között'} · ${new Date(k.t).toLocaleDateString('hu-HU')}</div></div><span class="o">${fmt(c, k.osszeg)}</span><button class="x" data-k="${k.id}" aria-label="Törlés">✕</button></div>`).join('') : '<div class="ures">Még nincs kiadás.</div>';
+  const e = egyenlegek(c), max = Math.max(1, ...Object.values(e).map(Math.abs));
+  $('#egyenleg').innerHTML = c.tagok.map(t => { const v = e[t.id] || 0, w = Math.abs(v) / max * 50;
+    return `<span>${esc(t.nev)}</span><b class="${v > 0 ? 'plusz' : v < 0 ? 'minusz' : ''}">${v > 0 ? '+' : ''}${fmt(c, v)}</b><div class="sav"><i style="${v >= 0 ? 'left:50%' : 'right:50%'};width:${w}%;background:${v >= 0 ? 'var(--green)' : 'var(--red)'}"></i></div>`; }).join('') || '<div class="ures">–</div>';
+  const u = utalasok(e);
+  $('#utalasok').innerHTML = u.length ? u.map(([a, b, v], i) => `<div class="utal"><span>${esc(nev(c, a))} → ${esc(nev(c, b))}</span><b>${fmt(c, v)}</b><button class="ghost kicsi" data-u="${i}">Rendezve</button></div>`).join('') + `<div class="kis">${u.length} utalással minden rendeződik.</div>` : '<div class="ures">Mindenki kvittben van. 🎉</div>';
+  utolsoUtal = u;
+}
+let utolsoUtal = [];
+function osztasUI() {
+  const c = akt(), r = $('#osztas'), prev = Object.fromEntries($$('#osztas .o').map(o => [o.dataset.t, { be: o.querySelector('input[type=checkbox]')?.checked, v: o.querySelector('input[type=number]')?.value }]));
+  r.innerHTML = c.tagok.map(t => { const p = prev[t.id] || {}, be = p.be ?? true;
+    return `<div class="o" data-t="${t.id}"><input type="checkbox" ${be ? 'checked' : ''} aria-label="${esc(t.nev)}"><span>${esc(t.nev)}</span>${mod === 'egyenlo' ? `<span class="kis" data-r></span>` : `<input type="number" min="0" step="any" inputmode="decimal" placeholder="${mod === 'szazalek' ? '%' : 'összeg'}" value="${p.v ?? ''}">`}</div>`; }).join('') + '<div class="kis" id="oOssz"></div>';
+  osztasSzamol();
+}
+// a megadott módon szétosztja az összeget; maradék fillérek az első résztvevőknél
+function osztasSzamol() {
+  const c = akt(); if (!c) return null; const E = egys(c), ossz = Math.round((+$('#kOssz').value || 0) * E);
+  const sorok = $$('#osztas .o').map(o => ({ t: o.dataset.t, be: o.querySelector('input[type=checkbox]').checked, v: +(o.querySelector('input[type=number]')?.value || 0), el: o }));
+  const be = sorok.filter(s => s.be), reszek = {}; let hiba = '';
+  if (mod === 'egyenlo') { if (be.length) { const a = Math.floor(ossz / be.length); let m = ossz - a * be.length; be.forEach(s => { reszek[s.t] = a + (m-- > 0 ? 1 : 0); }); } }
+  else if (mod === 'szazalek') { const sp = be.reduce((x, s) => x + s.v, 0); if (Math.abs(sp - 100) > 0.001) hiba = `A százalékok összege ${sp.toLocaleString('hu-HU')}%, 100%-nak kell lennie`;
+    let kiosztva = 0; be.forEach(s => { reszek[s.t] = Math.floor(ossz * s.v / 100); kiosztva += reszek[s.t]; }); let m = ossz - kiosztva; for (const s of be) { if (m <= 0 || hiba) break; if (s.v > 0) { reszek[s.t]++; m--; } } }
+  else { let sum = 0; be.forEach(s => { reszek[s.t] = Math.round(s.v * E); sum += reszek[s.t]; }); if (sum !== ossz) hiba = `Az egyedi összegek együtt ${fmt(c, sum)}, a kiadás ${fmt(c, ossz)}`; }
+  sorok.forEach(s => { const r = s.el.querySelector('[data-r]'); if (r) r.textContent = s.be && reszek[s.t] != null ? fmt(c, reszek[s.t]) : ''; s.el.style.opacity = s.be ? 1 : .45; });
+  $('#oOssz').textContent = mod === 'szazalek' ? 'Összesen: ' + be.reduce((x, s) => x + s.v, 0).toLocaleString('hu-HU') + '%' : mod === 'egyedi' ? 'Kiosztva: ' + fmt(c, Object.values(reszek).reduce((a, b) => a + b, 0)) + ' / ' + fmt(c, ossz) : '';
+  if (!be.length) hiba = 'Legalább egy résztvevő kell';
+  Object.keys(reszek).forEach(k => { if (!reszek[k]) delete reszek[k]; });
+  return { ossz, reszek, hiba };
+}
+const uzen = (s, t = 'hiba') => { const e = $('#kUz'); e.hidden = !s; e.className = 'uzenet ' + t; e.textContent = s || ''; };
+
+/* ---- események ---- */
+$('#csoportok').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'plusz') { A.akt = null; ment(); rajz(); $('#ujNev').focus(); return; } A.akt = b.dataset.c; ment(); rajz(); };
+$('#ujCsop').onclick = () => { const n = $('#ujNev').value.trim() || 'Új csoport'; const c = { id: uid(), nev: n, penz: 'HUF', tagok: [], kiadasok: [] }; A.csoportok.push(c); A.akt = c.id; ment(); $('#ujNev').value = ''; rajz(); $('#ujTag').focus(); };
+$('#ujNev').onkeydown = e => { if (e.key === 'Enter') $('#ujCsop').click(); };
+$('#csNev').onchange = () => { akt().nev = $('#csNev').value.trim() || 'Csoport'; ment(); rajz(); };
+$('#penz').onchange = () => { const c = akt(), r = Math.pow(10, tizedes($('#penz').value) - tizedes(c.penz)); c.penz = $('#penz').value;
+  if (r !== 1) c.kiadasok.forEach(k => { k.osszeg = Math.round(k.osszeg * r); Object.keys(k.reszek).forEach(t => k.reszek[t] = Math.round(k.reszek[t] * r)); }); ment(); rajz(); };
+$('#tagHozza').onclick = () => { const n = $('#ujTag').value.trim(); if (!n) return; const c = akt(); if (c.tagok.some(t => t.nev.toLowerCase() === n.toLowerCase())) return toast('Már van ilyen nevű tag'); c.tagok.push({ id: uid(), nev: n }); $('#ujTag').value = ''; ment(); rajz(); $('#ujTag').focus(); };
+$('#ujTag').onkeydown = e => { if (e.key === 'Enter') $('#tagHozza').click(); };
+$('#tagok').onclick = e => { const b = e.target.closest('button[data-t]'); if (!b) return; const c = akt(), t = b.dataset.t;
+  if (c.kiadasok.some(k => k.ki === t || k.reszek[t])) return toast('Akinek van kiadása, nem törölhető'); c.tagok = c.tagok.filter(x => x.id !== t); ment(); rajz(); };
+$('#mod').onclick = e => { const b = e.target.closest('button'); if (!b) return; mod = b.dataset.m; $$('#mod button').forEach(x => x.classList.toggle('on', x === b)); osztasUI(); };
+$('#osztas').addEventListener('input', () => { osztasSzamol(); uzen(''); }); $('#kOssz').addEventListener('input', () => { osztasSzamol(); uzen(''); });
+$('#kHozza').onclick = () => {
+  const c = akt(); if (c.tagok.length < 1) return uzen('Előbb adj hozzá tagokat');
+  const r = osztasSzamol(); if (!(r.ossz > 0)) return uzen('Adj meg összeget'); if (r.hiba) return uzen(r.hiba);
+  c.kiadasok.push({ id: uid(), mi: $('#kMi').value.trim() || 'Kiadás', osszeg: r.ossz, ki: $('#kKi').value, reszek: r.reszek, t: Date.now() });
+  $('#kMi').value = ''; $('#kOssz').value = ''; ment(); rajz(); toast('Kiadás hozzáadva');
+};
+$('#kiadasok').onclick = e => { const b = e.target.closest('button[data-k]'); if (!b) return;
+  if (b.dataset.biztos !== '1') { b.dataset.biztos = '1'; b.textContent = 'Törlöd?'; b.style.color = 'var(--red)'; setTimeout(() => { if (b.isConnected) { b.dataset.biztos = ''; b.textContent = '✕'; b.style.color = ''; } }, 2500); return; }
+  const c = akt(); c.kiadasok = c.kiadasok.filter(k => k.id !== b.dataset.k); ment(); rajz(); };
+$('#utalasok').onclick = e => { const b = e.target.closest('button[data-u]'); if (!b) return; const [a, cel, v] = utolsoUtal[+b.dataset.u], c = akt();
+  c.kiadasok.push({ id: uid(), mi: 'Kiegyenlítés', osszeg: v, ki: a, reszek: { [cel]: v }, t: Date.now(), rendezes: true }); ment(); rajz(); toast('Utalás rögzítve'); };
+$('#csTorol').onclick = () => { const b = $('#csTorol');
+  if (b.dataset.biztos !== '1') { b.dataset.biztos = '1'; b.textContent = 'Biztosan törlöd?'; b.classList.add('piros'); setTimeout(() => { b.dataset.biztos = ''; b.textContent = 'Csoport törlése'; b.classList.remove('piros'); }, 3000); return; }
+  A.csoportok = A.csoportok.filter(c => c.id !== A.akt); A.akt = A.csoportok[0]?.id || null; b.dataset.biztos = ''; b.textContent = 'Csoport törlése'; b.classList.remove('piros'); ment(); rajz(); };
+
+/* ---- export / import ---- */
+const tisztaNev = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').toLowerCase();
+$('#exp').onclick = () => { const c = akt(); letolt(new Blob([JSON.stringify({ hgwsElszamolo: 1, csoport: c }, null, 2)], { type: 'application/json' }), 'elszamolo-' + tisztaNev(c.nev) + '.json'); };
+$('#impBtn').onclick = $('#impBtn0').onclick = () => $('#impF').click();
+function ervenyes(c) { return c && typeof c.nev === 'string' && Array.isArray(c.tagok) && Array.isArray(c.kiadasok) && c.tagok.every(t => t.id && typeof t.nev === 'string')
+  && c.kiadasok.every(k => Number.isInteger(k.osszeg) && k.reszek && typeof k.reszek === 'object'); }
+function befogad(c) {
+  if (!ervenyes(c)) { toast('Hibás elszámolás-adat'); return false; }
+  c.penz = c.penz || 'HUF'; c.id = c.id || uid();
+  const i = A.csoportok.findIndex(x => x.id === c.id); if (i >= 0) A.csoportok[i] = c; else A.csoportok.push(c);
+  A.akt = c.id; ment(); rajz(); return true;
+}
+$('#impF').onchange = async () => { const f = $('#impF').files[0]; $('#impF').value = ''; if (!f) return;
+  try { const j = JSON.parse(await f.text()); if (befogad(j.csoport || j)) toast('Importálva: ' + (j.csoport || j).nev); } catch { toast('Nem olvasható JSON-fájl'); } };
+
+/* ---- megosztás URL-ben (deflate + base64url) ---- */
+async function tomorit(s) { const b = new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw')); const u = new Uint8Array(await new Response(b).arrayBuffer());
+  let r = ''; u.forEach(x => r += String.fromCharCode(x)); return btoa(r).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+async function kicsomagol(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const r = atob(s), u = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) u[i] = r.charCodeAt(i);
+  return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); }
+$('#megoszt').onclick = async () => { const c = akt();
+  const d = await tomorit(JSON.stringify({ i: c.id, n: c.nev, p: c.penz, g: c.tagok.map(t => [t.id, t.nev]), k: c.kiadasok.map(k => [k.id, k.mi, k.osszeg, k.ki, Object.entries(k.reszek), k.t, k.rendezes ? 1 : 0]) }));
+  const link = 'https://hgery08.hu/#/eszkozok/elszamolo/m=' + d; masol(link, link.length > 4000 ? 'Link másolva – elég hosszú, egyes appok levághatják' : 'Megosztható link a vágólapon'); };
+async function bejovo() {
+  const h = decodeURIComponent(location.hash.slice(1)); if (!h.startsWith('m=')) return;
+  try { const j = JSON.parse(await kicsomagol(h.slice(2)));
+    const c = { id: j.i, nev: j.n, penz: j.p, tagok: j.g.map(([id, nev]) => ({ id, nev })), kiadasok: j.k.map(([id, mi, osszeg, ki, r, t, rend]) => ({ id, mi, osszeg, ki, reszek: Object.fromEntries(r), t, ...(rend ? { rendezes: true } : {}) })) };
+    if (!ervenyes(c)) throw 0;
+    const van = A.csoportok.some(x => x.id === c.id), b = $('#bejovo'); b.hidden = false;
+    b.innerHTML = `<span>Megosztott elszámolás: <b>${esc(c.nev)}</b> · ${c.tagok.length} tag, ${c.kiadasok.length} tétel</span><span class="row"><button class="kicsi" id="bBe">${van ? 'Frissítés erre az állásra' : 'Hozzáadás'}</button><button class="ghost kicsi" id="bNem">Elvetés</button></span>`;
+    const zar = () => { b.hidden = true; history.replaceState(null, '', location.pathname + location.search); };
+    $('#bBe').onclick = () => { befogad(c); zar(); toast('Elszámolás betöltve'); }; $('#bNem').onclick = zar;
+  } catch { const b = $('#bejovo'); b.hidden = false; b.className = 'uzenet hiba'; b.textContent = 'A megosztott link sérült, nem tölthető be.'; }
+}
+if (!A.akt && A.csoportok.length) A.akt = A.csoportok[0].id;
+rajz(); bejovo();
+addEventListener('hashchange', bejovo);
+</script>
+</body></html>

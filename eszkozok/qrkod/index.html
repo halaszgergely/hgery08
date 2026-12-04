@@ -1,0 +1,130 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: QR-kód generátor – teljesen a böngészőben (kódoló: qr.js) -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QR-kód generátor · HGWS</title>
+<link rel="stylesheet" href="../kozos.css?v=202612041201">
+<style>
+  .ket{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
+  .mezok{display:grid;gap:10px}
+  .elo{position:sticky;top:12px;text-align:center}
+  .vaszon{background:repeating-conic-gradient(#1b2232 0 25%,#141a27 0 50%) 0 0/18px 18px;border-radius:16px;padding:14px;display:grid;place-items:center;min-height:300px}
+  .vaszon canvas{max-width:100%;height:auto;image-rendering:pixelated;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+  .elo .row{justify-content:center;margin-top:12px}
+  .adat{margin-top:10px;font-size:.8rem;color:var(--muted)}
+  .lab2{display:flex;justify-content:space-between}
+  .logo{display:flex;align-items:center;gap:8px}
+  .logo img{width:36px;height:36px;object-fit:contain;border-radius:6px;background:#fff}
+  .lab3{font-size:.85rem;color:var(--soft)}
+  .vedett{text-align:center;color:var(--muted);font-size:.85rem;margin-top:22px}
+  @media (max-width:780px){.ket{grid-template-columns:1fr}.elo{position:relative;top:0}}
+</style></head><body><div class="wrap">
+<h1>▦ QR-kód generátor</h1>
+<div class="ket">
+  <div>
+    <div class="card">
+      <div class="tabs" id="tipus">
+        <button data-t="szoveg" class="on">Szöveg / URL</button><button data-t="wifi">Wi-Fi</button><button data-t="vcard">Névjegy</button><button data-t="email">E-mail</button><button data-t="tel">Telefon</button>
+      </div>
+      <div class="mezok" id="mezok"></div>
+    </div>
+    <div class="card">
+      <div class="grid">
+        <label class="f"><span class="lab2">Méret <b id="meretT"></b></span><input type="range" id="meret" min="128" max="1600" step="16" value="512"></label>
+        <label class="f"><span class="lab2">Margó <b id="margoT"></b></span><input type="range" id="margo" min="0" max="10" value="4"></label>
+        <label class="f">Hibajavítás<select id="ecl"><option value="L">L – 7%</option><option value="M" selected>M – 15%</option><option value="Q">Q – 25%</option><option value="H">H – 30%</option></select></label>
+        <div class="f"><span class="lab3">Színek</span><div class="row"><input type="color" id="eloter" value="#0b1020" aria-label="Előtér"><input type="color" id="hatter" value="#ffffff" aria-label="Háttér"><label class="chk"><input type="checkbox" id="atlatszo"> átlátszó</label></div></div>
+        <div class="f"><span class="lab3">Logó középre</span><div class="logo"><button class="ghost kicsi" id="logoBtn">Kép…</button><img id="logoImg" hidden alt=""><button class="ghost kicsi" id="logoX" hidden>✕</button><input type="file" id="logoF" accept="image/*" hidden></div></div>
+        <label class="f" id="logoMeretL" hidden><span class="lab2">Logó mérete <b id="logoMeretT"></b></span><input type="range" id="logoMeret" min="10" max="30" value="22"></label>
+      </div>
+    </div>
+  </div>
+  <div class="card elo">
+    <div class="vaszon"><canvas id="kep" width="512" height="512"></canvas></div>
+    <div id="hiba" class="uzenet hiba" style="margin-top:10px" hidden></div>
+    <div class="row"><button id="png">PNG</button><button id="svg">SVG</button><button class="ghost" id="masol">Másolás</button></div>
+    <div class="adat" id="adat"></div>
+  </div>
+</div>
+<p class="vedett">🔒 Az adataid nem hagyják el a böngésződet.</p>
+</div>
+<script type="module">
+import { qrKod } from './qr.js?v=202612041201';
+import { $, $$, toast, masol, letolt, esc } from '../kozos.js?v=202612041201';
+const MEZOK = {
+  szoveg: [['szoveg', 'Szöveg vagy webcím', 'textarea', 'https://hgery08.hu']],
+  wifi: [['ssid', 'Hálózat neve (SSID)', 'text', 'HGWS-Locsolo'], ['jelszo', 'Jelszó', 'text', ''], ['titk', 'Titkosítás', ['WPA', 'WEP', 'nopass'], 'WPA'], ['rejtett', 'Rejtett hálózat', 'chk', false]],
+  vcard: [['nev', 'Teljes név', 'text', 'Halász Gergely'], ['ceg', 'Cég', 'text', 'Halász Gergely Watering Solutions'], ['beoszt', 'Beosztás', 'text', ''], ['tel', 'Telefon', 'tel', ''], ['email', 'E-mail', 'email', ''], ['web', 'Weboldal', 'url', 'https://hgery08.hu'], ['cim', 'Cím', 'text', '']],
+  email: [['cimzett', 'Címzett', 'email', ''], ['targy', 'Tárgy', 'text', ''], ['uzenet', 'Üzenet', 'textarea', '']],
+  tel: [['szam', 'Telefonszám', 'tel', '+36 ']]
+};
+const NEV = { szoveg: 'qr', wifi: 'wifi-qr', vcard: 'nevjegy-qr', email: 'email-qr', tel: 'telefon-qr' };
+let tipus = 'szoveg', logo = null;
+const ert = {};
+
+function mezok() {
+  $('#mezok').innerHTML = MEZOK[tipus].map(([k, l, t, d]) => {
+    if (!(tipus + k in ert)) ert[tipus + k] = d;
+    const v = ert[tipus + k];
+    if (t === 'textarea') return `<label class="f">${l}<textarea data-k="${k}" rows="3">${esc(v)}</textarea></label>`;
+    if (t === 'chk') return `<label class="chk"><input type="checkbox" data-k="${k}" ${v ? 'checked' : ''}> ${l}</label>`;
+    if (Array.isArray(t)) return `<label class="f">${l}<select data-k="${k}">${t.map(o => `<option ${o === v ? 'selected' : ''} value="${o}">${o === 'nopass' ? 'Nincs' : o}</option>`).join('')}</select></label>`;
+    return `<label class="f">${l}<input type="${t}" data-k="${k}" value="${esc(v)}"></label>`;
+  }).join('');
+}
+$('#mezok').addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; ert[tipus + k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; rajz(); });
+$('#tipus').onclick = e => { const b = e.target.closest('button'); if (!b) return; tipus = b.dataset.t; $$('#tipus button').forEach(x => x.classList.toggle('on', x === b)); mezok(); rajz(); };
+const g = k => ert[tipus + k] ?? '';
+const wEsc = s => String(s).replace(/([\\;,:"])/g, '\\$1');
+const vEsc = s => String(s).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
+function tartalom() {
+  if (tipus === 'szoveg') return g('szoveg');
+  if (tipus === 'wifi') return `WIFI:T:${g('titk')};S:${wEsc(g('ssid'))};${g('titk') === 'nopass' ? '' : 'P:' + wEsc(g('jelszo')) + ';'}${g('rejtett') ? 'H:true;' : ''};`;
+  if (tipus === 'vcard') { const n = String(g('nev')).trim(), r = n.split(/\s+/), csal = r.length > 1 ? r[0] : '', ut = r.length > 1 ? r.slice(1).join(' ') : n;   // magyar névsorrend: vezetéknév elöl
+    return ['BEGIN:VCARD', 'VERSION:3.0', `N:${vEsc(csal)};${vEsc(ut)};;;`, `FN:${vEsc(n)}`, g('ceg') && `ORG:${vEsc(g('ceg'))}`, g('beoszt') && `TITLE:${vEsc(g('beoszt'))}`,
+      g('tel') && `TEL;TYPE=CELL:${g('tel').replace(/[^\d+]/g, '')}`, g('email') && `EMAIL:${vEsc(g('email'))}`, g('web') && `URL:${vEsc(g('web'))}`, g('cim') && `ADR:;;${vEsc(g('cim'))};;;;`, 'END:VCARD'].filter(Boolean).join('\r\n'); }
+  if (tipus === 'email') { const p = new URLSearchParams(); if (g('targy')) p.set('subject', g('targy')); if (g('uzenet')) p.set('body', g('uzenet'));
+    return 'mailto:' + g('cimzett') + (p.toString() ? '?' + p.toString().replace(/\+/g, '%20') : ''); }
+  if (tipus === 'tel') return 'tel:' + String(g('szam')).replace(/[^\d+]/g, '');
+}
+
+let utolso = null;
+function rajz() {
+  const meret = +$('#meret').value, margo = +$('#margo').value, ecl = $('#ecl').value, fg = $('#eloter').value, bg = $('#atlatszo').checked ? null : $('#hatter').value;
+  $('#meretT').textContent = meret + ' px'; $('#margoT').textContent = margo; $('#logoMeretT').textContent = $('#logoMeret').value + '%';
+  const t = tartalom(); $('#hiba').hidden = true;
+  if (!t) { utolso = null; const c = $('#kep'); c.getContext('2d').clearRect(0, 0, c.width, c.height); $('#adat').textContent = ''; return; }
+  let q; try { q = qrKod(t, ecl); } catch (e) { $('#hiba').hidden = false; $('#hiba').textContent = e.message; utolso = null; return; }
+  const n = q.size + margo * 2, c = $('#kep'); c.width = c.height = meret; const x = c.getContext('2d'), m = meret / n;
+  x.clearRect(0, 0, meret, meret); if (bg) { x.fillStyle = bg; x.fillRect(0, 0, meret, meret); }
+  x.fillStyle = fg;
+  for (let yy = 0; yy < q.size; yy++) for (let xx = 0; xx < q.size; xx++) if (q.get(xx, yy)) x.fillRect(Math.floor((xx + margo) * m), Math.floor((yy + margo) * m), Math.ceil(m), Math.ceil(m));
+  if (logo) { const ls = meret * (+$('#logoMeret').value / 100) * (q.size / n) * (n / q.size), lx = (meret - ls) / 2, pad = ls * .1;
+    x.fillStyle = bg || '#ffffff'; x.beginPath(); x.roundRect ? x.roundRect(lx - pad, lx - pad, ls + pad * 2, ls + pad * 2, pad * 1.5) : x.rect(lx - pad, lx - pad, ls + pad * 2, ls + pad * 2); x.fill();
+    const r = Math.min(ls / logo.width, ls / logo.height), w = logo.width * r, h = logo.height * r; x.drawImage(logo, (meret - w) / 2, (meret - h) / 2, w, h); }
+  utolso = { q, margo, fg, bg, t };
+  $('#adat').textContent = `${q.version}. verzió · ${q.size}×${q.size} modul · ${new TextEncoder().encode(t).length} bájt`;
+}
+function svgSzoveg() {
+  const { q, margo, fg, bg } = utolso, n = q.size + margo * 2; let p = '';
+  for (let y = 0; y < q.size; y++) for (let x = 0; x < q.size; x++) if (q.get(x, y)) p += `M${x + margo} ${y + margo}h1v1h-1z`;
+  let logoSvg = '';
+  if (logo) { const cv = document.createElement('canvas'); cv.width = logo.width; cv.height = logo.height; cv.getContext('2d').drawImage(logo, 0, 0);
+    const ls = n * (+$('#logoMeret').value / 100), l0 = (n - ls) / 2, pad = ls * .1;
+    logoSvg = `<rect x="${l0 - pad}" y="${l0 - pad}" width="${ls + pad * 2}" height="${ls + pad * 2}" rx="${pad * 1.5}" fill="${bg || '#ffffff'}"/><image href="${cv.toDataURL('image/png')}" x="${l0}" y="${l0}" width="${ls}" height="${ls}" preserveAspectRatio="xMidYMid meet"/>`; }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="${+$('#meret').value}" height="${+$('#meret').value}" shape-rendering="crispEdges">${bg ? `<rect width="${n}" height="${n}" fill="${bg}"/>` : ''}<path d="${p}" fill="${fg}"/>${logoSvg}</svg>`;
+}
+['meret', 'margo', 'ecl', 'eloter', 'hatter', 'atlatszo', 'logoMeret'].forEach(id => $('#' + id).addEventListener('input', rajz));
+$('#png').onclick = () => { if (!utolso) return toast('Előbb adj meg tartalmat'); $('#kep').toBlob(b => letolt(b, NEV[tipus] + '.png')); };
+$('#svg').onclick = () => { if (!utolso) return toast('Előbb adj meg tartalmat'); letolt(new Blob([svgSzoveg()], { type: 'image/svg+xml' }), NEV[tipus] + '.svg'); };
+$('#masol').onclick = async () => {
+  if (!utolso) return toast('Előbb adj meg tartalmat');
+  try { const b = await new Promise(r => $('#kep').toBlob(r)); await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); toast('A QR-kód képe a vágólapon'); }
+  catch { masol(utolso.t, 'A kép nem másolható, a QR-kód tartalma a vágólapon'); }
+};
+$('#logoBtn').onclick = () => $('#logoF').click();
+$('#logoF').onchange = () => { const f = $('#logoF').files[0]; if (!f) return; const img = new Image();
+  img.onload = () => { logo = img; $('#logoImg').src = img.src; $('#logoImg').hidden = $('#logoX').hidden = $('#logoMeretL').hidden = false; if ($('#ecl').value !== 'H') { $('#ecl').value = 'H'; toast('Logóhoz H hibajavításra váltottunk'); } rajz(); };
+  img.src = URL.createObjectURL(f); $('#logoF').value = ''; };
+$('#logoX').onclick = () => { logo = null; $('#logoImg').hidden = $('#logoX').hidden = $('#logoMeretL').hidden = true; rajz(); };
+mezok(); rajz();
+</script>
+</body></html>
