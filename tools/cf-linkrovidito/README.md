@@ -15,7 +15,7 @@ Mindkettő ingyenes kereten belül fut (Workers: napi 100 000 kérés · D1: nap
 ## Állapot
 
 **Telepítve (2026. december 4.)** – a `hgery08@gmail.com` Cloudflare-fiókon: `hgws-linkrovidito` Worker, `hgws-linkek` D1 adatbázis (DB kötés),
-útvonalak `hgery08.hu/x/*` és `hgery08.hu/x-api/*`, titkok: `ADMIN_JELSZO`, `SO`. A kódot a Cloudflare irányítópult szerkesztőjében töltöttük fel;
+útvonalak `hgery08.hu/x/*`, `hgery08.hu/x-api/*` és ugyanezek `www.`-vel (a lap a www-re irányít), titkok: `ADMIN_JELSZO`, `SO`. A kódot a Cloudflare irányítópult szerkesztőjében töltöttük fel;
 módosítás után ott (Edit code) vagy `npx wrangler deploy`-jal frissíthető.
 
 ## Telepítés (egyszer)

@@ -8,9 +8,9 @@
 //      POST visszaallit { id }             vászon visszaállítása egy mentésre
 //      POST mentes                         azonnali mentés
 //      GET  tiltasok · POST tilt { k, ok } · POST felold { k }   – letiltott IP-k (hash)
-// WebSocket-üzenetek – kliens → szerver: { t:'p', x, y, c }
+// WebSocket-üzenetek – kliens → szerver: { t:'p', x, y, c } · { t:'admin', jelszo } (admin: azonnali lerakás) · { t:'admin', ki:true }
 //   szerver → kliens: { t:'init', w, h, paletta, cooldown, kov } majd a vászon bináris üzenetként (w*h bájt, palettaindexek)
-//                     { t:'p', x, y, c } · { t:'r', x, y, w, h } + bináris (terület) · { t:'n', n } online · { t:'cd', kov } · { t:'hiba', m }
+//                     { t:'p', x, y, c } · { t:'r', x, y, w, h } + bináris (terület) · { t:'n', n } online · { t:'cd', kov } · { t:'hiba', m } · { t:'admin', ok }
 // Felület: eszkozok/pixelvaszon/ · telepítés: README.md
 import { DurableObject } from 'cloudflare:workers';
 
@@ -37,7 +37,9 @@ export class Vaszon extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.W = Math.max(16, Math.min(1024, +env.SZELES || 256)); this.H = Math.max(16, Math.min(1024, +env.MAGAS || 256));
-    this.CD = Math.max(1, +env.COOLDOWN_MP || 30) * 1000;
+    const cd = Number(env.COOLDOWN_MP);   // 0 = azonnal rakható (nincs várakozás)
+    this.CD = (env.COOLDOWN_MP == null || env.COOLDOWN_MP === '' || !Number.isFinite(cd) ? 30 : Math.max(0, cd)) * 1000;
+    this.MAX_UZENET = this.CD ? 20 : 100;   // üzenet-rate limit / 10 mp / kapcsolat
     this.MENTES_PERC = Math.max(1, +env.MENTES_PERC || 10);
     this.sql = ctx.storage.sql;
     this.uzenetek = new Map();   // socket → [időablak kezdete, darab] – üzenet-rate limit (hibernáláskor elveszhet, nem gond)
@@ -87,29 +89,39 @@ export class Vaszon extends DurableObject {
   online() { this.mind(JSON.stringify({ t: 'n', n: this.ctx.getWebSockets().length })); }
 
   async webSocketMessage(ws, msg) {
-    // üzenet-rate limit: legfeljebb 20 üzenet / 10 mp / kapcsolat
+    // üzenet-rate limit: legfeljebb MAX_UZENET üzenet / 10 mp / kapcsolat (várakozás nélkül több)
     const most = Date.now(), r = this.uzenetek.get(ws) || [most, 0];
     if (most - r[0] > 10000) { r[0] = most; r[1] = 0; } r[1]++; this.uzenetek.set(ws, r);
-    if (r[1] > 20) { try { ws.close(1008, 'Túl sok üzenet'); } catch {} return; }
-    if (typeof msg !== 'string' || msg.length > 200) return;
+    if (r[1] > ((ws.deserializeAttachment() || {}).admin ? 100 : this.MAX_UZENET)) { try { ws.close(1008, 'Túl sok üzenet'); } catch {} return; }
+    if (typeof msg !== 'string' || msg.length > 400) return;
     let m; try { m = JSON.parse(msg); } catch { return; }
-    if (m.t !== 'p') return;
-    const { k, anon } = ws.deserializeAttachment() || {};
+    const att = ws.deserializeAttachment() || {}, { k, anon } = att;
     if (!k) return;
-    if (this.tiltott.has(k)) return ws.send(JSON.stringify({ t: 'hiba', m: 'Le vagy tiltva a vászonról.' }));
+    if (m.t === 'admin') {   // admin-belépés ezen a kapcsolaton: nincs várakozás
+      if (m.ki) { ws.serializeAttachment({ ...att, admin: false }); return ws.send(JSON.stringify({ t: 'admin', ok: false })); }
+      const ok = !!this.env.ADMIN_JELSZO && await egyenlo(String(m.jelszo || ''), this.env.ADMIN_JELSZO);
+      if (!ok && this.rosszJelszo(k)) return ws.send(JSON.stringify({ t: 'admin', ok: false, m: 'Túl sok próbálkozás – várj 10 percet' }));
+      ws.serializeAttachment({ ...att, admin: ok });
+      return ws.send(JSON.stringify({ t: 'admin', ok }));
+    }
+    if (m.t !== 'p') return;
+    const admin = !!att.admin;
+    if (!admin && this.tiltott.has(k)) return ws.send(JSON.stringify({ t: 'hiba', m: 'Le vagy tiltva a vászonról.' }));
     const x = m.x | 0, y = m.y | 0, c = m.c | 0;
     if (x < 0 || y < 0 || x >= this.W || y >= this.H || c < 0 || c >= PALETTA.length || !Number.isInteger(m.x) || !Number.isInteger(m.y)) return;
-    const kov = this.kovetkezo(k);
-    if (kov > 0) return ws.send(JSON.stringify({ t: 'cd', kov }));
+    if (this.CD && !admin) {
+      const kov = this.kovetkezo(k);
+      if (kov > 0) return ws.send(JSON.stringify({ t: 'cd', kov }));
+      this.sql.exec('INSERT INTO varakozas (k, t) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET t = excluded.t', k, most);
+    }
     const i = y * this.W + x;
-    this.sql.exec('INSERT INTO varakozas (k, t) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET t = excluded.t', k, most);
     if (this.v[i] !== c) {
       this.v[i] = c;
       this.sql.exec('INSERT INTO pixel (i, c, k, a, t) VALUES (?, ?, ?, ?, ?) ON CONFLICT(i) DO UPDATE SET c = excluded.c, k = excluded.k, a = excluded.a, t = excluded.t', i, c, k, anon, most);
       this.sql.exec("INSERT INTO allapot (k, v) VALUES ('valtozott', '1') ON CONFLICT(k) DO UPDATE SET v = '1'");
       this.mind(JSON.stringify({ t: 'p', x, y, c }));
     }
-    ws.send(JSON.stringify({ t: 'cd', kov: this.CD }));
+    if (this.CD && !admin) ws.send(JSON.stringify({ t: 'cd', kov: this.CD }));
   }
   webSocketClose(ws) { this.uzenetek.delete(ws); try { ws.close(); } catch {} this.online(); }
   webSocketError(ws) { this.uzenetek.delete(ws); this.online(); }
@@ -118,7 +130,8 @@ export class Vaszon extends DurableObject {
   async alarm() {
     const v = [...this.sql.exec("SELECT v FROM allapot WHERE k = 'valtozott'")][0];
     if (v && v.v === '1') this.mentes();
-    this.sql.exec('DELETE FROM varakozas WHERE t < ?', Date.now() - this.CD * 2);
+    this.sql.exec("DELETE FROM varakozas WHERE t < ? AND k NOT LIKE 'admin:%'", Date.now() - this.CD * 2);
+    this.sql.exec("DELETE FROM varakozas WHERE t < ? AND k LIKE 'admin:%'", Date.now() - 3600000);
     await this.ctx.storage.setAlarm(Date.now() + this.MENTES_PERC * 60000);
   }
   mentes() {
@@ -132,16 +145,21 @@ export class Vaszon extends DurableObject {
     this.mind(JSON.stringify({ t: 'r', x, y, w, h })); this.mind(d);
   }
 
+  // hibás admin-jelszó rögzítése; true = túl sok próbálkozás (10 perces ablakban legfeljebb 20)
+  rosszJelszo(k) {
+    const kk = 'admin:' + k, r = [...this.sql.exec('SELECT t FROM varakozas WHERE k = ?', kk)][0], most = Date.now();
+    const [kezd, db] = r ? [Math.floor(r.t / 1000) * 1000, r.t % 1000] : [most, 0];
+    if (most - kezd < 600000 && db >= 20) return true;
+    const uj = most - kezd < 600000 ? kezd + db + 1 : Math.floor(most / 1000) * 1000 + 1;
+    this.sql.exec('INSERT INTO varakozas (k, t) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET t = excluded.t', kk, uj);
+    return false;
+  }
+
   async admin(req, ut, k) {
     if (!this.env.ADMIN_JELSZO) return json({ hiba: 'Az admin jelszó nincs beállítva (wrangler secret put ADMIN_JELSZO)' }, 503);
     const tok = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     if (!(await egyenlo(tok, this.env.ADMIN_JELSZO))) {
-      // hibás jelszó: 10 perces ablakban legfeljebb 20 próbálkozás
-      const kk = 'admin:' + k, r = [...this.sql.exec('SELECT t FROM varakozas WHERE k = ?', kk)][0], most = Date.now();
-      const [kezd, db] = r ? [Math.floor(r.t / 1000) * 1000, r.t % 1000] : [most, 0];
-      if (most - kezd < 600000 && db >= 20) return json({ hiba: 'Túl sok próbálkozás – várj 10 percet' }, 429);
-      const uj = most - kezd < 600000 ? kezd + db + 1 : Math.floor(most / 1000) * 1000 + 1;
-      this.sql.exec('INSERT INTO varakozas (k, t) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET t = excluded.t', kk, uj);
+      if (this.rosszJelszo(k)) return json({ hiba: 'Túl sok próbálkozás – várj 10 percet' }, 429);
       return json({ hiba: 'Hibás jelszó' }, 401);
     }
     const u = new URL(req.url), body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};

@@ -6,7 +6,9 @@ compatibility_date = "2026-11-01"
 # a hgery08.hu Cloudflare-zónáján ez a két útvonal megy a Workerhez, minden más marad a GitHub Pages-en
 routes = [
   { pattern = "hgery08.hu/x/*", zone_name = "hgery08.hu" },
-  { pattern = "hgery08.hu/x-api/*", zone_name = "hgery08.hu" }
+  { pattern = "hgery08.hu/x-api/*", zone_name = "hgery08.hu" },
+  { pattern = "www.hgery08.hu/x/*", zone_name = "hgery08.hu" },
+  { pattern = "www.hgery08.hu/x-api/*", zone_name = "hgery08.hu" }
 ]
 
 [[d1_databases]]
