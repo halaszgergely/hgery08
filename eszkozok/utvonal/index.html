@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: Útvonaltervező több megállóval. OpenStreetMap-térkép (saját csempés térkép, terkep.js),
+     címkereső (Photon), útvonal és a megállók optimális sorrendje (OSRM route/trip), táv, idő, üzemanyag és költség,
+     érkezési idők, nyomtatható menetlevél, GPX, Google Maps-link, mentett és linkkel megosztható útvonalak. -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Útvonaltervező · HGWS</title>
+<link rel="stylesheet" href="../kozos.css?v=202612050035">
+<link rel="stylesheet" href="utvonal.css?v=202612050035">
+</head><body>
+<div class="app">
+  <aside class="panel">
+    <div class="pfej"><h1>🗺️ Útvonaltervező</h1>
+      <div class="row"><input type="text" id="nev" class="nev" value="Új útvonal" maxlength="60" aria-label="Útvonal neve"><button class="ghost kicsi" id="mentettek" title="Mentett útvonalak">📁</button><button class="ghost kicsi" id="ujUt" title="Új útvonal">＋</button></div></div>
+    <div class="kereso"><input type="search" id="kereses" placeholder="Cím vagy hely hozzáadása…" autocomplete="off"><button class="ghost kicsi" id="helyem" title="Saját helyzet">◎</button><div class="talalat" id="talalat" hidden></div></div>
+    <ol class="megallok" id="megallok"></ol>
+    <div class="opt card">
+      <div class="row"><label class="chk"><input type="checkbox" id="kor"> Vissza a kiindulópontra</label></div>
+      <div class="row" style="margin-top:8px"><button id="optim">⚡ Sorrend optimalizálása</button><button class="ghost kicsi" id="megfordit" title="Fordított sorrend">⇅</button></div>
+    </div>
+    <div class="card">
+      <div class="grid2">
+        <label class="f">Indulás<input type="datetime-local" id="indulas"></label>
+        <label class="f">Megállás (perc)<input type="number" id="megall" value="15" min="0" step="5"></label>
+        <label class="f">Fogyasztás (l/100 km)<input type="number" id="fogy" value="7.5" min="0" step="0.1"></label>
+        <label class="f">Üzemanyagár (Ft/l)<input type="number" id="ar" value="620" min="0" step="1"></label>
+        <label class="f">Egyéb költség (Ft/km)<input type="number" id="kmdij" value="0" min="0" step="1"></label>
+        <label class="f">Átlagsebesség-szorzó<select id="szorzo"><option value="1">Normál</option><option value="1.15">Óvatos (+15%)</option><option value="1.3">Teherautó (+30%)</option></select></label>
+      </div>
+    </div>
+    <div class="osszeg" id="osszeg"></div>
+    <div class="row gombsor">
+      <button class="ghost kicsi" id="nyomtat">🖨 Menetlevél</button><button class="ghost kicsi" id="gpx">⬇ GPX</button><button class="ghost kicsi" id="gmaps">Google Maps</button><button class="ghost kicsi" id="megoszt">🔗 Megosztás</button>
+    </div>
+  </aside>
+  <main class="terkep" id="terkep"></main>
+</div>
+<div class="modal" id="mModal" hidden><div class="modal-b"><div class="row" style="justify-content:space-between"><h2>Mentett útvonalak</h2><button class="ghost kicsi" data-zar>✕</button></div><div id="mLista" class="mlista"></div></div></div>
+<div class="nyomtatas" id="nyomtatas"></div>
+<script type="module" src="fo.js?v=202612050035"></script>
+</body></html>

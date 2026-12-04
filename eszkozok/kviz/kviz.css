@@ -1,0 +1,83 @@
+/* HGWS Kvíz és szavazás */
+.wrap{max-width:980px}
+.kodbe{max-width:220px;text-transform:uppercase;letter-spacing:.3em;font-weight:800;font-size:1.2rem!important;text-align:center}
+.lista{display:flex;flex-direction:column;gap:8px}
+.lista .k{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);flex-wrap:wrap}
+.lista .k b{flex:1;min-width:140px}
+.lista .k .jel{font-size:.7rem;font-weight:800;letter-spacing:.1em;padding:.15rem .5rem;border-radius:99px;background:rgba(58,167,255,.15);color:#8fd0ff}
+.lista .k .jel.szav{background:rgba(232,182,86,.15);color:var(--gold2)}
+/* szerkesztő */
+.kerd{position:relative}
+.kerd-fej{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.kerd-fej b{color:var(--gold2)}
+.kerd-fej .row{margin-left:auto}
+.kerd-fej button{padding:.25rem .55rem;font-size:.78rem}
+.opciok{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.opc{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:12px;background:var(--c);}
+.opc input[type=text]{background:rgba(0,0,0,.25)!important;border-color:transparent!important;color:#fff}
+.opc .alak{font-size:1.1rem;color:#fff;width:1.2rem;text-align:center}
+.opc label{display:flex;align-items:center;gap:4px;color:#fff;font-size:.75rem;font-weight:700;cursor:pointer;white-space:nowrap}
+.opc label input{accent-color:#fff}
+.opc.helyes{outline:3px solid #fff;outline-offset:1px}
+/* színek */
+.c0{--c:#e5484d}.c1{--c:#2f6fe4}.c2{--c:#d9a400}.c3{--c:#2f9e44}.c4{--c:#8e4ec6}.c5{--c:#e5761a}
+/* házigazda */
+.host-fej{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.host-fej b{font-size:1.05rem;color:var(--gold2)}
+.lobby{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center}
+.qr{background:#fff;padding:12px;border-radius:16px;width:min(280px,60vw)}
+.qr svg{display:block;width:100%;height:auto}
+.kodnagy{font-size:clamp(2.4rem,8vw,5rem);font-weight:900;letter-spacing:.18em;color:#fff;line-height:1}
+.url{font-size:1.05rem;color:var(--soft);word-break:break-all}
+.jatekosok{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.jatekosok span{padding:.35rem .8rem;border-radius:99px;background:rgba(255,255,255,.08);font-weight:700;animation:be .35s}
+@keyframes be{from{transform:scale(.6);opacity:0}}
+.kerdes-nagy{font-size:clamp(1.4rem,3.6vw,2.4rem);font-weight:800;text-align:center;margin:10px 0 18px;line-height:1.2}
+.idosav{display:flex;align-items:center;gap:14px;justify-content:center;margin-bottom:16px}
+.ido{width:86px;height:86px;border-radius:50%;display:grid;place-items:center;font-size:2rem;font-weight:900;background:conic-gradient(var(--gold) var(--p,100%),rgba(255,255,255,.08) 0)}
+.ido span{width:70px;height:70px;border-radius:50%;background:var(--bg);display:grid;place-items:center}
+.vszam{font-size:1.1rem;color:var(--soft)}.vszam b{font-size:2rem;color:#fff;display:block;text-align:center}
+.hopc{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hopc div{display:flex;align-items:center;gap:12px;padding:18px;border-radius:14px;background:var(--c);color:#fff;font-size:clamp(1rem,2.2vw,1.4rem);font-weight:700;position:relative;overflow:hidden}
+.hopc div .alak{font-size:1.5rem}
+.hopc div.rossz{opacity:.35}
+.hopc div .sav{position:absolute;left:0;bottom:0;height:6px;background:rgba(255,255,255,.75);transition:width .4s}
+.hopc div em{margin-left:auto;font-style:normal;font-size:1.3rem}
+.oszlop{display:flex;align-items:flex-end;justify-content:center;gap:18px;height:220px;margin:10px 0 20px}
+.oszlop div{width:70px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.oszlop i{display:block;width:100%;border-radius:10px 10px 0 0;background:var(--c);transition:height .5s;min-height:4px}
+.oszlop b{font-size:1.2rem;margin-bottom:4px}
+.oszlop span{margin-top:6px;font-size:1.3rem;color:#fff}
+.rang{display:flex;flex-direction:column;gap:6px;max-width:560px;margin:0 auto}
+.rang div{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.05);font-weight:700}
+.rang div b{width:2rem;color:var(--gold2)}.rang div span{flex:1}.rang div em{font-style:normal;color:var(--gold2)}
+.dobogo{display:flex;align-items:flex-end;justify-content:center;gap:12px;margin:20px 0}
+.dobogo div{width:min(180px,28vw);text-align:center}
+.dobogo i{display:flex;align-items:flex-start;justify-content:center;padding-top:10px;border-radius:12px 12px 0 0;background:linear-gradient(180deg,#ffe29a,#c8922f);color:#1a1004;font-style:normal;font-size:2rem;font-weight:900}
+.dobogo b{display:block;font-size:1.1rem;margin-bottom:6px;word-break:break-word}
+.vezerlo{display:flex;justify-content:center;gap:10px;margin-top:20px}
+.vezerlo button{font-size:1.05rem;padding:.7rem 1.6rem}
+body.teljes{padding:10px}
+body.teljes .wrap{max-width:none}
+/* játékos */
+.jat{max-width:560px;margin:0 auto}
+.jkozep{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px}
+.jkozep .nagy{font-size:3.4rem}
+.jkozep h2{font-size:1.5rem;color:#fff}
+.jgombok{display:grid;grid-template-columns:1fr 1fr;gap:10px;height:62vh;margin-top:10px}
+.jgombok button{background:var(--c);color:#fff;border-radius:16px;font-size:1.05rem;padding:14px;flex-direction:column;white-space:normal;line-height:1.25;gap:8px;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+.jgombok button .alak{font-size:2.2rem}
+.jgombok button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.jgombok.egy{grid-template-columns:1fr}
+.jfej{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:700}
+.jfej .kis{font-weight:500}
+.jkerd{font-size:1.15rem;font-weight:700;margin-top:8px}
+.eredm{padding:28px 18px;border-radius:20px}
+.eredm.jo{background:linear-gradient(160deg,#2f9e44,#1b5e2a)}.eredm.rossz{background:linear-gradient(160deg,#e5484d,#7a1f22)}.eredm.semleges{background:linear-gradient(160deg,#2f6fe4,#1b3a7a)}
+.eredm .nagy{font-size:3rem}
+.pontjel{font-size:2rem;font-weight:900}
+@media (max-width:640px){
+  .lobby{grid-template-columns:1fr;justify-items:center;text-align:center}
+  .opciok,.hopc{grid-template-columns:1fr}
+  .oszlop div{width:48px}
+}

@@ -1,9 +1,9 @@
 // HGWS – kezelőfelület: tagok és rangok, tagek, filmek, zenék, csatornák, jóváhagyások, rangok szerkesztése
-import { FB, db, $, $$, esc, ROLES, roleOf, PERMS, SYSTEM_ROLES, OWNER_UID, rolesSorted, notify, audit, avatar, toDate, timeLabel, isOnline, ytId, toast, errText, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason } from './core.js?v=202612042341';
-import { modal, confirmBox, compress, STAGES } from './ui.js?v=202612042341';
-import { githubRepo } from '../firebase-config.js?v=202612042341';
-import { JATEKOK, KATEGORIAK } from './arcade-manifest.js?v=202612042341';
-import * as JB from './jatek-beall.js?v=202612042341';
+import { FB, db, $, $$, esc, ROLES, roleOf, PERMS, SYSTEM_ROLES, OWNER_UID, rolesSorted, notify, audit, avatar, toDate, timeLabel, isOnline, ytId, toast, errText, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason } from './core.js?v=202612050035';
+import { modal, confirmBox, compress, STAGES } from './ui.js?v=202612050035';
+import { githubRepo } from '../firebase-config.js?v=202612050035';
+import { JATEKOK, KATEGORIAK } from './arcade-manifest.js?v=202612050035';
+import * as JB from './jatek-beall.js?v=202612050035';
 
 let C = null, current = null;
 /* e-mail címek: csak adminok és a tulaj olvashatják (emails/{uid}); a lista megnyitásakor egyszer töltjük be */
@@ -232,7 +232,7 @@ let mq = '';
 /* vendégfiókok: a jelenlétüket (guests) és a lefoglalt/moderátor által adott nevüket (guestnames) mutatja; innen át is nevezhetők */
 /* ---------- gyanús eredmények (időmanipuláció stb.): a játék nem engedte ranglistára, itt ellenőrizhetők ---------- */
 const SUS = { list: [], at: 0, fail: false, names: {} };
-async function loadSuspects() { FB.getDocs(FB.collection(db, 'lbflags')).then(f => { SUS.flags = f.docs.map(d => ({ id: d.id, ...d.data() })); if (current === 'gyanus' && SUS.v) suspectsPage(SUS.v, true); }).catch(() => {}); const [s, b] = await Promise.all([FB.getDocs(FB.query(FB.collection(db, 'suspects'), FB.orderBy('at', 'desc'), FB.limit(300))).catch(() => null), import('./browse.js?v=202612042341').catch(() => null)]);
+async function loadSuspects() { FB.getDocs(FB.collection(db, 'lbflags')).then(f => { SUS.flags = f.docs.map(d => ({ id: d.id, ...d.data() })); if (current === 'gyanus' && SUS.v) suspectsPage(SUS.v, true); }).catch(() => {}); const [s, b] = await Promise.all([FB.getDocs(FB.query(FB.collection(db, 'suspects'), FB.orderBy('at', 'desc'), FB.limit(300))).catch(() => null), import('./browse.js?v=202612050035').catch(() => null)]);
   SUS.fail = !s; SUS.list = s ? s.docs.map(d => ({ id: d.id, ...d.data() })) : []; if (b) for (const g of b.GAMES) SUS.names[g.id] = g; SUS.at = Date.now(); }
 const WHY = { ido: 'Időmanipuláció (lassítás/gyorsítás)' };
 function suspectsPage(v, again) {
@@ -976,6 +976,8 @@ async function statsPage(v) {
       <section class="sbox"><h3>Tagok rangok szerint</h3>${hbars(roles, ' fő')}</section>
       <section class="sbox"><h3>Ötletek állapota</h3><div id="stIdea"><div class="skl"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div></section>
       <section class="sbox"><h3>Arcade – játékosok száma</h3><div id="stArc"><div class="skl"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div></section>
+      <section class="sbox wide" id="stUp"><div class="up-fej"><h3>Elérhetőség</h3><span class="hint" id="upUt"></span><span style="flex:1"></span><button class="btn plain sm" id="upMost"><i class="ic ic-refresh-cw"></i> Ellenőrzés most</button><button class="btn plain sm" id="upSzerk"><i class="ic ic-settings"></i> Figyelt címek</button></div>
+        <div id="upAdmin" hidden></div><div id="upL"><div class="skl"><div class="skel"></div><div class="skel"></div></div></div></section>
     </div></div>`;
   const name = id => esc(vids.find(x => x.id === id)?.title || id);
   FB.getDocs(FB.collection(db, 'views')).then(s => {
@@ -994,7 +996,54 @@ async function statsPage(v) {
     const st = { nyitott: ['Nyitott', '#6cc6ff'], folyamatban: ['Folyamatban', '#ffa94d'], kesz: ['Kész', '#5ee08a'], elutasitva: ['Elutasítva', '#ff7a6e'] };
     $('#stIdea').innerHTML = s.size ? hbars(Object.entries(st).map(([k, [l, c]]) => [l, s.docs.filter(d => d.data().status === k).length, c]), ' db') : '<div class="estate"><i class="ic ic-lightbulb"></i><b>Még nincs beküldött ötlet</b></div>';
   }).catch(() => { $('#stIdea').innerHTML = '<p class="hint">Nem elérhető.</p>'; });
-  import('./browse.js?v=202612042341').then(({ GAMES }) => Promise.all(GAMES.map(g => FB.getDocs(lbScores(g.id)).then(s => [g.name, s.size]).catch(() => [g.name, 0]))))
+  import('./browse.js?v=202612050035').then(({ GAMES }) => Promise.all(GAMES.map(g => FB.getDocs(lbScores(g.id)).then(s => [g.name, s.size]).catch(() => [g.name, 0]))))
     .then(l => { $('#stArc').innerHTML = hbars(l, ' játékos'); });
+  uptime();
+}
+
+/* ---------- Elérhetőség (uptime): a tools/cf-uptime Worker ötpercenként méri a címeket, itt csak megjelenítjük ---------- */
+const UP = { adat: null, szerk: false, t: null };
+const upJelszo = () => { try { return localStorage.getItem('hgws_uptime_jelszo') || ''; } catch (_) { return ''; } };
+async function upKer(ut, o = {}) {
+  const r = await fetch('/uptime-api/' + ut, { ...o, headers: { 'content-type': 'application/json', ...(o.admin ? { authorization: 'Bearer ' + upJelszo() } : {}) } });
+  const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.hiba || 'HTTP ' + r.status); e.status = r.status; throw e; } return j;
+}
+const upSzaz = x => x == null ? '–' : (x * 100).toFixed(x >= 0.9995 ? 0 : 2).replace('.', ',') + '%';
+const upIdo = t => { const d = Date.now() - t; return d < 60e3 ? 'most' : d < 3600e3 ? Math.round(d / 60e3) + ' perce' : d < DAY ? Math.round(d / 3600e3) + ' órája' : new Date(t).toLocaleString((globalThis.HG_LOC || 'hu-HU'), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+const upTart = ms => { const p = Math.round(ms / 60e3); return p < 60 ? p + ' perc' : Math.floor(p / 60) + ' ó ' + (p % 60) + ' p'; };
+async function uptime() {
+  const L = $('#upL'); if (!L) return; clearTimeout(UP.t);
+  $('#upMost').onclick = async () => { if (!upJelszo()) { UP.szerk = true; upAdmin(); return; } $('#upMost').disabled = true;
+    try { await upKer('futtat', { method: 'POST', admin: true }); toast('Ellenőrzés kész'); await uptime(); } catch (e) { toast(e.status === 401 ? 'Hibás uptime-jelszó' : e.message, true); if (e.status === 401) { try { localStorage.removeItem('hgws_uptime_jelszo'); } catch (_) {} UP.szerk = true; upAdmin(); } } finally { if ($('#upMost')) $('#upMost').disabled = false; } };
+  $('#upSzerk').onclick = () => { UP.szerk = !UP.szerk; upAdmin(); };
+  try { UP.adat = await upKer('allapot'); }
+  catch (e) { L.innerHTML = `<div class="estate"><i class="ic ic-triangle-alert"></i><b>Az elérhetőség-figyelő nem válaszol</b><span>${esc(e.message)}</span></div>`; return; }
+  if (!$('#upL')) return;
+  const d = UP.adat, nev = id => d.celok.find(c => c.id === id)?.nev || '?';
+  $('#upUt').textContent = d.utolso ? 'utolsó mérés: ' + upIdo(d.utolso) : 'még nem volt mérés';
+  L.innerHTML = `<div class="up-l">${d.celok.map(c => { const ok = c.most?.ok, sz = !c.aktiv ? 'szun' : !c.most ? 'nincs' : ok ? 'jo' : 'rossz';
+    return `<div class="up-r ${sz}"><i class="up-p" title="${!c.aktiv ? 'Szüneteltetve' : !c.most ? 'Még nincs mérés' : ok ? 'Elérhető' : esc(c.most.hiba || 'Hiba')}"></i>
+      <div class="up-n"><b>${esc(c.nev)}</b><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.url.replace(/^https?:\/\//, ''))}</a></div>
+      <div class="up-sav" aria-label="Elmúlt 24 óra">${c.sav.map((x, i) => `<i style="--h:${x == null ? 0.15 : 1}" class="${x == null ? '' : x >= 0.999 ? 'j' : x >= 0.5 ? 'k' : 'r'}" title="${new Date(d.most - (48 - i) * 18e5).toLocaleTimeString((globalThis.HG_LOC || 'hu-HU'), { hour: '2-digit', minute: '2-digit' })}: ${x == null ? 'nincs adat' : upSzaz(x)}"></i>`).join('')}</div>
+      <div class="up-sz"><span><small>24 ó</small>${upSzaz(c.u24)}</span><span><small>7 nap</small>${upSzaz(c.u7)}</span><span><small>30 nap</small>${upSzaz(c.u30)}</span><span><small>válasz</small>${c.ms24 != null ? c.ms24 + ' ms' : '–'}</span></div></div>`; }).join('')}</div>
+    <h3 style="margin-top:1.2rem">Kiesések</h3>${d.esemenyek.length ? `<div class="up-e">${d.esemenyek.map(x => `<div><b>${esc(nev(x.cel))}</b><span>${upIdo(x.kezd)}</span><span>${x.vege ? upTart(x.vege - x.kezd) : '<em>folyamatban</em>'}</span><span class="hint">${esc(x.hiba)}</span></div>`).join('')}</div>` : '<p class="hint">Az elmúlt 30 napban nem volt kiesés.</p>'}`;
+  upAdmin();
+  UP.t = setTimeout(() => { if (current === 'stat' && C.S.route.view === 'admin') uptime(); }, 60e3);
+}
+function upAdmin() {
+  const A = $('#upAdmin'); if (!A) return; A.hidden = !UP.szerk; if (!UP.szerk) return;
+  if (!upJelszo()) { A.innerHTML = `<form class="up-form" id="upJ"><input class="inp" type="password" id="upJI" placeholder="Uptime admin jelszó" autocomplete="current-password"><button class="btn goldb sm">Mentés</button></form>`;
+    $('#upJ').onsubmit = e => { e.preventDefault(); try { localStorage.setItem('hgws_uptime_jelszo', $('#upJI').value); } catch (_) {} upAdmin(); }; return; }
+  const l = UP.adat?.celok || [];
+  A.innerHTML = `<div class="up-adm">${l.map(c => `<div data-id="${c.id}"><b>${esc(c.nev)}</b><span class="hint">${esc(c.url)}${c.kulcsszo ? ' · kulcsszó: ' + esc(c.kulcsszo) : ''}${c.maxKod !== 399 ? ' · max. ' + c.maxKod : ''}</span>
+    <button class="btn plain sm" data-a="aktiv">${c.aktiv ? 'Szüneteltetés' : 'Folytatás'}</button><button class="btn plain sm" data-a="del">Törlés</button></div>`).join('')}</div>
+    <form class="up-form" id="upUj"><input class="inp" id="upNev" placeholder="Név" maxlength="60"><input class="inp" id="upUrl" placeholder="https://…" type="url" required><input class="inp" id="upKulcs" placeholder="Kulcsszó (nem kötelező)" maxlength="80"><button class="btn goldb sm">Hozzáadás</button></form>
+    <button class="btn plain sm" id="upKi" style="margin-top:.5rem">Jelszó elfelejtése ezen a gépen</button>`;
+  const hiba = e => { toast(e.status === 401 ? 'Hibás uptime-jelszó' : e.message, true); if (e.status === 401) { try { localStorage.removeItem('hgws_uptime_jelszo'); } catch (_) {} upAdmin(); } };
+  $('#upUj').onsubmit = async e => { e.preventDefault(); try { await upKer('celok', { method: 'POST', admin: true, body: JSON.stringify({ nev: $('#upNev').value.trim(), url: $('#upUrl').value.trim(), kulcsszo: $('#upKulcs').value.trim() }) }); toast('Hozzáadva'); uptime(); } catch (er) { hiba(er); } };
+  A.querySelector('.up-adm').onclick = async e => { const b = e.target.closest('[data-a]'); if (!b) return; const id = +b.closest('[data-id]').dataset.id, c = l.find(x => x.id === id);
+    if (b.dataset.a === 'del' && b.dataset.biztos !== '1') { b.dataset.biztos = '1'; b.textContent = 'Biztos?'; return; }
+    try { if (b.dataset.a === 'del') await upKer('celok/' + id, { method: 'DELETE', admin: true }); else await upKer('celok/' + id, { method: 'PATCH', admin: true, body: JSON.stringify({ aktiv: !c.aktiv }) }); uptime(); } catch (er) { hiba(er); } };
+  $('#upKi').onclick = () => { try { localStorage.removeItem('hgws_uptime_jelszo'); } catch (_) {} upAdmin(); };
 }
 const lbScores = g => FB.collection(db, 'leaderboards', g, 'scores');

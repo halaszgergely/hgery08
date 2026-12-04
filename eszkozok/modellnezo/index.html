@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: 3D-modellnéző és -konverter. GLB/GLTF, OBJ(+MTL), STL, PLY, FBX, 3MF megnyitása, méretek,
+     jelenetfa, animációk, mérés, átméretezés/forgatás, export GLB/GLTF/OBJ/STL/PLY-be és képernyőkép. Minden a böngészőben fut.
+     A three.js a jatekok/atemelotelep/lib-ből, a példamodulok az eszkozok/lib/three-addons-ból jönnek (import map). -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3D-modellnéző · HGWS</title>
+<link rel="stylesheet" href="../kozos.css?v=202612050035">
+<script type="importmap">{ "imports": { "three": "../../jatekok/atemelotelep/lib/three.module.min.js?v=202612042354", "three/addons/": "../lib/three-addons/" } }</script>
+<style>
+  body{padding:0;height:100vh;overflow:hidden}
+  .app{display:grid;grid-template-columns:1fr 320px;height:100vh}
+  .nezo{position:relative;min-width:0;background:#0a0f1c}
+  .nezo canvas{display:block;width:100%;height:100%;touch-action:none}
+  .ures{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;pointer-events:none}
+  .ures>*{pointer-events:auto}
+  .ures .ikon{font-size:3.4rem}
+  .ures b{font-size:1.2rem;color:var(--gold2)}
+  .nezo.huz::after{content:'';position:absolute;inset:10px;border:2px dashed var(--gold);border-radius:18px;background:rgba(232,182,86,.07);pointer-events:none}
+  .eszt{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 20px)}
+  .eszt button{background:rgba(10,15,28,.85);color:var(--soft);border:1px solid rgba(255,255,255,.14);padding:.35rem .7rem;font-size:.82rem;backdrop-filter:blur(6px)}
+  .eszt button.on{background:var(--gold);color:#1a1004;border-color:var(--gold)}
+  .meres{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);padding:.45rem .9rem;border-radius:12px;background:rgba(10,15,28,.9);border:1px solid rgba(232,182,86,.4);font-size:.9rem;white-space:nowrap}
+  .tolt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,16,.6);font-weight:700;color:var(--gold2)}
+  .oldal{overflow:auto;border-left:1px solid var(--line);background:rgba(10,16,30,.95);padding:12px}
+  .oldal .card{padding:12px;margin-bottom:10px}
+  .oldal h2{font-size:.92rem;margin-bottom:.5rem;display:flex;align-items:center;justify-content:space-between}
+  .adat{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:.86rem}
+  .adat span{color:var(--muted)} .adat b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+  .fa{max-height:220px;overflow:auto;font-size:.84rem}
+  .fa div{display:flex;align-items:center;gap:6px;padding:2px 4px;border-radius:6px;white-space:nowrap}
+  .fa div:hover{background:rgba(255,255,255,.05)}
+  .fa div.kij{background:rgba(232,182,86,.15)}
+  .fa span{overflow:hidden;text-overflow:ellipsis;cursor:pointer;flex:1}
+  .fa input{flex:none}
+  .oldal .row{gap:6px}
+  .oldal select,.oldal input[type=number]{padding:.35rem .5rem;font-size:.86rem}
+  .gombs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .gombs button{padding:.4rem .3rem;font-size:.8rem}
+  .anim{display:flex;flex-direction:column;gap:4px}
+  .anim button{justify-content:flex-start;font-size:.82rem}
+  @media (max-width:760px){
+    .app{grid-template-columns:1fr;grid-template-rows:56vh 1fr}
+    .oldal{border-left:0;border-top:1px solid var(--line)}
+    .eszt button{font-size:.74rem;padding:.28rem .55rem}
+  }
+</style></head><body>
+<div class="app">
+  <div class="nezo" id="nezo">
+    <div class="ures" id="ures"><div class="ikon">🧊</div><b>Húzz ide egy 3D-modellt</b><span class="kis">GLB, GLTF, OBJ + MTL, STL, PLY, FBX, 3MF – több fájl is egyszerre (textúrák, .bin)</span>
+      <div class="row" style="justify-content:center"><button id="nyit">Fájl megnyitása</button><button class="ghost" id="minta">Minta</button></div></div>
+    <div class="eszt" id="eszt" hidden>
+      <button data-k="drot">Drótváz</button><button data-k="racs" class="on">Rács</button><button data-k="tengely">Tengelyek</button><button data-k="forog">Forgás</button>
+      <button data-k="doboz">Befoglaló</button><button data-k="meres">📏 Mérés</button><button data-k="nezet" title="Nézet visszaállítása">⟲</button>
+    </div>
+    <div class="meres" id="meresKi" hidden></div>
+    <div class="tolt" id="tolt" hidden>Betöltés…</div>
+  </div>
+  <aside class="oldal" id="oldal">
+    <div class="card"><h2>Modell <button class="ghost kicsi" id="nyit2">Megnyitás</button></h2>
+      <div class="adat" id="adat"><span>Nincs betöltve</span><b></b></div></div>
+    <div class="card"><h2>Méret</h2>
+      <div class="row" style="margin-bottom:8px"><select id="egys" style="width:auto"><option value="1">m</option><option value="100">cm</option><option value="1000" selected>mm</option><option value="39.37">hüvelyk</option></select>
+        <span class="kis">1 egység =</span><select id="forras" style="width:auto"><option value="1">1 m</option><option value="0.01">1 cm</option><option value="0.001" selected>1 mm</option><option value="0.0254">1 hüvelyk</option></select></div>
+      <div class="adat" id="meret"></div></div>
+    <div class="card"><h2>Megjelenés</h2>
+      <div class="row" style="margin-bottom:6px"><select id="anyag"><option value="eredeti">Eredeti anyagok</option><option value="agyag">Agyag</option><option value="normal">Normálok</option><option value="xray">Röntgen</option></select></div>
+      <div class="row"><select id="hatter"><option value="sotet">Sötét háttér</option><option value="vilagos">Világos háttér</option><option value="atlatszo">Átlátszó (képhez)</option></select>
+        <label class="chk kis"><input type="checkbox" id="arnyek" checked> Árnyék</label></div>
+      <label class="f" style="margin-top:8px">Fényerő<input type="range" id="feny" min="0.2" max="3" step="0.05" value="1"></label></div>
+    <div class="card"><h2>Átalakítás</h2>
+      <div class="gombs" style="margin-bottom:6px"><button class="ghost" data-r="x">X +90°</button><button class="ghost" data-r="y">Y +90°</button><button class="ghost" data-r="z">Z +90°</button></div>
+      <div class="gombs" style="margin-bottom:8px"><button class="ghost" id="kozep">Középre</button><button class="ghost" id="talaj">Talajra</button><button class="ghost" id="tukor">Tükrözés</button></div>
+      <div class="row"><label class="f" style="flex:1"><span>Leghosszabb él (<span id="egysN">mm</span>)</span><input type="number" id="celMeret" step="any" min="0"></label><label class="f" style="width:90px">Szorzó<input type="number" id="szorzo" step="any" value="1" min="0"></label></div>
+      <div class="row" style="margin-top:8px"><button class="ghost kicsi" id="alkalmaz">Méretezés</button><button class="ghost kicsi" id="visszaall">Eredeti állapot</button></div></div>
+    <div class="card" id="animK" hidden><h2>Animációk</h2><div class="anim" id="animL"></div>
+      <label class="f" style="margin-top:6px">Sebesség<input type="range" id="animSeb" min="0" max="3" step="0.05" value="1"></label></div>
+    <div class="card"><h2>Jelenetfa <span class="kis" id="faDb"></span></h2><div class="fa" id="fa"></div></div>
+    <div class="card"><h2>Exportálás</h2>
+      <div class="gombs"><button class="ghost" data-x="glb">GLB</button><button class="ghost" data-x="gltf">GLTF</button><button class="ghost" data-x="obj">OBJ</button><button class="ghost" data-x="stl">STL</button><button class="ghost" data-x="ply">PLY</button><button data-x="png">📷 PNG</button></div></div>
+  </aside>
+</div>
+<input type="file" id="fajl" multiple hidden accept=".glb,.gltf,.bin,.obj,.mtl,.stl,.ply,.fbx,.3mf,.png,.jpg,.jpeg,.webp,.bmp,.tga,.ktx2">
+<script type="module" src="fo.js?v=202612050035"></script>
+</body></html>

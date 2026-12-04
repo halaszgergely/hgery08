@@ -38,7 +38,7 @@ function idojarasMinta(url) {
 }
 async function vege(l, nev) { await l.kep(); ok(!l.hibak.length, 'konzolhiba: ' + l.hibak.join(' | ')); await l.ctx.close(); }
 
-const ESZKOZOK = ['kalkulator', 'locsoljakma', 'konfigurator', 'tozsde', 'qrkod', 'jelszo', 'fejleszto', 'keptomorito', 'linkrovidito', 'elszamolo', 'ugyfelszolgalat', 'hibauzenet', 'pixelvaszon'];
+const ESZKOZOK = ['kalkulator', 'locsoljakma', 'konfigurator', 'tozsde', 'qrkod', 'jelszo', 'fejleszto', 'keptomorito', 'linkrovidito', 'elszamolo', 'ugyfelszolgalat', 'hibauzenet', 'pixelvaszon', 'villany', 'kodjatszoter', 'modellnezo', 'plc', 'utvonal', 'feliratozo', 'kviz', 'kozosnezes'];
 
 await t('lista.js: minden új eszköz szerepel, és van mappája', async () => {
   const { ESZKOZOK: L } = await import(path.join(GYOKER, 'eszkozok/lista.js'));
@@ -216,6 +216,55 @@ await t('pixelvászon: telepítetlen szerver → üzenet', async () => {
   const l = await lap('pixelvaszon', { elo: p => p.routeWebSocket(/pixel-api\/ws/, ws => ws.close()) }); await l.p.waitForSelector('#allapot:not([hidden])', { timeout: 8000 }); await l.ctx.close();
 });
 await t('pixelvászon 390 px', async () => { const k = []; const l = await lap('pixelvaszon', { mobil: true, elo: p => pixelWs(p, k) }); await l.p.waitForFunction(() => /online/.test(document.querySelector('#online').textContent)); await l.p.waitForTimeout(200); await vege(l); });
+
+/* ---------- 2026. december: második kör ---------- */
+const helyi = async (id, { mobil = false } = {}) => { const l = await lap(id, { mobil }); await l.p.goto(`${BASE}/eszkozok/${id}/index.html?local=1&uid=teszt&nev=Teszt&tag=1`); await l.p.waitForTimeout(500); return l; };
+await t('elektromos kalkulátor: keresztmetszet, színkód, LED', async () => {
+  const l = await lap('villany'); ok(/2,5 mm²/.test(await l.p.textContent('#k_ered')), 'keresztmetszet');
+  await l.p.click('[data-t="szin"]'); ok(/4,7 kΩ/.test(await l.p.textContent('#s_ered')), 'színkód'); await l.p.fill('#s_be', '220'); ok(/Piros · Piros · Barna/.test(await l.p.textContent('#s_vissza')), 'visszafelé');
+  await l.p.click('[data-t="led"]'); ok(/120 Ω/.test(await l.p.textContent('#l_ered')), 'LED'); await vege(l);
+});
+await t('elektromos kalkulátor 390 px', async () => { const l = await lap('villany', { mobil: true }); await vege(l); });
+await t('kódjátszótér: előnézet, konzol, sablon', async () => {
+  const l = await lap('kodjatszoter'); await l.p.waitForTimeout(500); const fr = l.p.frameLocator('#elo'); ok(/HGWS/.test(await fr.locator('h1').textContent()), 'nincs előnézet');
+  await fr.locator('#gomb').click(); await l.p.waitForTimeout(150); ok(/Kattintás: 1/.test(await l.p.textContent('#kLista')), 'nincs konzol');
+  await l.p.selectOption('#sablon', 'Teendőlista'); await l.p.waitForTimeout(500); ok(await fr.locator('#be').count() === 1, 'sablon'); await vege(l);
+});
+await t('kódjátszótér 390 px', async () => { const l = await lap('kodjatszoter', { mobil: true }); await vege(l); });
+await t('3D-modellnéző: minta, méretek, STL export', async () => {
+  const l = await lap('modellnezo'); await l.p.click('#minta'); await l.p.waitForTimeout(600); ok(/Háromszög\d/.test((await l.p.textContent('#adat')).replace(/\s/g, '')), 'nincs adat');
+  ok(/mm/.test(await l.p.textContent('#meret')), 'nincs méret');
+  const [d] = await Promise.all([l.p.waitForEvent('download'), l.p.click('[data-x="stl"]')]); ok((await d.path()) && fs.statSync(await d.path()).size > 1000, 'üres STL'); await vege(l);
+});
+await t('3D-modellnéző 390 px', async () => { const l = await lap('modellnezo', { mobil: true }); await l.p.click('#minta'); await l.p.waitForTimeout(400); await vege(l); });
+await t('PLC: motor öntartás és közlekedési lámpa', async () => {
+  const l = await lap('plc'); const io = a => l.p.$eval(`[data-io="${a}"]`, x => x.classList.contains('on'));
+  await l.p.click('#futBtn'); const g = l.p.locator('[data-io="I0.0"]'); await g.dispatchEvent('pointerdown'); await l.p.waitForTimeout(100); await g.dispatchEvent('pointerup'); await l.p.waitForTimeout(150);
+  ok(await io('Q0.0'), 'a motor nem indult'); const s = l.p.locator('[data-io="I0.1"]'); await s.dispatchEvent('pointerdown'); await l.p.waitForTimeout(100); await s.dispatchEvent('pointerup'); await l.p.waitForTimeout(150); ok(!(await io('Q0.0')), 'nem állt le');
+  await l.p.selectOption('#pelda', 'lampa'); await l.p.click('#futBtn'); const be = l.p.locator('[data-io="I0.0"]'); await be.dispatchEvent('pointerdown'); await l.p.waitForTimeout(80); await be.dispatchEvent('pointerup');
+  await l.p.waitForTimeout(400); ok(await io('Q0.2'), 'nincs zöld'); await l.p.waitForTimeout(5300); ok(await io('Q0.1') && !(await io('Q0.2')), 'nincs sárga'); await vege(l);
+});
+await t('PLC 390 px', async () => { const l = await lap('plc', { mobil: true }); await vege(l); });
+await t('útvonaltervező: térképes megállók, becsült útvonal szerver nélkül', async () => {
+  const l = await lap('utvonal', { elo: p => p.route(/tile\.openstreetmap|router\.project-osrm|nominatim|photon/, r => r.abort()) });
+  const bb = await l.p.locator('#terkep').boundingBox(); await l.p.mouse.click(bb.x + 300, bb.y + 300); await l.p.waitForTimeout(450); await l.p.mouse.click(bb.x + 600, bb.y + 400); await l.p.waitForTimeout(900);
+  ok(await l.p.locator('#megallok li[data-i]').count() === 2, 'nincs 2 megálló'); ok(/km/.test(await l.p.textContent('#osszeg')) && /becsült/.test(await l.p.textContent('#osszeg')), 'nincs összegzés'); await vege(l);
+});
+await t('útvonaltervező 390 px', async () => { const l = await lap('utvonal', { mobil: true, elo: p => p.route(/tile\.openstreetmap/, r => r.abort()) }); await vege(l); });
+await t('feliratozó: SRT betöltése, tördelés, export', async () => {
+  const l = await lap('feliratozo'); const srt = path.join(KEPEK, 'proba.srt'); fs.writeFileSync(srt, '1\n00:00:01,000 --> 00:00:03,500\nSzia, ez egy teszt felirat.\n\n2\n00:00:04,000 --> 00:00:07,000\nEz egy nagyon hosszú sor, amit tördelni kell majd a beállítás szerint.\n');
+  await l.p.setInputFiles('#fajl', srt); await l.p.waitForTimeout(300); ok(/2 felirat/.test(await l.p.textContent('#db')), 'nem töltötte be');
+  await l.p.click('#eszkozok'); await l.p.fill('#maxkar', '30'); await l.p.click('[data-e="tordel"]'); ok(/3 felirat/.test(await l.p.textContent('#db')), 'nem tördelt');
+  const [d] = await Promise.all([l.p.waitForEvent('download'), l.p.click('[data-x="vtt"]')]); ok(/^WEBVTT/.test(fs.readFileSync(await d.path(), 'utf8')), 'hibás VTT'); await vege(l);
+});
+await t('feliratozó 390 px', async () => { const l = await lap('feliratozo', { mobil: true }); await vege(l); });
+await t('kvíz (helyi mód): menü, szerkesztő, lobby', async () => {
+  const l = await helyi('kviz'); ok(await l.p.locator('#lista .k').count() >= 2, 'nincs mintakvíz'); await l.p.click('#ujKviz'); ok(!(await l.p.isHidden('[data-v="szerk"]')), 'nincs szerkesztő');
+  await l.p.click('[data-vissza]'); await l.p.click('.k:has-text("HGWS-alapok") [data-a="ind"]'); await l.p.waitForTimeout(300); ok(/^[A-Z0-9]{6}$/.test((await l.p.textContent('.kodnagy')).trim()), 'nincs kód'); await vege(l);
+});
+await t('kvíz 390 px', async () => { const l = await helyi('kviz', { mobil: true }); await vege(l); });
+await t('közös nézés (helyi mód): menü', async () => { const l = await helyi('kozosnezes'); ok(!(await l.p.isHidden('[data-v="menu"]')), 'nincs menü'); await vege(l); });
+await t('közös nézés 390 px', async () => { const l = await helyi('kozosnezes', { mobil: true }); await vege(l); });
 
 await b.close(); szerver.close();
 console.log(`\n${n - rossz}/${n} rendben` + (rossz ? ` – ${rossz} HIBA` : '')); process.exit(rossz ? 1 : 0);

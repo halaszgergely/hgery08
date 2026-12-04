@@ -1,0 +1,324 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: Elektromos kalkulátor-csomag. Keresztmetszet, feszültségesés, motoráram, Ohm-törvény,
+     ellenállás-színkód, soros/párhuzamos kapcsolás, LED-előtét, RC/LC. Minden a böngészőben számol, semmit nem küld el. -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Elektromos kalkulátor · HGWS</title>
+<link rel="stylesheet" href="../kozos.css?v=202612050035">
+<style>
+  .wrap{max-width:900px}
+  .tabs{position:sticky;top:0;z-index:5;padding:8px 0;background:var(--bg)}
+  .ered{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:14px}
+  .ered>div{padding:12px 14px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.08)}
+  .ered .big{font-size:1.35rem}
+  .ered .fo{border-color:rgba(232,182,86,.5);background:rgba(232,182,86,.08)}
+  .ered .rossz .big{color:var(--red)} .ered .jo .big{color:var(--green)}
+  .egyseg{display:flex;gap:6px}.egyseg input{flex:1}.egyseg select{width:auto;flex:none}
+  .sav{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+  .sav button{background:rgba(255,255,255,.06);color:var(--soft);border:1px solid rgba(255,255,255,.1);padding:.35rem .8rem}
+  .sav button.on{background:var(--gold);color:#1a1004}
+  /* ellenállás-rajz */
+  .rajz{display:flex;justify-content:center;margin:10px 0 4px}
+  .rajz svg{width:100%;max-width:520px;height:auto}
+  .szinek{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .szinek select{padding-left:2rem;background-repeat:no-repeat;background-position:.55rem center;background-size:1rem 1rem}
+  .elemek{display:flex;flex-direction:column;gap:6px}
+  .elemek .row input{flex:1}
+  table.t{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:10px}
+  table.t td,table.t th{padding:.35rem .5rem;border-bottom:1px solid rgba(255,255,255,.07);text-align:left}
+  table.t th{color:var(--muted);font-weight:600;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em}
+  table.t tr.on td{color:var(--gold2);font-weight:700}
+  @media (max-width:560px){ .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -10px 10px;padding:8px 10px} .tabs button{flex:none} .grid{grid-template-columns:1fr 1fr} .ered{grid-template-columns:1fr 1fr} .ered .big{font-size:1.1rem} .szinek{grid-template-columns:1fr 1fr} }
+</style></head><body><div class="wrap">
+<h1>⚡ Elektromos kalkulátor</h1>
+<div class="tabs" id="tabs">
+  <button data-t="kereszt" class="on">Keresztmetszet</button><button data-t="eses">Feszültségesés</button><button data-t="motor">Motoráram</button>
+  <button data-t="ohm">Ohm-törvény</button><button data-t="szin">Színkód</button><button data-t="kapcs">Soros / párhuzamos</button>
+  <button data-t="led">LED-előtét</button><button data-t="rc">RC / LC</button>
+</div>
+
+<!-- KERESZTMETSZET -->
+<section class="card" data-p="kereszt">
+  <div class="sav" data-v="k_fazis"><button data-x="1" class="on">1 fázis (230 V)</button><button data-x="3">3 fázis (400 V)</button></div>
+  <div class="grid">
+    <label class="f">Terhelés<div class="egyseg"><input type="number" id="k_ert" value="16" min="0" step="any"><select id="k_tip"><option value="A">A</option><option value="kW">kW</option></select></div></label>
+    <label class="f">Kábelhossz (m, egy irányban)<input type="number" id="k_l" value="25" min="0" step="any"></label>
+    <label class="f">Megengedett esés (%)<input type="number" id="k_pct" value="3" min="0.1" step="0.1"></label>
+    <label class="f">cos φ<input type="number" id="k_cos" value="1" min="0.1" max="1" step="0.01"></label>
+    <label class="f">Anyag<select id="k_any"><option value="cu">Réz</option><option value="al">Alumínium</option></select></label>
+    <label class="f">Szerelés<select id="k_sz"><option value="B2">Védőcsőben, falon / falban (B2)</option><option value="C" selected>Falon, közvetlenül (C)</option><option value="D">Földben (D)</option><option value="E">Kábeltálcán, levegőben (E)</option></select></label>
+    <label class="f">Környezeti hőmérséklet (°C)<input type="number" id="k_t" value="30" step="1"></label>
+    <label class="f">Csoportosítás (kábelek száma együtt)<input type="number" id="k_cs" value="1" min="1" max="20" step="1"></label>
+  </div>
+  <div class="ered" id="k_ered"></div>
+  <table class="t" id="k_tab"></table>
+</section>
+
+<!-- FESZÜLTSÉGESÉS -->
+<section class="card" data-p="eses" hidden>
+  <div class="sav" data-v="e_fazis"><button data-x="1" class="on">1 fázis</button><button data-x="3">3 fázis</button><button data-x="dc">DC</button></div>
+  <div class="grid">
+    <label class="f">Feszültség (V)<input type="number" id="e_u" value="230" min="0" step="any"></label>
+    <label class="f">Áram (A)<input type="number" id="e_i" value="16" min="0" step="any"></label>
+    <label class="f">Hossz (m, egy irányban)<input type="number" id="e_l" value="30" min="0" step="any"></label>
+    <label class="f">Keresztmetszet (mm²)<select id="e_a"></select></label>
+    <label class="f">Anyag<select id="e_any"><option value="cu">Réz</option><option value="al">Alumínium</option></select></label>
+    <label class="f">cos φ<input type="number" id="e_cos" value="1" min="0.1" max="1" step="0.01"></label>
+    <label class="f">Vezetőhőmérséklet (°C)<input type="number" id="e_t" value="70" step="1"></label>
+  </div>
+  <div class="ered" id="e_ered"></div>
+</section>
+
+<!-- MOTORÁRAM -->
+<section class="card" data-p="motor" hidden>
+  <div class="sav" data-v="m_fazis"><button data-x="3" class="on">3 fázis</button><button data-x="1">1 fázis</button></div>
+  <div class="grid">
+    <label class="f">Névleges teljesítmény<div class="egyseg"><input type="number" id="m_p" value="5.5" min="0" step="any"><select id="m_pe"><option value="kW">kW</option><option value="LE">LE</option></select></div></label>
+    <label class="f">Feszültség (V)<input type="number" id="m_u" value="400" min="1" step="any"></label>
+    <label class="f">cos φ<input type="number" id="m_cos" value="0.85" min="0.1" max="1" step="0.01"></label>
+    <label class="f">Hatásfok (%)<input type="number" id="m_eta" value="88" min="10" max="100" step="0.5"></label>
+    <label class="f">Indítás<select id="m_ind"><option value="7">Közvetlen (DOL)</option><option value="2.3">Csillag-delta</option><option value="3">Lágyindító</option><option value="1.1">Frekvenciaváltó</option></select></label>
+  </div>
+  <div class="ered" id="m_ered"></div>
+</section>
+
+<!-- OHM -->
+<section class="card" data-p="ohm" hidden>
+  <div class="grid" id="o_mezok">
+    <label class="f">Feszültség U (V)<input type="number" data-o="u" step="any" value="230"></label>
+    <label class="f">Áram I (A)<input type="number" data-o="i" step="any" value="10"></label>
+    <label class="f">Ellenállás R (Ω)<input type="number" data-o="r" step="any"></label>
+    <label class="f">Teljesítmény P (W)<input type="number" data-o="p" step="any"></label>
+  </div>
+  <div class="row" style="margin-top:12px"><button class="ghost kicsi" id="o_torol">Törlés</button></div>
+  <div class="ered" id="o_ered"></div>
+</section>
+
+<!-- SZÍNKÓD -->
+<section class="card" data-p="szin" hidden>
+  <div class="sav" data-v="s_db"><button data-x="4" class="on">4 sáv</button><button data-x="5">5 sáv</button><button data-x="6">6 sáv</button></div>
+  <div class="rajz" id="s_rajz"></div>
+  <div class="szinek" id="s_sel"></div>
+  <div class="ered" id="s_ered"></div>
+  <h2 style="margin-top:18px">Értékből színek</h2>
+  <div class="row"><input type="text" id="s_be" placeholder="pl. 4k7, 220, 1.5M" style="max-width:220px"><select id="s_tol" style="max-width:140px"></select></div>
+  <div class="ered" id="s_vissza"></div>
+</section>
+
+<!-- SOROS / PÁRHUZAMOS -->
+<section class="card" data-p="kapcs" hidden>
+  <div class="sav" data-v="p_tip"><button data-x="R" class="on">Ellenállás</button><button data-x="C">Kondenzátor</button><button data-x="L">Tekercs</button></div>
+  <div class="elemek" id="p_lista"></div>
+  <div class="row" style="margin-top:10px"><button class="ghost kicsi" id="p_uj">+ Elem</button></div>
+  <div class="ered" id="p_ered"></div>
+</section>
+
+<!-- LED -->
+<section class="card" data-p="led" hidden>
+  <div class="grid">
+    <label class="f">Tápfeszültség (V)<input type="number" id="l_u" value="12" step="any"></label>
+    <label class="f">LED nyitófeszültség (V)<select id="l_szin"><option value="2.0">Piros (2,0 V)</option><option value="2.1">Sárga (2,1 V)</option><option value="2.2">Narancs (2,2 V)</option><option value="3.1">Zöld (3,1 V)</option><option value="3.2" selected>Kék / fehér (3,2 V)</option><option value="1.5">Infra (1,5 V)</option><option value="egyedi">Egyedi…</option></select></label>
+    <label class="f" id="l_vf_l" hidden>Egyedi nyitófeszültség (V)<input type="number" id="l_vf" value="3" step="any"></label>
+    <label class="f">LED-áram (mA)<input type="number" id="l_i" value="20" step="any"></label>
+    <label class="f">LED-ek sorban<input type="number" id="l_n" value="3" min="1" step="1"></label>
+  </div>
+  <div class="ered" id="l_ered"></div>
+</section>
+
+<!-- RC / LC -->
+<section class="card" data-p="rc" hidden>
+  <div class="grid">
+    <label class="f">R<div class="egyseg"><input type="number" id="r_r" value="10" step="any"><select id="r_re"><option value="1">Ω</option><option value="1e3" selected>kΩ</option><option value="1e6">MΩ</option></select></div></label>
+    <label class="f">C<div class="egyseg"><input type="number" id="r_c" value="100" step="any"><select id="r_ce"><option value="1e-12">pF</option><option value="1e-9" selected>nF</option><option value="1e-6">µF</option><option value="1e-3">mF</option></select></div></label>
+    <label class="f">L<div class="egyseg"><input type="number" id="r_l" value="10" step="any"><select id="r_le"><option value="1e-6">µH</option><option value="1e-3" selected>mH</option><option value="1">H</option></select></div></label>
+    <label class="f">Frekvencia<div class="egyseg"><input type="number" id="r_f" value="50" step="any"><select id="r_fe"><option value="1" selected>Hz</option><option value="1e3">kHz</option><option value="1e6">MHz</option></select></div></label>
+  </div>
+  <div class="ered" id="r_ered"></div>
+</section>
+</div>
+
+<script type="module">
+import { $, $$, esc, tar } from '../kozos.js?v=202612050035';
+
+const fmt = (n, d = 2) => !isFinite(n) ? '–' : Number(n).toLocaleString('hu-HU', { maximumFractionDigits: d });
+const v = id => parseFloat(String($('#' + id).value).replace(',', '.'));
+const kartya = (cim, ertek, cls = '', al = '') => `<div class="${cls}"><div class="lab">${esc(cim)}</div><div class="big">${ertek}</div>${al ? `<div class="kis">${al}</div>` : ''}</div>`;
+// SI-előtagos kiírás
+function si(x, egys, d = 3) {
+  if (!isFinite(x)) return '–'; if (x === 0) return '0 ' + egys;
+  const P = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']];
+  const a = Math.abs(x), [m, e] = P.find(([m]) => a >= m * 0.9995) || P[P.length - 1];
+  return fmt(x / m, d) + ' ' + e + egys;
+}
+
+/* ---------- fülek és kapcsolósávok ---------- */
+const AL = tar.get('hgws_villany', {}) || {};
+function ful(t) { $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); $$('[data-p]').forEach(p => p.hidden = p.dataset.p !== t); AL.ful = t; tar.set('hgws_villany', AL); }
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) ful(b.dataset.t); };
+const SAV = {};
+$$('.sav').forEach(s => { SAV[s.dataset.v] = s.querySelector('.on').dataset.x;
+  s.onclick = e => { const b = e.target.closest('button'); if (!b) return; $$('button', s).forEach(x => x.classList.toggle('on', x === b)); SAV[s.dataset.v] = b.dataset.x; mind(); }; });
+
+/* ---------- vezetékek ---------- */
+const MERETEK = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240];
+// terhelhetőség (A), PVC szigetelés 70 °C, 30 °C környezet (földben 20 °C), 2 / 3 terhelt ér – MSZ HD 60364-5-52 szerinti tájékoztató értékek, réz
+const TERH = {
+  B2: [[16.5, 15], [23, 20], [30, 27], [38, 34], [52, 46], [69, 62], [90, 80], [111, 99], [133, 118], [168, 149], [201, 179], [232, 206], [258, 225], [294, 255], [344, 297]],
+  C: [[19.5, 17.5], [27, 24], [36, 32], [46, 41], [63, 57], [85, 76], [112, 96], [138, 119], [168, 144], [213, 184], [258, 223], [299, 259], [344, 299], [392, 341], [461, 403]],
+  D: [[22, 18], [29, 24], [37, 30], [46, 38], [60, 50], [76, 64], [99, 82], [119, 98], [140, 116], [173, 143], [204, 169], [231, 192], [261, 217], [292, 243], [336, 280]],
+  E: [[22, 18.5], [30, 25], [40, 34], [51, 43], [70, 60], [94, 80], [119, 101], [148, 126], [180, 153], [232, 196], [282, 238], [328, 276], [379, 319], [434, 364], [514, 430]]
+};
+const AL_SZORZO = 0.78;   // alumínium a rézhez képest (közelítő)
+const RHO = { cu: 0.0178, al: 0.0286 }, ALFA = { cu: 0.00393, al: 0.00403 };
+const rho = (any, t) => RHO[any] * (1 + ALFA[any] * (t - 20));
+// hőmérsékleti korrekció PVC-re (levegőben 30 °C, földben 20 °C az alap)
+function hoKorr(t, fold) { const max = 70, alap = fold ? 20 : 30; return t >= max ? 0 : Math.sqrt((max - t) / (max - alap)); }
+const CSOP = [1, 1, .8, .7, .65, .6, .57, .54, .52, .5, .5, .5, .45, .45, .45, .45, .41, .41, .41, .38];
+const BIZT = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630];
+
+function kereszt() {
+  const f3 = SAV.k_fazis === '3', U = f3 ? 400 : 230, cos = Math.min(1, Math.max(.1, v('k_cos') || 1)), any = $('#k_any').value, sz = $('#k_sz').value;
+  let I = v('k_ert'); if ($('#k_tip').value === 'kW') I = (I * 1000) / (f3 ? Math.sqrt(3) * U * cos : U * cos);
+  const L = v('k_l') || 0, pct = v('k_pct') || 3, korr = hoKorr(v('k_t') || 30, sz === 'D') * CSOP[Math.min(19, Math.max(0, (v('k_cs') || 1) - 1))];
+  const r = rho(any, 70), k = f3 ? Math.sqrt(3) : 2, Umax = U * pct / 100;
+  const aEses = I > 0 && L > 0 ? k * L * I * cos * r / Umax : 0;
+  const sorok = MERETEK.map((A, i) => { const alap = TERH[sz][i][f3 ? 1 : 0] * (any === 'al' ? AL_SZORZO : 1), Iz = alap * korr, dU = k * L * I * cos * r / A;
+    return { A, Iz, dU, pct: dU / U * 100, ok: Iz >= I && dU <= Umax && !(any === 'al' && A < 16) }; });
+  const jo = sorok.find(s => s.ok), bizt = BIZT.find(b => b >= I && (!jo || b <= jo.Iz)) || BIZT.find(b => b >= I);
+  $('#k_ered').innerHTML = !(I > 0) ? '' :
+    kartya('Javasolt keresztmetszet', jo ? `${fmt(jo.A, 1)} mm²` : 'nincs a táblában', 'fo') +
+    kartya('Áram', `${fmt(I, 1)} A`) +
+    kartya('Esés alapján min.', `${fmt(aEses, 2)} mm²`) +
+    (jo ? kartya('Feszültségesés', `${fmt(jo.dU, 1)} V`, jo.pct <= pct ? 'jo' : 'rossz', `${fmt(jo.pct, 2)} %`) + kartya('Terhelhetőség', `${fmt(jo.Iz, 0)} A`, '', `korrekció ×${fmt(korr, 2)}`) : '') +
+    (bizt ? kartya('Kismegszakító', `${bizt} A`, jo && bizt <= jo.Iz ? '' : 'rossz') : '');
+  $('#k_tab').innerHTML = !(I > 0) ? '' : `<tr><th>mm²</th><th>Terhelhetőség</th><th>Esés</th><th></th></tr>` + sorok.map(s => `<tr class="${s === jo ? 'on' : ''}"><td>${fmt(s.A, 1)}</td><td>${fmt(s.Iz, 0)} A</td><td>${fmt(s.dU, 1)} V · ${fmt(s.pct, 2)} %</td><td>${s.ok ? '✓' : s.Iz < I ? 'túlterhelt' : any === 'al' && s.A < 16 ? '–' : 'nagy esés'}</td></tr>`).join('');
+}
+
+$('#e_a').innerHTML = [0.5, 0.75, 1, ...MERETEK].map(a => `<option${a === 2.5 ? ' selected' : ''}>${String(a).replace('.', ',')}</option>`).join('');
+function eses() {
+  const tip = SAV.e_fazis, U = v('e_u'), I = v('e_i'), L = v('e_l'), A = parseFloat($('#e_a').value.replace(',', '.')), cos = tip === 'dc' ? 1 : (v('e_cos') || 1);
+  const r = rho($('#e_any').value, v('e_t') || 70), k = tip === '3' ? Math.sqrt(3) : 2, dU = k * L * I * cos * r / A, R = (tip === '3' ? 1 : 2) * L * r / A;
+  const pv = tip === '3' ? 3 * I * I * (L * r / A) : I * I * R, pct = dU / U * 100;
+  $('#e_ered').innerHTML = !(U > 0 && I > 0 && L > 0) ? '' :
+    kartya('Feszültségesés', `${fmt(dU, 2)} V`, 'fo ' + (pct <= 3 ? 'jo' : pct <= 5 ? '' : 'rossz'), `${fmt(pct, 2)} %`) +
+    kartya('Feszültség a végponton', `${fmt(U - dU, 1)} V`) + kartya('Vezeték-ellenállás', si(tip === '3' ? L * r / A : R, 'Ω')) + kartya('Veszteség', `${fmt(pv, 1)} W`);
+}
+
+function motor() {
+  const f3 = SAV.m_fazis === '3', P = v('m_p') * ($('#m_pe').value === 'LE' ? 0.7355 : 1) * 1000, U = v('m_u'), cos = v('m_cos'), eta = v('m_eta') / 100;
+  const I = P / ((f3 ? Math.sqrt(3) : 1) * U * cos * eta), Pfel = P / eta, S = Pfel / cos, Q = Math.sqrt(Math.max(0, S * S - Pfel * Pfel)), Iind = I * parseFloat($('#m_ind').value);
+  const bizt = BIZT.find(b => b >= I * 1.25), M = P / (2 * Math.PI * 1450 / 60);
+  $('#m_ered').innerHTML = !(I > 0) ? '' :
+    kartya('Névleges áram', `${fmt(I, 1)} A`, 'fo') + kartya('Indítási áram', `${fmt(Iind, 0)} A`) +
+    kartya('Felvett teljesítmény', si(Pfel, 'W')) + kartya('Látszólagos', si(S, 'VA')) + kartya('Meddő', si(Q, 'var')) +
+    kartya('Motorvédő beállítás', `${fmt(I, 1)} A`) + (bizt ? kartya('Kismegszakító (D)', `${bizt} A`) : '') + kartya('Nyomaték (4 pólus)', `${fmt(M, 1)} Nm`, '', '1450 1/perc');
+}
+
+/* ---------- Ohm: az utoljára megadott két értékből a másik kettő ---------- */
+const OHM = ['u', 'i'];
+$('#o_mezok').oninput = e => { const k = e.target.dataset.o; if (!k) return; const x = OHM.indexOf(k); if (x >= 0) OHM.splice(x, 1); if (e.target.value !== '') OHM.push(k); while (OHM.length > 2) OHM.shift(); ohm(); };
+$('#o_torol').onclick = () => { $$('#o_mezok input').forEach(i => i.value = ''); OHM.length = 0; ohm(); };
+function ohm() {
+  const g = k => parseFloat($(`[data-o="${k}"]`).value); const be = Object.fromEntries(OHM.map(k => [k, g(k)]));
+  let { u, i, r, p } = be;
+  if (OHM.length === 2) {
+    const k = OHM.slice().sort().join('');
+    if (k === 'iu') { r = u / i; p = u * i; } else if (k === 'ru') { i = u / r; p = u * u / r; } else if (k === 'pu') { i = p / u; r = u * u / p; }
+    else if (k === 'ir') { u = i * r; p = i * i * r; } else if (k === 'ip') { u = p / i; r = p / (i * i); } else if (k === 'pr') { u = Math.sqrt(p * r); i = Math.sqrt(p / r); }
+    for (const [kk, val] of Object.entries({ u, i, r, p })) if (!OHM.includes(kk)) $(`[data-o="${kk}"]`).value = isFinite(val) ? +val.toPrecision(6) : '';
+  }
+  $$('#o_mezok input').forEach(x => x.style.borderColor = OHM.includes(x.dataset.o) ? 'rgba(232,182,86,.6)' : '');
+  $('#o_ered').innerHTML = OHM.length === 2 ? kartya('Feszültség', si(u, 'V')) + kartya('Áram', si(i, 'A')) + kartya('Ellenállás', si(r, 'Ω')) + kartya('Teljesítmény', si(p, 'W')) : '';
+}
+
+/* ---------- színkód ---------- */
+const SZ = [
+  { n: 'Fekete', c: '#111', d: 0, m: 1 }, { n: 'Barna', c: '#7a4a24', d: 1, m: 10, t: 1, k: 100 }, { n: 'Piros', c: '#d22', d: 2, m: 100, t: 2, k: 50 },
+  { n: 'Narancs', c: '#f07a10', d: 3, m: 1e3, k: 15 }, { n: 'Sárga', c: '#f3d21b', d: 4, m: 1e4, k: 25 }, { n: 'Zöld', c: '#1e9e3a', d: 5, m: 1e5, t: .5 },
+  { n: 'Kék', c: '#2a5bd7', d: 6, m: 1e6, t: .25, k: 10 }, { n: 'Lila', c: '#8b3fc6', d: 7, m: 1e7, t: .1, k: 5 }, { n: 'Szürke', c: '#888', d: 8, m: 1e8, t: .05 },
+  { n: 'Fehér', c: '#f4f4f4', d: 9, m: 1e9 }, { n: 'Arany', c: '#c9a23c', m: .1, t: 5 }, { n: 'Ezüst', c: '#b9bec4', m: .01, t: 10 }
+];
+const SAVOK = { 4: ['d', 'd', 'm', 't'], 5: ['d', 'd', 'd', 'm', 't'], 6: ['d', 'd', 'd', 'm', 't', 'k'] };
+const SNEV = { d: 'számjegy', m: 'szorzó', t: 'tűrés', k: 'hőfoktényező' };
+let SVAL = tar.get('hgws_villany_szin2', null) || { 4: ['Sárga', 'Lila', 'Piros', 'Arany'], 5: ['Sárga', 'Lila', 'Fekete', 'Barna', 'Barna'], 6: ['Sárga', 'Lila', 'Fekete', 'Barna', 'Barna', 'Barna'] };
+const opciok = t => SZ.filter(s => t === 'd' ? s.d != null : t === 'm' ? s.m != null : t === 't' ? s.t != null : s.k != null);
+const swatch = c => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'><rect width='16' height='16' rx='4' fill='${c}' stroke='#000' stroke-opacity='.4'/></svg>`)}")`;
+let szinDb = 0;
+function szinSel() {
+  const db = +SAV.s_db, s = SAVOK[db]; szinDb = db;
+  $('#s_sel').innerHTML = s.map((t, i) => `<label class="f">${i + 1}. ${SNEV[t]}<select data-i="${i}">${opciok(t).map(o => `<option${o.n === SVAL[db][i] ? ' selected' : ''}>${o.n}</option>`).join('')}</select></label>`).join('');
+}
+function szin() {
+  const db = +SAV.s_db, s = SAVOK[db]; if (szinDb !== db) szinSel(); const sel = $$('#s_sel select');
+  const vals = sel.map(x => SZ.find(o => o.n === x.value)); sel.forEach(x => x.style.backgroundImage = swatch(SZ.find(o => o.n === x.value).c));
+  let jegy = 0, i = 0; for (; s[i] === 'd'; i++) jegy = jegy * 10 + vals[i].d;
+  const R = jegy * vals[i].m, tol = vals[i + 1].t, tk = s[i + 2] ? vals[i + 2].k : null;
+  rajz(vals.map(o => o.c));
+  $('#s_ered').innerHTML = kartya('Ellenállás', si(R, 'Ω'), 'fo') + kartya('Tűrés', `± ${fmt(tol, 2)} %`) + kartya('Tartomány', `${si(R * (1 - tol / 100), 'Ω')} – ${si(R * (1 + tol / 100), 'Ω')}`) + (tk ? kartya('Hőfoktényező', `${tk} ppm/K`) : '') + kartya('E-sor', esor(R));
+}
+$('#s_sel').onchange = () => { SVAL[+SAV.s_db] = $$('#s_sel select').map(x => x.value); tar.set('hgws_villany_szin2', SVAL); szin(); };
+function rajz(c) {
+  const n = c.length, x0 = 150, w = 220, gap = n === 4 ? [0, 1, 2, 4] : n === 5 ? [0, 1, 2, 3, 5] : [0, 1, 2, 3, 5, 6], step = w / (gap[gap.length - 1] + 2);
+  $('#s_rajz').innerHTML = `<svg viewBox="0 0 520 120"><line x1="10" y1="60" x2="510" y2="60" stroke="#aaa" stroke-width="6" stroke-linecap="round"/>
+    <path d="M130 28 q0 -8 10 -8 h30 q8 0 14 8 h152 q6 -8 14 -8 h30 q10 0 10 8 v64 q0 8 -10 8 h-30 q-8 0 -14 -8 h-152 q-6 8 -14 8 h-30 q-10 0 -10 -8z" fill="#d9c08e" stroke="#00000055"/>
+    ${c.map((col, i) => `<rect x="${x0 + step * (gap[i] + .6)}" y="${i === 0 || (gap[i] > gap[i - 1] + 1) ? 22 : 30}" width="${step * .7}" height="${i === 0 || (gap[i] > gap[i - 1] + 1) ? 76 : 60}" fill="${col}" stroke="#0004"/>`).join('')}</svg>`;
+}
+const E = { E12: [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82], E24: [10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43, 47, 51, 56, 62, 68, 75, 82, 91] };
+function esor(R) { if (!(R > 0)) return '–'; const m = R / 10 ** Math.floor(Math.log10(R)) * 10, eq = x => Math.abs(x - m) < .05;
+  return E.E12.some(eq) ? 'E12' : E.E24.some(eq) ? 'E24' : 'E96 / egyéb'; }
+$('#s_tol').innerHTML = SZ.filter(s => s.t).map(s => `<option value="${s.n}"${s.n === 'Arany' ? ' selected' : ''}>± ${fmt(s.t, 2)} % (${s.n.toLowerCase()})</option>`).join('');
+function parseR(s) {
+  s = String(s).trim().replace(',', '.').replace(/\s|Ω|ohm/gi, ''); const m = s.match(/^(\d*\.?\d*)([rRkKmMgG]?)(\d*)$/); if (!m || (!m[1] && !m[3])) return NaN;
+  const mul = { '': 1, r: 1, k: 1e3, m: 1e6, g: 1e9 }[m[2].toLowerCase()]; return parseFloat((m[1] || '0') + (m[3] ? '.' + m[3] : '')) * mul;
+}
+function vissza() {
+  const R = parseR($('#s_be').value), tol = SZ.find(s => s.n === $('#s_tol').value); if (!(R > 0)) { $('#s_vissza').innerHTML = ''; return; }
+  const sor = jegyek => { const e = Math.floor(Math.log10(R)) - (jegyek - 1), d = Math.round(R / 10 ** e); const dd = d >= 10 ** jegyek ? [Math.round(d / 10), e + 1] : [d, e];
+    const mul = SZ.find(s => Math.abs(Math.log10(s.m) - dd[1]) < 1e-9); if (!mul) return null; return [...String(dd[0]).padStart(jegyek, '0')].map(x => SZ.find(s => s.d === +x)).concat(mul, tol); };
+  const s4 = sor(2), s5 = sor(3), csik = l => l ? `<span style="display:inline-flex;gap:3px;vertical-align:middle">${l.map(o => `<i title="${o.n}" style="display:inline-block;width:14px;height:26px;border-radius:3px;background:${o.c};border:1px solid #0005"></i>`).join('')}</span>` : '–';
+  $('#s_vissza').innerHTML = kartya('4 sáv', csik(s4), '', s4 ? s4.map(o => o.n).join(' · ') : '') + kartya('5 sáv', csik(s5), '', s5 ? s5.map(o => o.n).join(' · ') : '');
+}
+$('#s_be').oninput = vissza; $('#s_tol').onchange = vissza;
+
+/* ---------- soros / párhuzamos ---------- */
+const EGYS = { R: [['Ω', 1], ['kΩ', 1e3], ['MΩ', 1e6]], C: [['pF', 1e-12], ['nF', 1e-9], ['µF', 1e-6], ['mF', 1e-3]], L: [['µH', 1e-6], ['mH', 1e-3], ['H', 1]] };
+const PL = { R: [[1, 1e3], [2.2, 1e3]], C: [[100, 1e-9], [47, 1e-9]], L: [[10, 1e-3], [22, 1e-3]] };
+function plRajz() {
+  const t = SAV.p_tip;
+  $('#p_lista').innerHTML = PL[t].map(([x, e], i) => `<div class="row" data-i="${i}"><span class="lab" style="width:2.2rem">${t}${i + 1}</span><input type="number" step="any" value="${x}" data-k="x"><select data-k="e" style="width:auto">${EGYS[t].map(([n, m]) => `<option value="${m}"${m === e ? ' selected' : ''}>${n}</option>`).join('')}</select><button class="ghost kicsi" data-del="${i}" aria-label="Törlés"${PL[t].length < 2 ? ' disabled' : ''}>✕</button></div>`).join('');
+}
+$('#p_lista').oninput = $('#p_lista').onchange = e => { const r = e.target.closest('[data-i]'); if (!r) return; const i = +r.dataset.i, k = e.target.dataset.k; if (k === 'x') PL[SAV.p_tip][i][0] = parseFloat(e.target.value); if (k === 'e') PL[SAV.p_tip][i][1] = +e.target.value; kapcs(); };
+$('#p_lista').onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; PL[SAV.p_tip].splice(+b.dataset.del, 1); plRajz(); kapcs(); };
+$('#p_uj').onclick = () => { const l = PL[SAV.p_tip]; l.push([...l[l.length - 1]]); plRajz(); kapcs(); };
+let plTip = null;
+function kapcs() {
+  const t = SAV.p_tip; if (plTip !== t) { plTip = t; plRajz(); }
+  const x = PL[t].map(([a, m]) => a * m).filter(a => a > 0), osszeg = x.reduce((a, b) => a + b, 0), rec = 1 / x.reduce((a, b) => a + 1 / b, 0), egy = { R: 'Ω', C: 'F', L: 'H' }[t];
+  const [sor, par] = t === 'C' ? [rec, osszeg] : [osszeg, rec];
+  $('#p_ered').innerHTML = x.length ? kartya('Soros', si(sor, egy), 'fo') + kartya('Párhuzamos', si(par, egy), 'fo') : '';
+}
+
+/* ---------- LED ---------- */
+function led() {
+  const egyedi = $('#l_szin').value === 'egyedi'; $('#l_vf_l').hidden = !egyedi;
+  const U = v('l_u'), vf = egyedi ? v('l_vf') : parseFloat($('#l_szin').value), I = v('l_i') / 1000, n = Math.max(1, Math.round(v('l_n') || 1)), mar = U - vf * n;
+  if (!(U > 0 && I > 0)) { $('#l_ered').innerHTML = ''; return; }
+  if (mar <= 0) { $('#l_ered').innerHTML = kartya('Hiba', 'Kevés a tápfeszültség', 'rossz', `${n} LED-hez legalább ${fmt(vf * n, 1)} V kell`); return; }
+  const R = mar / I, sor = [...E.E12, 100].map(x => x / 10), dek = 10 ** Math.floor(Math.log10(R)), Rk = (sor.find(x => x * dek >= R) || 10) * dek, P = mar * mar / Rk;
+  const Pnevl = [0.125, 0.25, 0.5, 1, 2, 3, 5].find(x => x >= P * 2) || 5;
+  $('#l_ered').innerHTML = kartya('Számított ellenállás', si(R, 'Ω'), 'fo') + kartya('Szabványos (E12)', si(Rk, 'Ω')) + kartya('Tényleges áram', `${fmt(mar / Rk * 1000, 1)} mA`) +
+    kartya('Ellenálláson eső teljesítmény', si(P, 'W'), '', `legalább ${fmt(Pnevl, 3)} W-os`) + kartya('Hatásfok', `${fmt(vf * n / U * 100, 0)} %`);
+}
+
+/* ---------- RC / LC ---------- */
+function rc() {
+  const R = v('r_r') * +$('#r_re').value, C = v('r_c') * +$('#r_ce').value, L = v('r_l') * +$('#r_le').value, f = v('r_f') * +$('#r_fe').value, w = 2 * Math.PI * f;
+  $('#r_ered').innerHTML = kartya('τ = R·C', si(R * C, 's'), 'fo') + kartya('Határfrekvencia (RC)', si(1 / (2 * Math.PI * R * C), 'Hz')) + kartya('5τ (≈ teljes töltés)', si(5 * R * C, 's')) +
+    kartya('Rezonancia (LC)', si(1 / (2 * Math.PI * Math.sqrt(L * C)), 'Hz'), 'fo') + kartya('X_C', si(1 / (w * C), 'Ω'), '', `${si(f, 'Hz')}-en`) + kartya('X_L', si(w * L, 'Ω'), '', `${si(f, 'Hz')}-en`) +
+    kartya('τ = L/R', si(L / R, 's')) + kartya('Jósági tényező (soros RLC)', fmt(Math.sqrt(L / C) / R, 2));
+}
+
+function mind() { kereszt(); eses(); motor(); ohm(); szin(); vissza(); kapcs(); led(); rc(); }
+document.addEventListener('input', e => { if (!e.target.closest('#o_mezok,#s_sel,#p_lista,#s_be')) mind(); });
+document.addEventListener('change', e => { if (e.target.matches('select') && !e.target.closest('#s_sel,#p_lista')) mind(); });
+szinSel(); mind(); ful(AL.ful || 'kereszt');
+</script>
+</body></html>

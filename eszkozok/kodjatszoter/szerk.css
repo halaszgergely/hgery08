@@ -1,0 +1,74 @@
+/* HGWS Kódjátszótér – elrendezés és a kiemelős szerkesztő */
+body{padding:0;height:100vh;overflow:hidden}
+.app{display:flex;flex-direction:column;height:100vh}
+.fej{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(10,16,30,.9)}
+.nev{max-width:240px;font-weight:700;color:var(--gold2)!important;background:transparent!important;border-color:transparent!important}
+.nev:hover,.nev:focus{border-color:rgba(255,255,255,.16)!important}
+.gombok{flex:1;justify-content:flex-end}
+.gombok select{width:auto;padding:.32rem .6rem;font-size:.82rem;border-radius:999px}
+.fo{flex:1;display:grid;grid-template-columns:var(--bal,50%) 6px 1fr;min-height:0}
+.fo.le{grid-template-columns:1fr;grid-template-rows:var(--bal,50%) 6px 1fr}
+.fo.le .huzo{cursor:row-resize}
+.szerk-oldal,.elo-oldal{display:flex;flex-direction:column;min-width:0;min-height:0}
+.huzo{background:rgba(255,255,255,.05);cursor:col-resize}
+.huzo:hover,.huzo.on{background:rgba(232,182,86,.4)}
+.ftabs{display:flex;gap:4px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}
+.ftabs button{background:transparent;color:var(--muted);padding:.3rem .8rem;border-radius:8px;font-size:.85rem}
+.ftabs button.on{background:rgba(232,182,86,.15);color:var(--gold2)}
+.ftabs button.hibas::after{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red);margin-left:6px;vertical-align:middle}
+.ftabs .kis{margin-left:auto;font-family:ui-monospace,monospace}
+.szerkek{flex:1;position:relative;min-height:0}
+.ed{position:absolute;inset:0;display:flex;background:#0a0f1c}
+.ed[hidden]{display:none}
+.ed .sorsz{flex:none;padding:12px 8px 40px 10px;text-align:right;color:#4a5570;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;user-select:none;overflow:hidden;white-space:pre;min-width:3.2em}
+.ed .belso{position:relative;flex:1;min-width:0;overflow:hidden}
+.ed pre,.ed textarea{position:absolute;inset:0;margin:0;padding:12px 12px 40px;border:0;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:2;white-space:pre;overflow:auto;letter-spacing:0}
+.ed pre{pointer-events:none;color:#d8dbe4;overflow:hidden}
+.ed textarea{background:transparent;color:transparent;caret-color:#ffe29a;resize:none;outline:none;border-radius:0;width:100%;height:100%;min-height:0}
+.ed textarea::selection{background:rgba(232,182,86,.28);color:transparent}
+.ed.tor pre,.ed.tor textarea{white-space:pre-wrap;word-break:break-all}
+.t-k{color:#ff8ad8}.t-s{color:#a5e07a}.t-n{color:#ffb86b}.t-c{color:#5c6888;font-style:italic}.t-t{color:#6cc6ff}.t-a{color:#ffd35a}.t-p{color:#c6b6ff}.t-f{color:#7cc4ff}
+.elo-fej,.k-fej{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.keret{flex:1;min-height:0;background:#fff}
+.keret iframe{width:100%;height:100%;border:0;display:block;background:#fff}
+.konzol{height:32%;min-height:90px;display:flex;flex-direction:column;border-top:1px solid var(--line);background:#070b15}
+.k-lista{flex:1;overflow:auto;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:4px 0}
+.k-lista div{padding:2px 10px;border-bottom:1px solid rgba(255,255,255,.04);white-space:pre-wrap;word-break:break-word}
+.k-lista .warn{color:#ffd35a;background:rgba(255,211,90,.06)}
+.k-lista .error{color:#ff9a90;background:rgba(255,122,110,.07)}
+.k-lista .info{color:#8fd0ff}
+.k-lista .ki{color:#8d97ad}
+.k-lista .be{color:#cfc7b4}.k-lista .be::before{content:'› ';color:var(--gold)}
+.k-lista small{float:right;color:#4a5570}
+.k-be{display:flex;align-items:center;gap:6px;padding:4px 10px;border-top:1px solid var(--line)}
+.k-be span{color:var(--gold)}
+.k-be input{border:0!important;background:transparent!important;font:12.5px ui-monospace,Menlo,monospace;padding:.3rem 0;outline:none!important}
+.szam{font-size:.72rem;font-weight:800;padding:0 .45rem;border-radius:99px;background:rgba(255,122,110,.2);color:#ff9a90}
+.szam:empty{display:none}
+.mob-tabs{display:none}
+.panel{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.panel-b{width:100%;max-width:560px;max-height:80vh;overflow:auto;background:#0d1426;border:1px solid var(--line);border-radius:18px;padding:18px}
+.plista{display:flex;flex-direction:column;gap:6px}
+.plista .p{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+.plista .p.akt{border-color:rgba(232,182,86,.5)}
+.plista .p b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.app.teljes .szerk-oldal,.app.teljes .huzo,.app.teljes .konzol,.app.teljes .fej{display:none}
+.app.teljes .fo{grid-template-columns:1fr}
+@media (pointer:coarse){ .ed pre,.ed textarea,.ed .sorsz{font-size:16px} }
+@media (max-width:760px){
+  .fej{padding:8px}.nev{max-width:100%;flex:1 1 100%}
+  .gombok{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .gombok>*{flex:none}
+  #elrendezes{display:none}
+  .mob-tabs{display:flex;gap:4px;padding:6px 8px;border-bottom:1px solid var(--line);overflow-x:auto}
+  .mob-tabs button{flex:1;background:rgba(255,255,255,.05);color:var(--muted);padding:.4rem .6rem;font-size:.85rem;border-radius:10px}
+  .mob-tabs button.on{background:rgba(232,182,86,.18);color:var(--gold2)}
+  .fo,.fo.le{display:block;position:relative}
+  .huzo,.ftabs{display:none}
+  .szerk-oldal,.elo-oldal{position:absolute;inset:0}
+  .app[data-m="elo"] .szerk-oldal,.app[data-m="konzol"] .szerk-oldal{display:none}
+  .app:not([data-m="elo"]):not([data-m="konzol"]) .elo-oldal{visibility:hidden;pointer-events:none}
+  .app[data-m="elo"] .konzol{display:none}
+  .app[data-m="konzol"] .keret,.app[data-m="konzol"] .elo-fej{display:none}
+  .app[data-m="konzol"] .konzol{height:100%}
+}

@@ -1,0 +1,54 @@
+/* HGWS Feliratozó */
+.wrap{max-width:1280px}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:40px 20px;border:2px dashed rgba(255,255,255,.18);border-radius:20px;cursor:pointer;text-align:center;background:rgba(255,255,255,.02)}
+.drop.on,.drop:hover{border-color:var(--gold);background:rgba(232,182,86,.06)}
+.drop b{font-size:1.1rem}
+.drop.kicsi{padding:10px;flex-direction:row;gap:10px}
+.szerk{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:14px;margin-top:14px}
+.bal,.jobb{min-width:0}
+.lejatszo{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/9;container-type:inline-size}
+.lejatszo video{width:100%;height:100%;display:block;object-fit:contain}
+.lejatszo.hang{aspect-ratio:16/5;background:linear-gradient(135deg,#101a30,#0a0f1c)}
+.felirat{position:absolute;left:5%;right:5%;bottom:6%;text-align:center;pointer-events:none;white-space:pre-line;font-weight:700;line-height:1.25;font-size:calc(var(--m,5) * 1cqw * .7)}
+.felirat.fent{bottom:auto;top:6%}
+.felirat span{color:var(--sz,#fff);padding:.08em .35em;border-radius:.2em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.felirat.korvonal span{text-shadow:0 0 3px #000,0 0 3px #000,1px 1px 2px #000,-1px -1px 2px #000,1px -1px 2px #000,-1px 1px 2px #000}
+.felirat.doboz span{background:#000}
+.felirat.attetszo span{background:rgba(0,0,0,.6)}
+.vez{margin:8px 0}
+.ido{font-size:.9rem;color:var(--soft)}
+#fajlnev{max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.felism{margin-top:6px}
+.halad{position:relative;height:26px;margin-top:10px;border-radius:9px;background:rgba(255,255,255,.07);overflow:hidden}
+.halad i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#c8922f,#e8b656);transition:width .3s}
+.halad span{position:relative;display:block;text-align:center;font-size:.8rem;line-height:26px;font-weight:700}
+.lista-fej{margin-bottom:8px}
+.eszt{padding:12px}
+.eszt input{padding:.35rem .5rem}
+.sorok{max-height:calc(100vh - 140px);min-height:300px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px}
+.sor{display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06)}
+.sor.akt{border-color:var(--gold);background:rgba(232,182,86,.08)}
+.sor .n{font-size:.75rem;color:var(--muted);font-weight:700;padding-top:4px}
+.sor .idok{display:flex;gap:4px;align-items:center;font:12px ui-monospace,Menlo,monospace}
+.sor .idok input{width:92px;padding:.15rem .3rem;font:12px ui-monospace,Menlo,monospace;border-radius:6px}
+.sor .idok em{font-style:normal;color:var(--muted)}
+.sor textarea{grid-column:2/3;min-height:0;resize:none;padding:.35rem .5rem;font-size:.92rem;line-height:1.35;overflow:hidden}
+.sor .mv{grid-row:1/3;grid-column:3;display:flex;flex-direction:column;gap:3px}
+.sor .mv button{padding:.12rem .4rem;font-size:.75rem;background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,.08)}
+.sor .mv button:hover{color:var(--ink)}
+.sor .hossz{font-size:.7rem;color:var(--muted)}
+.sor .hossz.sok{color:#ffb000}
+.idovonal{grid-column:1/-1;padding:10px 12px}
+.iv{position:relative;height:110px;overflow-x:auto;overflow-y:hidden;border-radius:10px;background:#070b15;cursor:pointer}
+.iv canvas{position:absolute;left:0;top:0;height:60px;pointer-events:none}
+.iv-sav{position:absolute;left:0;top:62px;height:44px}
+.iv .cue{position:absolute;top:0;height:44px;border-radius:7px;background:rgba(232,182,86,.25);border:1px solid rgba(232,182,86,.7);font-size:.72rem;padding:3px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#ffe9b5;cursor:grab;touch-action:none}
+.iv .cue.akt{background:rgba(232,182,86,.5);color:#fff}
+.iv .cue i{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize}
+.iv .cue i.b{left:0}.iv .cue i.j{right:0}
+.iv .fej{position:absolute;top:0;bottom:0;width:2px;background:#ff5a4f;pointer-events:none}
+.stilus{grid-column:1/-1}
+@media (max-width:900px){
+  .szerk{grid-template-columns:1fr}
+  .sorok{max-height:60vh}
+}

@@ -18,6 +18,9 @@ Egy eszköz megnyitva (`#/eszkozok/<id>`) – az oldalon belül, keretben fut, f
 | `eszkozok/kozos.css`, `kozos.js` | közös alapstílus és segédek (üzenet a lap alján, másolás, localStorage, letöltés) – az új eszközök ezt használják |
 | `eszkozok/idojaras.js` | közös Open-Meteo segéd (városkereső, saját helyzet) – Öntözési kalkulátor, Locsoljak ma? |
 | `tools/cf-linkrovidito/` | a Linkrövidítő szervere (Cloudflare Worker + D1) – telepítés: a mappa README-je |
+| `eszkozok/lib/three-addons/` | a three.js r170 példamoduljai (betöltők, exportálók, OrbitControls) változatlanul – a 3D-modellnéző használja, import mappal |
+| `eszkozok/kviz/`, `eszkozok/kozosnezes/` | Firestore-t használnak (`kvizek/…`, `nezes/…` a `firestore.rules`-ban); helyi teszt: `index.html?local=1` localhoston, több lapon |
+| `tools/cf-uptime/` | az elérhetőség-figyelő szervere (Cloudflare Worker + cron) a Kezelés → Statisztika oldalhoz – telepítés: a mappa README-je |
 | `tools/cf-pixelvaszon/` | a Pixelvászon szervere (Cloudflare Worker + Durable Object) – telepítés: a mappa README-je |
 | `tools/eszkozteszt.mjs` | böngészős füstteszt az eszközökhöz (Playwright): `node tools/eszkozteszt.mjs` |
 | `js/eszkozok.js` | a fül felülete: a kártyák és a megnyitott eszköz kerete |

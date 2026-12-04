@@ -1,0 +1,83 @@
+/* HGWS PLC-szimulátor */
+body{padding:0}
+.app{min-height:100vh;display:flex;flex-direction:column}
+.fej{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:rgba(10,16,30,.95);position:sticky;top:0;z-index:20}
+.fej h1{font-size:1.1rem;margin:0}
+.vezerles{display:flex;align-items:center;gap:8px}
+.fut{background:var(--green);color:#03210f;min-width:92px}
+.fut.stop{background:var(--red);color:#2a0805}
+.allapot{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:.8rem;letter-spacing:.1em;color:var(--muted)}
+.allapot i{width:10px;height:10px;border-radius:50%;background:#56627e}
+.allapot.on{color:var(--green)}.allapot.on i{background:var(--green);box-shadow:0 0 10px var(--green)}
+.jobb{margin-left:auto}
+.jobb select{width:auto;padding:.32rem .6rem;font-size:.82rem;border-radius:999px}
+.paletta{display:flex;gap:4px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line);background:rgba(10,16,30,.8);position:sticky;top:57px;z-index:19}
+.paletta button{background:rgba(255,255,255,.05);color:var(--soft);border:1px solid rgba(255,255,255,.1);padding:.25rem .55rem;border-radius:9px;font-size:.78rem;gap:4px;min-width:44px}
+.paletta button svg{width:34px;height:20px}
+.paletta button.on{background:rgba(232,182,86,.2);border-color:var(--gold);color:var(--gold2)}
+.paletta .sep{width:1px;background:var(--line);margin:0 4px}
+.tulajd{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:10px 14px;background:rgba(232,182,86,.07);border-bottom:1px solid rgba(232,182,86,.3)}
+.tulajd label.f{min-width:110px}
+.tulajd input,.tulajd select{padding:.35rem .5rem;font-size:.88rem}
+.tulajd .tip{font-weight:800;color:var(--gold2);align-self:center}
+.fo{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+.oldal{min-width:0}
+.letra{padding:14px;overflow:auto;min-width:0}
+.oldal{padding:12px;border-left:1px solid var(--line);overflow:auto}
+.oldal .card{padding:12px;margin-bottom:10px}
+.oldal h2{font-size:.92rem;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.oldal h2 select{padding:.25rem .5rem;font-size:.8rem}
+.fok{margin-bottom:14px;border-radius:14px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07)}
+.fok.kij{border-color:rgba(232,182,86,.4)}
+.fok-fej{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid rgba(255,255,255,.06)}
+.fok-fej b{color:var(--gold2);font-size:.85rem;min-width:2.6em}
+.fok-fej input{flex:1;min-width:140px;border-color:transparent!important;background:transparent!important;font-size:.85rem;padding:.2rem .4rem;color:var(--soft)}
+.fok-fej input:hover,.fok-fej input:focus{border-color:rgba(255,255,255,.15)!important}
+.fok-fej button{padding:.2rem .5rem;font-size:.75rem;background:transparent;color:var(--muted);border:1px solid transparent}
+.fok-fej button:hover{border-color:rgba(255,255,255,.15);color:var(--ink)}
+.fok-svg{overflow-x:auto;padding:4px 0}
+.fok-svg svg{display:block}
+.ujfok{width:100%;background:rgba(255,255,255,.03);color:var(--muted);border:1px dashed rgba(255,255,255,.15);border-radius:12px}
+/* létra-grafika */
+svg .dr{stroke:#56627e;stroke-width:2;fill:none}
+svg .dr.on{stroke:#3ee07a}
+svg .rail{stroke:#8d97ad;stroke-width:3}
+svg .rail.on{stroke:#3ee07a}
+svg .el{stroke:#cfd6e4;stroke-width:2;fill:none}
+svg .el.on{stroke:#3ee07a}
+svg .elf{fill:rgba(62,224,122,0)}
+svg .elf.on{fill:rgba(62,224,122,.18)}
+svg .box{fill:#121a2c;stroke:#cfd6e4;stroke-width:1.6}
+svg .box.on{stroke:#3ee07a;fill:#0f2a1c}
+svg text{font:600 11px system-ui,sans-serif;fill:#cfd6e4}
+svg .cim{fill:#ffe29a;font-size:11.5px;font-weight:700}
+svg .szim{fill:#8d97ad;font-size:10px;font-weight:500}
+svg .ert{fill:#6cc6ff;font-size:10px;font-weight:600}
+svg .cella{fill:transparent;cursor:pointer}
+svg .cella:hover{fill:rgba(255,255,255,.04)}
+svg .cella.kij{fill:rgba(232,182,86,.12);stroke:rgba(232,182,86,.6);stroke-width:1}
+svg .ag-jel{fill:transparent;cursor:pointer}
+/* I/O */
+.io{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.io .b{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.07);font-size:.8rem;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.io .b i{flex:none;width:14px;height:14px;border-radius:50%;background:#2a3348;border:1px solid #56627e}
+.io .b.on i{background:#3ee07a;border-color:#3ee07a;box-shadow:0 0 8px #3ee07a}
+.io .b.ki.on i{background:#ffb000;border-color:#ffb000;box-shadow:0 0 8px #ffb000}
+.io .b span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.io .b small{color:var(--muted);font-size:.7rem}
+.io .b em{font-style:normal;font-weight:700;color:var(--gold2);font-size:.75rem}
+.io .b.erzekelo{cursor:default;opacity:.85}
+.io .b.gomb.on{background:rgba(62,224,122,.12)}
+.figy{font:12px ui-monospace,Menlo,monospace;display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px}
+.figy .on{color:#3ee07a}
+.figy span:nth-child(3n+2){color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folyamat svg{width:100%;height:auto;display:block}
+.folyamat .kis{margin-top:6px}
+@media (max-width:900px){
+  .fo{grid-template-columns:1fr}
+  .oldal{border-left:0;border-top:1px solid var(--line)}
+  .paletta{position:static;flex-wrap:nowrap;overflow-x:auto}
+  .paletta button{flex:none}
+  .fej{position:static}
+  .jobb{margin-left:0}
+}

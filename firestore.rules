@@ -1136,6 +1136,75 @@ service cloud.firestore {
       }
     }
 
+    // ---------- Kvíz és szavazás (eszkozok/kviz) ----------
+    // kvizek/{kód}: a házigazda (bejelentkezett tag) hozza létre és csak ő írja; bárki olvashatja, aki ismeri a kódot.
+    // A helyes válasz csak a felfedéskor kerül fel (felfedve). valaszok/{uid}: minden játékos a sajátját írja
+    // (névtelen belépéssel is), és csak ő meg a házigazda látja. Listázni a kvízeket senki nem tudja.
+    match /kvizek/{kod} {
+      function kvizKeys() { return ['host', 'hostName', 'cim', 'mod', 'kerdesek', 'allapot', 'akt', 'kezd', 'felfedve', 'eloszlas', 'rang', 'createdAt']; }
+      function kvizOk(d) { return d.keys().hasOnly(kvizKeys()) && d.host == request.auth.uid && d.cim is string && d.cim.size() <= 80
+        && d.mod in ['kviz', 'szav'] && d.kerdesek is list && d.kerdesek.size() >= 1 && d.kerdesek.size() <= 60
+        && d.allapot in ['lobby', 'kerdes', 'eredmeny', 'vege'] && d.akt is int && d.felfedve is map && d.eloszlas is map && d.rang is list && d.rang.size() <= 50; }
+      allow get: if true;
+      allow list: if false;
+      allow create: if active() && kod.matches('^[A-Z0-9]{6}$') && kvizOk(request.resource.data) && request.resource.data.allapot == 'lobby'
+        && request.resource.data.hostName is string && request.resource.data.hostName.size() <= 40 && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && resource.data.host == request.auth.uid && kvizOk(request.resource.data)
+        && !('host' in changed()) && !('createdAt' in changed()) && !('kerdesek' in changed()) && request.time < resource.data.createdAt + duration.value(1, 'd');
+      allow delete: if signedIn() && resource.data.host == request.auth.uid;
+
+      match /valaszok/{uid} {
+        function kvizDoc() { return get(/databases/$(db)/documents/kvizek/$(kod)); }
+        allow read: if signedIn() && (uid == request.auth.uid || kvizDoc().data.host == request.auth.uid);
+        allow create, update: if signedIn() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['nev', 'v', 'at'])
+          && request.resource.data.nev is string && request.resource.data.nev.size() >= 2 && request.resource.data.nev.size() <= 20
+          && request.resource.data.v is map && request.resource.data.v.size() <= 60 && request.resource.data.at == request.time
+          && kvizDoc().data.allapot in ['lobby', 'kerdes', 'eredmeny'] && (resource == null || request.resource.data.nev == resource.data.nev);
+        allow delete: if signedIn() && (uid == request.auth.uid || kvizDoc().data.host == request.auth.uid);
+      }
+    }
+
+    // ---------- Közös nézés (eszkozok/kozosnezes) ----------
+    // nezes/{kód}: a házigazda (bejelentkezett tag) hozza létre és irányítja (forrás, állapot, idő); bárki olvashatja, aki
+    // ismeri a kódot. A nézők (névtelen belépéssel is) csak a saját jelenlétüket írják a tagok térképbe.
+    // uzenetek: csevegés; jel: a WebRTC-közvetítés bemutatkozása (ajánlat/válasz), csak a feladó és a címzett látja.
+    match /nezes/{kod} {
+      function nezesKeys() { return ['host', 'hostName', 'cim', 'forras', 'state', 't', 'at', 'createdAt', 'tagok']; }
+      function forrasOk(f) { return f is map && f.keys().hasOnly(['tip', 'id', 'url', 'nev']) && f.tip in ['yt', 'url', 'fajl']
+        && (!('url' in f) || (f.url is string && f.url.size() <= 2000)) && (!('nev' in f) || (f.nev is string && f.nev.size() <= 120)) && (!('id' in f) || (f.id is string && f.id.size() <= 20)); }
+      allow get: if true;
+      allow list: if false;
+      allow create: if active() && kod.matches('^[A-Z0-9]{6}$') && request.resource.data.keys().hasOnly(nezesKeys())
+        && request.resource.data.host == request.auth.uid && request.resource.data.hostName is string && request.resource.data.hostName.size() <= 40
+        && request.resource.data.cim is string && request.resource.data.cim.size() <= 80 && forrasOk(request.resource.data.forras)
+        && request.resource.data.state in ['play', 'pause'] && request.resource.data.tagok == {} && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && request.time < resource.data.createdAt + duration.value(2, 'd') && (
+          (resource.data.host == request.auth.uid && changed().hasOnly(['cim', 'forras', 'state', 't', 'at', 'tagok'])
+            && forrasOk(request.resource.data.forras) && request.resource.data.state in ['play', 'pause'] && request.resource.data.t is number
+            && request.resource.data.tagok.diff(resource.data.tagok).affectedKeys().hasOnly([request.auth.uid]))
+          || (changed().hasOnly(['tagok']) && request.resource.data.tagok.diff(resource.data.tagok).affectedKeys().hasOnly([request.auth.uid])
+            && request.resource.data.tagok.size() <= 50
+            && request.resource.data.tagok[request.auth.uid].keys().hasOnly(['n', 'at']) && request.resource.data.tagok[request.auth.uid].n is string
+            && request.resource.data.tagok[request.auth.uid].n.size() <= 24 && request.resource.data.tagok[request.auth.uid].at == request.time));
+      allow delete: if signedIn() && resource.data.host == request.auth.uid;
+
+      match /uzenetek/{id} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid', 'n', 'text', 'at']) && request.resource.data.uid == request.auth.uid
+          && request.resource.data.n is string && request.resource.data.n.size() >= 1 && request.resource.data.n.size() <= 24
+          && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+          && request.resource.data.at == request.time && exists(/databases/$(db)/documents/nezes/$(kod));
+        allow delete: if signedIn() && (resource.data.uid == request.auth.uid || get(/databases/$(db)/documents/nezes/$(kod)).data.host == request.auth.uid);
+      }
+      match /jel/{id} {
+        allow read: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+        allow create: if signedIn() && request.resource.data.keys().hasOnly(['from', 'to', 'tip', 'd', 'at']) && request.resource.data.from == request.auth.uid
+          && request.resource.data.to is string && request.resource.data.tip in ['offer', 'answer'] && request.resource.data.d is string
+          && request.resource.data.d.size() <= 30000 && request.resource.data.at == request.time && exists(/databases/$(db)/documents/nezes/$(kod));
+        allow delete: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      }
+    }
+
     // ---------- Fájlküldő (eszkozok/fajlkuldo) ----------
     // Itt csak a bemutatkozás (SDP ajánlat/válasz, ICE-jelöltek) és a kétoldali elfogadás van; maga a fájl közvetlenül
     // a két böngésző között megy (WebRTC). A szoba 15 percig él (createdAt + 15 perc), és az átvitel végén

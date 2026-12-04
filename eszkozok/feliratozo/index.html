@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: Automatikus feliratozó. Whisper beszédfelismerés a böngészőben (transformers.js, munkas.js),
+     magyar felirat időzítéssel, fordítás angolra, szerkesztés listában és idővonalon, SRT/VTT/TXT export és import,
+     beégetés a videóba (MediaRecorder). A videó nem hagyja el a gépet; csak a felismerő modell töltődik le (Hugging Face). -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Feliratozó · HGWS</title>
+<link rel="stylesheet" href="../kozos.css?v=202612050035">
+<link rel="stylesheet" href="felirat.css?v=202612050035">
+</head><body>
+<div class="wrap">
+  <h1>💬 Automatikus feliratozó</h1>
+  <label class="drop" id="drop"><input type="file" id="fajl" accept="video/*,audio/*,.srt,.vtt" multiple hidden><b>Húzd ide a videót vagy a hangfájlt</b><span class="kis">Videó, hang, .srt, .vtt</span></label>
+  <div class="szerk" id="szerk" hidden>
+    <div class="bal">
+      <div class="lejatszo" id="lejatszo"><video id="video" playsinline preload="metadata"></video><div class="felirat" id="felirat"></div></div>
+      <div class="vez row"><button class="ghost kicsi" id="vissza5" title="−5 s">⏪</button><button class="kicsi" id="lejatsz">▶</button><button class="ghost kicsi" id="elore5" title="+5 s">⏩</button><span class="ido mono" id="ido">0:00.0 / 0:00.0</span><span style="flex:1"></span><span class="kis" id="fajlnev"></span></div>
+      <div class="card felism" id="felism">
+        <div class="grid">
+          <label class="f">Modell<select id="modell"><option value="onnx-community/whisper-base">Gyors (base, ~80 MB)</option><option value="onnx-community/whisper-small" selected>Pontos (small, ~250 MB)</option><option value="onnx-community/whisper-large-v3-turbo">Legpontosabb (large-v3-turbo, ~900 MB, WebGPU)</option></select></label>
+          <label class="f">Nyelv<select id="nyelv"><option value="hungarian" selected>Magyar</option><option value="english">Angol</option><option value="german">Német</option><option value="">Automatikus</option></select></label>
+          <label class="f">Feladat<select id="feladat"><option value="transcribe">Átírás</option><option value="translate">Fordítás angolra</option></select></label>
+        </div>
+        <div class="row" style="margin-top:10px"><button id="indit">🎙 Felirat készítése</button><button class="ghost kicsi" id="leallit" hidden>Leállítás</button><span class="kis" id="eszkozJel"></span></div>
+        <div class="halad" id="halad" hidden><i></i><span></span></div>
+      </div>
+    </div>
+    <div class="jobb">
+      <div class="lista-fej row"><b id="db">0 felirat</b><span style="flex:1"></span><button class="ghost kicsi" id="ujSor" title="Új felirat a lejátszófejnél">+ Új</button><button class="ghost kicsi" id="eszkozok">⚙ Eszközök</button></div>
+      <div class="eszt card" id="eszt" hidden>
+        <div class="row"><label class="f" style="width:110px">Eltolás (s)<input type="number" id="eltol" value="0.5" step="0.1"></label><button class="ghost kicsi" data-e="eltol+">Később</button><button class="ghost kicsi" data-e="eltol-">Korábban</button></div>
+        <div class="row" style="margin-top:8px"><label class="f" style="width:110px">Max. karakter/sor<input type="number" id="maxkar" value="42" min="20" max="80"></label><button class="ghost kicsi" data-e="tordel">Sortörés és darabolás</button></div>
+        <div class="row" style="margin-top:8px"><button class="ghost kicsi" data-e="hezag">Hézagok kitöltése</button><button class="ghost kicsi" data-e="torolMind">Minden felirat törlése</button></div>
+      </div>
+      <div class="sorok" id="sorok"></div>
+    </div>
+    <div class="idovonal card">
+      <div class="row iv-fej"><span class="lab">Idővonal</span><span style="flex:1"></span><button class="ghost kicsi" id="ivKi">−</button><button class="ghost kicsi" id="ivBe">+</button></div>
+      <div class="iv" id="iv"><canvas id="ivVaszon"></canvas><div class="iv-sav" id="ivSav"></div><i class="fej" id="ivFej"></i></div>
+    </div>
+    <div class="card stilus">
+      <h2>Megjelenés és mentés</h2>
+      <div class="grid">
+        <label class="f">Betűméret<input type="range" id="sMeret" min="3" max="9" step="0.25" value="5"></label>
+        <label class="f">Szín<input type="color" id="sSzin" value="#ffffff"></label>
+        <label class="f">Háttér<select id="sHatter"><option value="korvonal">Körvonal</option><option value="doboz">Fekete doboz</option><option value="attetszo">Áttetsző doboz</option></select></label>
+        <label class="f">Helyzet<select id="sHely"><option value="lent">Lent</option><option value="fent">Fent</option></select></label>
+      </div>
+      <div class="row" style="margin-top:12px"><button data-x="srt">⬇ SRT</button><button class="ghost" data-x="vtt">⬇ VTT</button><button class="ghost" data-x="txt">⬇ Szöveg</button><button class="ghost" id="beeget">🔥 Beégetés a videóba</button></div>
+      <div class="halad" id="bHalad" hidden><i></i><span></span></div>
+    </div>
+  </div>
+</div>
+<script type="module" src="fo.js?v=202612050035"></script>
+</body></html>
