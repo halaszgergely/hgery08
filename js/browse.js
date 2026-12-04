@@ -1,15 +1,16 @@
 // HGWS – Netflix-stílusú filmes felület: kezdőlap, filmtár, saját lista, keresés, részletek, lejátszó
-import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612042312';
-import { stageHtml, confirmBox, modal } from './ui.js?v=202612042312';
-import * as Player from './player.js?v=202612042312';
-import * as Party from './party.js?v=202612042312';
-import * as Premier from './premier.js?v=202612042312';
-import * as VP from './vplayer.js?v=202612042312';
-import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612042312';
-import * as Promo from './promo.js?v=202612042312';
-import * as ArcL from './arcade-lista.js?v=202612042312';
-import { JATEKOK } from './arcade-manifest.js?v=202612042312';
-import * as Tabs from './tabs.js?v=202612042312';
+import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612042336';
+import { stageHtml, confirmBox, modal } from './ui.js?v=202612042336';
+import * as Player from './player.js?v=202612042336';
+import * as Party from './party.js?v=202612042336';
+import * as Premier from './premier.js?v=202612042336';
+import * as VP from './vplayer.js?v=202612042336';
+import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612042336';
+import * as Promo from './promo.js?v=202612042336';
+import * as ArcL from './arcade-lista.js?v=202612042336';
+import { JATEKOK } from './arcade-manifest.js?v=202612042336';
+import * as JB from './jatek-beall.js?v=202612042336';
+import * as Tabs from './tabs.js?v=202612042336';
 
 let C = null;
 export function init(ctx) { C = ctx; Promo.setup({ videos: () => C.S.videos, open: id => detail(id) }); }
@@ -299,7 +300,8 @@ const ZQ = { id: 'zeroquest', name: 'Zero Quest', icon: '⚔️', desc: 'A Szikk
 /* Unlisted: játékok, amikkel már nem foglalkozunk – mindenki elérheti őket, de nem az Arcade-ban, hanem a külön #/unlisted oldalon vannak */
 const OT = { id: 'olomtel', name: 'Ólomtél', icon: '☢️', desc: 'Nehézipar a nukleáris télben: reaktor, finomító, kohászat.', c: '#9fb0c0' };
 const MN = { id: 'melynyomas', name: 'Deep Pressure', icon: '⚓', desc: 'Tengeralattjáró egy idegen bolygó tengerében: reaktor, lékek, mélységi lények és négyfős legénység – angol nyelvű.', c: '#7fe3ee' };
-export const UNL = JATEKOK.filter(g => g.unl).map(g => g.id);   // az Unlisted játékok listája a manifestből (unl: true)
+export const UNL = JATEKOK.filter(g => g.unl).map(g => g.id);   // az Unlisted játékok listája a manifestből (unl: true) – a Kezelés → Játékok beállításai frissítik
+JB.figyel(() => { UNL.length = 0; UNL.push(...JATEKOK.filter(g => g.unl).map(g => g.id)); });
 const extras = () => [...EXTRA, OT, MN, ZQ];
 /* „A Zerosites támogatásával” – minden játék, kivéve a három klasszikust */
 const NOSPON = ['locsolo', 'vizagyu', 'csepp', 'vizfuvar'];
@@ -355,7 +357,7 @@ addEventListener('hashchange', nowSync); addEventListener('hgws-tabs', nowSync);
 const arcCtx = { best, active: () => activeNow(), who: id => C.isMod() ? (WHO[id] || []) : [], num: bigNum, beta: () => betaOk(), fmt: (id, v) => { const g = GAMES.find(x => x.id === id); return g && g.fmt ? g.fmt(v) : null; }, playsNow: () => PLAYS, plays: () => loadPlays(),
   profile: (uid, nick) => lbProfile(uid, nick),
   mod: () => C.isMod(), flag: (game, uid, on) => setFlag(game, uid, on),
-  boards: async week => { const wk = weekKey(); return Promise.all(GAMES.filter(g => !UNL.includes(g.id)).map(async g => ({ id: g.id, name: g.name, icon: g.icon, rows: (await topOf(week ? g.id + '_' + wk : g.id, 10)).map(r => ({ uid: r.uid, nick: r.nick || '', name: lbName(r.uid, r.nick), wins: r.wins, me: r.uid === C.uid(), flag: r.flag, game: g.id, score: g.fmt ? g.fmt(r.score) : bigNum(r.score) + (g.unit ? ' ' + g.unit : '') })) }))); },
+  boards: async week => { const wk = weekKey(); return Promise.all(GAMES.filter(g => !UNL.includes(g.id) && !JB.rejtett(g.id)).map(async g => ({ id: g.id, name: g.name, icon: g.icon, rows: (await topOf(week ? g.id + '_' + wk : g.id, 10)).map(r => ({ uid: r.uid, nick: r.nick || '', name: lbName(r.uid, r.nick), wins: r.wins, me: r.uid === C.uid(), flag: r.flag, game: g.id, score: g.fmt ? g.fmt(r.score) : bigNum(r.score) + (g.unit ? ' ' + g.unit : '') })) }))); },
   top: async id => { const g = GAMES.find(x => x.id === id); return (await topOf(id, 10)).map(r => ({ name: lbName(r.uid, r.nick), me: r.uid === C.uid(), flag: r.flag, uid: r.uid, game: id, score: g && g.fmt ? g.fmt(r.score) : bigNum(r.score) + (g && g.unit ? ' ' + g.unit : '') })); } };
 function arcadeRow() { return ArcL.homeRow(arcCtx); }
 /* ha a tagek vagy a saját fiók megváltozik, a zárt béta jogosultságot újraküldjük az Arcade-nak */
@@ -394,6 +396,7 @@ export function arcade(id) {
   let [gid, rid] = String(id || '').split('.'); if (gid === 'aszalybeta') gid = 'aszaly';   // az új Aszálytúlélő a régi azonosítóval fut (rekordok, ranglista)
   const g = [...GAMES, ...extras()].find(x => x.id === gid);
   if (!g) { playing(''); ArcL.render($('#page'), arcCtx); const ps = Promo.stripHtml(); if (ps) { ($('#page .arcl') || $('#page')).insertAdjacentHTML('afterbegin', `<div class="pstripw arc">${ps}</div>`); Promo.wire(); } awardChampions(); return; } // játék nélkül: az új listaoldal
+  if (JB.rejtett(g.id) && !C.isAdmin()) { playing(''); $('#page').innerHTML = '<div class="full"><div><div class="big"><i class="ic ic-lock"></i></div><h2>Ez a játék most nem érhető el</h2><p><a href="#/arcade">Vissza az Arcade-ba</a></p></div></div>'; return; }
   ArcL.played(g.id); playing(g.id);
   $('#page').innerHTML = ''; // a játék a fül saját iframe-jében fut (másik fülre váltva is életben marad)
   const f = Tabs.mountGame(g.id, `arcade.html${new URL(import.meta.url).search}#play=${g.id}${rid && /^\w+$/.test(rid) ? '.' + rid : ''}`, g.name, g.icon);

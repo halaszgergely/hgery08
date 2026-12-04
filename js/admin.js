@@ -1,7 +1,9 @@
 // HGWS – kezelőfelület: tagok és rangok, tagek, filmek, zenék, csatornák, jóváhagyások, rangok szerkesztése
-import { FB, db, $, $$, esc, ROLES, roleOf, PERMS, SYSTEM_ROLES, OWNER_UID, rolesSorted, notify, audit, avatar, toDate, timeLabel, isOnline, ytId, toast, errText, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason } from './core.js?v=202612042312';
-import { modal, confirmBox, compress, STAGES } from './ui.js?v=202612042312';
-import { githubRepo } from '../firebase-config.js?v=202612042312';
+import { FB, db, $, $$, esc, ROLES, roleOf, PERMS, SYSTEM_ROLES, OWNER_UID, rolesSorted, notify, audit, avatar, toDate, timeLabel, isOnline, ytId, toast, errText, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason } from './core.js?v=202612042336';
+import { modal, confirmBox, compress, STAGES } from './ui.js?v=202612042336';
+import { githubRepo } from '../firebase-config.js?v=202612042336';
+import { JATEKOK, KATEGORIAK } from './arcade-manifest.js?v=202612042336';
+import * as JB from './jatek-beall.js?v=202612042336';
 
 let C = null, current = null;
 /* e-mail címek: csak adminok és a tulaj olvashatják (emails/{uid}); a lista megnyitásakor egyszer töltjük be */
@@ -43,9 +45,10 @@ export function render(sub, again) {
     stat: C.isOwner() || C.can('publishMedia'),
     zqszerk: C.isAdmin(),
     tema: C.can('manageTags'),
-    hydra: hydraAdmin()
+    hydra: hydraAdmin(),
+    jatekok: C.isAdmin()
   };
-  if (ok[sub]) return ({ gyanus: suspectsPage, vendegek: guestsPage, tagok: members, cimkek: tagsPage, filmek: films, zene: music, csatornak: channels, jovahagyas: approvals, rangok: rolesPage, naplo: auditPage, stat: statsPage, zqszerk: zqEditor, tema: temaPage, hydra: hydraPage })[sub](v, again);
+  if (ok[sub]) return ({ gyanus: suspectsPage, vendegek: guestsPage, tagok: members, cimkek: tagsPage, filmek: films, zene: music, csatornak: channels, jovahagyas: approvals, rangok: rolesPage, naplo: auditPage, stat: statsPage, zqszerk: zqEditor, tema: temaPage, hydra: hydraPage, jatekok: gamesPage })[sub](v, again);
   C.setTitle('<i class="ic ic-lock"></i>', 'Nincs jogosultság');
   v.innerHTML = '<div class="full"><div><div class="big"><i class="ic ic-lock"></i></div><h2>Ehhez nincs jogosultságod</h2></div></div>';
 }
@@ -57,7 +60,7 @@ function tabList() {
     ['csatornak', '<i class="ic ic-settings"></i> Csatornák', C.can('manageChannels')],
     ['jovahagyas', `<i class="ic ic-circle-check"></i> Jóváhagyások${n ? ` <span class="cnt">${n}</span>` : ''}`, C.can('publishMedia') || C.isOwner() || C.can('submitMedia') || C.can('assignRoles')],
     ['stat', '<i class="ic ic-chart-column"></i> Statisztika', C.isOwner() || C.can('publishMedia')], ['naplo', '<i class="ic ic-scroll-text"></i> Napló', C.isOwner() || C.can('assignRoles')],
-    ['rangok', '<i class="ic ic-crown"></i> Rangok', C.isOwner()], ['tema', '<i class="ic ic-sparkles"></i> Ünnepi téma', C.can('manageTags')], ['hydra', '<i class="ic ic-droplet"></i> Hydra AI', hydraAdmin()], ['zqszerk', '<i class="ic ic-pencil"></i> Zero Quest pálya', C.isAdmin()]].filter(x => x[2]);
+    ['rangok', '<i class="ic ic-crown"></i> Rangok', C.isOwner()], ['jatekok', '<i class="ic ic-gamepad-2"></i> Játékok', C.isAdmin()], ['tema', '<i class="ic ic-sparkles"></i> Ünnepi téma', C.can('manageTags')], ['hydra', '<i class="ic ic-droplet"></i> Hydra AI', hydraAdmin()], ['zqszerk', '<i class="ic ic-pencil"></i> Zero Quest pálya', C.isAdmin()]].filter(x => x[2]);
 }
 function tabs() {
   return `<div class="atabs" style="margin:.6rem 0 1rem">${tabList().map(([k, l]) => `<a href="#/admin/${k}" class="${current === k ? 'on' : ''}">${l}</a>`).join('')}</div>`;
@@ -67,6 +70,81 @@ export function menuLinks() { startSubs(); return tabList().map(([k, l]) => `<a 
 // van-e bármi a Kezelésben ennek a felhasználónak (pl. Zero rang nélkül is látja a Hydra AI menüt)
 export function hasTabs() { return !!C && tabList().length > 0; }
 export function firstTab() { return tabList()[0]?.[0] || 'tagok'; }
+
+/* ================= JÁTÉKOK (meta/jatekok → { j: { <id>: eltérések } }) =================
+   Melyik játék hol látszik (Arcade / Unlisted / rejtett), kategória, ZeroSites-jelvény, csak béta, kártyajelvény, kiemelés.
+   Az alapértékek az arcade-manifest.js-ben vannak; ide csak az eltérés kerül (js/jatek-beall.js). */
+const LATHATO = [['arcade', 'Arcade'], ['unlisted', 'Unlisted'], ['rejtett', 'Rejtett']];
+const JELVENY = [['', '–'], ['uj', 'Új'], ['online', 'Online'], ['beta', 'Béta'], ['closedbeta', 'Zárt béta'], ['demo', 'Demó']];
+const KIEMELES = [[0, '–'], [1, 'Kicsi'], [2, 'Nagy']];
+const GP = { q: '', szuro: '', off: null };
+function gamesPage(v, again) {
+  C.setTitle('<i class="ic ic-gamepad-2"></i>', 'Játékok', 'Láthatóság, kategória és jelvények');
+  if (!GP.off) GP.off = JB.figyel(() => { if (current === 'jatekok' && C.S.route.view === 'admin') gamesDraw(); });
+  if (again && v.querySelector('#gpPage')) return gamesDraw();
+  v.innerHTML = `<div class="page" id="gpPage">${tabs()}<style>
+    .gp-top{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin:.2rem 0 1rem}
+    .gp-top input{flex:1;min-width:180px;max-width:320px;padding:.55rem .8rem;border-radius:10px;border:1px solid var(--line2);background:rgba(0,0,0,.3);color:inherit;font:inherit}
+    .gp-sum{display:flex;gap:.4rem;flex-wrap:wrap}
+    .gp-sum button{padding:.4rem .8rem;border-radius:999px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--ink2);font-weight:600;font-size:.84rem}
+    .gp-sum button.on{background:linear-gradient(180deg,#ffe8ad,#e8b656);color:#1d1204;border-color:transparent}
+    .gp-l{display:flex;flex-direction:column;gap:.45rem}
+    .gp-r{display:grid;grid-template-columns:minmax(180px,1.4fr) 128px 140px repeat(2,auto) 118px 96px 34px;gap:.55rem;align-items:center;padding:.55rem .7rem;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--line2)}
+    .gp-r.mod{border-color:rgba(232,182,86,.45)}
+    .gp-r.rejt{opacity:.62}
+    .gp-n{display:flex;align-items:center;gap:.6rem;min-width:0}
+    .gp-n i{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-style:normal;font-size:1.1rem;background:var(--c)}
+    .gp-n b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .gp-n small{color:var(--ink2);font-size:.76rem}
+    .gp-r select{width:100%;padding:.4rem .45rem;border-radius:8px;border:1px solid var(--line2);background:rgba(0,0,0,.35);color:inherit;font:inherit;font-size:.86rem}
+    .gp-r select.x,.gp-r label.x{outline:2px solid rgba(232,182,86,.55);outline-offset:1px;border-radius:8px}
+    .gp-r label{display:flex;align-items:center;gap:.35rem;font-size:.84rem;white-space:nowrap;cursor:pointer;padding:.2rem .3rem}
+    .gp-r label input{accent-color:#e8b656;width:1rem;height:1rem}
+    .gp-rs{width:30px;height:30px;padding:0;border-radius:8px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--ink2)}
+    .gp-rs[hidden]{display:block!important;visibility:hidden}
+    .gp-h{display:grid;grid-template-columns:minmax(180px,1.4fr) 128px 140px repeat(2,auto) 118px 96px 34px;gap:.55rem;padding:0 .7rem .2rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2)}
+    @media (max-width:980px){.gp-h{display:none}.gp-r{grid-template-columns:1fr 1fr}.gp-n{grid-column:1/-1}.gp-rs{grid-column:2;justify-self:end}.gp-rs[hidden]{display:none!important}}
+  </style>
+    <div class="gp-top"><input type="search" id="gpQ" placeholder="Keresés…" value="${esc(GP.q)}"><div class="gp-sum" id="gpSum"></div></div>
+    <div class="gp-h"><span>Játék</span><span>Hol látszik</span><span>Kategória</span><span>ZeroSites</span><span>Csak béta</span><span>Jelvény</span><span>Kiemelés</span><span></span></div>
+    <div class="gp-l" id="gpL"></div></div>`;
+  v.querySelector('#gpQ').oninput = e => { GP.q = e.target.value; gamesDraw(); };
+  v.querySelector('#gpSum').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; GP.szuro = GP.szuro === b.dataset.s ? '' : b.dataset.s; gamesDraw(); };
+  const L = v.querySelector('#gpL');
+  L.onchange = e => { const r = e.target.closest('[data-id]'); if (!r) return; const el = e.target, k = el.dataset.k; if (!k) return;
+    const val = el.type === 'checkbox' ? el.checked : k === 'kiemelt' ? +el.value : el.value; gameSave(r.dataset.id, { ...JB.ertek(r.dataset.id), [k]: val }); };
+  L.onclick = e => { const b = e.target.closest('.gp-rs'); if (b) gameSave(b.closest('[data-id]').dataset.id, null); };
+  gamesDraw();
+}
+function gamesDraw() {
+  const L = $('#gpL'); if (!L) return;
+  const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), q = fold(GP.q);
+  const all = JATEKOK.map(g => ({ g, v: JB.ertek(g.id), d: JB.felulirasok()[g.id] || {} }));
+  const db_ = { arcade: 0, unlisted: 0, rejtett: 0, zs: 0, mod: 0 }; all.forEach(x => { db_[x.v.lathato]++; if (x.v.zs) db_.zs++; if (Object.keys(x.d).length) db_.mod++; });
+  $('#gpSum').innerHTML = [['arcade', 'Arcade'], ['unlisted', 'Unlisted'], ['rejtett', 'Rejtett'], ['zs', '⚡ ZeroSites'], ['mod', 'Módosított']].map(([k, n]) => `<button type="button" data-s="${k}" class="${GP.szuro === k ? 'on' : ''}">${n} · ${db_[k]}</button>`).join('');
+  const l = all.filter(({ g, v, d }) => (!q || fold(g.cim).includes(q) || fold(g.id).includes(q)) && (!GP.szuro || (GP.szuro === 'zs' ? v.zs : GP.szuro === 'mod' ? Object.keys(d).length : v.lathato === GP.szuro)));
+  const opt = (arr, cur) => arr.map(([k, n]) => `<option value="${esc(k)}"${String(k) === String(cur) ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const x = (d, k) => k in d ? ' x' : '';
+  L.innerHTML = l.length ? l.map(({ g, v, d }) => `<div class="gp-r${Object.keys(d).length ? ' mod' : ''}${v.lathato === 'rejtett' ? ' rejt' : ''}" data-id="${esc(g.id)}">
+    <div class="gp-n"><i style="--c:${esc(g.szin || '#333')}">${esc(g.ikon || '🎮')}</i><div style="min-width:0"><b>${esc(g.cim)}</b><small>${esc(g.id)}</small></div></div>
+    <select data-k="lathato" class="${x(d, 'lathato')}" aria-label="Hol látszik">${opt(LATHATO, v.lathato)}</select>
+    <select data-k="kat" class="${x(d, 'kat')}" aria-label="Kategória">${opt(KATEGORIAK.map(k => [k.k, k.n]), v.kat)}</select>
+    <label class="${x(d, 'zs')}"><input type="checkbox" data-k="zs"${v.zs ? ' checked' : ''}> ZeroSites</label>
+    <label class="${x(d, 'zart')}"><input type="checkbox" data-k="zart"${v.zart ? ' checked' : ''}> Béta</label>
+    <select data-k="statusz" class="${x(d, 'statusz')}" aria-label="Jelvény">${opt(JELVENY, v.statusz)}</select>
+    <select data-k="kiemelt" class="${x(d, 'kiemelt')}" aria-label="Kiemelés">${opt(KIEMELES, v.kiemelt)}</select>
+    <button type="button" class="gp-rs" title="Vissza az alapra" aria-label="Vissza az alapra"${Object.keys(d).length ? '' : ' hidden'}>↺</button></div>`).join('')
+    : '<div class="estate"><i class="ic ic-gamepad-2"></i><b>Nincs ilyen játék</b></div>';
+}
+async function gameSave(id, v) {
+  const o = v ? JB.elteres(id, v) : {}, ref = FB.doc(db, 'meta', 'jatekok'), ures = !Object.keys(o).length;
+  const elozo = JB.felulirasok(); JB.alkalmaz({ ...elozo, [id]: o });   // azonnal látszik, a figyelő úgyis megerősíti
+  try {
+    try { await FB.updateDoc(ref, new FB.FieldPath('j', id), ures ? FB.deleteField() : o, 'at', FB.serverTimestamp(), 'by', C.uid()); }
+    catch (e) { if (e?.code !== 'not-found') throw e; await FB.setDoc(ref, { j: ures ? {} : { [id]: o }, at: FB.serverTimestamp(), by: C.uid() }); }
+    const g = JATEKOK.find(x => x.id === id); audit('jatek', id, ures ? 'alap' : JSON.stringify(o)); toast(`${g?.cim || id}: ${ures ? 'visszaállítva az alapra' : 'mentve'}`);
+  } catch (err) { JB.alkalmaz(elozo); toast(errText(err), true); }
+}
 
 /* ================= ÜNNEPI TÉMA (az egész oldalra: meta/tema → { mod }) ================= */
 async function temaPage(v) {
@@ -154,7 +232,7 @@ let mq = '';
 /* vendégfiókok: a jelenlétüket (guests) és a lefoglalt/moderátor által adott nevüket (guestnames) mutatja; innen át is nevezhetők */
 /* ---------- gyanús eredmények (időmanipuláció stb.): a játék nem engedte ranglistára, itt ellenőrizhetők ---------- */
 const SUS = { list: [], at: 0, fail: false, names: {} };
-async function loadSuspects() { FB.getDocs(FB.collection(db, 'lbflags')).then(f => { SUS.flags = f.docs.map(d => ({ id: d.id, ...d.data() })); if (current === 'gyanus' && SUS.v) suspectsPage(SUS.v, true); }).catch(() => {}); const [s, b] = await Promise.all([FB.getDocs(FB.query(FB.collection(db, 'suspects'), FB.orderBy('at', 'desc'), FB.limit(300))).catch(() => null), import('./browse.js?v=202612042312').catch(() => null)]);
+async function loadSuspects() { FB.getDocs(FB.collection(db, 'lbflags')).then(f => { SUS.flags = f.docs.map(d => ({ id: d.id, ...d.data() })); if (current === 'gyanus' && SUS.v) suspectsPage(SUS.v, true); }).catch(() => {}); const [s, b] = await Promise.all([FB.getDocs(FB.query(FB.collection(db, 'suspects'), FB.orderBy('at', 'desc'), FB.limit(300))).catch(() => null), import('./browse.js?v=202612042336').catch(() => null)]);
   SUS.fail = !s; SUS.list = s ? s.docs.map(d => ({ id: d.id, ...d.data() })) : []; if (b) for (const g of b.GAMES) SUS.names[g.id] = g; SUS.at = Date.now(); }
 const WHY = { ido: 'Időmanipuláció (lassítás/gyorsítás)' };
 function suspectsPage(v, again) {
@@ -916,7 +994,7 @@ async function statsPage(v) {
     const st = { nyitott: ['Nyitott', '#6cc6ff'], folyamatban: ['Folyamatban', '#ffa94d'], kesz: ['Kész', '#5ee08a'], elutasitva: ['Elutasítva', '#ff7a6e'] };
     $('#stIdea').innerHTML = s.size ? hbars(Object.entries(st).map(([k, [l, c]]) => [l, s.docs.filter(d => d.data().status === k).length, c]), ' db') : '<div class="estate"><i class="ic ic-lightbulb"></i><b>Még nincs beküldött ötlet</b></div>';
   }).catch(() => { $('#stIdea').innerHTML = '<p class="hint">Nem elérhető.</p>'; });
-  import('./browse.js?v=202612042312').then(({ GAMES }) => Promise.all(GAMES.map(g => FB.getDocs(lbScores(g.id)).then(s => [g.name, s.size]).catch(() => [g.name, 0]))))
+  import('./browse.js?v=202612042336').then(({ GAMES }) => Promise.all(GAMES.map(g => FB.getDocs(lbScores(g.id)).then(s => [g.name, s.size]).catch(() => [g.name, 0]))))
     .then(l => { $('#stArc').innerHTML = hbars(l, ' játékos'); });
 }
 const lbScores = g => FB.collection(db, 'leaderboards', g, 'scores');

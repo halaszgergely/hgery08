@@ -1,6 +1,6 @@
 /* HGWS Arcade – listaoldal: kiemeltek, szűrők, kategóriasorok, részletező panel.
    Az adatok a js/arcade-manifest.js-ből jönnek; a ranglistát és a játékszámokat csak olvassa (a ctx függvényein át). */
-import { JATEKOK, KATEGORIAK, UJ_NAPOK } from './arcade-manifest.js?v=202612042312';
+import { JATEKOK, KATEGORIAK, UJ_NAPOK } from './arcade-manifest.js?v=202612042336';
 
 const V = new URL(import.meta.url).search, RK = 'hgws_arc_recent';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27,7 +27,7 @@ function statLine(g, ctx) { if (g.ranglista) { const b = ctx.best(g.id); if (b >
 const card = (g, ctx, cls = '') => `<article class="acd ${cls}" data-g="${esc(g.id)}" tabindex="0" style="--c:${esc(g.szin)}">${cover(g)}${favBtn(g)}
   <span class="al-chips"><span class="al-kat">${esc(KN[g.kat]?.n || '')}</span>${ST[g.statusz] ? `<span class="al-st al-st-${esc(g.statusz)}">${ST[g.statusz]}</span>` : ''}${zsChip(g)}${nowChip(g)}</span>
   <b>${esc(g.cim)}</b><small>${esc(g.rovid)}</small><span class="al-af"><em>${esc(statLine(g, ctx))}</em><a class="al-pl" href="${esc(linkOf(g))}">Játék ▸</a></span></article>`;
-const visible = ctx => JATEKOK.filter(g => !g.unl && (!g.zart || ctx.beta()));
+const visible = ctx => JATEKOK.filter(g => !g.unl && !g.rejtett && (!g.zart || ctx.beta()));
 export const isUnl = id => JATEKOK.some(g => g.id === id && g.unl);
 
 /* a főoldal Arcade-sora: kiemeltek, aztán a többi */
@@ -40,7 +40,7 @@ const writeQ = (s, push) => { const q = new URLSearchParams(); if (s.kat) q.set(
 // unl: a külön Unlisted oldal (#/unlisted) – csak a játékok rácsa, kiemelés, szűrő és központi ranglista nélkül
 export function render(page, ctx, unl) {
   const S = unl ? { kat: '', q: '', rend: '' } : readQ(); let plays = ctx.playsNow() || {}; document.title = unl ? 'Unlisted · HGWS' : 'Arcade · HGWS';
-  const all = () => unl ? JATEKOK.filter(g => g.unl) : visible(ctx), feat = unl ? [] : all().filter(g => g.kiemelt).sort((a, b) => b.kiemelt - a.kiemelt), hero = feat[0], side = feat.slice(1, 4);
+  const all = () => unl ? JATEKOK.filter(g => g.unl && !g.rejtett) : visible(ctx), feat = unl ? [] : all().filter(g => g.kiemelt).sort((a, b) => b.kiemelt - a.kiemelt), hero = feat[0], side = feat.slice(1, 4);
   page.innerHTML = `<div class="arclw"><div class="arcl">
     ${unl ? '<header class="al-ah al-unl"><h1><i class="ic ic-hourglass"></i> Unlisted</h1><p>Játékok, amikkel nem foglalkozunk</p></header>' : `<header class="al-ah"><h1><i class="ic ic-gamepad-2"></i> HGWS Arcade</h1><button class="al-lbgo">🏆 Ranglista</button><span class="al-spon">${SPON}</span></header>`}
     ${hero ? `<section class="ahero"><article class="al-hbig" data-g="${esc(hero.id)}" tabindex="0" style="--c:${esc(hero.szin)}">${cover(hero, 1)}<div class="al-hb"><span class="al-chips"><span class="al-kat">${esc(KN[hero.kat]?.n || '')}</span>${ST[hero.statusz] ? `<span class="al-st al-st-${esc(hero.statusz)}">${ST[hero.statusz]}</span>` : ''}${zsChip(hero)}${nowChip(hero)}</span><h2>${esc(hero.cim)}</h2><p>${esc(hero.hosszu)}</p><span class="al-hbtn"><a class="al-pl al-big" href="${esc(linkOf(hero))}">▸ Játék</a><em>${esc(statLine(hero, ctx))}</em></span></div></article>
