@@ -1,7 +1,7 @@
 // HGWS – Online eszközeink (#/eszkozok): a lista az eszkozok/lista.js-ből jön, az eszközök az eszkozok/<id>/ mappákban vannak.
 // Leírás és új eszköz felvétele: eszkozok/README.md
-import { $, esc } from './core.js?v=202612042341';
-import { ESZKOZOK } from '../eszkozok/lista.js?v=202612042341';
+import { $, esc } from './core.js?v=202612042354';
+import { ESZKOZOK } from '../eszkozok/lista.js?v=202612042354';
 
 const STATUSZ = { uj: 'ÚJ', beta: 'BÉTA', hamarosan: 'HAMAROSAN' };
 const kulso = e => /^https?:/.test(e.link || '');
@@ -14,10 +14,25 @@ function kartya(e) {
   return `<a class="eszk" style="--c:${esc(e.szin || '#e8b656')}" href="${uj ? esc(cimOf(e)) : '#/eszkozok/' + esc(e.id)}"${uj ? ' target="_blank" rel="noopener"' : ''}>${bel}</a>`;
 }
 
-export function render(id) {
+// látogatóként mit lát: a rejtett csak adminnak, a zárt csak béta-tesztelőnek nyílik meg
+const nyithato = (e, ctx) => (!e.rejtett || ctx.admin) && (!e.zart || ctx.beta || ctx.admin);
+const listaban = (e, ctx) => !e.unl && !e.rejtett && (!e.zart || ctx.beta || ctx.admin);
+
+// az Unlisted oldal alja: a linkkel elérhető, de a listában nem szereplő eszközök
+export function unlistedHtml(ctx = {}) {
+  const l = ESZKOZOK.filter(e => e.unl && (!e.zart || ctx.beta || ctx.admin));
+  return l.length ? `<section class="eszunl"><h2><i class="ic ic-wrench"></i> Online eszközök</h2><div class="eszgrid">${l.map(kartya).join('')}</div></section>` : '';
+}
+
+export function render(id, ctx = {}) {
   const [eid, ...rest] = String(id || '').split('/'), sub = rest.join('/'); id = eid;   // #/eszkozok/<id>/<al-cím> → az eszköz a „#<al-cím>”-et kapja
   const e = id ? ESZKOZOK.find(x => x.id === id && x.statusz !== 'hamarosan' && !x.ujlap && !kulso(x)) : null;
   if (id && !e) { location.replace('#/eszkozok'); return; }
+  if (e && !nyithato(e, ctx)) {
+    document.title = 'Online eszközeink · HGWS';
+    $('#page').innerHTML = '<div class="full"><div><div class="big"><i class="ic ic-lock"></i></div><h2>Ez az eszköz most nem érhető el</h2><p><a href="#/eszkozok">Vissza az Online eszközeinkhez</a></p></div></div>';
+    return;
+  }
   if (e) {   // egy eszköz, az oldalba ágyazva
     document.title = e.cim + ' · HGWS';
     $('#page').innerHTML = `<div class="eszfut"><div class="eszfej"><a href="#/eszkozok"><i class="ic ic-chevron-left"></i> Online eszközeink</a><b>${esc(e.cim)}</b></div><iframe src="${esc(cimOf(e) + (sub ? '#' + encodeURIComponent(sub) : ''))}" title="${esc(e.cim)}" allow="clipboard-write; fullscreen"></iframe></div>`;
@@ -25,5 +40,5 @@ export function render(id) {
   }
   document.title = 'Online eszközeink · HGWS';
   $('#page').innerHTML = `<div class="pg eszpage"><div class="eyebrow">// HGWS</div><h1 class="gold">Online eszközeink</h1>
-    <div class="eszgrid">${ESZKOZOK.map(kartya).join('') || '<p class="lead">Hamarosan.</p>'}</div></div>`;
+    <div class="eszgrid">${ESZKOZOK.filter(e => listaban(e, ctx)).map(kartya).join('') || '<p class="lead">Hamarosan.</p>'}</div></div>`;
 }

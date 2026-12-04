@@ -1,26 +1,28 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612042341';
-import * as Tema from './tema.js?v=202612042341';
+import { lang as curLang, setLang } from './i18n.js?v=202612042354';
+import * as Tema from './tema.js?v=202612042354';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612042341';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612042341';
-import * as Admin from './admin.js?v=202612042341';
-import * as Browse from './browse.js?v=202612042341';
-import * as Notif from './notif.js?v=202612042341';
-import * as Profile from './profile.js?v=202612042341';
-import * as Party from './party.js?v=202612042341';
-import * as Premier from './premier.js?v=202612042341';
-import * as Ideas from './ideas.js?v=202612042341';
-import * as Player from './player.js?v=202612042341';
-import * as Cmdk from './cmdk.js?v=202612042341';
-import * as Stk from './stickers.js?v=202612042341';
-import * as Friends from './friends.js?v=202612042341';
-import * as Bo from './bo-ui.js?v=202612042341';
-import * as Tabs from './tabs.js?v=202612042341';
-import * as Eszkozok from './eszkozok.js?v=202612042341';
-import { bootOut, pageIn, I } from './fx.js?v=202612042341';
-import * as Settings from './beallitasok.js?v=202612042341';
-import * as JB from './jatek-beall.js?v=202612042341';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612042354';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612042354';
+import * as Admin from './admin.js?v=202612042354';
+import * as Browse from './browse.js?v=202612042354';
+import * as Notif from './notif.js?v=202612042354';
+import * as Profile from './profile.js?v=202612042354';
+import * as Party from './party.js?v=202612042354';
+import * as Premier from './premier.js?v=202612042354';
+import * as Ideas from './ideas.js?v=202612042354';
+import * as Player from './player.js?v=202612042354';
+import * as Cmdk from './cmdk.js?v=202612042354';
+import * as Stk from './stickers.js?v=202612042354';
+import * as Friends from './friends.js?v=202612042354';
+import * as Bo from './bo-ui.js?v=202612042354';
+import * as Tabs from './tabs.js?v=202612042354';
+import * as Eszkozok from './eszkozok.js?v=202612042354';
+import { bootOut, pageIn, I } from './fx.js?v=202612042354';
+import * as Settings from './beallitasok.js?v=202612042354';
+import * as JB from './jatek-beall.js?v=202612042354';
+import * as EB from './eszkoz-beall.js?v=202612042354';
+try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
 
 const S = {
@@ -121,6 +123,9 @@ function start() {
   // Kezelés → Játékok: láthatóság, kategória, jelvények – a listák élőben frissülnek
   FB.onSnapshot(FB.doc(db, 'meta', 'jatekok'), s => { const j = s.data()?.j || {}; try { localStorage.setItem('hgws_jatekok', JSON.stringify(j)); } catch (_) {}
     JB.alkalmaz(j); const r = S.route || {}; if (r.view === 'home' || r.view === 'unlisted' || (r.view === 'arcade' && !r.id)) route(true); }, () => {});
+  // Kezelés → Eszközök: az Online eszközeink láthatósága és jelvényei
+  FB.onSnapshot(FB.doc(db, 'meta', 'eszkozok'), s => { const j = s.data()?.j || {}; try { localStorage.setItem('hgws_eszkozok', JSON.stringify(j)); } catch (_) {}
+    EB.alkalmaz(j); const r = S.route || {}; if (r.view === 'unlisted' || (r.view === 'eszkozok' && !r.id)) route(true); }, () => {});
   addEventListener('hgws:lang', () => { renderMe(); route(true); });
   watchTags(); watchRoles();
   if (S.guest) return startGuest();
@@ -343,7 +348,7 @@ function route(force) {
       else if (r.view === 'arcade') Browse.arcade(r.id);
       else if (r.view === 'birodalom') { Browse.cleanup(); Bo.render(r.id); }
       else if (r.view === 'kapcsolat') Browse.contact();
-      else if (r.view === 'eszkozok') { Browse.cleanup(); Eszkozok.render(r.id); }
+      else if (r.view === 'eszkozok') { Browse.cleanup(); Eszkozok.render(r.id, { admin: isAdmin(), beta: Browse.betaOk() }); }
       else if (r.view === 'unlisted') Browse.unlisted();
       else if (r.view === 'beallitasok') { Browse.cleanup(); Settings.render(r.id); }
       else if (r.view === 'otletek') Ideas.render(r.id);

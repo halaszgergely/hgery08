@@ -13,7 +13,11 @@
      szin     – a kártya színe (#rrggbb)
      statusz  – '' | 'uj' | 'beta' | 'hamarosan'   (a 'hamarosan' kártya nem kattintható, mappa sem kell hozzá)
      link     – csak ha nem az eszkozok/<id>/index.html az eszköz (másik fájl vagy teljes https:// cím)
-     ujlap    – true: új böngészőfülön nyílik, nem az oldalba ágyazva (külső címnél mindig így nyílik) */
+     ujlap    – true: új böngészőfülön nyílik, nem az oldalba ágyazva (külső címnél mindig így nyílik)
+     unl      – true: alapból Unlisted (nincs a listában, linkkel és az Unlisted oldalon érhető el)
+
+   A láthatóságot, a jelvényt, a „csak béta” és az „előre” beállítást az adminok a Kezelés → Eszközök oldalon
+   felülírhatják (Firestore meta/eszkozok, js/eszkoz-beall.js) – ez a fájl csak az alapértéket adja. */
 export const ESZKOZOK = [
   { id: 'hydra', cim: 'Hydra AI', rovid: 'A HGWS saját mesterséges intelligenciája. Kérdezz tőle bármit – locsolás, PLC, élet.', ikon: 'droplet', szin: '#3aa7ff', statusz: 'uj' },
   { id: 'videoszerkeszto', cim: 'Videószerkesztő', rovid: 'Több sávos vágás, feliratozás, áttűnés és tömörítés megadott fájlméretre – közvetlenül a böngészőben.', ikon: 'film', szin: '#e8b656', statusz: 'uj' },
