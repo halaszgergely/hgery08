@@ -12,6 +12,12 @@ A rövid linkek formája: `https://hgery08.hu/x/<kód>`.
 Az oldal maga marad a GitHub Pages-en – a Cloudflare csak a `hgery08.hu/x/*` és `hgery08.hu/x-api/*` kéréseket adja a Workernek.
 Mindkettő ingyenes kereten belül fut (Workers: napi 100 000 kérés · D1: napi 5 millió olvasott és 100 000 írt sor).
 
+## Állapot
+
+**Telepítve (2026. december 4.)** – a `hgery08@gmail.com` Cloudflare-fiókon: `hgws-linkrovidito` Worker, `hgws-linkek` D1 adatbázis (DB kötés),
+útvonalak `hgery08.hu/x/*` és `hgery08.hu/x-api/*`, titkok: `ADMIN_JELSZO`, `SO`. A kódot a Cloudflare irányítópult szerkesztőjében töltöttük fel;
+módosítás után ott (Edit code) vagy `npx wrangler deploy`-jal frissíthető.
+
 ## Telepítés (egyszer)
 
 Kell hozzá Node.js. Minden parancs ebben a mappában (`tools/cf-linkrovidito`) fut.

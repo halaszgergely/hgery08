@@ -21,7 +21,13 @@ A kapcsolatok **hibernálhatók**: ha épp senki nem rak le pixelt, az objektum 
 - **Admin** (a felületen az **Admin** gomb, jelszóval): „Ki tette le?” egy pixelre koppintva (+ letiltás), terület törlése téglalappal,
   mentések listája és visszaállítás (előtte a mostani állapot is mentésre kerül), tiltások feloldása.
 
-## Telepítés (egyszer)
+## Állapot
+
+**Automatikus telepítés (Workers Builds)** – a `hgws-pixelvaszon` Worker a GitHub repóhoz van kötve: a `main` ágra érkező minden commit,
+amely ezt a mappát (`tools/cf-pixelvaszon`) érinti, magától lefuttatja az `npx wrangler deploy`-t (Durable Object, útvonal, beállítások).
+A titkokat (`ADMIN_JELSZO`, `SO`) a Cloudflare irányítópulton kell megadni: hgws-pixelvaszon → Settings → Variables and Secrets.
+
+## Telepítés kézzel (ha nincs GitHub-kapcsolat)
 
 Kell hozzá Node.js. Minden parancs ebben a mappában (`tools/cf-pixelvaszon`) fut.
 
