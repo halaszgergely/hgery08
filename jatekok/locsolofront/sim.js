@@ -52,7 +52,7 @@ export class Sim {
     this.land = land; this.tick = 0; this.r = rng(cfg.seed | 0 || 1); this.seq = 1;
     this.P = [null]; this.A = []; this.B = []; this.U = []; this.M = []; this.T = []; this.mud = []; this.war = {}; this.routes = {}; this.ch = []; this.ev = []; this.over = null;
     const n = cfg.players.length;
-    cfg.players.forEach((s, i) => this.P.push({ id: i + 1, name: s.name, uid: s.uid || '', human: !!s.human, bot: !s.human, color: s.color | 0, team: s.team | 0,
+    cfg.players.forEach((s, i) => this.P.push({ id: i + 1, name: s.name, uid: s.uid || '', human: !!s.human, bot: !s.human, tribe: !!s.tribe, color: s.color | 0, team: s.team | 0,
       diff: s.diff != null ? s.diff : (cfg.diff | 0), alive: true, spawned: false, troops: 0, gold: cfg.gold | 0, tiles: 0, x0: 1e9, y0: 1e9, x1: -1, y1: -1,
       cnt: { varos: 0, gyar: 0, kikoto: 0, vedo: 0, silo: 0, pajzs: 0, hajo: 0 }, allies: [], req: [], emb: [], mark: 0, markT: 0, traitor: 0, rel: new Int8Array(n + 2), maxPct: 0, kills: 0, trade: 0,
       think: 5 + (i * 7) % 23, nbc: null, nbt: 0, sx: s.x, sy: s.y, place: 0, deadAt: 0 }));
@@ -66,7 +66,7 @@ export class Sim {
   nb(c) { const x = c % this.W, o = []; if (x > 0) o.push(c - 1); if (x < this.W - 1) o.push(c + 1); if (c >= this.W) o.push(c - this.W); if (c < this.N - this.W) o.push(c + this.W); return o; }
   rnd(n) { return this.r() % n; }
   isLand(c) { return this.ter[c] >= PLAIN; }
-  allied(a, b) { if (!a || !b || a === b) return a === b && a > 0; const A = this.P[a], B = this.P[b]; return (this.cfg.teams > 1 && A.team === B.team) || A.allies.includes(b); }
+  allied(a, b) { if (!a || !b || a === b) return a === b && a > 0; const A = this.P[a], B = this.P[b]; return (this.cfg.teams > 1 && !A.tribe && !B.tribe && A.team === B.team) || A.allies.includes(b); }
   maxT(p) { return 1500 + p.tiles * 25 + p.cnt.varos * 25000; }
   price(p, k) { const e = EP[k]; if (e.bomba) return e.ar; const n = p.cnt[k] || 0; return Math.floor(e.ar * Math.min(e.max, 1 + n * e.skala)); }
   pct(p) { return p.tiles * 100 / this.land; }
@@ -113,7 +113,7 @@ export class Sim {
     for (let i = 0; i < this.A.length; i++) if (!this.attackStep(this.A[i])) { const a = this.A[i]; this.A.splice(i--, 1); if (this.P[a.p].alive) this.P[a.p].troops += a.troops; }
     this.boats(); this.missiles(); this.ships(); this.trade();
     if (this.mud.length && this.tick % 20 === 0) this.mud = this.mud.filter(m => m.until > this.tick);
-    for (const p of this.P) if (p && p.alive && p.bot && this.tick >= p.think) { this.ai(p); p.think = this.tick + [30, 15, 8][p.diff] + this.rnd(6); }
+    for (const p of this.P) if (p && p.alive && p.bot && this.tick >= p.think) { if (p.tribe) { this.tribeAi(p); p.think = this.tick + 50 + this.rnd(40); } else { this.ai(p); p.think = this.tick + [30, 15, 8][p.diff] + this.rnd(6); } }
     if (this.tick % 10 === 0) this.relax();
     this.deaths();
   }
@@ -403,7 +403,7 @@ export class Sim {
 
   /* ================= diplomácia ================= */
   allyReq(p, o) {
-    const O = this.P[o]; if (!O || !O.alive || o === p.id || this.allied(p.id, o)) return;
+    const O = this.P[o]; if (!O || !O.alive || o === p.id || this.allied(p.id, o) || O.tribe || p.tribe) return;
     if (O.req.includes(p.id)) { O.req = O.req.filter(x => x !== p.id); p.req = p.req.filter(x => x !== o); p.allies.push(o); O.allies.push(p.id); this.relAdd(o, p.id, 30); this.relAdd(p.id, o, 30); this.event({ k: 'ally', a: p.id, b: o }); return; }
     if (!p.req.includes(o)) { p.req.push(o); this.event({ k: 'allyreq', a: p.id, b: o }); }
   }
@@ -428,20 +428,20 @@ export class Sim {
       for (const u of [...this.U]) if (u.p === p.id) this.unitKill(u);
       this.A = this.A.filter(a => a.p !== p.id); this.B = this.B.filter(b => b.p !== p.id); this.T = this.T.filter(t => t.p !== p.id && t.q !== p.id);
       for (const q of this.P) if (q) { q.allies = q.allies.filter(x => x !== p.id); q.req = q.req.filter(x => x !== p.id); q.emb = q.emb.filter(x => x !== p.id); }
-      this.event({ k: 'dead', p: p.id, by: killer || 0 });
+      this.event({ k: 'dead', p: p.id, by: killer || 0, tribe: p.tribe });
     }
     if (this.tick % 5) return;
     // győzelem: egy játékos (vagy csapat) a szárazföld WIN_PCT százalékán, vagy már csak egy maradt
     const alive = this.P.filter(p => p && p.alive);
     if (this.cfg.teams > 1) {
-      const T = {}; for (const p of alive) T[p.team] = (T[p.team] || 0) + p.tiles;
+      const T = {}; for (const p of alive) if (!p.tribe) T[p.team] = (T[p.team] || 0) + p.tiles;
       const teams = Object.keys(T); let win = null;
       for (const t of teams) if (T[t] * 100 >= this.land * WIN_PCT) win = +t;
       if (teams.length === 1) win = +teams[0];
       if (win != null) { this.over = { team: win, tick: this.tick }; this.event({ k: 'win', team: win }); }
     } else {
       let win = null; for (const p of alive) if (p.tiles * 100 >= this.land * WIN_PCT) win = p.id;
-      if (alive.length === 1) win = alive[0].id;
+      const real = alive.filter(p => !p.tribe); if (real.length === 1 && this.P.some(p => p && !p.tribe && p !== real[0])) win = real[0].id;   // az utolsó ember / nemzet (a törzsek nem számítanak)
       if (win != null) { this.over = { p: win, tick: this.tick }; this.event({ k: 'win', p: win }); }
     }
   }
@@ -457,6 +457,12 @@ export class Sim {
       if (this.shore[c]) { shore++; if (shoreCell < 0 || this.rnd(shore) === 0) shoreCell = c; }
       for (const d of this.nb(c)) { const o = own[d]; if (o === p.id || !this.isLand(d)) continue; if (!o) { neutral++; if (this.rnd(neutral) === 0) nCell = d; } else { cnt[o] = (cnt[o] || 0) + 1; at[o] = d; } } }
     p.nbc = { cnt, at, neutral, nCell, shore, shoreCell }; p.nbt = this.tick; return p.nbc;
+  }
+  /* törzs (passzív bot): csak a közvetlen semleges környezetébe terjeszkedik egy kicsit, nem támad, nem épít, nem szövetkezik */
+  tribeAi(p) {
+    for (const q of this.P) if (q && q.req.includes(p.id)) q.req = q.req.filter(x => x !== p.id);
+    if (p.tiles > 900 || p.troops < this.maxT(p) * .5) return;
+    const S = this.survey(p); if (S.neutral > 0 && S.nCell >= 0 && this.rnd(3) === 0) this.attackCmd(p, S.nCell, 25);
   }
   leader() { let L = null; for (const q of this.P) if (q && q.alive && (!L || q.tiles > L.tiles)) L = q; return L; }
   ai(p) {
@@ -525,7 +531,7 @@ export class Sim {
 
   /* ================= állapot: kivonat a felületnek, hash, mentés ================= */
   summary() {
-    return this.P.slice(1).map(p => ({ id: p.id, name: p.name, color: p.color, team: p.team, human: p.human, bot: p.bot, alive: p.alive, spawned: p.spawned,
+    return this.P.slice(1).map(p => ({ id: p.id, name: p.name, color: p.color, team: p.team, human: p.human, bot: p.bot, tribe: p.tribe, alive: p.alive, spawned: p.spawned,
       troops: Math.floor(p.troops), max: this.maxT(p), gold: Math.floor(p.gold), tiles: p.tiles, cnt: p.cnt, allies: p.allies.slice(), req: p.req.slice(), traitor: p.traitor > this.tick, kills: p.kills, maxPct: p.maxPct, uid: p.uid, diff: p.diff, emb: p.emb.slice(), mark: p.markT > this.tick ? p.mark : 0, trade: p.trade }));
   }
   units() {

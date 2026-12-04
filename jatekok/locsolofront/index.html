@@ -1,35 +1,41 @@
 <!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="robots" content="noindex,nofollow"><title>HGWS Locsolófront – HGWS Arcade</title>
 <link rel="icon" type="image/png" href="../../img/favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ui.css?v=202612042236">
+<link rel="stylesheet" href="ui.css?v=202612042254">
 </head><body>
 <canvas id="c"></canvas>
 
 <!-- ===== játék közbeni felület ===== -->
 <div id="hud" hidden>
-  <div id="lb" class="pn"><div class="pnh"><b>Ranglista</b><button class="ib" id="lbT" title="Kicsinyítés">–</button></div><table id="lbTab"></table></div>
-  <div id="tr" class="row">
-    <span id="clock" class="pill"></span>
-    <button class="ib" id="hPause" title="Szünet (P)">⏸</button><button class="ib" id="hSpeed" title="Sebesség">1×</button>
-    <button class="ib" id="hView" title="Terep / országok (Szóköz)">🗺️</button><button class="ib" id="hSnd" title="Hang (M)">🔊</button>
-    <button class="ib" id="hChat" title="Gyorsüzenet">💬</button><button class="ib" id="hHelp" title="Súgó">?</button><button class="ib" id="hQuit" title="Kilépés">⏏</button>
+  <div id="lb" class="pn"><div class="pnh"><b>📊</b><span id="lbMode" class="mode">KLASSZIKUS</span></div><table id="lbTab"></table><button class="lbmore" id="lbMore" title="Több játékos">+</button></div>
+  <div id="tr">
+    <div class="row icons">
+      <button class="ic" id="hRestart" title="Újrakezdés">↻</button><button class="ic" id="hPause" title="Szünet (P)">⏸</button><button class="ic" id="hSpeed" title="Sebesség">1×</button>
+      <button class="ic" id="hChat" title="Gyorsüzenet">💬</button><button class="ic" id="hSet" title="Beállítások">⚙</button><button class="ic" id="hQuit" title="Kilépés">⏏</button>
+    </div>
+    <div id="clock"></div>
   </div>
   <div id="info" class="pn" hidden></div>
   <div id="bar">
     <div id="build" class="row"></div>
-    <div id="stat" class="row">
-      <span class="pill gold"><i>🪙</i><b id="sGold">0</b></span>
-      <span class="pill troop"><b id="sTroop">0 / 0</b><small id="sGrow"></small></span>
-      <label class="pill ratio" title="Támadási arány: a katonáid ennyi százaléka indul egy támadásra (Q / E)">⚔️ <input type="range" id="sRatio" min="1" max="100" value="20"><b id="sRatioV">20%</b></label>
-      <span id="sPre" class="pill pre"><button data-r="10">10</button><button data-r="25">25</button><button data-r="50">50</button><button data-r="100">100</button></span>
+    <div class="srow">
+      <span class="sbox gold"><i>🪙</i><b id="sGold">0</b></span>
+      <span class="sbox troop" title="Katonák / maximum (növekedés másodpercenként)"><i class="fill" id="sTroopF"></i><b id="sTroop">0 / 0</b><small id="sGrow"></small></span>
+      <span class="sbox atk" title="Támadási arány (Q / E) és a vele induló katonák"><b id="sRatioV">20%</b> ⚔ <b id="sAtk">0</b></span>
+    </div>
+    <div class="srow">
+      <div class="slide red" id="slAtk" data-k="ratio" title="Támadási arány (Q / E)"><i></i><span>Támadás</span><b></b></div>
+      <div class="slide blue" id="slDonT" data-k="donT" title="Szövetségesnek küldött katonák aránya (jobb klikk egy szövetségesen)"><i></i><span>Katona küldése</span><b></b></div>
+      <div class="slide yellow" id="slDonG" data-k="donG" title="Szövetségesnek küldött arany aránya (jobb klikk egy szövetségesen)"><i></i><span>Arany küldése</span><b></b></div>
     </div>
   </div>
-  <div id="log" class="pn"><div class="pnh"><b>Események</b><button class="ib" id="logT">–</button></div><div id="logL"></div></div>
+  <div id="log" class="pn"><div class="pnh"><b>🔔 Események</b><button class="ib" id="logT">⌄</button></div><div id="logL"></div></div>
   <div id="banner" hidden></div>
   <div id="ctx" class="pn" hidden></div>
   <div id="qc" class="pn" hidden></div>
-  <div id="snd" class="pn" hidden><div class="pnh"><b>Hang</b><button class="ib" id="sndX">✕</button></div>
-    <label>Effektek <input type="range" id="sndFx" min="0" max="100"></label><label>Zene <input type="range" id="sndMu" min="0" max="100"></label></div>
+  <div id="set" class="pn" hidden><div class="pnh"><b>Beállítások</b><button class="ib" id="setX">✕</button></div>
+    <label>Effektek <input type="range" id="sndFx" min="0" max="100"></label><label>Zene <input type="range" id="sndMu" min="0" max="100"></label>
+    <div class="row"><button class="b sm" id="hView">🗺️ Terep / országok (Szóköz)</button><button class="b sm" id="hHelp">? Súgó</button></div></div>
   <div id="tut" class="pn" hidden></div>
   <div id="rp" class="pn" hidden><b>🎬 Visszajátszás</b><button class="ib" id="rpPause">⏸</button><button class="ib" id="rpS">1×</button>
     <div class="rpb"><i id="rpP"></i></div><span id="rpT" class="mut"></span><label class="who">Kinek a szemével <select id="rpWho"></select></label></div>
@@ -57,10 +63,13 @@
   <h2>Térkép</h2><div id="maps"></div>
   <div class="cols">
     <div>
-      <h2>Botok</h2>
-      <div class="row"><label class="chk"><input type="checkbox" id="suBots" checked> botok a meccsben</label></div>
-      <div class="row" id="suBotRow"><label>Botok száma <b id="suBotV"></b><input type="range" id="suBotN" min="1" max="60" value="20"></label>
+      <h2>Nemzetek (okos botok)</h2>
+      <div class="row"><label class="chk"><input type="checkbox" id="suBots" checked> nemzetek a meccsben</label></div>
+      <div class="row" id="suBotRow"><label>Nemzetek száma <b id="suBotV"></b><input type="range" id="suBotN" min="1" max="60" value="20"></label>
         <label>Nehézség<select id="suDiff"><option value="0">Könnyű</option><option value="1" selected>Közepes</option><option value="2">Nehéz</option></select></label></div>
+      <h2>Törzsek (passzív botok)</h2>
+      <div class="row"><label>Törzsek száma <b id="suTrV"></b><input type="range" id="suTrN" min="0" max="400" value="150"></label></div>
+      <p class="mut" style="font-size:12px;margin-top:4px">A törzsek sok kis, semleges ország szétszórva a térképen: nem támadnak, csak védekeznek – őket hódítod meg először.</p>
     </div>
     <div>
       <h2>Szabályok</h2>
@@ -86,7 +95,8 @@
       <div id="lHost">
         <h2>Beállítások</h2>
         <div class="row"><label>Térkép<select id="lMap"></select></label><label>Max. játékos<select id="lMax"></select></label></div>
-        <div class="row"><label class="chk"><input type="checkbox" id="lBots" checked> botok</label><label>Botok száma <b id="lBotV"></b><input type="range" id="lBotN" min="1" max="60" value="16"></label>
+        <div class="row"><label class="chk"><input type="checkbox" id="lBots" checked> nemzetek</label><label>Nemzetek száma <b id="lBotV"></b><input type="range" id="lBotN" min="1" max="60" value="16"></label>
+          <label>Törzsek <b id="lTrV"></b><input type="range" id="lTrN" min="0" max="400" value="200"></label>
           <label>Nehézség<select id="lDiff"><option value="0">Könnyű</option><option value="1" selected>Közepes</option><option value="2">Nehéz</option></select></label></div>
         <div class="row"><label>Mód<select id="lMode"><option value="0">Mindenki mindenki ellen</option><option value="2">2 csapat</option><option value="3">3 csapat</option><option value="4">4 csapat</option></select></label>
           <label>Kezdő arany<select id="lGold"><option value="0">0</option><option value="100000">100 000</option><option value="1000000">1 000 000</option></select></label>
@@ -137,5 +147,5 @@
   </ul>
 </div></div>
 <div id="toast"></div>
-<script type="module" src="./kliens.js?v=202612042236"></script>
+<script type="module" src="./kliens.js?v=202612042254"></script>
 </body></html>

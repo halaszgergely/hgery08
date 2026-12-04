@@ -1,8 +1,8 @@
 // HGWS Locsolófront – a futó meccs: rajz, bevitel, felület. A szimuláció a szal.js workerben fut; a körök forrását (egyjátékos
 // időzítő vagy hálózat) a kliens.js adja: startGame({ …, send(cmd) }) után a feedTurns([[n, cmds], …]) hajtja előre a játékot.
-import { EPULET, EP, TPS, WIN_PCT } from './sim.js?v=202612042236';
-import { SZINEK, CSAPAT_SZIN, CSAPAT_NEV } from './terkepek.js?v=202612042236';
-import { T, LANG } from './nyelv.js?v=202612042236';
+import { EPULET, EP, TPS, WIN_PCT } from './sim.js?v=202612042254';
+import { SZINEK, CSAPAT_SZIN, CSAPAT_NEV } from './terkepek.js?v=202612042254';
+import { T, LANG } from './nyelv.js?v=202612042254';
 
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DEC = LANG === 'en' ? '.' : ',';
@@ -11,7 +11,7 @@ export const QUICK = ['Szövetség?', 'Segíts!', 'Köszi!', 'Támadjuk meg őt!
 const DIFF = ['könnyű', 'közepes', 'nehéz'];
 
 /* ---------- hang ---------- */
-import { Snd } from './hang.js?v=202612042236';
+import { Snd } from './hang.js?v=202612042254';
 export { Snd };
 
 /* ---------- állapot ---------- */
@@ -23,6 +23,29 @@ addEventListener('resize', resize); resize();
 
 const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const TERC = [[11, 14, 20], [27, 62, 112], [118, 158, 92], [150, 141, 96], [168, 168, 172], [86, 160, 205]];
+/* domborzati alapkép: magasság szerinti színátmenet + árnyékolás északnyugati fényből, a víz a parttól távolodva sötétedik */
+const PALETTA = {
+  '': { land: [[0, 160, 196, 124], [.25, 178, 200, 134], [.4, 200, 190, 144], [.55, 188, 165, 125], [.7, 160, 145, 130], [.82, 190, 185, 180], [.92, 240, 240, 240], [1, 250, 250, 250]], sea: [[74, 128, 190], [32, 62, 124]], river: [84, 140, 200] },
+  mars: { land: [[0, 196, 122, 82], [.3, 178, 104, 68], [.5, 156, 86, 58], [.7, 128, 70, 50], [.85, 168, 120, 96], [1, 214, 190, 170]], sea: [[90, 60, 50], [60, 40, 34]], river: [120, 70, 52] },
+  hold: { land: [[0, 150, 150, 154], [.3, 170, 170, 174], [.5, 132, 132, 138], [.7, 186, 186, 190], [1, 226, 226, 230]], sea: [[30, 30, 36], [20, 20, 24]], river: [110, 110, 116] }
+};
+function ramp(st, v) { for (let i = 1; i < st.length; i++) if (v <= st[i][0]) { const a = st[i - 1], b = st[i], u = (v - a[0]) / Math.max(1e-6, b[0] - a[0]); return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u]; } const l = st[st.length - 1]; return [l[1], l[2], l[3]]; }
+function terrainBase(map) {
+  const { w: W, h: H, ter } = map, N = W * H, out = new Uint32Array(N), P = PALETTA[map.pal || ''] || PALETTA[''];
+  let hg = map.hgt; if (!hg) { hg = new Uint8Array(N); for (let c = 0; c < N; c++) hg[c] = [0, 0, 40, 115, 190, 25][ter[c]] || 0; }
+  for (let c = 0; c < N; c++) {
+    const t = ter[c], x = c % W, y = (c - x) / W; let r, g, b;
+    if (t === 0) { r = 11; g = 14; b = 20; }
+    else if (t === 1) { const d = Math.pow(hg[c] / 248, .6); r = P.sea[0][0] + (P.sea[1][0] - P.sea[0][0]) * d; g = P.sea[0][1] + (P.sea[1][1] - P.sea[0][1]) * d; b = P.sea[0][2] + (P.sea[1][2] - P.sea[0][2]) * d; }
+    else if (t === 5) { [r, g, b] = P.river; }
+    else { [r, g, b] = ramp(P.land, hg[c] / 255);
+      const L = (x > 0 && ter[c - 1] >= 2 ? hg[c - 1] : hg[c]), Rr = (x < W - 1 && ter[c + 1] >= 2 ? hg[c + 1] : hg[c]), U = (y > 0 && ter[c - W] >= 2 ? hg[c - W] : hg[c]), D = (y < H - 1 && ter[c + W] >= 2 ? hg[c + W] : hg[c]);
+      const sh = Math.max(.7, Math.min(1.25, 1 + (L - Rr + U - D) * .012)); r *= sh; g *= sh; b *= sh; }
+    out[c] = (255 << 24) | (clamp(b) << 16) | (clamp(g) << 8) | clamp(r);
+  }
+  return out;
+}
+function tribeCol(i) { const h = (i * 137.508) % 360, s = .28 + (i % 3) * .06, l = .5 + (i % 4) * .04; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return [f(0) * 255, f(8) * 255, f(4) * 255]; }
 
 /* =================================================================== indulás */
 export function startGame(o) {
@@ -31,13 +54,11 @@ export function startGame(o) {
   G = { o, map, cfg, pid, W, H, N, own: new Uint16Array(N), pl: [], u: { U: [], B: [], M: [], A: [] }, lab: [], tick: 0, phase: 'spawn', over: null, t0: 0,
     s: 1, ox: 0, oy: 0, alt: false, sel: null, ratio: (() => { try { return +localStorage.getItem('hgws_lf_ratio') || 20; } catch (_) { return 20; } })(),
     fx: [], log: [], hover: -1, hx: 0, hy: 0, dead: false, ended: false, muted: new Set(), lastTroop: 0, grow: 0, lastHud: 0, pend: [], speed: 1, paused: false, endShown: false, watch: false,
-    pcol: [], spawnPick: -1, labels: o.labels || { v: [], f: [] }, pings: [], reported: new Set(), tutStep: 0 };
+    pcol: [], spawnPick: -1, donT: 10, donG: 10, lbAll: false, labels: o.labels || { v: [], f: [] }, pings: [], reported: new Set(), tutStep: 0 };
   // a terep alapképe (enyhe árnyalással) és a játékosszínek
-  G.base = new Uint32Array(N); const ter = map.ter;
-  for (let c = 0; c < N; c++) { const t = ter[c], k = TERC[t], x = c % W, y = (c / W) | 0; let j = ((x * 73856093 ^ y * 19349663) >>> 0) % 13 - 6;
-    if (t === 1) { let sh = 0; if ((x > 0 && ter[c - 1] >= 2) || (x < W - 1 && ter[c + 1] >= 2) || (y > 0 && ter[c - W] >= 2) || (y < H - 1 && ter[c + W] >= 2)) sh = 22; j = j / 3 + sh; }
-    G.base[c] = (255 << 24) | (clamp(k[2] + j) << 16) | (clamp(k[1] + j) << 8) | clamp(k[0] + j); }
-  G.cols = cfg.players.map((p, i) => cfg.teams > 1 ? shade(CSAPAT_SZIN[p.team % 4], (i % 5) * 9 - 18) : SZINEK[(p.color != null ? p.color : i) % SZINEK.length]).map(hex);
+  G.base = terrainBase(map);
+  // színek: a törzsek visszafogott, földszínű árnyalatok (mint a FrontWars bot-országai), a nemzetek és az emberek élénkek
+  G.cols = cfg.players.map((p, i) => p.tribe ? tribeCol(i) : hex(cfg.teams > 1 ? shade(CSAPAT_SZIN[p.team % 4], (i % 5) * 9 - 18) : SZINEK[(p.color != null ? p.color : i) % SZINEK.length]));
   G.img = new ImageData(W, H); G.px = new Uint32Array(G.img.data.buffer); G.px.set(G.base);
   G.off = document.createElement('canvas'); G.off.width = W; G.off.height = H; G.octx = G.off.getContext('2d'); G.octx.putImageData(G.img, 0, 0);
   G.dx0 = W; G.dy0 = H; G.dx1 = -1; G.dy1 = -1;
@@ -49,7 +70,7 @@ export function startGame(o) {
   G.wk.onerror = e => { console.error('szimuláció', e); toast(T('Hiba a szimulációban – frissítsd az oldalt.')); };
   const terCopy = map.ter.slice(); G.wk.postMessage({ t: 'init', w: W, h: H, ter: terCopy.buffer, cfg }, [terCopy.buffer]);
   Snd.music(!o.replay); buildBar(); $('#hud').hidden = false; $('#bar').hidden = !!o.replay; $('#rp').hidden = !o.replay; $('#tut').hidden = !o.tut; if (o.tut) tutShow();
-  if (innerWidth < 700) $('#lb').classList.add('min'); $('#hPause').hidden = $('#hSpeed').hidden = !!o.mp; $('#hChat').hidden = !o.mp; $('#sRatio').value = G.ratio; $('#sRatioV').textContent = G.ratio + '%';
+  if (innerWidth < 700) $('#lb').classList.add('min'); $('#hPause').hidden = $('#hSpeed').hidden = !!o.mp; $('#hChat').hidden = !o.mp; $('#hRestart').hidden = !o.restart; $('#lbMode').textContent = T(cfg.teams > 1 ? 'CSAPATOK' : 'KLASSZIKUS'); slidePaint();
   $('#logL').innerHTML = ''; $('#info').hidden = true; $('#ctx').hidden = true; $('#qc').hidden = true;
   banner(o.replay ? '' : pid <= 0 ? T('Nézőként figyeled a meccset.') : o.mp ? T('Válaszd ki a kezdőhelyed – kattints a térképre!') : T('Kattints a térképre: ide kerül a bázisod.'));
   cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(frame);
@@ -90,7 +111,7 @@ function paintCell(c) {
     if ((x > 0 && G.own[c - 1] !== o) || (x < W - 1 && G.own[c + 1] !== o) || (c >= W && G.own[c - W] !== o) || (c < G.N - W && G.own[c + W] !== o)) edge = true;
     let r, gg, bb;
     if (edge) { const k = o === G.pid ? 1.12 : .78; r = col[0] * k; gg = col[1] * k; bb = col[2] * k; }
-    else { const a = G.alt ? .16 : .52; r = (b & 255) * (1 - a) + col[0] * a; gg = ((b >> 8) & 255) * (1 - a) + col[1] * a; bb = ((b >> 16) & 255) * (1 - a) + col[2] * a; }
+    else { const a = G.alt ? .14 : .45; r = (b & 255) * (1 - a) + col[0] * a; gg = ((b >> 8) & 255) * (1 - a) + col[1] * a; bb = ((b >> 16) & 255) * (1 - a) + col[2] * a; }
     G.px[c] = (255 << 24) | (clamp(bb) << 16) | (clamp(gg) << 8) | clamp(r);
   }
   const x = c % W, y = (c / W) | 0; if (x < G.dx0) G.dx0 = x; if (x > G.dx1) G.dx1 = x; if (y < G.dy0) G.dy0 = y; if (y > G.dy1) G.dy1 = y;
@@ -127,7 +148,7 @@ function onEvent(e) {
     case 'capture': if (e.p === me) { logLine(T('🏴 Elfogtad {0} kereskedőhajóját (+{1})', { 0: N(e.o), 1: fmt(e.g) }), 'good'); Snd.coin(); } else if (e.o === me) logLine(T('🏴 {0} elfogta egy kereskedőhajódat (−{1})', { 0: N(e.p), 1: fmt(e.g) }), 'bad'); G.fx.push({ k: 'splash', c: e.c, t: performance.now() }); break;
     case 'emb': if (e.b === me) logLine(T(e.on ? '🚫 {0} embargót hirdetett ellened' : '🚫 {0} feloldotta az embargót', { 0: N(e.a) }), e.on ? 'bad' : 'good'); else if (e.a === me) logLine(T(e.on ? '🚫 Embargó bevezetve: {0}' : '🚫 Embargó feloldva: {0}', { 0: N(e.b) })); break;
     case 'mark': { const P = G.pl[e.p - 1], mine = G.pl[G.pid - 1]; if (e.o && P && mine && (e.p === me || isFriend(e.p))) { logLine(e.p === me ? T('🎯 Célpontnak jelölted: <b>{0}</b>', { 0: N(e.o) }) : T('🎯 {0} célpontnak jelölte: <b>{1}</b>', { 0: esc(P.name), 1: N(e.o) }), 'warn'); if (e.p !== me) Snd.ping(); } break; }
-    case 'dead': if (e.p === me) break; if (e.by === me) { logLine(T('🏆 Kiejtetted: <b>{0}</b>', { 0: N(e.p) }), 'good'); Snd.good(); } else logLine(e.by ? T('☠️ {0} kiesett – {1} ejtette ki.', { 0: N(e.p), 1: N(e.by) }) : T('☠️ {0} kiesett.', { 0: N(e.p) })); break;
+    case 'dead': if (e.p === me || (e.tribe && e.by !== me)) break; if (e.by === me) { logLine(T('🏆 Kiejtetted: <b>{0}</b>', { 0: N(e.p) }), 'good'); Snd.good(); } else logLine(e.by ? T('☠️ {0} kiesett – {1} ejtette ki.', { 0: N(e.p), 1: N(e.by) }) : T('☠️ {0} kiesett.', { 0: N(e.p) })); break;
   }
 }
 function retreatBtn(el, e) { /* az aktív támadás azonosítóját a következő frissítés hozza: a gomb a legutóbbi saját támadást vonja vissza ugyanarra a célpontra */
@@ -198,12 +219,14 @@ function frame(now) {
   // nevek és létszámok
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const marked = new Set(G.pl.filter(q => q.mark && (q.id === G.pid || isFriend(q.id))).map(q => q.mark));
+  let lead = 0, lt = 0; for (const q of G.pl) if (q.alive && q.tiles > lt) { lt = q.tiles; lead = q.id; }
   for (const [id, lx, ly] of G.lab) { const p = G.pl[id - 1]; if (!p || !p.alive) continue;
-    if (marked.has(id)) { const x = X(lx), y = Y(ly); g.font = '26px system-ui,"Segoe UI Emoji"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🎯', x, y - Math.max(22, Math.min(60, Math.sqrt(p.tiles) * .32 * s)) - 12); } const sz = Math.max(2.5, Math.min(60, Math.sqrt(p.tiles) * .32)) * s; if (sz < 8) continue;
+    if (marked.has(id)) { const x = X(lx), y = Y(ly); g.font = '26px system-ui,"Segoe UI Emoji"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🎯', x, y - Math.max(22, Math.min(60, Math.sqrt(p.tiles) * .32 * s)) - 12); } const sz = Math.max(2.5, Math.min(60, Math.sqrt(p.tiles) * .32)) * s; if (sz < (p.tribe ? 15 : 8)) continue;
     const x = X(lx), y = Y(ly); if (x < -200 || y < -100 || x > CW + 200 || y > CH + 100) continue; const fs = Math.min(26, sz * .8);
     g.font = `800 ${fs}px Inter,sans-serif`; g.lineWidth = Math.max(2, fs / 5); g.strokeStyle = 'rgba(0,0,0,.65)'; g.lineJoin = 'round';
     let nm = p.name; if (nm.length > 22) nm = nm.slice(0, 21) + '…';
     const pre = (p.allies.includes(G.pid) ? '🤝 ' : '') + (p.traitor ? '💔 ' : '');
+    if (id === lead && G.phase === 'play') { g.font = `${fs * 1.1}px system-ui,"Segoe UI Emoji"`; g.fillText('👑', x, y - fs * 1.55); g.font = `800 ${fs}px Inter,sans-serif`; }
     g.strokeText(pre + nm, x, y - fs * .55); g.fillStyle = id === G.pid ? '#ffe29a' : '#fff'; g.fillText(pre + nm, x, y - fs * .55);
     g.font = `700 ${fs * .85}px Inter,sans-serif`; g.strokeText(fmt(p.troops), x, y + fs * .5); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText(fmt(p.troops), x, y + fs * .5); }
   // kurzor: lerakás / építés
@@ -250,42 +273,44 @@ function hud() {
   if (!G) return; const me = G.pl[G.pid - 1];
   // ranglista
   const alive = G.pl.filter(p => p.spawned || G.phase === 'spawn'); let rows;
-  if (G.cfg.teams > 1) { const T = {}; for (const p of G.pl) { const t = T[p.team] || (T[p.team] = { tiles: 0, troops: 0, gold: 0, n: 0 }); if (p.alive) { t.tiles += p.tiles; t.troops += p.troops; t.gold += p.gold; t.n++; } }
-    rows = Object.entries(T).sort((a, b) => b[1].tiles - a[1].tiles).map(([t, v], i) => `<tr class="${me && +t === me.team ? 'me' : ''}"><td>${i + 1}</td><td><i style="background:${CSAPAT_SZIN[t % 4]}"></i>${T(CSAPAT_NEV[t % 4] + ' csapat ({0})', { 0: v.n })}</td><td>${(v.tiles * 100 / landCount()).toFixed(1)}%</td><td>${fmt(v.gold)}</td><td>${fmt(v.troops)}</td></tr>`).join('');
+  if (G.cfg.teams > 1) { const TM = {}; for (const p of G.pl) { if (p.tribe) continue; const t = TM[p.team] || (TM[p.team] = { tiles: 0, troops: 0, gold: 0, n: 0 }); if (p.alive) { t.tiles += p.tiles; t.troops += p.troops; t.gold += p.gold; t.n++; } }
+    rows = Object.entries(TM).sort((a, b) => b[1].tiles - a[1].tiles).map(([t, v], i) => `<tr class="${me && +t === me.team ? 'me' : ''}"><td>${i + 1}</td><td><i style="background:${CSAPAT_SZIN[t % 4]}"></i>${T(CSAPAT_NEV[t % 4] + ' csapat ({0})', { 0: v.n })}</td><td>${(v.tiles * 100 / landCount()).toFixed(1)}%</td><td>${fmt(v.gold)}</td><td>${fmt(v.troops)}</td></tr>`).join('');
     const mine = [...G.pl].filter(p => me && p.team === me.team && p.alive).sort((a, b) => b.tiles - a.tiles).slice(0, 6);
     rows += mine.map(p => `<tr class="${p.id === G.pid ? 'me' : ''}"><td></td><td><i style="background:rgb(${G.cols[p.id - 1]})"></i>${esc(p.name)}</td><td>${(p.tiles * 100 / landCount()).toFixed(1)}%</td><td>${fmt(p.gold)}</td><td>${fmt(p.troops)}</td></tr>`).join('');
   } else {
-    const s = [...alive].sort((a, b) => (b.alive - a.alive) || b.tiles - a.tiles), top = s.slice(0, 8); if (me && !top.includes(me)) top.push(me);
+    const s = [...alive].sort((a, b) => (b.alive - a.alive) || b.tiles - a.tiles), top = s.slice(0, G.lbAll ? 20 : 5); if (me && !top.includes(me)) top.push(me);
     rows = top.map(p => `<tr class="${p.id === G.pid ? 'me' : ''}${p.alive ? '' : ' dead'}"><td>${s.indexOf(p) + 1}</td><td><i style="background:rgb(${G.cols[p.id - 1]})"></i>${esc(p.name)}</td><td>${(p.tiles * 100 / landCount()).toFixed(1)}%</td><td>${fmt(p.gold)}</td><td>${fmt(p.troops)}</td></tr>`).join('');
   }
-  $('#lbTab').innerHTML = `<tr><th>#</th><th>${G.cfg.teams > 1 ? 'Csapat' : 'Játékos'}</th><th>Terület</th><th>Arany</th><th>Katona</th></tr>` + rows;
+  $('#lbTab').innerHTML = `<tr><th>#</th><th>${G.cfg.teams > 1 ? 'Csapat' : 'Játékos'}</th><th>Terület ↓</th><th>Arany</th><th>Katona</th></tr>` + rows; $('#lbMore').textContent = G.lbAll ? '−' : '+';
   // saját adatok
-  if (me) { $('#sGold').textContent = fmt(me.gold); $('#sTroop').textContent = fmt(me.troops) + ' / ' + fmt(me.max); $('#sGrow').textContent = G.grow > 0 ? '+' + fmt(G.grow) + '/mp' : '';
+  if (me) { $('#sGold').textContent = fmt(me.gold); $('#sTroop').textContent = fmt(me.troops) + ' / ' + fmt(me.max); $('#sGrow').textContent = G.grow > 0 ? '(+' + fmt(G.grow) + ')' : '';
+    $('#sTroopF').style.width = Math.min(100, me.troops / Math.max(1, me.max) * 100) + '%'; $('#sAtk').textContent = fmt(me.troops * G.ratio / 100); slidePaint(me);
     for (const b of document.querySelectorAll('.bb')) { const k = b.dataset.k, pr = priceOf(me, k); b.querySelector('s').textContent = fmt(pr); b.classList.toggle('off', me.gold < pr || (EP[k].bomba && !me.cnt.silo)); b.classList.toggle('on', G.sel === k); } }
   // óra
   const sec = G.phase === 'play' ? Math.floor((G.tick - G.t0) / TPS) : 0; $('#clock').textContent = G.phase === 'spawn' ? (G.cfg.spawnTicks ? T('Kezdés: {0} mp', { 0: Math.max(0, Math.ceil((G.cfg.spawnTicks - G.tick) / TPS)) }) : T('Bázis lerakása')) : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
-  for (const b of document.querySelectorAll('#sPre [data-r]')) b.classList.toggle('on', +b.dataset.r === G.ratio);
-  $('#hPause').textContent = G.paused ? '▶' : '⏸'; $('#hSpeed').textContent = G.speed + '×'; $('#hSnd').textContent = Snd.cfg.sfx > 0 || Snd.cfg.zene > 0 ? '🔊' : '🔇';
+  $('#hPause').textContent = G.paused ? '▶' : '⏸'; $('#hSpeed').textContent = G.speed + '×';
   info();
 }
 let _land = 0; function landCount() { if (!_land || _land.m !== G.map) { let n = 0; for (const t of G.map.ter) if (t >= 2) n++; _land = { n, m: G.map }; } return _land.n; }
-function relOf(p) { if (p.id === G.pid) return ''; const me = G.pl[G.pid - 1];
-  if (me && (me.allies.includes(p.id) || (G.cfg.teams > 1 && p.team === me.team))) return '<span class="rel" style="color:#5ee08a">szövetséges</span>';
-  if (!p.bot) return '<span class="rel" style="color:#8b9ab0">ember</span>';
-  return p.traitor ? '<span class="rel" style="color:#ff5a4d">áruló</span>' : '<span class="rel" style="color:#e8b656">bot</span>'; }
+function relOf(p) { const me = G.pl[G.pid - 1]; if (p.id === G.pid) return T('te');
+  if (me && (me.allies.includes(p.id) || (G.cfg.teams > 1 && !p.tribe && p.team === me.team))) return `<span style="color:#5ee08a">${T('Szövetséges')}</span>`;
+  if (p.traitor) return `<span style="color:#ff5a4d">${T('Áruló')}</span>`;
+  if (p.tribe) return T('Semleges');
+  return G.u.A.some(a => (a[1] === p.id && a[2] === G.pid) || (a[1] === G.pid && a[2] === p.id)) ? `<span style="color:#ff8a7a">${T('Ellenséges')}</span>` : T('Semleges'); }
+function kindOf(p) { return T(p.id === G.pid ? 'Te' : p.tribe ? 'Bot' : !p.bot ? 'Ember' : p.human ? 'Bot (kilépett játékos)' : 'Nemzet (' + DIFF[p.diff] + ')'); }
 function info() {
   const id = G.hover >= 0 ? G.own[G.hover] : 0, el = $('#info');
-  if (!id) { if (G.hover >= 0 && G.phase === 'play' && G.map.ter[G.hover] >= 2) { el.hidden = false; el.innerHTML = `<h3>Semleges terület</h3><div class="kv"><span>Terep</span><b>${['', '', 'síkság', 'domb', 'hegy', 'folyó'][G.map.ter[G.hover]]}</b></div>`; } else el.hidden = true; return; }
+  if (!id) { if (G.hover >= 0 && G.phase === 'play' && G.map.ter[G.hover] >= 2) { el.hidden = false; el.innerHTML = `<h3>${T('Semleges terület')}</h3><div class="kv"><span>${T('Terep')}</span><b>${T(['', '', 'síkság', 'domb', 'hegy', 'folyó'][G.map.ter[G.hover]])}</b></div>`; } else el.hidden = true; return; }
   const p = G.pl[id - 1]; if (!p) { el.hidden = true; return; } el.hidden = false;
   const atk = G.u.A.filter(a => a[1] === id).reduce((s, a) => s + a[3], 0), c = p.cnt;
-  el.innerHTML = `<h3><i style="background:rgb(${G.cols[id - 1]})"></i>${esc(p.name)}</h3>
-    <div class="kv"><span>Típus</span><b>${T(p.id === G.pid ? 'te' : p.bot ? (p.human ? 'bot (kilépett játékos)' : 'bot, ' + DIFF[p.diff]) : 'ember')} ${relOf(p)}</b></div>
-    ${G.cfg.teams > 1 ? `<div class="kv"><span>Csapat</span><b style="color:${CSAPAT_SZIN[p.team % 4]}">${CSAPAT_NEV[p.team % 4]}</b></div>` : ''}
-    <div class="kv"><span>Terület</span><b>${(p.tiles * 100 / landCount()).toFixed(2)}%</b></div>
-    <div class="kv"><span>Katona</span><b>${fmt(p.troops)} / ${fmt(p.max)}</b></div>
-    <div class="kv"><span>Támadó katona</span><b style="color:#ff8a7a">${fmt(atk)}</b></div>
-    <div class="kv"><span>Arany</span><b style="color:#ffe29a">${fmt(p.gold)}</b></div>
-    <div class="tags">${EPULET.filter(e => !e.bomba).map(e => `<span title="${esc(T(e.n))}">${e.ikon} ${c[e.k] || 0}</span>`).join('')}</div>`;
+  el.innerHTML = `<h3>${esc(p.name)}</h3>
+    <div class="kv"><span>${kindOf(p)}</span><b>${relOf(p)}</b></div>
+    ${G.cfg.teams > 1 && !p.tribe ? `<div class="kv"><span>${T('Csapat')}</span><b style="color:${CSAPAT_SZIN[p.team % 4]}">${T(CSAPAT_NEV[p.team % 4])}</b></div>` : ''}
+    <div class="kv"><span>${T('Terület')}</span><b>${(p.tiles * 100 / landCount()).toFixed(2)}%</b></div>
+    <div class="kv"><span>${T('Katona')}</span><b>${fmt(p.troops)}</b></div>
+    <div class="kv"><span>${T('Támadó katona')}</span><b style="color:#ff6b5e">${fmt(atk)}</b></div>
+    <div class="goldbox">🪙 ${fmt(p.gold)}</div>
+    <div class="grid">${EPULET.filter(e => !e.bomba).map(e => `<span title="${esc(T(e.n))}">${e.ikon} ${c[e.k] || 0}</span>`).join('')}</div>`;
 }
 function banner(t) { const b = $('#banner'); b.hidden = !t; b.textContent = t || ''; }
 export function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
@@ -332,7 +357,7 @@ function openCtx(x, y, c) {
   if (p && o !== G.pid) {
     if (!ally) add(me.req.includes(o) ? '🤝 Szövetség kérve…' : '🤝 Szövetség kérése', () => send({ t: 'ally', o }), me.req.includes(o));
     if (ally && !team) add('💔 Szövetség felbontása', () => { if (confirm(T('Biztosan felbontod? 30 mp-ig gyengébb lesz a védelmed, és a botok árulónak tartanak.'))) send({ t: 'unally', o }); });
-    if (ally) { add({ v: '🎁 Katona küldése ({0}%)', a: { 0: G.ratio } }, () => send({ t: 'donate', o, r: G.ratio })); add({ v: '🪙 Arany küldése ({0}%)', a: { 0: G.ratio } }, () => send({ t: 'donate', o, g: 1, r: G.ratio })); }
+    if (ally) { add({ v: '🎁 Katona küldése ({0}%)', a: { 0: G.donT } }, () => send({ t: 'donate', o, r: G.donT })); add({ v: '🪙 Arany küldése ({0}%)', a: { 0: G.donG } }, () => send({ t: 'donate', o, g: 1, r: G.donG })); }
     if (!ally) add(me.mark === o ? '🎯 Jelölés törlése' : '🎯 Közös célpontnak jelölés', () => send({ t: 'mark', o: me.mark === o ? 0 : o }));
     add((me.emb || []).includes(o) ? '✅ Embargó feloldása' : '🚫 Embargó (nincs kereskedelem, hajóink elfogják)', () => send({ t: 'emb', o }));
     if (G.o.mp) { add('💬 Gyorsüzenet neki…', () => openQuick(o)); if (!p.bot) add(G.muted.has(o) ? '🔊 Némítás feloldása' : '🔇 Némítás', () => { if (G.muted.has(o)) G.muted.delete(o); else G.muted.add(o); });
@@ -360,20 +385,27 @@ addEventListener('keydown', e => { if (!G || $('#hud').hidden || /INPUT|SELECT|T
   else if (k === '+' || k === '=') zoomAt(CW / 2, CH / 2, 1.25); else if (k === '-') zoomAt(CW / 2, CH / 2, .8); });
 addEventListener('keyup', e => { keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key); if (e.key === 'Shift') keys.delete('Shift'); });
 addEventListener('blur', () => keys.clear());
-function setRatio(v) { if (!G) return; G.ratio = Math.max(1, Math.min(100, Math.round(v))); $('#sRatio').value = G.ratio; $('#sRatioV').textContent = G.ratio + '%'; try { localStorage.setItem('hgws_lf_ratio', G.ratio); } catch (_) {} }
-$('#sRatio').oninput = e => setRatio(+e.target.value);
-$('#sPre').onclick = e => { const b = e.target.closest('[data-r]'); if (b) setRatio(+b.dataset.r); };
+function setRatio(v) { if (!G) return; G.ratio = Math.max(1, Math.min(100, Math.round(v))); slidePaint(); try { localStorage.setItem('hgws_lf_ratio', G.ratio); } catch (_) {} }
+/* a három csúszkasáv (támadás, katona- és aranyküldés): húzással vagy kattintással állítható */
+function slidePaint(me) { if (!G) return; me = me || G.pl[G.pid - 1]; const tr = me ? me.troops : 0, gd = me ? me.gold : 0;
+  const set = (id, v, txt) => { const el = $(id); el.querySelector('i').style.width = v + '%'; el.querySelector('b').textContent = v + '% · ' + txt; };
+  set('#slAtk', G.ratio, fmt(tr * G.ratio / 100)); set('#slDonT', G.donT, fmt(tr * G.donT / 100)); set('#slDonG', G.donG, fmt(gd * G.donG / 100)); $('#sRatioV').textContent = G.ratio + '%'; }
+for (const id of ['#slAtk', '#slDonT', '#slDonG']) { const el = $(id); let on = false;
+  const put = e => { const r = el.getBoundingClientRect(), v = Math.max(1, Math.min(100, Math.round((e.clientX - r.left) / r.width * 100))); if (!G) return; if (el.dataset.k === 'ratio') setRatio(v); else { G[el.dataset.k] = v; slidePaint(); } };
+  el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); put(e); }); el.addEventListener('pointermove', e => { if (on) put(e); }); el.addEventListener('pointerup', () => { on = false; }); }
 $('#hView').onclick = () => { if (!G) return; G.alt = !G.alt; repaintAll(); };
-$('#hSnd').onclick = () => { const el = $('#snd'); el.hidden = !el.hidden; $('#sndFx').value = Math.round(Snd.cfg.sfx * 100); $('#sndMu').value = Math.round(Snd.cfg.zene * 100); };
+$('#hSet').onclick = () => { const el = $('#set'); el.hidden = !el.hidden; $('#sndFx').value = Math.round(Snd.cfg.sfx * 100); $('#sndMu').value = Math.round(Snd.cfg.zene * 100); };
 $('#sndFx').oninput = e => Snd.set('sfx', e.target.value / 100); $('#sndMu').oninput = e => Snd.set('zene', e.target.value / 100);
-$('#sndX').onclick = () => { $('#snd').hidden = true; hud(); };
+$('#setX').onclick = () => { $('#set').hidden = true; hud(); };
+$('#hRestart').onclick = () => { if (G && G.o.restart && confirm(T('Újrakezded a meccset?'))) G.o.restart(); };
+$('#lbMore').onclick = () => { if (G) { G.lbAll = !G.lbAll; hud(); } };
 $('#hPause').onclick = () => G && G.o.pause && G.o.pause();
 $('#hSpeed').onclick = () => G && G.o.speedUp && G.o.speedUp();
 $('#hChat').onclick = () => { if (!G) return; const el = $('#qc'); if (!el.hidden) return void (el.hidden = true); openQuick(0); };
 $('#hHelp').onclick = () => { $('#help').hidden = false; };
 $('#helpX').onclick = () => { $('#help').hidden = true; };
 $('#hQuit').onclick = () => { if (!G) return; if (G.phase === 'play' && !G.ended && !confirm(T('Kilépsz a meccsből?'))) return; G.o.onQuit && G.o.onQuit(); };
-$('#lbT').onclick = () => $('#lb').classList.toggle('min');
+$('#lb .pnh').onclick = () => $('#lb').classList.toggle('min');
 $('#logT').onclick = () => $('#log').classList.toggle('min');
 
 /* =================================================================== vége */
