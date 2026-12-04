@@ -54,6 +54,8 @@ body:not(.chatmode){overflow-x:hidden}
   .tabbar .tbdg{top:-2px;right:calc(50% - 22px)}
   body:not(.chatmode) #page{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
   body.chatmode .tabbar{display:none}
+  body.watching .tabbar,body.vp-lock .tabbar,body.watching .hfab{display:none}
+  body.watching:not(.chatmode) #page{padding-bottom:env(safe-area-inset-bottom)}
   .tsearch{display:none}
 }
 
@@ -495,6 +497,7 @@ body.chatmode .anav .nbdg{position:absolute;right:4px;top:4px;min-width:16px;hei
 .vp:fullscreen,.vp:-webkit-full-screen{width:100%;height:100%}
 .vp.vp-pseudo{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;margin:0!important;z-index:1000}
 body.vp-lock{overflow:hidden}
+body.vp-lock .hfab,body.vp-lock .topnav{display:none}
 @media (max-width:640px){.vp-row button[data-k=back],.vp-row button[data-k=fwd],.vp-name{display:none}.vp-row{gap:0}.vp-vol input{display:none}}
 
 /* ---------- csillagos értékelés ---------- */
