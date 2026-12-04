@@ -1,0 +1,214 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: Locsolófej-konfigurátor (paródia). Semmilyen adat nem megy sehova. -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Locsolófej-konfigurátor · HGWS</title>
+<link rel="stylesheet" href="../kozos.css?v=202612041201">
+<style>
+  body{background:radial-gradient(ellipse at 50% -10%,#1b2540 0,#080d18 60%)}
+  .wrap{max-width:1100px}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .brand{font-weight:300;letter-spacing:.32em;text-transform:uppercase;font-size:.8rem;color:var(--muted)}
+  .brand b{color:var(--gold2);font-weight:800}
+  .lepesek{display:flex;gap:4px;flex-wrap:wrap}
+  .lepesek button{background:none;border:0;border-bottom:2px solid rgba(255,255,255,.1);border-radius:0;color:var(--muted);font-weight:600;padding:.45rem .7rem}
+  .lepesek button.on{color:var(--gold2);border-color:var(--gold)}
+  .lepesek button.kesz{color:var(--soft)}
+  .fo{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start}
+  .szinpad{position:sticky;top:12px;border-radius:24px;background:radial-gradient(ellipse at 50% 85%,rgba(255,255,255,.08),transparent 60%),linear-gradient(180deg,#121a2e,#070b14);border:1px solid var(--line);overflow:hidden;aspect-ratio:4/3.4}
+  .szinpad svg{width:100%;height:100%;display:block}
+  .szinpad .nev{position:absolute;left:18px;top:14px;font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+  .szinpad .nev b{display:block;color:var(--ink);font-size:1.2rem;letter-spacing:.04em;text-transform:none}
+  .ar{position:absolute;right:18px;bottom:14px;text-align:right}
+  .ar .big{font-size:1.5rem}
+  .opc{display:grid;gap:8px}
+  .opc button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;white-space:normal;padding:.85rem 1rem;border-radius:14px;background:rgba(255,255,255,.04);color:var(--ink);border:1px solid rgba(255,255,255,.1);font-weight:600}
+  .opc button small{display:block;color:var(--muted);font-weight:400;font-size:.82rem;margin-top:2px}
+  .opc button .p{color:var(--gold2);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .opc button.on{border-color:var(--gold);background:rgba(232,182,86,.1)}
+  .szinek{display:flex;flex-wrap:wrap;gap:10px}
+  .szinek button{width:46px;height:46px;border-radius:50%;padding:0;border:3px solid transparent;box-shadow:inset 0 -6px 12px rgba(0,0,0,.35)}
+  .szinek button.on{border-color:var(--gold2)}
+  .nav{display:flex;justify-content:space-between;margin-top:14px;gap:8px}
+  table{width:100%;border-collapse:collapse;font-size:.92rem}
+  td{padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.07)}td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  tr.ossz td{font-weight:800;color:var(--gold2);font-size:1.05rem;border:0;padding-top:10px}
+  .lizing{margin-top:14px}
+  .lizing .grid{grid-template-columns:repeat(2,1fr)}
+  .parodia{text-align:center;color:var(--muted);font-size:.85rem;margin-top:26px}
+  .vissza{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(4,7,14,.82);padding:16px}
+  .vissza .card{max-width:460px;text-align:center}
+  .vissza .big{font-size:2rem;margin:.4rem 0}
+  #konfetti{position:fixed;inset:0;pointer-events:none;z-index:60}
+  @keyframes rgb{to{filter:hue-rotate(360deg)}}
+  .rgb{animation:rgb 2.4s linear infinite}
+  @keyframes csillog{0%,100%{opacity:0}50%{opacity:.85}}
+  .csillog{animation:csillog 2.6s ease-in-out infinite}
+  @keyframes forog{to{transform:rotate(360deg)}}
+  @keyframes spriccel{0%{stroke-dashoffset:0}100%{stroke-dashoffset:-60}}
+  .viz{animation:spriccel 1.2s linear infinite}
+  .turbo .viz{animation-duration:.45s}
+  @media (max-width:800px){.fo{grid-template-columns:1fr}.szinpad{position:relative;top:0}}
+</style></head><body><div class="wrap">
+<div class="top"><div class="brand"><b>HGWS</b> Locsolófej-konfigurátor</div><div class="lepesek" id="lepesek"></div></div>
+<div class="fo">
+  <div class="szinpad" id="szinpad"><div class="nev" id="nev"></div><svg id="kep" viewBox="0 0 400 340"></svg><div class="ar"><span class="lab">Ár</span><div class="big" id="ar"></div></div></div>
+  <div><div class="card" id="panel"></div></div>
+</div>
+<p class="parodia">Ez egy paródia, nem valódi termék. Semmilyen adat nem megy sehova.</p>
+</div>
+<canvas id="konfetti" hidden></canvas>
+<script type="module">
+import { $, ft, esc } from '../kozos.js?v=202612041201';
+const MODELLEK = [
+  { id: 'classic', nev: 'HGWS Classic', le: 'A legenda. Műanyag. Működik. Néha.', ar: 4990 },
+  { id: 'pro', nev: 'HGWS Pro', le: 'Kétszer annyi víz, háromszor annyi önbizalom.', ar: 189900 },
+  { id: 'arany', nev: 'HGWS Arany Edition', le: 'Az „Arany Locsolófej” című film hivatalos replikája.', ar: 12990000 }
+];
+const ANYAGOK = [
+  { id: 'muanyag', nev: 'Műanyag', le: 'Újrahasznosított kerti székekből.', szorzo: 1, fem: 0 },
+  { id: 'sargarez', nev: 'Sárgaréz', le: 'A nagypapa is ilyet használt. Patinásodik.', szorzo: 3.2, fem: 1 },
+  { id: 'titan', nev: 'Titán', le: 'Űrhajó-minőség. A vizet is megsérti.', szorzo: 14, fem: 2 },
+  { id: 'arany', nev: 'Tömör arany', le: '24 karát. A szomszéd sírni fog.', szorzo: 220, fem: 3 }
+];
+const SZINEK = [['Locsoló kék', '#2f7de1'], ['Fű zöld', '#36a35a'], ['Naplemente', '#ff7a3d'], ['Szilárd fekete', '#1a1a1f'], ['Tűzpiros', '#d62b2b'], ['Gyöngyház', '#ece6d6'], ['Kapibara barna', '#8a5a34'], ['Neon lila', '#a44dff']];
+const MINTAK = [
+  { id: 'kor', nev: 'Teljes kör (360°)', le: 'Mindent eláztat. Téged is.', ar: 0, sz: 360 },
+  { id: 'fel', nev: 'Félkör (180°)', le: 'A ház felé nem. Elvileg.', ar: 2990, sz: 180 },
+  { id: 'negyed', nev: 'Negyedkör (90°)', le: 'Sarokba. Mint a rossz gyereket.', ar: 4990, sz: 90 },
+  { id: 'spiral', nev: 'Spirál', le: 'Hipnotizálja a vakondokat.', ar: 49990, sz: 360, spiral: true },
+  { id: 'sziv', nev: 'Szív alakú', le: 'Valentin-napi limitált minta.', ar: 99990, sz: 360, sziv: true }
+];
+const EXTRAK = [
+  { id: 'bt', nev: 'Bluetooth', le: 'Párosítható a hűtővel.', ar: 89990 },
+  { id: 'rgb', nev: 'RGB világítás', le: '16,7 millió szín, 0 extra víz.', ar: 149990 },
+  { id: 'turbo', nev: 'Turbó mód', le: '+300% nyomás. A kerítésen is átlát.', ar: 1290000 },
+  { id: 'ai', nev: 'AI-vezérlés', le: 'Hydra-alapú. Megkérdezi, biztosan locsolni akarsz-e.', ar: 4990000 },
+  { id: 'sport', nev: '„Sport+ vízsugár”', le: 'Ugyanaz a víz, de gyorsabbnak érzed.', ar: 799000 },
+  { id: 'kave', nev: 'Kávéfőző', le: 'Mert miért ne.', ar: 349990 }
+];
+const LEPES = ['Modell', 'Anyag', 'Szín', 'Szórásminta', 'Extrák', 'Összesítő'];
+const s = { lep: 0, modell: 'classic', anyag: 'muanyag', szin: 0, minta: 'kor', extrak: new Set(), latott: 0 };
+const Ft = n => ft(Math.round(n)) + ' Ft';
+const by = (a, id) => a.find(x => x.id === id);
+
+function tetelek() {
+  const m = by(MODELLEK, s.modell), a = by(ANYAGOK, s.anyag), mi = by(MINTAK, s.minta);
+  const t = [[m.nev, m.ar], [`Anyag: ${a.nev} (×${ft(a.szorzo, a.szorzo % 1 ? 1 : 0)})`, m.ar * (a.szorzo - 1)], ['Fényezés: ' + SZINEK[s.szin][0], s.szin ? 14990 * (1 + a.fem) : 0], ['Szórásminta: ' + mi.nev, mi.ar]];
+  s.extrak.forEach(id => { const e = by(EXTRAK, id); t.push([e.nev, e.ar]); });
+  // a díjak a konfigurálással együtt nőnek
+  t.push(['Konfigurációs díj', 990 * Math.pow(1.9, s.latott)]);
+  if (s.anyag === 'arany' || s.modell === 'arany') t.push(['Kötelező fegyveres kíséret', 2490000]);
+  if (s.extrak.has('ai')) t.push(['AI-előfizetés (első 3 év, kötelező)', 36 * 29990]);
+  if (s.extrak.size >= 3) t.push(['„Túl sok extra” adó', 199990]);
+  t.push(['Vízdíj-előleg', 1]);
+  const net = t.reduce((x, y) => x + y[1], 0);
+  t.push(['ÁFA (27%) + Locsolási ÁFA (12%)', net * 0.39]);
+  return t.filter(x => x[1] > 0);
+}
+const osszeg = () => tetelek().reduce((x, y) => x + y[1], 0);
+
+function opc(list, akt, kulcs, arFn) {
+  return `<div class="opc">${list.map(x => `<button data-k="${kulcs}" data-v="${x.id}" class="${akt(x) ? 'on' : ''}"><span>${esc(x.nev)}<small>${esc(x.le)}</small></span><span class="p">${arFn(x)}</span></button>`).join('')}</div>`;
+}
+function panel() {
+  const m = by(MODELLEK, s.modell); let h = `<h2>${s.lep + 1}. ${LEPES[s.lep]}</h2>`;
+  if (s.lep === 0) h += opc(MODELLEK, x => x.id === s.modell, 'modell', x => Ft(x.ar));
+  if (s.lep === 1) h += opc(ANYAGOK, x => x.id === s.anyag, 'anyag', x => x.szorzo === 1 ? 'alap' : '+' + Ft(m.ar * (x.szorzo - 1)));
+  if (s.lep === 2) h += `<div class="szinek">${SZINEK.map((c, i) => `<button data-k="szin" data-v="${i}" class="${i === s.szin ? 'on' : ''}" style="background:${c[1]}" aria-label="${c[0]}" title="${c[0]}"></button>`).join('')}</div><p style="margin-top:10px"><b>${SZINEK[s.szin][0]}</b> <span class="kis">${s.szin ? '+' + Ft(14990 * (1 + by(ANYAGOK, s.anyag).fem)) : 'alapfényezés'}</span></p>`;
+  if (s.lep === 3) h += opc(MINTAK, x => x.id === s.minta, 'minta', x => x.ar ? '+' + Ft(x.ar) : 'alap');
+  if (s.lep === 4) h += opc(EXTRAK, x => s.extrak.has(x.id), 'extra', x => '+' + Ft(x.ar));
+  if (s.lep === 5) {
+    const t = tetelek(), o = osszeg();
+    h += `<table>${t.map(x => `<tr><td>${esc(x[0])}</td><td>${Ft(x[1])}</td></tr>`).join('')}<tr class="ossz"><td>Összesen</td><td>${Ft(o)}</td></tr></table>
+      <div class="lizing"><h2>Lízing kalkulátor</h2><div class="grid">
+        <label class="f">Önerő: <b id="oneroT"></b><input type="range" id="onero" min="0" max="50" value="10"></label>
+        <label class="f">Futamidő: <b id="futamT"></b><input type="range" id="futam" min="12" max="600" step="12" value="120"></label></div>
+        <p style="margin-top:10px">Havi részlet: <b class="big" id="havi" style="font-size:1.3rem"></b></p><p class="kis" id="thm"></p></div>
+      <div class="row" style="margin-top:14px"><button id="rendel" style="flex:1;padding:.85rem">Megrendelés</button></div>`;
+  }
+  h += `<div class="nav"><button class="ghost" id="elozo" ${s.lep ? '' : 'disabled'}>Vissza</button>${s.lep < 5 ? '<button id="kov">Tovább</button>' : ''}</div>`;
+  $('#panel').innerHTML = h;
+  if (s.lep === 5) { $('#onero').oninput = $('#futam').oninput = lizing; lizing(); $('#rendel').onclick = rendel; }
+  $('#elozo').onclick = () => lep(s.lep - 1); if ($('#kov')) $('#kov').onclick = () => lep(s.lep + 1);
+}
+function lizing() {
+  const o = osszeg(), on = +$('#onero').value, n = +$('#futam').value, thm = 0.499 + n / 2400, r = thm / 12;
+  const hitel = o * (1 - on / 100), havi = hitel * r / (1 - Math.pow(1 + r, -n));
+  $('#oneroT').textContent = on + '% (' + Ft(o * on / 100) + ')'; $('#futamT').textContent = n + ' hónap (' + ft(n / 12, n % 12 ? 1 : 0) + ' év)';
+  $('#havi').textContent = Ft(havi);
+  $('#thm').textContent = `THM: ${ft(thm * 100, 1)}% · Visszafizetendő: ${Ft(havi * n + o * on / 100)} · Utolsó részlet esedékessége: ${new Date().getFullYear() + Math.ceil(n / 12)}.`;
+}
+$('#panel').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return;
+  const k = b.dataset.k, v = b.dataset.v;
+  if (k === 'extra') s.extrak.has(v) ? s.extrak.delete(v) : s.extrak.add(v);
+  else if (k === 'szin') s.szin = +v; else s[k] = v;
+  s.latott++; frissit();
+});
+function lep(i) { s.lep = Math.max(0, Math.min(5, i)); s.latott++; frissit(); }
+function lepesek() { $('#lepesek').innerHTML = LEPES.map((l, i) => `<button class="${i === s.lep ? 'on' : i < s.lep ? 'kesz' : ''}" data-i="${i}">${i + 1}. ${l}</button>`).join(''); }
+$('#lepesek').onclick = e => { const b = e.target.closest('button'); if (b) lep(+b.dataset.i); };
+
+/* ---- élő előnézet (SVG) ---- */
+const FEM = [null, ['#f6d58c', '#b88a2c', '#6e4c12'], ['#e9edf2', '#9aa3ad', '#4b525b'], ['#fff1a8', '#f0b81c', '#8a5a00']];
+function rajz() {
+  const a = by(ANYAGOK, s.anyag), mi = by(MINTAK, s.minta), szin = SZINEK[s.szin][1], ex = s.extrak, m = by(MODELLEK, s.modell);
+  const f = FEM[a.fem];
+  const test = f ? `url(#gTest)` : szin, kupak = f && s.szin === 0 ? 'url(#gTest)' : szin;
+  const mag = s.modell === 'classic' ? 0 : s.modell === 'pro' ? 14 : 26;
+  // vízsugarak
+  let viz = '';
+  const n = mi.sz === 360 ? 9 : Math.max(3, Math.round(mi.sz / 30)), hossz = ex.has('turbo') ? 175 : 128;
+  for (let i = 0; i < n; i++) {
+    const t = n === 1 ? .5 : i / (mi.sz === 360 ? n : n - 1), ang = (-90 - mi.sz / 2 + t * mi.sz) * Math.PI / 180;
+    let L = hossz * (mi.sziv ? .55 + .45 * Math.abs(Math.sin(t * Math.PI * 2)) : mi.spiral ? .45 + .55 * t : 1);
+    const x2 = 200 + Math.cos(ang) * L * 1.15, y2 = 150 - mag + Math.sin(ang) * L * .55 - 60, cx = 200 + Math.cos(ang) * L * .6, cy = 150 - mag - 110 + Math.sin(ang) * 20;
+    viz += `<path class="viz" d="M200 ${132 - mag} Q${cx} ${cy} ${x2} ${Math.max(40, y2 + 120)}" stroke="url(#gViz)" stroke-width="${ex.has('sport') ? 4 : 2.6}" fill="none" stroke-dasharray="4 8" stroke-linecap="round"/>`;
+  }
+  $('#kep').innerHTML = `<defs>
+    <linearGradient id="gTest" x1="0" x2="1">${f ? `<stop offset="0" stop-color="${f[2]}"/><stop offset=".35" stop-color="${f[0]}"/><stop offset=".6" stop-color="${f[1]}"/><stop offset="1" stop-color="${f[2]}"/>` : ''}</linearGradient>
+    <linearGradient id="gArny" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".4" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></linearGradient>
+    <linearGradient id="gViz" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#bfe6ff"/><stop offset="1" stop-color="#3aa7ff" stop-opacity=".2"/></linearGradient>
+    <radialGradient id="gRgb"><stop offset="0" stop-color="#ff00d4" stop-opacity=".9"/><stop offset="1" stop-color="#ff00d4" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="200" cy="292" rx="150" ry="22" fill="#20321f"/><ellipse cx="200" cy="292" rx="150" ry="22" fill="url(#gArny)" opacity=".4"/>
+    ${ex.has('rgb') ? `<ellipse class="rgb" cx="200" cy="286" rx="90" ry="20" fill="url(#gRgb)"/>` : ''}
+    <g class="${ex.has('turbo') ? 'turbo' : ''}">${viz}</g>
+    <!-- test -->
+    <rect x="158" y="${170 - mag}" width="84" height="${118 + mag}" rx="10" fill="${test}"/><rect x="158" y="${170 - mag}" width="84" height="${118 + mag}" rx="10" fill="url(#gArny)"/>
+    ${ex.has('sport') ? `<rect x="190" y="${170 - mag}" width="7" height="${118 + mag}" fill="#fff" opacity=".85"/><rect x="203" y="${170 - mag}" width="7" height="${118 + mag}" fill="#fff" opacity=".85"/>` : ''}
+    ${ex.has('rgb') ? `<rect class="rgb" x="158" y="${246}" width="84" height="6" fill="#ff2fd0"/>` : ''}
+    <!-- kupak -->
+    <ellipse cx="200" cy="${170 - mag}" rx="52" ry="12" fill="${kupak}"/><rect x="148" y="${150 - mag}" width="104" height="22" rx="8" fill="${kupak}"/><rect x="148" y="${150 - mag}" width="104" height="22" rx="8" fill="url(#gArny)"/>
+    <ellipse cx="200" cy="${150 - mag}" rx="52" ry="11" fill="${kupak}"/><ellipse cx="200" cy="${150 - mag}" rx="52" ry="11" fill="#fff" opacity=".12"/>
+    <!-- fúvóka -->
+    <rect x="186" y="${126 - mag}" width="28" height="26" rx="6" fill="${f ? 'url(#gTest)' : '#2a3140'}"/><rect x="186" y="${126 - mag}" width="28" height="26" rx="6" fill="url(#gArny)"/>
+    <circle cx="200" cy="${132 - mag}" r="4" fill="#0b1020"/>
+    ${ex.has('ai') ? `<circle cx="200" cy="${200 - mag / 2}" r="9" fill="#0b1020"/><circle cx="200" cy="${200 - mag / 2}" r="5" fill="#ff3b3b"><animate attributeName="opacity" values="1;.25;1" dur="1.6s" repeatCount="indefinite"/></circle>` : ''}
+    ${ex.has('bt') ? `<g transform="translate(222 ${262})" stroke="#7cc4ff" stroke-width="2.2" fill="none" stroke-linecap="round"><path d="M-4 -6 L4 2 L0 6 L0 -8 L4 -4 L-4 4"/></g>` : ''}
+    ${ex.has('kave') ? `<g transform="translate(262 ${250})"><rect x="0" y="0" width="22" height="26" rx="3" fill="#ece6d6"/><path d="M22 6 q8 0 8 7 q0 7 -8 7" stroke="#ece6d6" stroke-width="3" fill="none"/><path d="M6 -4 q3 -5 0 -10 M14 -4 q3 -5 0 -10" stroke="#cfc7b4" stroke-width="2" fill="none" opacity=".7"/></g>` : ''}
+    ${a.fem === 3 || s.modell === 'arany' ? `<g class="csillog" fill="#fff"><path d="M172 ${190 - mag} l3 -9 l3 9 l9 3 l-9 3 l-3 9 l-3 -9 l-9 -3z"/><path d="M228 ${236} l2 -6 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2z" style="animation-delay:1.1s" class="csillog"/></g>` : ''}
+    <text x="200" y="${280}" text-anchor="middle" font-size="9" font-weight="800" letter-spacing="2" fill="${a.fem || s.szin === 5 ? '#1a1004' : '#fff'}" opacity=".75">HGWS</text>`;
+  $('#nev').innerHTML = `${esc(m.nev)}<b>${esc(a.nev)} · ${esc(SZINEK[s.szin][0])}</b>`;
+}
+function frissit() { lepesek(); panel(); rajz(); $('#ar').textContent = Ft(osszeg()); }
+
+/* ---- megrendelés + konfetti ---- */
+function rendel() {
+  const ev = 2080 + Math.floor(Math.random() * 15), q = 1 + Math.floor(Math.random() * 4), sz = 'HGWS-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+  const d = document.createElement('div'); d.className = 'vissza';
+  d.innerHTML = `<div class="card"><div style="font-size:2.6rem">🎉</div><h2 style="margin-top:6px">Köszönjük a megrendelést!</h2><div class="big">Szállítás: ${ev}. Q${q}</div>
+    <p>Rendelésszám: <b class="mono">${sz}</b></p><p class="kis" style="margin-top:8px">Futárunk a megadott címre érkezik, amit nem adtál meg. Kérjük, addig ne locsolj.<br>(Paródia – semmi nem rendelődött meg, semmilyen adat nem ment sehova.)</p>
+    <button style="margin-top:14px" id="ujra">Új konfiguráció</button></div>`;
+  document.body.appendChild(d); d.querySelector('#ujra').onclick = () => { d.remove(); Object.assign(s, { lep: 0, modell: 'classic', anyag: 'muanyag', szin: 0, minta: 'kor', latott: 0 }); s.extrak.clear(); frissit(); };
+  konfetti();
+}
+function konfetti() {
+  const c = $('#konfetti'), x = c.getContext('2d'); c.hidden = false; c.width = innerWidth; c.height = innerHeight;
+  const sz = ['#e8b656', '#3aa7ff', '#5ee08a', '#ff7a6e', '#ff8ad8', '#ffe29a'];
+  const p = Array.from({ length: 180 }, () => ({ x: c.width / 2, y: c.height * .35, vx: (Math.random() - .5) * 16, vy: -Math.random() * 15 - 4, r: Math.random() * 6 + 3, a: Math.random() * 6, va: (Math.random() - .5) * .4, c: sz[Math.random() * sz.length | 0] }));
+  let t = 0; (function f() { x.clearRect(0, 0, c.width, c.height);
+    p.forEach(q => { q.vy += .35; q.vx *= .99; q.x += q.vx; q.y += q.vy; q.a += q.va; x.save(); x.translate(q.x, q.y); x.rotate(q.a); x.fillStyle = q.c; x.fillRect(-q.r, -q.r / 2, q.r * 2, q.r); x.restore(); });
+    if (++t < 200) requestAnimationFrame(f); else c.hidden = true; })();
+}
+frissit();
+</script>
+</body></html>

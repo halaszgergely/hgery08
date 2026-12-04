@@ -1,0 +1,176 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: Hibaüzenet-generátor – Windows-stílusú hibaablakok CSS-sel, PNG letöltés (html2canvas, cdnjs), trollmód -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hibaüzenet-generátor · HGWS</title>
+<link rel="stylesheet" href="../kozos.css?v=202612041201">
+<style>
+  .wrap{max-width:1100px}
+  .ket{display:grid;grid-template-columns:340px minmax(0,1fr);gap:14px;align-items:start}
+  .urlap{display:grid;gap:10px}
+  .ikonok,.stilusok,.gombvalaszt{display:flex;flex-wrap:wrap;gap:6px}
+  .ikonok button,.stilusok button,.gombvalaszt button{background:rgba(255,255,255,.06);color:var(--soft);border:1px solid rgba(255,255,255,.1);padding:.4rem .7rem;font-weight:600}
+  .ikonok button.on,.stilusok button.on,.gombvalaszt button.on{background:var(--gold);color:#1a1004;border-color:var(--gold)}
+  .ikonok button svg{width:20px;height:20px;display:block}
+  .sablonok{display:flex;flex-wrap:wrap;gap:6px}
+  .asztal{position:relative;min-height:440px;border-radius:16px;overflow:hidden;background:var(--hatter);display:grid;place-items:center;padding:30px 16px;touch-action:manipulation}
+  .asztal[data-s="xp"]{--hatter:linear-gradient(180deg,#3a7bd5 0,#5c9be6 55%,#4a9b3a 55%,#6cbf4a)}
+  .asztal[data-s="w7"]{--hatter:radial-gradient(ellipse at 30% 30%,#2e8fd6,#0b3d7a 70%)}
+  .asztal[data-s="w10"]{--hatter:linear-gradient(135deg,#0a1a3a,#0e4a8a 60%,#1b75c9)}
+  .asztal[data-s="w11"]{--hatter:radial-gradient(ellipse at 70% 80%,#4a7fd6,#c8d8f5 45%,#e9eef8)}
+  .ablak{position:relative;max-width:min(520px,100%);min-width:260px;text-align:left;user-select:none}
+  .asztal .ablak.extra{position:absolute}
+  .ab-cim{display:flex;align-items:center;gap:6px}
+  .ab-cim span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ab-test{display:flex;gap:14px;align-items:flex-start}
+  .ab-test .ik{flex:none}
+  .ab-test .uz{white-space:pre-wrap;word-break:break-word;align-self:center}
+  .ab-gombok{display:flex;justify-content:flex-end;gap:8px}
+  .ab-gombok .g,.ab-x{cursor:pointer}
+
+  /* ---- Windows XP ---- */
+  .s-xp{font:11px/1.35 Tahoma,Verdana,"DejaVu Sans",sans-serif;color:#000;background:#ece9d8;border:3px solid #0831d9;border-top:0;border-radius:8px 8px 0 0;box-shadow:2px 3px 10px rgba(0,0,0,.45)}
+  .s-xp .ab-cim{height:30px;margin:0 -3px;padding:0 5px 0 8px;border-radius:7px 7px 0 0;color:#fff;font:bold 13px Trebuchet MS,Tahoma,sans-serif;text-shadow:1px 1px #0f1089;
+    background:linear-gradient(180deg,#0997ff 0,#0053ee 8%,#0050ee 40%,#06f 88%,#0058e8 93%,#003dd7 100%)}
+  .s-xp .ab-x{width:21px;height:21px;border-radius:3px;border:1px solid #fff;background:linear-gradient(135deg,#e97c5a,#d0391c 60%,#c12e10);display:grid;place-items:center;color:#fff;font:bold 13px Arial;box-shadow:inset 0 0 2px rgba(255,255,255,.6)}
+  .s-xp .ab-test{padding:14px 12px 10px}
+  .s-xp .ab-gombok{justify-content:center;padding:0 12px 12px}
+  .s-xp .g{min-width:75px;height:23px;padding:0 10px;border:1px solid #003c74;border-radius:3px;font:11px Tahoma,sans-serif;color:#000;background:linear-gradient(180deg,#fff,#ecebe6 85%,#d6d0c5);display:grid;place-items:center}
+  .s-xp .g.f{box-shadow:inset 0 0 0 1px #c0d4fa,inset 0 -1px 0 1px #6e8ee8}
+
+  /* ---- Windows 7 ---- */
+  .s-w7{font:12px/1.4 "Segoe UI","Noto Sans",sans-serif;color:#000;padding:0 7px 7px;border-radius:7px;border:1px solid rgba(0,0,0,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),0 6px 24px rgba(0,0,0,.5);
+    background:linear-gradient(180deg,rgba(185,215,240,.92),rgba(140,180,215,.88) 25px,rgba(120,165,205,.85))}
+  .s-w7 .ab-cim{height:28px;padding-left:4px;color:#000;font-size:12px;text-shadow:0 0 8px #fff,0 0 8px #fff}
+  .s-w7 .ab-x{width:43px;height:18px;margin-top:-1px;align-self:flex-start;border:1px solid rgba(0,0,0,.6);border-top:0;border-radius:0 0 4px 4px;background:linear-gradient(180deg,#e8a493,#c75050 45%,#b42d17 50%,#d4583b);display:grid;place-items:center;color:#fff;font:bold 12px Arial;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+  .s-w7 .belso{background:#fff;border:1px solid rgba(0,0,0,.45)}
+  .s-w7 .ab-test{padding:18px 16px 22px}
+  .s-w7 .ab-test .uz{font-size:12px}
+  .s-w7 .ab-gombok{background:#f0f0f0;border-top:1px solid #dfdfdf;padding:10px 12px}
+  .s-w7 .g{min-width:73px;height:23px;padding:0 10px;border:1px solid #707070;border-radius:3px;background:linear-gradient(180deg,#f2f2f2,#ebebeb 50%,#dddddd 50%,#cfcfcf);display:grid;place-items:center}
+  .s-w7 .g.f{border-color:#3399ff;box-shadow:inset 0 0 0 1px #c6e6fa}
+
+  /* ---- Windows 10 ---- */
+  .s-w10{font:12px/1.4 "Segoe UI","Noto Sans",sans-serif;color:#000;background:#fff;border:1px solid #1979ca;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+  .s-w10 .ab-cim{height:30px;padding-left:10px;font-size:12px}
+  .s-w10 .ab-x{width:46px;height:30px;display:grid;place-items:center;font:15px "Segoe UI",sans-serif}
+  .s-w10 .ab-x:hover{background:#e81123;color:#fff}
+  .s-w10 .ab-test{padding:16px 20px 24px}
+  .s-w10 .ab-gombok{background:#f0f0f0;padding:11px 12px}
+  .s-w10 .g{min-width:75px;height:23px;padding:0 10px;border:1px solid #adadad;background:#e1e1e1;display:grid;place-items:center}
+  .s-w10 .g.f{border:2px solid #0078d7}
+
+  /* ---- Windows 11 ---- */
+  .s-w11{font:13px/1.45 "Segoe UI Variable","Segoe UI","Noto Sans",sans-serif;color:#1a1a1a;background:#f3f3f3;border:1px solid rgba(0,0,0,.12);border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.3);overflow:hidden}
+  .s-w11 .ab-cim{height:32px;padding-left:12px;font-size:12px}
+  .s-w11 .ab-x{width:46px;height:32px;display:grid;place-items:center;font:15px "Segoe UI",sans-serif}
+  .s-w11 .ab-x:hover{background:#c42b1c;color:#fff}
+  .s-w11 .ab-test{padding:14px 24px 24px;background:#fff}
+  .s-w11 .ab-test .uz{font-size:14px}
+  .s-w11 .ab-gombok{padding:20px 24px;border-top:1px solid #e5e5e5;background:#f3f3f3}
+  .s-w11 .g{min-width:96px;height:32px;padding:0 14px;border:1px solid rgba(0,0,0,.1);border-bottom-color:rgba(0,0,0,.25);border-radius:4px;background:#fdfdfd;display:grid;place-items:center}
+  .s-w11 .g.f{background:#005fb8;color:#fff;border-color:#005fb8}
+
+  .ik svg{display:block}
+  .menekul{transition:transform .18s ease-out}
+  @media (max-width:860px){.ket{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<h1>⚠️ Hibaüzenet-generátor</h1>
+<div class="ket">
+  <div class="card urlap">
+    <div class="sablonok" id="sablonok"></div>
+    <label class="f">Ablakcím<input type="text" id="cim"></label>
+    <label class="f">Üzenet<textarea id="uz" rows="3"></textarea></label>
+    <div><span class="lab">Ikon</span><div class="ikonok" id="ikonok" style="margin-top:6px"></div></div>
+    <div><span class="lab">Gombok</span><div class="gombvalaszt" id="gombvalaszt" style="margin-top:6px"></div></div>
+    <div><span class="lab">Stílus</span><div class="stilusok" id="stilusok" style="margin-top:6px"></div></div>
+    <label class="chk"><input type="checkbox" id="troll"> Trollmód</label>
+    <div class="row"><button id="png">Letöltés PNG-ben</button><button class="ghost" id="tiszta" hidden>Ablakok bezárása</button></div>
+    <div id="pngUz" hidden></div>
+  </div>
+  <div class="asztal" id="asztal"></div>
+</div>
+</div>
+<script type="module">
+import { $, $$, toast, esc, letolt } from '../kozos.js?v=202612041201';
+const IKON = {
+  hiba: '<svg viewBox="0 0 32 32" width="32" height="32"><defs><radialGradient id="ih" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff9a8a"/><stop offset=".55" stop-color="#e2231a"/><stop offset="1" stop-color="#9c0f08"/></radialGradient></defs><circle cx="16" cy="16" r="14.5" fill="url(#ih)" stroke="#7a0c06"/><path d="M10.5 10.5l11 11M21.5 10.5l-11 11" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>',
+  figyelem: '<svg viewBox="0 0 32 32" width="32" height="32"><defs><linearGradient id="iw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#f2b200"/></linearGradient></defs><path d="M16 2.5L30.5 28.5H1.5z" fill="url(#iw)" stroke="#a37400" stroke-linejoin="round"/><rect x="14.4" y="10" width="3.2" height="10.5" rx="1.4" fill="#1a1a1a"/><circle cx="16" cy="24.2" r="1.9" fill="#1a1a1a"/></svg>',
+  info: '<svg viewBox="0 0 32 32" width="32" height="32"><defs><radialGradient id="ii" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#9fd2ff"/><stop offset=".55" stop-color="#1e74d8"/><stop offset="1" stop-color="#0d3f8f"/></radialGradient></defs><circle cx="16" cy="16" r="14.5" fill="url(#ii)" stroke="#0b356f"/><circle cx="16" cy="9.2" r="2.1" fill="#fff"/><rect x="14.2" y="13" width="3.6" height="11" rx="1.4" fill="#fff"/></svg>',
+  kerdes: '<svg viewBox="0 0 32 32" width="32" height="32"><defs><radialGradient id="iq" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#9fd2ff"/><stop offset=".55" stop-color="#1e74d8"/><stop offset="1" stop-color="#0d3f8f"/></radialGradient></defs><circle cx="16" cy="16" r="14.5" fill="url(#iq)" stroke="#0b356f"/><path d="M11.6 12.2c0-2.7 2-4.4 4.6-4.4 2.7 0 4.4 1.6 4.4 3.8 0 3.2-3.6 3.5-3.6 6.4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="17" cy="23.4" r="2" fill="#fff"/></svg>'
+};
+const IKNEV = { hiba: 'Hiba', figyelem: 'Figyelmeztetés', info: 'Info', kerdes: 'Kérdés' };
+const GOMBOK = { ok: ['OK'], okmegse: ['OK', 'Mégse'], igennem: ['Igen', 'Nem'], igennemmegse: ['Igen', 'Nem', 'Mégse'], ujra: ['Újra', 'Mégse'], megszakit: ['Megszakítás', 'Újra', 'Kihagyás'] };
+const STILUS = { xp: 'Windows XP', w7: 'Windows 7', w10: 'Windows 10', w11: 'Windows 11' };
+const SABLON = [
+  ['A locsolófej nem válaszol', 'Locsolófej.exe', 'A locsolófej nem válaszol.\n\nHa bezárja a programot, a kert kiszáradhat.', 'hiba', 'ujra'],
+  ['VDV.exe leállt', 'VDV.exe', 'A VDV.exe működése leállt.\nA Windows megoldást keres a problémára… de nem talál.', 'hiba', 'ok'],
+  ['Szilárd észlelve', 'HGWS Védelem', 'Szikkadt Szilárd észlelve a kertben.\n\nEl szeretné zárni a csapot?', 'figyelem', 'igennem'],
+  ['Kevés víz', 'Tárhely', 'Kevés a víz a(z) C: kertben.\nSzabadítson fel helyet a virágok kiöntözésével.', 'info', 'okmegse'],
+  ['Biztosan locsol?', 'Hydra AI', 'Biztosan locsolni szeretne?\n\nEz a művelet vizes füvet eredményezhet.', 'kerdes', 'igennemmegse'],
+  ['Kapibara', 'Kapibara Holding', 'A kapibara elaludt.\nNe zavarja.', 'info', 'ok'],
+  ['Arany Edition', 'Szállítás', 'A rendelés szállítási ideje: 2087. Q3.\nGyorsítani szeretné 4 990 000 Ft-ért?', 'kerdes', 'igennem']
+];
+const s = { cim: '', uz: '', ikon: 'hiba', gomb: 'ok', stilus: 'xp' };
+function sablon(i) { const t = SABLON[i]; Object.assign(s, { cim: t[1], uz: t[2], ikon: t[3], gomb: t[4] }); $('#cim').value = s.cim; $('#uz').value = s.uz; valasztok(); rajz(); }
+function valasztok() {
+  $('#sablonok').innerHTML = SABLON.map((t, i) => `<button class="ghost kicsi" data-sb="${i}">${esc(t[0])}</button>`).join('');
+  $('#ikonok').innerHTML = Object.keys(IKON).map(k => `<button data-ik="${k}" class="${s.ikon === k ? 'on' : ''}" title="${IKNEV[k]}">${IKON[k].replace(/id="(\w+)"/, 'id="$1b"').replace(/url\(#(\w+)\)/, 'url(#$1b)').replace(/width="32" height="32"/, 'width="20" height="20"')}</button>`).join('') + `<button data-ik="" class="${s.ikon ? '' : 'on'}">nincs</button>`;
+  $('#gombvalaszt').innerHTML = Object.entries(GOMBOK).map(([k, g]) => `<button data-gb="${k}" class="${s.gomb === k ? 'on' : ''}">${g.join(' / ')}</button>`).join('');
+  $('#stilusok').innerHTML = Object.entries(STILUS).map(([k, n]) => `<button data-st="${k}" class="${s.stilus === k ? 'on' : ''}">${n}</button>`).join('');
+}
+function ablakHtml(o = s, extra = '') {
+  const g = GOMBOK[o.gomb].map((t, i) => `<div class="g ${i === 0 ? 'f' : ''}" data-g="${i}">${esc(t)}</div>`).join('');
+  const test = `<div class="ab-test">${o.ikon ? `<div class="ik">${IKON[o.ikon]}</div>` : ''}<div class="uz">${esc(o.uz)}</div></div><div class="ab-gombok">${g}</div>`;
+  return `<div class="ablak s-${o.stilus} ${extra}"><div class="ab-cim"><span>${esc(o.cim)}</span><div class="ab-x" data-x>✕</div></div>${o.stilus === 'w7' ? `<div class="belso">${test}</div>` : test}</div>`;
+}
+function rajz() { const a = $('#asztal'); a.dataset.s = s.stilus; a.innerHTML = ablakHtml(); $('#tiszta').hidden = true; }
+
+/* ---- trollmód ---- */
+const TROLL_UZ = ['Biztos?', 'Tényleg biztos?', 'A művelet sikertelen. Sikeresen.', 'Ez nem segített.', 'Hiba a hiba bezárása közben.', 'Kérjük, várjon…', 'Az OK gomb jelenleg nem érhető el.', 'Ön nem rendelkezik jogosultsággal a bezáráshoz.', 'Ismeretlen hiba: 0x0000LOCS'];
+let n = 0;
+function ujAblak(x, y) {
+  const a = $('#asztal'), d = document.createElement('div'); n++;
+  d.innerHTML = ablakHtml({ ...s, uz: TROLL_UZ[Math.floor(Math.random() * TROLL_UZ.length)], ikon: ['hiba', 'figyelem', 'kerdes'][n % 3] }, 'extra');
+  const w = d.firstElementChild, r = a.getBoundingClientRect();
+  a.appendChild(w); const ww = w.offsetWidth, wh = w.offsetHeight;
+  w.style.left = Math.max(0, Math.min(r.width - ww, x - r.left - ww / 2 + 18)) + 'px'; w.style.top = Math.max(0, Math.min(r.height - wh, y - r.top - wh / 2 + 18)) + 'px'; w.style.zIndex = 10 + n;
+  $('#tiszta').hidden = false;
+}
+$('#asztal').addEventListener('click', e => {
+  const g = e.target.closest('.g, [data-x]'); if (!g) return;
+  if (!$('#troll').checked) { const w = g.closest('.ablak'); w.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 180 }); return; }
+  for (let i = 0; i < (Math.random() < .3 ? 3 : 1); i++) ujAblak(e.clientX + (Math.random() - .5) * 120, e.clientY + (Math.random() - .5) * 90);
+});
+// az OK gomb elszalad az egér elől
+$('#asztal').addEventListener('pointermove', e => {
+  if (!$('#troll').checked || e.pointerType === 'touch') return;
+  $$('#asztal .g.f').forEach(b => { const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, dx = cx - e.clientX, dy = cy - e.clientY, d = Math.hypot(dx, dy);
+    if (d < 70) { const m = (b._m || [0, 0]), k = (70 - d) * 1.6 / Math.max(d, 1); b._m = [Math.max(-160, Math.min(160, m[0] + dx * k)), Math.max(-80, Math.min(80, m[1] + dy * k))];
+      b.classList.add('menekul'); b.style.transform = `translate(${b._m[0]}px,${b._m[1]}px)`; } });
+});
+// érintőképernyőn: a gomb érintésre ugrik egyet
+$('#asztal').addEventListener('pointerdown', e => { if (!$('#troll').checked || e.pointerType !== 'touch') return; const b = e.target.closest('.g.f'); if (!b || Math.random() < .3) return;
+  e.preventDefault(); b._m = [(Math.random() - .5) * 220, (Math.random() - .5) * 120]; b.classList.add('menekul'); b.style.transform = `translate(${b._m[0]}px,${b._m[1]}px)`; }, { passive: false });
+$('#tiszta').onclick = rajz;
+$('#troll').onchange = rajz;
+
+/* ---- PNG ---- */
+function html2canvasBetolt() { return window.html2canvas ? Promise.resolve() : new Promise((ok, nem) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'; sc.onload = ok; sc.onerror = () => nem(new Error('A html2canvas nem töltődött be')); document.head.appendChild(sc); }); }
+$('#png').onclick = async () => {
+  const u = $('#pngUz'); u.hidden = true;
+  try { $('#png').disabled = true; await html2canvasBetolt(); const el = $('#asztal .ablak:not(.extra)') || $('#asztal .ablak');
+    const c = await html2canvas(el, { backgroundColor: null, scale: Math.max(2, devicePixelRatio || 1), logging: false });
+    c.toBlob(b => letolt(b, 'hibauzenet-' + s.stilus + '.png'));
+  } catch (e) { u.hidden = false; u.className = 'uzenet hiba'; u.textContent = e.message; }
+  $('#png').disabled = false;
+};
+
+/* ---- űrlap ---- */
+$('#cim').oninput = () => { s.cim = $('#cim').value; rajz(); }; $('#uz').oninput = () => { s.uz = $('#uz').value; rajz(); };
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.sb != null) sablon(+b.dataset.sb);
+  if (b.dataset.ik != null) { s.ikon = b.dataset.ik; valasztok(); rajz(); }
+  if (b.dataset.gb) { s.gomb = b.dataset.gb; valasztok(); rajz(); }
+  if (b.dataset.st) { s.stilus = b.dataset.st; valasztok(); rajz(); } });
+sablon(0);
+</script>
+</body></html>

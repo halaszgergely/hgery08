@@ -1,0 +1,146 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: Linkrövidítő (hgery08.hu/x/<kód>). Szerver: tools/cf-linkrovidito (Cloudflare Worker + D1), API: /x-api/…
+     Al-címek: #stat/<kód> (statisztika) · #admin -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linkrövidítő · HGWS</title>
+<link rel="stylesheet" href="../kozos.css?v=202612041201">
+<style>
+  .wrap{max-width:860px}
+  .be{display:grid;grid-template-columns:1fr auto;gap:8px}
+  .sajat{display:flex;align-items:center;gap:0;margin-top:10px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);overflow:hidden}
+  .sajat span{padding:.5rem 0 .5rem .65rem;color:var(--muted);white-space:nowrap}
+  .sajat input{border:0;background:none;padding-left:2px}
+  .kesz{display:grid;grid-template-columns:1fr 150px;gap:14px;align-items:center}
+  .rovid{font-size:1.35rem;font-weight:800;color:var(--gold2);word-break:break-all}
+  .cel{color:var(--muted);font-size:.88rem;word-break:break-all;margin-top:4px}
+  .qr{background:#fff;border-radius:12px;padding:8px}.qr svg{display:block;width:100%;height:auto}
+  .szamok{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+  .szamok div{padding:12px;border-radius:14px;background:rgba(255,255,255,.04)}
+  canvas{width:100%;height:200px;display:block}
+  .tab2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  table{width:100%;border-collapse:collapse;font-size:.92rem}td,th{padding:5px 4px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06)}th{color:var(--muted);font-weight:500;font-size:.78rem;text-transform:uppercase}
+  td.sz{text-align:right;font-variant-numeric:tabular-nums}
+  .admin td{vertical-align:top}.admin .u{word-break:break-all;color:var(--soft);font-size:.85rem}
+  @media (max-width:620px){.kesz,.tab2{grid-template-columns:1fr}.kesz .qr{max-width:180px}.szamok{grid-template-columns:1fr 1fr}}
+</style></head><body><div class="wrap">
+<h1>🔗 Linkrövidítő</h1>
+<div class="tabs" id="fulek"><button data-f="rovidit" class="on">Rövidítés</button><button data-f="stat">Statisztika</button><button data-f="admin">Admin</button></div>
+<div id="szerver" class="uzenet hiba" style="margin-bottom:14px" hidden>A linkrövidítő szervere még nincs telepítve, ezért most nem működik.</div>
+
+<section data-p="rovidit">
+  <div class="card">
+    <div class="be"><input type="url" id="url" placeholder="https://…" autocomplete="off" inputmode="url"><button id="rovidit">Rövidítés</button></div>
+    <label class="sajat"><span>hgery08.hu/x/</span><input type="text" id="kod" placeholder="saját kód (nem kötelező)" maxlength="32" autocomplete="off" spellcheck="false"></label>
+    <div id="rUz" style="margin-top:10px" hidden></div>
+  </div>
+  <div class="card" id="kesz" hidden><div class="kesz"><div><span class="lab">Rövid link</span><div class="rovid" id="rovidLink"></div><div class="cel" id="celLink"></div>
+    <div class="row" style="margin-top:12px"><button id="masol">Másolás</button><button class="ghost" id="qrLe">QR letöltése</button><button class="ghost" id="statBtn">Statisztika</button></div></div><div class="qr" id="qr"></div></div></div>
+  <div class="card" id="sajatok" hidden><h2>Az általad rövidített linkek</h2><table><tbody id="sajatLista"></tbody></table></div>
+</section>
+
+<section data-p="stat" hidden>
+  <div class="card"><div class="be"><label class="sajat" style="margin:0"><span>hgery08.hu/x/</span><input type="text" id="sKod" autocomplete="off" spellcheck="false"></label><button id="sBtn">Mutasd</button></div><div id="sUz" style="margin-top:10px" hidden></div></div>
+  <div class="card" id="sEredm" hidden>
+    <div class="rovid" id="sCim"></div><div class="cel" id="sCel"></div>
+    <div class="szamok"><div><span class="lab">Kattintás</span><div class="big" id="sOssz"></div></div><div><span class="lab">Ma</span><div class="big" id="sMa"></div></div><div><span class="lab">Létrehozva</span><div style="font-weight:700;margin-top:4px" id="sLetr"></div></div></div>
+    <span class="lab">Napi kattintások (utolsó 30 nap)</span><canvas id="graf"></canvas>
+    <div class="tab2"><div><h2>Országok</h2><table><tbody id="sOrsz"></tbody></table></div><div><h2>Hivatkozók</h2><table><tbody id="sForr"></tbody></table></div></div>
+  </div>
+</section>
+
+<section data-p="admin" hidden>
+  <div class="card" id="aBe"><div class="be"><input type="password" id="aJelszo" placeholder="Admin jelszó" autocomplete="current-password"><button id="aBtn">Belépés</button></div><div id="aUz" style="margin-top:10px" hidden></div></div>
+  <div class="card admin" id="aLista" hidden><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0" id="aCim"></h2><button class="ghost kicsi" id="aKi">Kilépés</button></div>
+    <table><thead><tr><th>Kód</th><th>Cél</th><th style="text-align:right">Katt.</th><th></th></tr></thead><tbody id="aSorok"></tbody></table></div>
+</section>
+</div>
+<script type="module">
+import { $, $$, toast, masol, tar, esc, ft, letolt } from '../kozos.js?v=202612041201';
+import { qrKod } from '../qrkod/qr.js?v=202612041201';
+const API = '/x-api', OLDAL = 'https://hgery08.hu';
+const ORSZAG = new Intl.DisplayNames(['hu'], { type: 'region' });
+
+async function api(ut, o = {}) {
+  let r; try { r = await fetch(API + ut, { ...o, headers: { 'content-type': 'application/json', ...(o.headers || {}) } }); } catch { throw new Error('Nincs kapcsolat a szerverrel'); }
+  let j; try { j = await r.json(); } catch { $('#szerver').hidden = false; throw new Error('A linkrövidítő szervere nem érhető el'); }
+  if (!r.ok) { const e = new Error(j.hiba || 'Hiba történt'); e.status = r.status; throw e; } return j;
+}
+const uz = (id, s, t = 'hiba') => { const e = $('#' + id); e.hidden = !s; e.className = 'uzenet ' + t; e.textContent = s || ''; };
+function ful(f) { $$('#fulek button').forEach(b => b.classList.toggle('on', b.dataset.f === f)); $$('section[data-p]').forEach(s => s.hidden = s.dataset.p !== f); }
+$('#fulek').onclick = e => { const b = e.target.closest('button'); if (!b) return; ful(b.dataset.f); if (b.dataset.f === 'admin' && sessionStorage.getItem('hgws_lr_admin')) adminLista(); };
+
+/* ---- rövidítés ---- */
+let utolso = null;
+function qrSvg(t) { const q = qrKod(t, 'M'), m = 2, n = q.size + m * 2; let p = ''; for (let y = 0; y < q.size; y++) for (let x = 0; x < q.size; x++) if (q.get(x, y)) p += `M${x + m} ${y + m}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><rect width="${n}" height="${n}" fill="#fff"/><path d="${p}" fill="#0b1020"/></svg>`; }
+$('#rovidit').onclick = async () => {
+  let url = $('#url').value.trim(); if (!url) return uz('rUz', 'Írd be a hosszú webcímet');
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url;
+  $('#rovidit').disabled = true; uz('rUz', '');
+  try { const r = await api('/rovidit', { method: 'POST', body: JSON.stringify({ url, kod: $('#kod').value.trim() }) });
+    utolso = r; $('#kesz').hidden = false; $('#rovidLink').textContent = r.rovid.replace(/^https?:\/\//, ''); $('#celLink').textContent = '→ ' + r.url; $('#qr').innerHTML = qrSvg(r.rovid);
+    const l = tar.get('hgws_lr_sajat', []); l.unshift({ kod: r.kod, url: r.url, t: Date.now() }); tar.set('hgws_lr_sajat', l.slice(0, 50)); sajatok();
+    $('#url').value = ''; $('#kod').value = '';
+  } catch (e) { uz('rUz', e.message); }
+  $('#rovidit').disabled = false;
+};
+$('#url').onkeydown = $('#kod').onkeydown = e => { if (e.key === 'Enter') $('#rovidit').click(); };
+$('#masol').onclick = () => utolso && masol(utolso.rovid);
+$('#qrLe').onclick = () => utolso && letolt(new Blob([qrSvg(utolso.rovid)], { type: 'image/svg+xml' }), 'hgws-' + utolso.kod + '.svg');
+$('#statBtn').onclick = () => utolso && statNyit(utolso.kod);
+function sajatok() {
+  const l = tar.get('hgws_lr_sajat', []); $('#sajatok').hidden = !l.length;
+  $('#sajatLista').innerHTML = l.map(x => `<tr><td><b>/x/${esc(x.kod)}</b><div class="cel" style="margin:0">${esc(x.url)}</div></td><td class="sz" style="white-space:nowrap"><button class="ghost kicsi" data-m="${esc(x.kod)}">Másolás</button> <button class="ghost kicsi" data-s="${esc(x.kod)}">Stat.</button></td></tr>`).join('');
+}
+$('#sajatLista').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.m) masol(OLDAL + '/x/' + b.dataset.m); if (b.dataset.s) statNyit(b.dataset.s); };
+
+/* ---- statisztika ---- */
+function statNyit(kod) { ful('stat'); $('#sKod').value = kod; stat(); }
+$('#sBtn').onclick = stat; $('#sKod').onkeydown = e => { if (e.key === 'Enter') stat(); };
+async function stat() {
+  const kod = $('#sKod').value.trim().replace(/^.*\/x\//, ''); if (!kod) return; uz('sUz', ''); $('#sEredm').hidden = true;
+  try { const s = await api('/stat/' + encodeURIComponent(kod)); history.replaceState(null, '', '#stat/' + kod);
+    $('#sEredm').hidden = false; $('#sCim').textContent = 'hgery08.hu/x/' + s.kod; $('#sCel').textContent = '→ ' + s.url;
+    const ma = new Date().toISOString().slice(0, 10);
+    $('#sOssz').textContent = ft(s.osszes); $('#sMa').textContent = ft(s.napok.find(x => x.nap === ma)?.db || 0); $('#sLetr').textContent = new Date(s.letrehozva).toLocaleDateString('hu-HU');
+    const orsz = c => { try { return c && c !== '??' && c !== 'XX' ? ORSZAG.of(c) : 'Ismeretlen'; } catch { return c; } };
+    $('#sOrsz').innerHTML = s.orszagok.map(x => `<tr><td>${esc(orsz(x.orszag))}</td><td class="sz">${ft(x.db)}</td></tr>`).join('') || '<tr><td class="kis">Még nincs adat</td></tr>';
+    $('#sForr').innerHTML = s.forrasok.map(x => `<tr><td>${esc(x.forras || 'Közvetlen / ismeretlen')}</td><td class="sz">${ft(x.db)}</td></tr>`).join('') || '<tr><td class="kis">Még nincs adat</td></tr>';
+    graf(s.napok);
+  } catch (e) { uz('sUz', e.status === 404 ? 'Nincs ilyen rövid link' : e.message); }
+}
+function graf(napok) {
+  const c = $('#graf'), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight; c.width = w * dpr; c.height = h * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr);
+  const m = Object.fromEntries(napok.map(x => [x.nap, x.db])), d = [];
+  for (let i = 29; i >= 0; i--) { const t = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); d.push([t, m[t] || 0]); }
+  const max = Math.max(1, ...d.map(x => x[1])), bw = (w - 30) / d.length;
+  g.fillStyle = '#8d97ad'; g.font = '11px system-ui'; g.textAlign = 'right'; g.fillText(ft(max), 24, 12); g.fillText('0', 24, h - 18);
+  g.strokeStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.moveTo(30, h - 22.5); g.lineTo(w, h - 22.5); g.stroke();
+  d.forEach(([t, v], i) => { const bh = (h - 32) * v / max, x = 30 + i * bw; g.fillStyle = v ? '#e8b656' : 'rgba(255,255,255,.06)'; g.fillRect(x + 1, h - 22 - Math.max(2, bh), Math.max(1, bw - 2), Math.max(2, bh));
+    if (i % 5 === 4 || i === 29) { g.fillStyle = '#8d97ad'; g.textAlign = 'center'; g.fillText(t.slice(5).replace('-', '.'), x + bw / 2, h - 6); } });
+}
+
+/* ---- admin ---- */
+$('#aBtn').onclick = () => { sessionStorage.setItem('hgws_lr_admin', $('#aJelszo').value); adminLista(); };
+$('#aJelszo').onkeydown = e => { if (e.key === 'Enter') $('#aBtn').click(); };
+$('#aKi').onclick = () => { sessionStorage.removeItem('hgws_lr_admin'); $('#aLista').hidden = true; $('#aBe').hidden = false; $('#aJelszo').value = ''; };
+const auth = () => ({ authorization: 'Bearer ' + (sessionStorage.getItem('hgws_lr_admin') || '') });
+async function adminLista() {
+  uz('aUz', '');
+  try { const r = await api('/admin/linkek', { headers: auth() }); $('#aBe').hidden = true; $('#aLista').hidden = false; $('#aCim').textContent = r.linkek.length + ' link';
+    $('#aSorok').innerHTML = r.linkek.map(l => `<tr data-k="${esc(l.kod)}"><td><b>${esc(l.kod)}</b><div class="kis">${new Date(l.letrehozva).toLocaleDateString('hu-HU')}</div></td><td class="u">${esc(l.url)}</td><td class="sz">${ft(l.osszes)}</td>
+      <td class="sz" style="white-space:nowrap"><button class="ghost kicsi" data-s>Stat.</button> <button class="ghost kicsi" data-t>Törlés</button></td></tr>`).join('') || '<tr><td colspan="4" class="kis">Még nincs link.</td></tr>';
+  } catch (e) { $('#aBe').hidden = false; $('#aLista').hidden = true; if (e.status === 401) sessionStorage.removeItem('hgws_lr_admin'); uz('aUz', e.message); }
+}
+$('#aSorok').onclick = async e => {
+  const b = e.target.closest('button'), tr = e.target.closest('tr[data-k]'); if (!b || !tr) return; const kod = tr.dataset.k;
+  if ('s' in b.dataset) return statNyit(kod);
+  if (b.dataset.t !== 'biztos') { b.dataset.t = 'biztos'; b.textContent = 'Biztosan?'; b.classList.add('piros'); b.classList.remove('ghost'); setTimeout(() => { if (b.isConnected) { b.dataset.t = ''; b.textContent = 'Törlés'; b.classList.add('ghost'); b.classList.remove('piros'); } }, 3000); return; }
+  try { await api('/admin/linkek/' + encodeURIComponent(kod), { method: 'DELETE', headers: auth() }); tr.remove(); toast('Törölve: ' + kod); } catch (err) { toast(err.message); }
+};
+
+/* ---- indulás ---- */
+sajatok();
+const h = decodeURIComponent(location.hash.slice(1));
+if (h.startsWith('stat/')) statNyit(h.slice(5)); else if (h === 'admin') { ful('admin'); if (sessionStorage.getItem('hgws_lr_admin')) adminLista(); }
+</script>
+</body></html>

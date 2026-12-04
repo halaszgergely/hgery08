@@ -1,0 +1,21 @@
+# HGWS linkrövidítő – Cloudflare Worker. Telepítés: lásd README.md
+name = "hgws-linkrovidito"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# a hgery08.hu Cloudflare-zónáján ez a két útvonal megy a Workerhez, minden más marad a GitHub Pages-en
+routes = [
+  { pattern = "hgery08.hu/x/*", zone_name = "hgery08.hu" },
+  { pattern = "hgery08.hu/x-api/*", zone_name = "hgery08.hu" }
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hgws-linkek"
+database_id = "IDE_JON_A_D1_AZONOSITO"   # a `wrangler d1 create hgws-linkek` kiírja
+
+[vars]
+OLDAL = "https://hgery08.hu"
+# titkok (NEM ide írandók, hanem: wrangler secret put …):
+#   ADMIN_JELSZO – az admin felület jelszava
+#   SO           – tetszőleges hosszú véletlen szöveg az IP-címek hash-eléséhez
