@@ -1,7 +1,7 @@
 <!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="robots" content="noindex,nofollow"><title>HGWS Locsolófront – HGWS Arcade</title>
 <link rel="icon" type="image/png" href="../../img/favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ui.css?v=202612042254">
+<link rel="stylesheet" href="ui.css?v=202612042312">
 </head><body>
 <canvas id="c"></canvas>
 
@@ -31,6 +31,7 @@
   </div>
   <div id="log" class="pn"><div class="pnh"><b>🔔 Események</b><button class="ib" id="logT">⌄</button></div><div id="logL"></div></div>
   <div id="banner" hidden></div>
+  <div id="pop"></div>
   <div id="ctx" class="pn" hidden></div>
   <div id="qc" class="pn" hidden></div>
   <div id="set" class="pn" hidden><div class="pnh"><b>Beállítások</b><button class="ib" id="setX">✕</button></div>
@@ -66,7 +67,8 @@
       <h2>Nemzetek (okos botok)</h2>
       <div class="row"><label class="chk"><input type="checkbox" id="suBots" checked> nemzetek a meccsben</label></div>
       <div class="row" id="suBotRow"><label>Nemzetek száma <b id="suBotV"></b><input type="range" id="suBotN" min="1" max="60" value="20"></label>
-        <label>Nehézség<select id="suDiff"><option value="0">Könnyű</option><option value="1" selected>Közepes</option><option value="2">Nehéz</option></select></label></div>
+        <label>Nehézség<select id="suDiff"><option value="0">Könnyű</option><option value="1" selected>Közepes</option><option value="2">Nehéz</option></select></label>
+        <label>Nevük<select id="suNev"><option value="orszag">Valódi országok (zászlóval)</option><option value="ceg">HGWS-cégek</option></select></label></div>
       <h2>Törzsek (passzív botok)</h2>
       <div class="row"><label>Törzsek száma <b id="suTrV"></b><input type="range" id="suTrN" min="0" max="400" value="150"></label></div>
       <p class="mut" style="font-size:12px;margin-top:4px">A törzsek sok kis, semleges ország szétszórva a térképen: nem támadnak, csak védekeznek – őket hódítod meg először.</p>
@@ -101,7 +103,7 @@
         <div class="row"><label>Mód<select id="lMode"><option value="0">Mindenki mindenki ellen</option><option value="2">2 csapat</option><option value="3">3 csapat</option><option value="4">4 csapat</option></select></label>
           <label>Kezdő arany<select id="lGold"><option value="0">0</option><option value="100000">100 000</option><option value="1000000">1 000 000</option></select></label>
           <label class="chk"><input type="checkbox" id="lBombs" checked> bombák</label></div>
-        <div class="row"><label>Láthatóság<select id="lVis"><option value="priv">Privát – csak meghívóval / barátoknak</option><option value="pub">Nyilvános – bárki beléphet</option></select></label></div>
+        <div class="row"><label>Nemzetek neve<select id="lNev"><option value="orszag">Valódi országok (zászlóval)</option><option value="ceg">HGWS-cégek</option></select></label><label>Láthatóság<select id="lVis"><option value="priv">Privát – csak meghívóval / barátoknak</option><option value="pub">Nyilvános – bárki beléphet</option></select></label></div>
         <h2>Meghívás</h2><div id="lFr" class="row"></div>
         <div class="row" style="margin-top:8px"><input class="lnk grow" id="lLink" readonly><button class="b sm" id="lCopy">Link másolása</button></div>
       </div>
@@ -147,5 +149,5 @@
   </ul>
 </div></div>
 <div id="toast"></div>
-<script type="module" src="./kliens.js?v=202612042254"></script>
+<script type="module" src="./kliens.js?v=202612042312"></script>
 </body></html>

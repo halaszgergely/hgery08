@@ -1,22 +1,22 @@
 /* HGWS Vízfuvar – főprogram: betöltés (a Légi Öntözés domborzata, terepe, égboltja és OSM-világa), játékhurok rögzített 120 Hz-es fizikával,
    kamerák, fuvarok, töltés és lerakás, tankolás, rádió, mentés, ranglista, dev mód. */
 import * as THREE from 'three';
-import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612042254';
-import { epitJarmu, salAnim } from './jarmuvek.js?v=202612042254';
-import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612042254';
-import { createPlaces } from './helyszinek.js?v=202612042254';
-import { createAudio } from './hang.js?v=202612042254';
-import { createRadio } from './radio.js?v=202612042254';
-import { createHud } from './hud.js?v=202612042254';
-import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612042254';
-import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612042254';
-import { createUI } from './ui.js?v=202612042254';
-import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon } from './gazdasag.js?v=202612042254';
-import { ballon as ballonMesh } from './modellkit.js?v=202612042254';
-import * as RL from './ranglista.js?v=202612042254';
-import { createStreetLights } from './kozvilagitas.js?v=202612042254';
-import * as DG from './dolgozok.js?v=202612042254';
-import { createRouter } from './utvonal.js?v=202612042254';
+import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612042312';
+import { epitJarmu, salAnim } from './jarmuvek.js?v=202612042312';
+import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612042312';
+import { createPlaces } from './helyszinek.js?v=202612042312';
+import { createAudio } from './hang.js?v=202612042312';
+import { createRadio } from './radio.js?v=202612042312';
+import { createHud } from './hud.js?v=202612042312';
+import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612042312';
+import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612042312';
+import { createUI } from './ui.js?v=202612042312';
+import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon } from './gazdasag.js?v=202612042312';
+import { ballon as ballonMesh } from './modellkit.js?v=202612042312';
+import * as RL from './ranglista.js?v=202612042312';
+import { createStreetLights } from './kozvilagitas.js?v=202612042312';
+import * as DG from './dolgozok.js?v=202612042312';
+import { createRouter } from './utvonal.js?v=202612042312';
 
 // a Légi Öntözés világa egyetlen, verziózott belépési ponton át (így a modulok mindig összetartoznak)
 const K = await import(new URL('../../legiontozes/js/vilagkit.js', import.meta.url).href); const GEO = K.GEO; setGeo(GEO);
