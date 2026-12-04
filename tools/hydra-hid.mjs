@@ -128,7 +128,7 @@ const server = http.createServer(async (req, res) => {
     if ((req.method === 'GET' || req.method === 'POST') && path === '/health') {
       const r = await ollama('/api/tags');
       const ok = r.status === 200 && (r.json.models || []).some(m => m.name === MODEL || m.name === MODEL + ':latest');
-      return send(200, { ok });
+      return send(200, { ok, model: MODEL });
     }
     if (req.method === 'POST' && path === '/chat') {
       const raw = await readBody(req);

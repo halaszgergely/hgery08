@@ -9,7 +9,8 @@
    Adatok (firestore.rules „Hydra” szakasz):
      hydra/{uid}            { lastAt, lastText, unread, model, name, t }   t = az aktuális beszélgetés (szál) sorszáma
      hydra/{uid}/msgs/{id}  { role: 'user' | 'ai', text, at, t }
-     meta/hydra             { online, at, ai? }   – a válaszolók jelenléte (percenkénti szívverés); ai: megy-e az automata válasz
+     meta/hydra             { online, at, ai?, mod?, aiAt? }   – a válaszolók jelenléte (percenkénti szívverés); ai: megy-e az automata válasz
+                            mod: az AI menü főkapcsolója – 'ember' (mi válaszolunk) | 'ai' (a gépen futó modell); aiAt: a modellt futtató lap szívverése
    Értesítés a tulajnak, ha valaki ír (egy „olvasatlan sorozat” első üzeneténél, és ha 3 percnél több szünet volt):
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
@@ -63,7 +64,8 @@ function demoApi() {
   const uid = 'demo' + Math.random().toString(36).slice(2, 6), chats = {}, subs = new Set();
   const fire = () => subs.forEach(f => f());
   chats[uid] = { doc: null, msgs: [] };
-  let n = 0, status = { online: true, at: Date.now(), ai: Q.has('ai') };
+  // ?demo&ember: a főkapcsoló „Mi válaszolunk” állásban (nincs csatlakozási hiba, a látogató vár)
+  let n = 0, status = { online: true, at: Date.now(), ai: Q.has('ai'), mod: Q.has('ember') ? 'ember' : 'ai' };
   // ?demo&owner&sor: három megválaszolatlan beszélgetés a sorban állás kipróbálásához
   if (Q.has('owner') && Q.has('sor')) ['Anna', 'Béla', 'Cili'].forEach((nev, i) => { const at = Date.now() - (3 - i) * 1000, text = nev + ' kérdése: mennyi víz kell a paradicsomnak?';
     chats['d' + i] = { doc: { lastAt: at, lastText: text, unread: true, model: 'Hydra 8 Ultra', name: nev, t: 0 }, msgs: [{ id: 'd' + i, role: 'user', text, at, t: 0 }] }; });
@@ -89,13 +91,14 @@ function demoApi() {
     reply(id, text, t) { chats[id].msgs.push({ id: 'm' + (++n), role: 'ai', text, at: Date.now(), t }); chats[id].doc.unread = false; chats[id].doc.lastText = ('🤖 ' + text).slice(0, 160); fire(); return Promise.resolve(); },
     markRead(id) { if (chats[id]?.doc) chats[id].doc.unread = false; },
     sor(id, lastText) { if (chats[id]?.doc) { chats[id].doc.lastText = lastText; fire(); } },
-    setOnline(v, ai) { status = { online: v, at: Date.now(), ai: !!ai || Q.has('ai') }; stSubs.forEach(f => f(status)); return Promise.resolve(true); },
+    setOnline(v, ai) { status = { ...status, online: v, at: Date.now(), ai: !!ai || Q.has('ai'), aiAt: Date.now() }; stSubs.forEach(f => f(status)); return Promise.resolve(true); },
+    setMod(m) { status = { ...status, mod: m, at: Date.now() }; stSubs.forEach(f => f(status)); return Promise.resolve(true); },
     async del(id) { delete chats[id]; fire(); }
   };
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612040001');
+  const core = await import('../../js/core.js?v=202612040909');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -161,16 +164,25 @@ async function fireApi() {
     markRead(id) { FB.updateDoc(FB.doc(db, 'hydra', id), { unread: false }).catch(() => {}); },
     // sorban állás jelzése a látogatónak: a fő dokumentum lastText mezőjének elejére kerül a hely (⏳2 …)
     sor(id, lastText) { FB.updateDoc(FB.doc(db, 'hydra', id), { lastText }).catch(() => {}); },
-    // ai: megy-e az automata válasz. Amíg a közzétett szabályok az „ai” mezőt nem ismerik, a jelenlét nélküle megy el.
-    async setOnline(v, ai) {
+    // Jelenlét (szívverés), összefésülve: a modellt futtató lap (ai) az ai/aiAt mezőt is írja, a többi lap nem nyúl hozzá,
+    // így a tulaj és Zero lapja nem írja felül egymást. aiVolt: ez a lap eddig futtatta a modellt → most ai: false.
+    // Visszatérés: true, ha az új szabály már közzé van téve; false, ha csak a régi formában ment el.
+    async setOnline(v, ai, aiVolt) {
       const ref = FB.doc(db, 'meta', 'hydra'), at = FB.serverTimestamp();
-      if (!ai) { await FB.setDoc(ref, { online: v, at }).catch(e => console.warn(e)); return true; }
-      try { await FB.setDoc(ref, { online: v, at, ai: true }); return true; }
+      const d = { online: v, at };
+      if (ai) { d.ai = true; d.aiAt = at; } else if (aiVolt) d.ai = false;
+      try { await FB.setDoc(ref, d, { merge: true }); return true; }
       catch (e) {
-        if (e.code !== 'permission-denied') { console.warn(e); return false; }
-        await FB.setDoc(ref, { online: v, at }).catch(e2 => console.warn(e2));
+        if (e.code !== 'permission-denied') { console.warn(e); return true; }
+        // a régi szabály (online, at, ai) – a látogató ilyenkor az „at” mezőből látja, él-e a modell
+        await FB.setDoc(ref, ai ? { online: v, at, ai: true } : { online: v, at }).catch(e2 => console.warn(e2));
         return false;
       }
+    },
+    // az AI menü főkapcsolója: 'ember' | 'ai'
+    async setMod(m) {
+      try { await FB.setDoc(FB.doc(db, 'meta', 'hydra'), { online: true, at: FB.serverTimestamp(), mod: m }, { merge: true }); return true; }
+      catch (e) { if (e.code !== 'permission-denied') throw e; return false; }
     },
     async del(id) {
       const s = await FB.getDocs(FB.collection(db, 'hydra', id, 'msgs'));
@@ -287,8 +299,17 @@ function drawThreads() {
 $('#threads').onclick = e => { const b = e.target.closest('.hist'); if (b) openThread(+b.dataset.t); };
 /* mi látszik az utolsó (megválaszolatlan) kérdés alatt: gondolkodás, vagy csatlakozási hiba */
 let st = null, deadId = null, busyLocal = false;
-const aiLive = () => !!(st && st.ai && Date.now() - ms(st.at) < 150e3);
+const aiLive = () => !!(st && st.ai && Date.now() - ms(st.aiAt || st.at) < 150e3);
+// az AI menü főkapcsolója: 'ember' = mi válaszolunk kézzel (ilyenkor nincs csatlakozási hiba, a látogató türelmesen vár)
+const emberMod = () => st?.mod === 'ember';
+const valaszoloOnline = () => !!(st && st.online && Date.now() - ms(st.at) < 150e3);
+function drawLassu() {
+  // kézi módban, ha épp senki nincs a vezérlőpultnál: „alacsony víznyomás” – a válasz később jön (telefonos értesítés megy)
+  const list = all.filter(x => x.t === cur), last = list[list.length - 1];
+  $('#status').hidden = !(emberMod() && !valaszoloOnline() && last && last.role === 'user' && !last.local);
+}
 function pending() {
+  drawLassu();
   const list = all.filter(x => x.t === cur), last = list[list.length - 1];
   if (!last || last.role !== 'user') { hideThinking(); return; }
   if (last.local) {   // a böngészőben készülő válasz: ha már folyik a szöveg (az utolsó elem a válasz), nem kell jelzés
@@ -296,9 +317,14 @@ function pending() {
     else if (!$('#thinking') && !$('#wake') && !thread.lastElementChild?.matches('.msg.ai')) showThinking();
     return;
   }
+  if (emberMod()) {   // mi válaszolunk: csak gondolkodás, határidő nélkül
+    clearTimeout(waitTimer); waitId = null; $('#connerr')?.remove();
+    if (!$('#thinking')) showThinking();
+    return;
+  }
   if (deadId === last.id || !aiLive()) { if (!$('#connerr')) showConnErr(); return; }
-  if ($('#thinking')) return;
-  $('#connerr')?.remove(); showThinking();
+  if ($('#thinking') && waitId === last.id) return;
+  $('#connerr')?.remove(); if (!$('#thinking')) showThinking();
   // ha a gép elvileg fut, de 2,5 percig nem jön válasz, az is csatlakozási hiba
   armWait(last.id);
 }
@@ -352,7 +378,7 @@ async function send() {
   if (busyLocal) { toast('Egy pillanat – a Hydra még az előző kérdésen dolgozik.'); return; }
   if (model === 1) { sendLocal(text); return; }
   sending = true; input.value = ''; autosize();
-  try { await api.sendUser(text, cur, MODELS[model][0], api.me.name, aiLive()); }
+  try { await api.sendUser(text, cur, MODELS[model][0], api.me.name, !emberMod() && aiLive()); }
   catch (e) { input.value = text; autosize(); toast(/permission/i.test(e.code || e.message) ? 'Lassíts egy kicsit – a Hydra még az előző kérdésen dolgozik.' : 'Nem sikerült elküldeni.'); }
   sending = false;
 }
@@ -500,19 +526,49 @@ $('#quick').onclick = e => { const b = e.target.closest('button'); if (!b) retur
 /* ---------- automata válasz a gépen futó modellel (Hydra-híd: tools/hydra-hid.mjs) ----------
    Bekapcsolva a lap figyeli a megválaszolatlan beszélgetéseket, a helyi közvetítőtől kér választ, és a Hydra nevében
    elküldi. A jelenlétbe (meta/hydra.ai) csak akkor kerül be, ha a közvetítő és a modell tényleg elérhető. */
-let aiOn = false, aiOk = false, aiRule = true, aiTimer = null, aiRelease = null, aiQueue = Promise.resolve();
+let aiOn = false, aiOk = false, aiRule = true, aiTimer = null, aiRelease = null, aiQueue = Promise.resolve(), aiIrtam = false;
 const aiBusy = new Set(), aiTries = {};
-const aiActive = () => online && aiOn && aiOk;
+/* AI menü – főkapcsoló (közös a tulajnak és Zerónak, a meta/hydra.mod mezőben):
+     'ember' – mi válaszolunk kézzel; a látogató türelmesen vár (nincs csatlakozási hiba), értesítés megy minden kérdésről
+     'ai'    – a gépen futó modell válaszol (ahol a „Modell ezen a gépen” be van kapcsolva és a híd elérhető);
+               ha sehol nem fut, a látogató „Csatlakozási hibát” lát
+   Amíg az új firestore.rules nincs közzétéve, a kapcsoló csak ezen a gépen él (localStorage). */
+let mod = store.get('hgws_hydra_mod') === 'ember' ? 'ember' : 'ai', stA = null;
+const aiActive = () => online && mod === 'ai' && aiOn && aiOk;
+// a modell máshol (pl. Zero gépén) fut és él
+const aiMashol = () => !aiActive() && !!(stA && stA.ai && Date.now() - ms(stA.aiAt || stA.at) < 150e3);
 function drawAi() {
-  const b = $('#aiBtn'); b.classList.toggle('on', aiOn && aiOk); b.classList.toggle('warn', aiOn && !aiOk);
-  $('#ait').textContent = !aiOn ? 'Qwen: ki' : !aiOk ? 'Qwen: nincs kapcsolat' : aiRule ? 'Qwen: válaszol' : 'Qwen: válaszol (a szabály nincs közzétéve)';
-  b.title = !aiOn ? 'Automata válasz a gépeden futó modellel' : !aiOk ? 'A Hydra-híd nem érhető el. Fut a gépen (node tools/hydra-hid.mjs)? Ha igen, kapcsold ki, majd be a gombot: megnyílik a kis reléablak, azt hagyd nyitva.'
-    : aiRule ? 'A beérkező kérdésekre a géped modellje válaszol' : 'A válasz megy, de a látogatók „Csatlakozási hibát” látnak, amíg a firestore.rules új változata nincs közzétéve';
+  const ai = mod === 'ai', fut = aiActive() || aiMashol();
+  const b = $('#aiMenuBtn');
+  b.classList.toggle('on', ai ? fut : true); b.classList.toggle('warn', ai && !fut); b.classList.toggle('ember', !ai);
+  $('#ait').textContent = !ai ? 'Mi válaszolunk' : aiActive() ? 'AI válaszol' : aiMashol() ? 'AI válaszol (másik gép)' : 'AI: nem fut sehol';
+  for (const x of document.querySelectorAll('#modSeg button')) x.classList.toggle('on', x.dataset.m === mod);
+  $('#modNote').textContent = !ai ? 'A beérkező kérdésekre ti válaszoltok kézzel. A látogató addig „gondolkodást” lát, nem kap csatlakozási hibát.'
+    : aiActive() ? 'A kérdésekre a gépeden futó modell válaszol. Kézzel közben is beleírhatsz.'
+    : aiMashol() ? 'A modell egy másik gépen fut és válaszol (pl. Zero gépén).'
+    : 'Most egyik gépen sem fut a modell – a látogatók „Csatlakozási hibát” látnak. Kapcsold be lent, vagy kapcsold a főkapcsolót „Mi” állásba.';
+  $('#modNote').classList.toggle('bad', ai && !fut);
+  const t = $('#aiBtn'); t.classList.toggle('on', aiOn); t.setAttribute('aria-checked', String(aiOn));
+  $('#hidTxt').textContent = !aiOn ? 'Ki · Hydra-híd (node tools/hydra-hid.mjs)' : !aiOk ? 'Nincs kapcsolat a Hydra-híddal' : 'Kapcsolódva' + (hidModell ? ' · ' + hidModell : '') + (ai ? '' : ' · most pihen');
+  $('#hidTxt').classList.toggle('bad', aiOn && !aiOk);
+  $('#releBtn').hidden = !(aiOn && !aiOk);
+  $('#ruleWarn').hidden = aiRule;
 }
 function beatNow() {
-  const ai = aiActive();
-  return Promise.resolve(api.setOnline(online, ai)).then(r => { if (ai) { aiRule = r !== false; drawAi(); } });
+  const ai = aiActive(), volt = aiIrtam;
+  aiIrtam = ai;
+  return Promise.resolve(api.setOnline(online, ai, volt && !ai)).then(r => { if (typeof r === 'boolean' && r !== aiRule) { aiRule = r; drawAi(); } });
 }
+async function setMod(m) {
+  if (m === mod) return;
+  mod = m; store.set('hgws_hydra_mod', m); drawAi();
+  try { const ok = await api.setMod(m); if (ok === false) { aiRule = false; drawAi(); } }
+  catch (e) { toast('Nem sikerült menteni: ' + (e.code || e.message)); }
+  toast(m === 'ai' ? '🤖 Mostantól az AI válaszol' : '👤 Mostantól ti válaszoltok');
+  beatNow();
+  if (m === 'ai') aiSweep();
+}
+let hidModell = '';
 /* A híd elérése. Először közvetlenül (fetch); ha a böngésző ezt nem engedi (Opera, Brave: a weboldal nem hívhatja a
    saját gépet), akkor a hídról betöltött kis reléablakon át, postMessage-dzsel – azt a böngészők nem tiltják. */
 let direkt = Q.has('rele') ? false : null, rele = null, releN = 0;
@@ -555,7 +611,7 @@ function openRele() {
 }
 async function aiCheck() {
   let ok = false;
-  if (aiOn) try { const r = await hid('health'); ok = r.ok && r.data?.ok === true; } catch (_) {}
+  if (aiOn) try { const r = await hid('health'); ok = r.ok && r.data?.ok === true; hidModell = String(r.data?.model || '').slice(0, 40); } catch (_) {}
   if (aiOn && ok) store.set('hgws_hydra_rele', direkt === false ? '1' : '0');
   const ch = ok !== aiOk; aiOk = ok; drawAi();
   if (ch && online) beatNow();
@@ -576,15 +632,22 @@ async function aiSet(v) {
 }
 // kell-e reléablak ezen a gépen: igen, ha legutóbb is azon át ment (vagy ?rele); '0' = a közvetlen út bizonyítottan megy
 const releKell = () => Q.has('rele') || store.get('hgws_hydra_rele') === '1';
+/* AI menü megnyitása / bezárása */
+$('#aiMenuBtn').onclick = e => { e.stopPropagation(); $('#aiMenu').hidden = !$('#aiMenu').hidden; drawAi(); };
+$('#aiMenu').onclick = e => e.stopPropagation();
+document.addEventListener('click', () => { const m = $('#aiMenu'); if (m) m.hidden = true; });
+$('#modSeg').onclick = e => { const b = e.target.closest('button[data-m]'); if (b) setMod(b.dataset.m); };
+// „Modell ezen a gépen”: ezen a gépen fut-e a Hydra-híd + Ollama (a régi „Qwen” gomb)
 $('#aiBtn').onclick = () => {
-  // „nincs kapcsolat” állapotban az első kattintás újrapróbál (reléablakkal), nem kikapcsol
-  const retry = aiOn && !aiOk && !(rele && !rele.closed), v = retry || !aiOn;
+  const v = !aiOn;
   // A reléablakot a kattintás pillanatában, várakozás nélkül kell megnyitni, különben a böngésző felugróként letiltja.
   // Ha a közvetlen út megy, a hid() magától becsukja.
   if (v && store.get('hgws_hydra_rele') !== '0') openRele();
   if (!v && rele && !rele.closed) { try { rele.close(); } catch (_) {} rele = null; }
-  if (retry) { direkt = releKell() ? false : null; aiCheck(); } else aiSet(v);
+  aiSet(v);
 };
+// „nincs kapcsolat”: újrapróbálás, szükség esetén a reléablakon át
+$('#releBtn').onclick = () => { openRele(); direkt = null; aiCheck(); };
 /* Sorban állás: egyszerre egy válasz készül (aiMost), a többi érkezési sorrendben vár (aiSor). A várakozó látogató a saját
    fő dokumentumának lastText mezőjéből tudja meg, hányadik (⏳2 … = ketten vannak előtte) – ehhez nem kell új szabály. */
 const aiSor = []; let aiMost = null;
@@ -635,7 +698,7 @@ async function aiAnswer(c) {
   const r = await hid('chat', { messages });
   if (!r.ok) throw new Error('híd: ' + r.status);
   const text = String(r.data?.text || '').trim().slice(0, 4000);
-  if (!text || !aiOn) return;
+  if (!text || !aiActive()) return;
   // közben válaszolhatott valaki kézzel
   const now = await mine(); if (!now.length || now[now.length - 1].role !== 'user') return;
   await api.reply(c.id, text, t);
@@ -649,7 +712,7 @@ function setOnline(v) {
   if (v) aiSweep();
 }
 $('#sw').onclick = () => setOnline(!online);
-addEventListener('pagehide', () => { if (online) api.setOnline(false, false); });
+addEventListener('pagehide', () => { if (online) api.setOnline(false, false, aiIrtam); });
 $('#notifBtn').onclick = () => { if ('Notification' in window) Notification.requestPermission().then(p => toast(p === 'granted' ? 'Értesítések bekapcsolva' : 'Az értesítés nincs engedélyezve')); };
 
 function onChats(list) {
@@ -659,7 +722,7 @@ function onChats(list) {
     if (c.unread) unread++;
     const t = ms(c.lastAt);
     // ha az automata válaszol, a kérdésről nem megy értesítés (csak ha a válasz nem sikerül – lásd aiPump)
-    if (!firstChats && c.unread && lastSeenAt[c.id] !== t && !aiActive()) {
+    if (!firstChats && c.unread && lastSeenAt[c.id] !== t && !aiActive() && !(mod === 'ai' && aiMashol())) {
       api.blip?.();
       if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification('Hydra – ' + nick(c), { body: c.lastText || '' });
     }
@@ -739,6 +802,13 @@ function startChat() {
 function startAdmin() {
   view('admin'); if (adminStarted) return; adminStarted = true;
   api.watchChats(onChats); setOnline(true);
+  // a főkapcsoló állása a közös meta/hydra-ból jön (ha a másik válaszoló átállítja, itt is átvált)
+  api.watchStatus(s => {
+    stA = s;
+    if (s && (s.mod === 'ember' || s.mod === 'ai') && s.mod !== mod) { mod = s.mod; store.set('hgws_hydra_mod', mod); beatNow(); if (mod === 'ai') aiSweep(); }
+    drawAi();
+  });
+  setInterval(drawAi, 30e3);
   drawAi(); if (store.get('hgws_hydra_ai') === '1') aiSet(true);
 }
 function route() { api.me.owner && location.hash !== '#lato' ? startAdmin() : startChat(); }

@@ -1,5 +1,5 @@
 /* Formagyár – gyárépítő alakzatokkal (a shapez 2 játékmenete alapján, saját kóddal és grafikával). Az alakzatszabályok az alak.js-ben vannak. */
-import { cut, stack, rotate, paint, draw as drawShape, MIX, BIT, COL } from './alak.js?v=202612031238';
+import { cut, stack, rotate, paint, draw as drawShape, MIX, BIT, COL } from './alak.js?v=202612040909';
 const $ = s => document.querySelector(s), GAME = 'formagyar', KEY = 'hgws_formagyar_v1', DX = [1, 0, -1, 0], DY = [0, 1, 0, -1], K = (x, y) => x + ',' + y;
 /* épületek: c = cellák száma (a 2. cella a nézési iránytól jobbra), lv = melyik szinttől érhető el */
 const BLD = { belt: { n: 'Szalag', lv: 0 }, ext: { n: 'Kitermelő', lv: 0 }, trash: { n: 'Szemetes', lv: 0 }, half: { n: 'Féltörlő', lv: 3 }, rot: { n: 'Forgató', lv: 2 }, rotc: { n: 'Forgató ↺', lv: 2 }, cut: { n: 'Kettévágó', lv: 1, c: 2 }, split: { n: 'Elosztó', lv: 3 }, stack: { n: 'Rakodó', lv: 4, c: 2 }, tin: { n: 'Alagút be', lv: 4 }, tout: { n: 'Alagút ki', lv: 4 }, pump: { n: 'Szivattyú', lv: 5 }, pipe: { n: 'Cső', lv: 5 }, paint: { n: 'Festő', lv: 5, c: 2 } };
