@@ -1,0 +1,28 @@
+# HGWS Közösségimédia-letöltő – szerver: cobalt (github.com/imputnet/cobalt) + Cloudflare Tunnel. Útmutató: README.md
+services:
+  cobalt:
+    image: ghcr.io/imputnet/cobalt:11
+    restart: unless-stopped
+    init: true
+    read_only: true
+    environment:
+      API_URL: "https://letolto.hgery08.hu/"
+      # csak a hgery08.hu-ról lehessen használni
+      CORS_WILDCARD: "0"
+      CORS_URL: "https://hgery08.hu"
+      # látogatónként legfeljebb 20 kérés / perc
+      RATELIMIT_WINDOW: "60"
+      RATELIMIT_MAX: "20"
+      DURATION_LIMIT: "10800"
+      # YouTube-hoz néha kell bejelentkezett süti: tedd a cookies.json-t e mellé, és vedd ki a # jeleket
+      # COOKIE_PATH: "/cookies.json"
+    # volumes:
+    #   - ./cookies.json:/cookies.json:ro
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: "${TUNNEL_TOKEN}"
+    depends_on: [cobalt]

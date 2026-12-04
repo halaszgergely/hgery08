@@ -33,5 +33,5 @@ export const ESZKOZOK = [
   { id: 'konfigurator', cim: 'Locsolófej-konfigurátor', rovid: 'Állítsd össze álmaid locsolófejét: tömör arany, RGB, turbó mód, AI-vezérlés. Lízing is van. (Paródia.)', ikon: 'sparkles', szin: '#ffd35a', statusz: 'uj' },
   { id: 'ugyfelszolgalat', cim: 'HGWS Ügyfélszolgálat', rovid: 'Hívja ügyfélszolgálatunkat! Ön a 3. a sorban. Hívása fontos számunkra.', ikon: 'headphones', szin: '#ff7a6e', statusz: 'uj' },
   { id: 'hibauzenet', cim: 'Hibaüzenet-generátor', rovid: 'Windows XP, 7, 10 és 11 stílusú hibaablakok, PNG letöltéssel és trollmóddal.', ikon: 'triangle-alert', szin: '#ffb000', statusz: 'uj' },
-  { id: 'letolto', cim: 'Közösségimédia-letöltő', rovid: 'Videók és képek mentése a közösségi oldalakról.', ikon: 'download', szin: '#6cc6ff', statusz: 'hamarosan' }
+  { id: 'letolto', cim: 'Közösségimédia-letöltő', rovid: 'Videók, képek és hang mentése YouTube-ról, TikTokról, Instagramról, X-ről, Facebookról, Redditről és még sok helyről.', ikon: 'download', szin: '#6cc6ff', statusz: 'beta' }
 ];

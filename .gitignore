@@ -1,2 +1,4 @@
 jatekok/holtvaros/terkep/*.pbf
 __pycache__/
+tools/letolto/.env
+tools/letolto/cookies.json

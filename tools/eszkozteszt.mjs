@@ -38,7 +38,7 @@ function idojarasMinta(url) {
 }
 async function vege(l, nev) { await l.kep(); ok(!l.hibak.length, 'konzolhiba: ' + l.hibak.join(' | ')); await l.ctx.close(); }
 
-const ESZKOZOK = ['kalkulator', 'locsoljakma', 'konfigurator', 'tozsde', 'qrkod', 'jelszo', 'fejleszto', 'keptomorito', 'linkrovidito', 'elszamolo', 'ugyfelszolgalat', 'hibauzenet', 'pixelvaszon'];
+const ESZKOZOK = ['letolto', 'kalkulator', 'locsoljakma', 'konfigurator', 'tozsde', 'qrkod', 'jelszo', 'fejleszto', 'keptomorito', 'linkrovidito', 'elszamolo', 'ugyfelszolgalat', 'hibauzenet', 'pixelvaszon'];
 
 await t('lista.js: minden új eszköz szerepel, és van mappája', async () => {
   const { ESZKOZOK: L } = await import(path.join(GYOKER, 'eszkozok/lista.js'));
@@ -216,6 +216,25 @@ await t('pixelvászon: telepítetlen szerver → üzenet', async () => {
   const l = await lap('pixelvaszon', { elo: p => p.routeWebSocket(/pixel-api\/ws/, ws => ws.close()) }); await l.p.waitForSelector('#allapot:not([hidden])', { timeout: 8000 }); await l.ctx.close();
 });
 await t('pixelvászon 390 px', async () => { const k = []; const l = await lap('pixelvaszon', { mobil: true, elo: p => pixelWs(p, k) }); await l.p.waitForFunction(() => /online/.test(document.querySelector('#online').textContent)); await l.p.waitForTimeout(200); await vege(l); });
+
+const cobalt = async p => {
+  await p.route('https://letolto.hgery08.hu/', r => { if (r.request().method() === 'GET') return r.fulfill({ json: { cobalt: { version: '11.0', services: ['youtube', 'tiktok', 'instagram', 'twitter'] } } });
+    const b = JSON.parse(r.request().postData());
+    if (b.url.includes('privat')) return r.fulfill({ json: { status: 'error', error: { code: 'error.api.content.video.private' } } });
+    if (b.url.includes('instagram')) return r.fulfill({ json: { status: 'picker', picker: [{ type: 'photo', url: 'https://x/1.jpg' }, { type: 'video', url: 'https://x/2.mp4' }] } });
+    r.fulfill({ json: { status: 'tunnel', url: 'https://letolto.hgery08.hu/tunnel?id=1', filename: b.downloadMode === 'audio' ? 'dal.mp3' : 'video (1080p, h264).mp4' } }); });
+};
+await t('letöltő: videó, hang, galéria, hiba, előzmények', async () => {
+  const l = await lap('letolto', { elo: cobalt }); await l.p.waitForFunction(() => /online/.test(document.querySelector('#allT').textContent));
+  ok(/YouTube/.test(await l.p.textContent('#oldalak')));
+  await l.p.fill('#url', 'https://youtu.be/abc'); await l.p.click('#ind'); await l.p.waitForSelector('#eredm .fajl'); ok(/1080p/.test(await l.p.textContent('#eredm')));
+  await l.p.click('#mod button[data-m="audio"]'); ok(await l.p.isVisible('#hangL') && await l.p.isHidden('#minL')); await l.p.click('#ind'); await l.p.waitForFunction(() => /dal\.mp3/.test(document.querySelector('#eredm').textContent));
+  await l.p.fill('#url', 'https://instagram.com/p/x'); await l.p.click('#ind'); await l.p.waitForSelector('#eredm .elem'); ok((await l.p.$$('#eredm .elem')).length === 2);
+  await l.p.fill('#url', 'https://youtu.be/privat'); await l.p.click('#ind'); await l.p.waitForSelector('#uz:not([hidden])'); ok(/privát/.test(await l.p.textContent('#uz')));
+  ok((await l.p.$$('#elozo button')).length === 2, 'előzmények: csak a sikeres, ismétlés nélkül'); await vege(l);
+});
+await t('letöltő: offline szerver → üzenet', async () => { const l = await lap('letolto', { elo: p => p.route('https://letolto.hgery08.hu/', r => r.abort()) }); await l.p.waitForSelector('#nincs:not([hidden])'); await l.ctx.close(); });
+await t('letöltő 390 px', async () => { const l = await lap('letolto', { mobil: true, elo: cobalt }); await l.p.waitForFunction(() => /online/.test(document.querySelector('#allT').textContent)); await vege(l); });
 
 await b.close(); szerver.close();
 console.log(`\n${n - rossz}/${n} rendben` + (rossz ? ` – ${rossz} HIBA` : '')); process.exit(rossz ? 1 : 0);
