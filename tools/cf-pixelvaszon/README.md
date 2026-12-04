@@ -15,6 +15,7 @@ A kapcsolatok **hibernálhatók**: ha épp senki nem rak le pixelt, az objektum 
 
 - **Vászon**: alapból 256 × 256, 32 színes paletta (`SZELES`, `MAGAS` a `wrangler.toml`-ban, legfeljebb 1024 × 1024).
 - **Cooldown**: egy pixel / 30 másodperc / látogató – **a szerver ellenőrzi**, az IP-cím (sózott hash-e) alapján. Az IP-cím maga sehol nincs tárolva.
+  Aki az Admin panelen belépett, annál nincs várakozás (a vászon a WebSocketen is azonosítja magát a jelszóval).
 - **Élő frissítés**: minden lerakott pixel azonnal megy mindenkinek; a fejlécben az online nézők száma.
 - **Időzített mentés**: 10 percenként (ha változott a vászon), a legutóbbi 144 mentés (= 1 nap) marad meg.
 - **Moderálás**: kapcsolatonként legfeljebb 20 üzenet / 10 mp (felette a szerver bontja), tiltólista IP-hash szerint.

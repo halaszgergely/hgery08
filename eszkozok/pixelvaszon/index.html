@@ -38,7 +38,7 @@
 <div class="also"><div class="paletta" id="paletta"></div><div class="cd"><span class="lab" id="cdLab">Következő pixel</span><div class="big" id="cd">–</div></div></div>
 <script type="module">
 import { $, $$, toast, tar, esc } from '../kozos.js?v=202612041519';
-let W = 0, H = 0, PAL = [], RGB = [], adat = null, img = null, off = null, offx = null, ws = null, kov = 0, cdMax = 30000, szin = tar.get('hgws_pixel_szin', 5), racs = tar.get('hgws_pixel_racs', true), tiltott = false;
+let adminInstant = false, W = 0, H = 0, PAL = [], RGB = [], adat = null, img = null, off = null, offx = null, ws = null, kov = 0, cdMax = 30000, szin = tar.get('hgws_pixel_szin', 5), racs = tar.get('hgws_pixel_racs', true), tiltott = false;
 const anon = tar.get('hgws_pixel_id') || (() => { const r = [...crypto.getRandomValues(new Uint8Array(9))].map(x => x.toString(36).padStart(2, '0')).join('').slice(0, 14); tar.set('hgws_pixel_id', r); return r; })();
 const cv = $('#cv'), g = cv.getContext('2d'), ter = $('#ter');
 const nez = { s: 2, x: 0, y: 0 };   // s: képernyőpixel / vászonpixel · x,y: a vászon bal felső sarka képernyő-koordinátában
@@ -56,15 +56,17 @@ function kapcsol() {
     const m = JSON.parse(e.data);
     if (m.t === 'init') { const uj = m.w !== W || m.h !== H; W = m.w; H = m.h; PAL = m.paletta; RGB = PAL.map(h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16))); cdMax = m.cooldown * 1000; kov = Date.now() + m.kov; tiltott = m.tiltott;
       if (uj) { off = new OffscreenCanvas(W, H); offx = off.getContext('2d'); img = offx.createImageData(W, H); adat = new Uint8Array(W * H); paletta(); }
-      varBin = { x: 0, y: 0, w: W, h: H, init: uj && !voltInit }; voltInit = true; allapot(''); $('#pont').classList.add('on'); }
+      varBin = { x: 0, y: 0, w: W, h: H, init: uj && !voltInit }; voltInit = true; allapot(''); $('#pont').classList.add('on'); adminWs(); }
     else if (m.t === 'p') { px(m.x, m.y, m.c); rajz(); }
     else if (m.t === 'r') varBin = m;
     else if (m.t === 'n') $('#online').textContent = m.n + ' online';
     else if (m.t === 'cd') kov = Date.now() + m.kov;
     else if (m.t === 'hiba') { tiltott = true; toast(m.m, 4000); }
+    else if (m.t === 'admin') { adminInstant = !!m.ok; if (m.ok) tiltott = false; if (m.m) toast(m.m, 4000); cdKiir(); }
   };
   ws.onclose = () => { $('#pont').classList.remove('on'); $('#online').textContent = 'nincs kapcsolat'; ujra(); };
 }
+function adminWs(ki) { const j = sessionStorage.getItem('hgws_pixel_admin'); if (ws && ws.readyState === 1 && (ki || j)) ws.send(JSON.stringify(ki ? { t: 'admin', ki: true } : { t: 'admin', jelszo: j })); if (ki) adminInstant = false; }
 function ujra() { probalkozas++; if (!voltInit && probalkozas >= 2) allapot('A pixelvászon szervere most nem érhető el (vagy még nincs telepítve). Újrapróbálkozás…');
   setTimeout(kapcsol, Math.min(30000, 1000 * Math.pow(2, probalkozas))); }
 function allapot(s) { $('#allapot').hidden = !s; $('#allapot').textContent = s; }
@@ -134,15 +136,14 @@ function koppint(p) {
   $('#koord').textContent = `(${p[0]}, ${p[1]})`;
   if (adminMod === 'ki') return kiTette(p);
   if (!ws || ws.readyState !== 1) return toast('Nincs kapcsolat a szerverrel');
-  if (tiltott) return toast('Le vagy tiltva a vászonról.');
-  const v = kov - Date.now(); if (v > 0) return toast(`Még ${Math.ceil(v / 1000)} mp a következő pixelig`);
-  ws.send(JSON.stringify({ t: 'p', x: p[0], y: p[1], c: szin })); kov = Date.now() + cdMax; cdKiir(); px(p[0], p[1], szin); rajz();
+  if (!adminInstant) { if (tiltott) return toast('Le vagy tiltva a vászonról.'); const v = kov - Date.now(); if (v > 0) return toast(`Még ${Math.ceil(v / 1000)} mp a következő pixelig`); }
+  ws.send(JSON.stringify({ t: 'p', x: p[0], y: p[1], c: szin })); if (!adminInstant) kov = Date.now() + cdMax; cdKiir(); px(p[0], p[1], szin); rajz();
 }
 function paletta() {
   $('#paletta').innerHTML = PAL.map((c, i) => `<button data-c="${i}" class="${i === szin ? 'on' : ''}" style="background:${c}" aria-label="${c}"></button>`).join('');
 }
 $('#paletta').onclick = e => { const b = e.target.closest('button'); if (!b) return; szin = +b.dataset.c; tar.set('hgws_pixel_szin', szin); paletta(); };
-function cdKiir() { const v = kov - Date.now(); $('#cd').textContent = tiltott ? 'tiltva' : v > 0 ? Math.ceil(v / 1000) + ' mp' : 'Most!'; $('#cd').style.color = v > 0 || tiltott ? 'var(--muted)' : 'var(--green)'; }
+function cdKiir() { const v = kov - Date.now(); if (adminInstant) { $('#cd').textContent = 'Admin – azonnal'; $('#cd').style.color = 'var(--gold2)'; return; } $('#cd').textContent = tiltott ? 'tiltva' : v > 0 ? Math.ceil(v / 1000) + ' mp' : 'Most!'; $('#cd').style.color = v > 0 || tiltott ? 'var(--muted)' : 'var(--green)'; }
 setInterval(cdKiir, 250);
 
 /* ---- admin ---- */
@@ -153,11 +154,11 @@ $('#adminBtn').onclick = () => { const a = $('#admin'); a.hidden = !a.hidden; if
 async function adminPanel() {
   const a = $('#admin');
   if (!sessionStorage.getItem('hgws_pixel_admin')) { a.innerHTML = `<h2>Admin</h2><div class="row" style="flex-wrap:nowrap"><input type="password" id="aj" placeholder="Jelszó"><button class="kicsi" id="ab">Belépés</button></div><div id="au" class="kis" style="margin-top:6px"></div>`;
-    $('#ab').onclick = async () => { sessionStorage.setItem('hgws_pixel_admin', $('#aj').value); try { await admin('mentesek'); adminPanel(); } catch (e) { $('#au').textContent = e.message; } }; $('#aj').onkeydown = e => { if (e.key === 'Enter') $('#ab').click(); }; $('#aj').focus(); return; }
+    $('#ab').onclick = async () => { sessionStorage.setItem('hgws_pixel_admin', $('#aj').value); try { await admin('mentesek'); adminWs(); adminPanel(); } catch (e) { $('#au').textContent = e.message; } }; $('#aj').onkeydown = e => { if (e.key === 'Enter') $('#ab').click(); }; $('#aj').focus(); return; }
   a.innerHTML = `<div class="row" style="justify-content:space-between"><h2 style="margin:0">Admin</h2><button class="ghost kicsi" id="aki">Kilépés</button></div>
     <div class="row mod" style="margin:10px 0"><button class="ghost kicsi ${adminMod === 'ki' ? 'on' : ''}" data-am="ki">Ki tette le?</button><button class="ghost kicsi ${adminMod === 'torol' ? 'on' : ''}" data-am="torol">Terület törlése</button></div>
     <div id="ainfo" class="kis"></div><h2 style="margin-top:10px">Mentések <button class="ghost kicsi" id="amost">Mentés most</button></h2><div class="lista" id="amentes">…</div><h2>Tiltott látogatók</h2><div class="lista" id="atilt">…</div>`;
-  $('#aki').onclick = () => { sessionStorage.removeItem('hgws_pixel_admin'); adminMod = null; kijeloles = null; adminPanel(); rajz(); };
+  $('#aki').onclick = () => { adminWs(true); sessionStorage.removeItem('hgws_pixel_admin'); adminMod = null; kijeloles = null; adminPanel(); rajz(); };
   a.querySelectorAll('[data-am]').forEach(b => b.onclick = () => { adminMod = adminMod === b.dataset.am ? null : b.dataset.am; kijeloles = null; adminPanel(); rajz();
     $('#ainfo').textContent = adminMod === 'ki' ? 'Koppints egy pixelre.' : adminMod === 'torol' ? 'Húzz egy téglalapot a vásznon.' : ''; });
   $('#amost').onclick = async () => { try { await admin('mentes', { method: 'POST' }); toast('Mentve'); listak(); } catch (e) { toast(e.message); } };
