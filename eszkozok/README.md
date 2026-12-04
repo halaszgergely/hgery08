@@ -23,6 +23,7 @@ Egy eszköz megnyitva (`#/eszkozok/<id>`) – az oldalon belül, keretben fut, f
 | `tools/cf-uptime/` | az elérhetőség-figyelő szervere (Cloudflare Worker + cron) a Kezelés → Statisztika oldalhoz – telepítés: a mappa README-je |
 | `tools/cf-pixelvaszon/` | a Pixelvászon szervere (Cloudflare Worker + Durable Object) – telepítés: a mappa README-je |
 | `tools/eszkozteszt.mjs` | böngészős füstteszt az eszközökhöz (Playwright): `node tools/eszkozteszt.mjs` |
+| `js/eszkoz-beall.js` | a Kezelés → Eszközök felülírásai (Firestore `meta/eszkozok`): lista / Unlisted / rejtett, jelvény, csak béta, előre |
 | `js/eszkozok.js` | a fül felülete: a kártyák és a megnyitott eszköz kerete |
 | `css/browse.css` vége | a kártyák stílusa („Online eszközeink” szakasz) |
 | `index.html` | a menüpont a bal oldali sávban (`data-nav="eszkozok"`) |

@@ -837,6 +837,7 @@ a.eszk:hover{transform:translateY(-4px);border-color:var(--c)}
 .eszk p{color:var(--muted);font-size:.92rem}
 .eszk .eszj{position:absolute;right:1rem;top:1rem;font-size:.66rem;font-weight:800;letter-spacing:.14em;padding:.2rem .55rem;border-radius:999px;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
 .eszk.var{opacity:.6}
+.eszunl{margin:2.2rem 0 1rem}.eszunl h2{display:flex;align-items:center;gap:.5rem;font-size:1.25rem}.eszunl .eszgrid{margin-top:1rem}
 .eszfut{display:flex;flex-direction:column;height:100dvh;padding-top:var(--nav)}
 .eszfej{display:flex;align-items:center;gap:1rem;padding:.5rem var(--pad);border-bottom:1px solid var(--line2)}
 .eszfej a{color:var(--muted);text-decoration:none;font-weight:600;display:inline-flex;align-items:center;gap:.3rem}.eszfej a:hover{color:var(--ink)}
