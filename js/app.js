@@ -1,25 +1,25 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612041652';
-import * as Tema from './tema.js?v=202612041652';
+import { lang as curLang, setLang } from './i18n.js?v=202612041721';
+import * as Tema from './tema.js?v=202612041721';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612041652';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612041652';
-import * as Admin from './admin.js?v=202612041652';
-import * as Browse from './browse.js?v=202612041652';
-import * as Notif from './notif.js?v=202612041652';
-import * as Profile from './profile.js?v=202612041652';
-import * as Party from './party.js?v=202612041652';
-import * as Premier from './premier.js?v=202612041652';
-import * as Ideas from './ideas.js?v=202612041652';
-import * as Player from './player.js?v=202612041652';
-import * as Cmdk from './cmdk.js?v=202612041652';
-import * as Stk from './stickers.js?v=202612041652';
-import * as Friends from './friends.js?v=202612041652';
-import * as Bo from './bo-ui.js?v=202612041652';
-import * as Tabs from './tabs.js?v=202612041652';
-import * as Eszkozok from './eszkozok.js?v=202612041652';
-import { bootOut, pageIn, I } from './fx.js?v=202612041652';
-import * as Settings from './beallitasok.js?v=202612041652';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612041721';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612041721';
+import * as Admin from './admin.js?v=202612041721';
+import * as Browse from './browse.js?v=202612041721';
+import * as Notif from './notif.js?v=202612041721';
+import * as Profile from './profile.js?v=202612041721';
+import * as Party from './party.js?v=202612041721';
+import * as Premier from './premier.js?v=202612041721';
+import * as Ideas from './ideas.js?v=202612041721';
+import * as Player from './player.js?v=202612041721';
+import * as Cmdk from './cmdk.js?v=202612041721';
+import * as Stk from './stickers.js?v=202612041721';
+import * as Friends from './friends.js?v=202612041721';
+import * as Bo from './bo-ui.js?v=202612041721';
+import * as Tabs from './tabs.js?v=202612041721';
+import * as Eszkozok from './eszkozok.js?v=202612041721';
+import { bootOut, pageIn, I } from './fx.js?v=202612041721';
+import * as Settings from './beallitasok.js?v=202612041721';
 
 const S = {
   premieres: {},
@@ -314,6 +314,8 @@ function route(force) {
   const nav = r.mode === 'chat' ? (r.sec === 'dm' ? 'dm' : 'chat') : r.view === 'admin' ? 'admin' : r.view === 'kereses' ? 'kereses' : r.view === 'tar' ? 'tar' : r.view === 'lista' ? 'lista' : r.view === 'zene' ? 'zene' : r.view === 'arcade' ? (Browse.UNL.includes(String(r.id).split('.')[0]) ? 'unlisted' : 'arcade') : r.view === 'unlisted' ? 'unlisted' : r.view === 'birodalom' ? 'unlisted' : r.view === 'kapcsolat' ? 'kapcsolat' : r.view === 'eszkozok' ? 'eszkozok' : r.view === 'otletek' ? 'otletek' : r.view === 'beallitasok' ? 'beallitasok' : r.view === 'home' ? 'home' : '';
   const navX = r.view === 'eszkozok' && r.id === 'hydra' ? 'hydra' : nav;   // a Hydra saját menüpontot kap
   document.body.classList.toggle('onhydra', navX === 'hydra');            // ott nem kell a lebegő Hydra-gomb
+  // a lebegő Hydra-gomb csak a böngészős listaoldalakon (eszközök, játékok, lejátszó, kezelés jobb alsó sarkát nem takarja)
+  document.body.classList.toggle('hfabok', r.mode === 'browse' && (['home', 'tar', 'lista', 'zene', 'kereses', 'kapcsolat', 'otletek', 'unlisted'].includes(r.view) || (['arcade', 'eszkozok'].includes(r.view) && !r.id)));
   document.body.classList.toggle('watching', r.mode === 'browse' && ['nez', 'party', 'premier'].includes(r.view)); // lejátszó oldalon nincs alsó menü (mobilon kitakarná a vezérlőket)
   $$('[data-nav]').forEach(x => x.classList.toggle('on', x.dataset.nav === navX));
   $$('#seg [data-seg]').forEach(x => x.classList.toggle('on', x.dataset.seg === r.sec));

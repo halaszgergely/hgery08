@@ -863,8 +863,11 @@ a.eszk:hover{transform:translateY(-4px);border-color:var(--c)}
 @keyframes hfabIn{from{transform:scale(.3);opacity:0}}
 .pbar:not([hidden]) ~ .hfab{bottom:98px}
 body.chatmode .hfab,body.onhydra .hfab,body.tabgame .hfab{display:none}
+/* asztali gépen a fejléc „Kérdezd a Hydrát” gombja és az oldalmenü elég – lebegő gomb csak mobilon, és ott is csak a listaoldalakon */
+.hfab{display:none}
 @media (max-width:860px){
   .thydra{display:none}
+  body.hfabok:not(.chatmode):not(.onhydra):not(.tabgame):not(.watching):not(.vp-lock) .hfab{display:grid}
   .hfab{right:14px;bottom:calc(72px + env(safe-area-inset-bottom));width:54px;height:54px}
   .pbar:not([hidden]) ~ .hfab{bottom:calc(136px + env(safe-area-inset-bottom))}
   .hfab-tip{display:none}
