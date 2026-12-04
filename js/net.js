@@ -7,12 +7,14 @@
 // TURN (nem kötelező):  localStorage.hgws_turn = '{"urls":"turn:...","username":"...","credential":"..."}'  vagy  window.HGWS_TURN = {...}
 
 // TURN a saját Cloudflare Workerünkről (tools/cf-turn): rövid életű hitelesítő adatok, a modul betöltésekor magától lekéri.
-// Ha a Worker nincs telepítve, vagy nem a hgery08.hu-n fut az oldal, csendben marad a STUN.
+// Most KIKAPCSOLVA (csak STUN): a Cloudflare Realtime bekapcsolásához bankkártya kell. Ha egyszer telepítve lesz a Worker
+// (tools/cf-turn/README.md), elég a TURN_API-t true-ra állítani.
+const TURN_API = false;
 let cfTurn = [], turnP = null;
 export function loadTurn() {
   if (turnP) return turnP;
   turnP = (async () => { try {
-    if (typeof location === 'undefined' || !/(^|\.)hgery08\.hu$/.test(location.hostname)) return;
+    if (!TURN_API || typeof location === 'undefined' || !/(^|\.)hgery08\.hu$/.test(location.hostname)) return;
     const c = new AbortController(), tm = setTimeout(() => c.abort(), 4000);
     const r = await fetch('/turn-api/ice', { signal: c.signal, credentials: 'omit' }); clearTimeout(tm); if (!r.ok) return;
     const j = await r.json(); if (Array.isArray(j.iceServers)) cfTurn = j.iceServers.filter(s => s && s.urls);

@@ -8,6 +8,10 @@ betöltésekor magától lekéri a `/turn-api/ice` címről. Ha a Worker nincs t
 Költség: a Cloudflare Realtime havonta 1000 GB-ig ingyenes (TURN és SFU együtt), utána 0,05 $/GB. A játékok kis adatmennyiséggel
 mennek (a Locsolófront csak a parancsokat küldi), és a TURN csak akkor dolgozik, ha a közvetlen kapcsolat nem jön létre.
 
+## Állapot
+
+**Nincs telepítve (2026. december 4.)** – a Cloudflare Realtime aktiválása bankkártyát kér, ezért egyelőre csak STUN megy. A `js/net.js`-ben a `TURN_API = false` kapcsolja ki a lekérést; telepítés után `true`-ra kell állítani.
+
 ## Telepítés (egyszer)
 
 1. **TURN-kulcs:** Cloudflare irányítópult → Realtime → TURN Server → *Create* (név: `hgws`). Jegyezd fel a **Turn Token ID**-t és az **API Token**-t.
