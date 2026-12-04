@@ -373,5 +373,9 @@ export default {
   'Ranglista – {0}: nem sikerült menteni ({1}, érték: {2})': 'Leaderboard – {0}: could not save ({1}, value: {2})',
   'kézi mentést csak moderátor vagy magasabb rang indíthat': 'only moderators or higher can start a manual save', 'automatikus mentés 30 percenként egyszer': 'automatic save once every 30 minutes',
   'elutasítva – kisebb mentés, túl gyakori írás vagy nincs kint a szabály': 'rejected – smaller save, too frequent writes, or the rule is not published',
-  'Kijelentkezel?': 'Sign out?', '{0} értékelés': '{0} ratings'
+  'Kijelentkezel?': 'Sign out?', '{0} értékelés': '{0} ratings',
+  'Hydra AI': 'Hydra AI', 'Ki válaszoljon a Hydra látogatóinak': 'Who should answer Hydra visitors', 'Főkapcsoló': 'Main switch', '👤 Mi válaszolunk': '👤 We answer', '🤖 Az AI válaszol': '🤖 The AI answers',
+  'Állapot': 'Status', 'Valaki a vezérlőpultnál': 'Someone at the control panel', 'Automata modell': 'Automatic model', 'Megválaszolatlan beszélgetés': 'Unanswered conversations',
+  'Új kérdésnél a látogató ezt látja': 'What visitors see on a new question', 'Utolsó jel a vezérlőpultról': 'Last signal from the control panel', 'Hydra vezérlőpult megnyitása': 'Open Hydra control panel',
+  'Senki': 'Nobody', 'Fut': 'Running', 'Nem fut': 'Not running', 'Csatlakozási hiba': 'Connection error'
 };

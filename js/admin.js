@@ -1,7 +1,7 @@
 // HGWS – kezelőfelület: tagok és rangok, tagek, filmek, zenék, csatornák, jóváhagyások, rangok szerkesztése
-import { FB, db, $, $$, esc, ROLES, roleOf, PERMS, SYSTEM_ROLES, OWNER_UID, rolesSorted, notify, audit, avatar, toDate, timeLabel, isOnline, ytId, toast, errText, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason } from './core.js?v=202612040909';
-import { modal, confirmBox, compress, STAGES } from './ui.js?v=202612040909';
-import { githubRepo } from '../firebase-config.js?v=202612040909';
+import { FB, db, $, $$, esc, ROLES, roleOf, PERMS, SYSTEM_ROLES, OWNER_UID, rolesSorted, notify, audit, avatar, toDate, timeLabel, isOnline, ytId, toast, errText, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason } from './core.js?v=202612040942';
+import { modal, confirmBox, compress, STAGES } from './ui.js?v=202612040942';
+import { githubRepo } from '../firebase-config.js?v=202612040942';
 
 let C = null, current = null;
 /* e-mail címek: csak adminok és a tulaj olvashatják (emails/{uid}); a lista megnyitásakor egyszer töltjük be */
@@ -42,9 +42,10 @@ export function render(sub, again) {
     naplo: C.isOwner() || C.can('assignRoles'),
     stat: C.isOwner() || C.can('publishMedia'),
     zqszerk: C.isAdmin(),
-    tema: C.can('manageTags')
+    tema: C.can('manageTags'),
+    hydra: hydraAdmin()
   };
-  if (ok[sub]) return ({ gyanus: suspectsPage, vendegek: guestsPage, tagok: members, cimkek: tagsPage, filmek: films, zene: music, csatornak: channels, jovahagyas: approvals, rangok: rolesPage, naplo: auditPage, stat: statsPage, zqszerk: zqEditor, tema: temaPage })[sub](v, again);
+  if (ok[sub]) return ({ gyanus: suspectsPage, vendegek: guestsPage, tagok: members, cimkek: tagsPage, filmek: films, zene: music, csatornak: channels, jovahagyas: approvals, rangok: rolesPage, naplo: auditPage, stat: statsPage, zqszerk: zqEditor, tema: temaPage, hydra: hydraPage })[sub](v, again);
   C.setTitle('<i class="ic ic-lock"></i>', 'Nincs jogosultság');
   v.innerHTML = '<div class="full"><div><div class="big"><i class="ic ic-lock"></i></div><h2>Ehhez nincs jogosultságod</h2></div></div>';
 }
@@ -56,13 +57,15 @@ function tabList() {
     ['csatornak', '<i class="ic ic-settings"></i> Csatornák', C.can('manageChannels')],
     ['jovahagyas', `<i class="ic ic-circle-check"></i> Jóváhagyások${n ? ` <span class="cnt">${n}</span>` : ''}`, C.can('publishMedia') || C.isOwner() || C.can('submitMedia') || C.can('assignRoles')],
     ['stat', '<i class="ic ic-chart-column"></i> Statisztika', C.isOwner() || C.can('publishMedia')], ['naplo', '<i class="ic ic-scroll-text"></i> Napló', C.isOwner() || C.can('assignRoles')],
-    ['rangok', '<i class="ic ic-crown"></i> Rangok', C.isOwner()], ['tema', '<i class="ic ic-sparkles"></i> Ünnepi téma', C.can('manageTags')], ['zqszerk', '<i class="ic ic-pencil"></i> Zero Quest pálya', C.isAdmin()]].filter(x => x[2]);
+    ['rangok', '<i class="ic ic-crown"></i> Rangok', C.isOwner()], ['tema', '<i class="ic ic-sparkles"></i> Ünnepi téma', C.can('manageTags')], ['hydra', '<i class="ic ic-droplet"></i> Hydra AI', hydraAdmin()], ['zqszerk', '<i class="ic ic-pencil"></i> Zero Quest pálya', C.isAdmin()]].filter(x => x[2]);
 }
 function tabs() {
   return `<div class="atabs" style="margin:.6rem 0 1rem">${tabList().map(([k, l]) => `<a href="#/admin/${k}" class="${current === k ? 'on' : ''}">${l}</a>`).join('')}</div>`;
 }
 /* a profilmenü kezelési linkjei – csak amihez joga van */
 export function menuLinks() { startSubs(); return tabList().map(([k, l]) => `<a href="#/admin/${k}">${l}</a>`).join(''); }
+// van-e bármi a Kezelésben ennek a felhasználónak (pl. Zero rang nélkül is látja a Hydra AI menüt)
+export function hasTabs() { return !!C && tabList().length > 0; }
 export function firstTab() { return tabList()[0]?.[0] || 'tagok'; }
 
 /* ================= ÜNNEPI TÉMA (az egész oldalra: meta/tema → { mod }) ================= */
@@ -80,6 +83,66 @@ async function temaPage(v) {
     catch (err) { toast(errText(err), true); } };
 }
 
+/* ================= HYDRA AI (a tulaj és Zero) =================
+   A Hydra „AI” (eszkozok/hydra) főkapcsolója: ki válaszoljon a látogatóknak – mi kézzel, vagy a gépen futó modell.
+   Ugyanaz a meta/hydra.mod mező, mint a Hydra vezérlőpultjának AI menüjében (a kettő együtt vált).
+   A modellt magát (Hydra-híd + Ollama) a vezérlőpulton kell bekapcsolni azon a gépen, ahol fut – az ehhez nyitva tartott lapot igényel. */
+const HYDRA_ZERO = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';   // a firestore.rules hydraAdmin() listájával egyezzen
+function hydraAdmin() { return C.isOwner() || C.uid() === HYDRA_ZERO; }
+const HY = { st: undefined, open: 0, off: null, offQ: null, t: null };
+function hydraWatch() {
+  if (HY.off) return;
+  HY.off = FB.onSnapshot(FB.doc(db, 'meta', 'hydra'), s => { HY.st = s.exists() ? s.data({ serverTimestamps: 'estimate' }) : null; hydraDraw(); }, () => { HY.st = null; hydraDraw(); });
+  HY.offQ = FB.onSnapshot(FB.query(FB.collection(db, 'hydra'), FB.where('unread', '==', true)), s => { HY.open = s.size; hydraDraw(); }, () => {});
+  HY.t = setInterval(() => { if (current !== 'hydra' || C.S.route.view !== 'admin') hydraStop(); else hydraDraw(); }, 20e3);
+}
+function hydraStop() { HY.off?.(); HY.offQ?.(); clearInterval(HY.t); HY.off = HY.offQ = null; }
+const hyFresh = t => { const d = toDate(t); return !!d && Date.now() - d.getTime() < 150e3; };
+function hydraPage(v, again) {
+  C.setTitle('<i class="ic ic-droplet"></i>', 'Hydra AI', 'Ki válaszoljon a Hydra látogatóinak');
+  hydraWatch();
+  if (again && v.querySelector('#hyPage')) return hydraDraw();
+  v.innerHTML = `<div class="page" id="hyPage">${tabs()}
+    <h3 style="margin:.2rem 0 .4rem">Főkapcsoló</h3>
+    <p class="hint" style="margin-bottom:.8rem">Ki válaszoljon a Hydra „AI” látogatóinak? Ugyanez a kapcsoló a Hydra vezérlőpultján is megvan, a kettő együtt vált (neked és Zerónak is).</p>
+    <div class="setseg" data-hy><button type="button" data-v="ember">👤 Mi válaszolunk</button><button type="button" data-v="ai">🤖 Az AI válaszol</button></div>
+    <p class="hint" id="hyNote" style="margin-top:.7rem"></p>
+    <h3 style="margin:1.4rem 0 .6rem">Állapot</h3>
+    <div id="hyStat" style="max-width:640px;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(0,0,0,.22);overflow:hidden"></div>
+    <div style="margin-top:1.2rem;display:flex;gap:.6rem;flex-wrap:wrap"><a class="btn" href="#/eszkozok/hydra"><i class="ic ic-message-circle"></i> Hydra vezérlőpult megnyitása</a></div>
+    <p class="hint" style="margin-top:.8rem">A modellt (Hydra-híd + Ollama) a vezérlőpulton, a „Modell ezen a gépen” kapcsolóval kell elindítani azon a gépen, ahol fut – a lap maradjon nyitva.</p>
+    <p class="err" id="hyRule" hidden>A főkapcsoló mentéséhez közzé kell tenni a friss firestore.rules-t a Firebase Console-ban.</p></div>`;
+  v.querySelector('[data-hy]').onclick = async e => {
+    const b = e.target.closest('[data-v]'); if (!b || b.classList.contains('on')) return;
+    const m = b.dataset.v;
+    try {
+      await FB.setDoc(FB.doc(db, 'meta', 'hydra'), { online: !!(HY.st && HY.st.online), at: FB.serverTimestamp(), mod: m }, { merge: true });
+      audit('hydra', '', m === 'ai' ? 'AI válaszol' : 'mi válaszolunk');
+      toast(m === 'ai' ? '🤖 Mostantól az AI válaszol' : '👤 Mostantól ti válaszoltok');
+    } catch (err) { if (err.code === 'permission-denied') v.querySelector('#hyRule').hidden = false; toast(errText(err), true); }
+  };
+  hydraDraw();
+}
+function hydraDraw() {
+  const v = $('#hyPage'); if (!v || current !== 'hydra') return;
+  const st = HY.st, mod = st?.mod === 'ember' ? 'ember' : st?.mod === 'ai' ? 'ai' : null;
+  const valaszol = !!(st && st.online && hyFresh(st.at)), aiFut = !!(st && st.ai && hyFresh(st.aiAt || st.at));
+  $$('[data-hy] button', v).forEach(b => b.classList.toggle('on', b.dataset.v === mod));
+  const note = v.querySelector('#hyNote');
+  note.textContent = st === undefined ? 'Betöltés…' : mod === 'ember' ? 'Ti válaszoltok kézzel. A látogató addig „gondolkodást” lát, csatlakozási hibát nem kap; minden kérdésről értesítés megy.'
+    : mod === 'ai' ? (aiFut ? 'A gépen futó modell válaszol a kérdésekre.' : 'AI mód, de most egyik gépen sem fut a modell – a látogatók „Csatlakozási hibát” látnak. Indítsd el a vezérlőpulton, vagy válts „Mi válaszolunk”-ra.')
+    : 'Még nincs beállítva – válassz egyet.';
+  note.style.color = mod === 'ai' && !aiFut ? '#ff8a7a' : '';
+  const row = (ic, l, val, ok) => `<div style="display:flex;align-items:center;gap:.8rem;padding:.7rem .9rem;border-bottom:1px solid rgba(255,255,255,.07)"><span style="flex:1;min-width:0;color:var(--ink2,#c9c3b5)"><i class="ic ic-${ic}"></i> ${l}</span><b style="text-align:right;color:${ok === true ? '#3ddc84' : ok === false ? '#ff8a7a' : 'inherit'}">${val}</b></div>`;
+  const latogato = mod === 'ember' ? 'Gondolkodik… (vár a válaszotokra)' : aiFut ? 'Gondolkodik… (az AI válaszol)' : 'Csatlakozási hiba';
+  v.querySelector('#hyStat').innerHTML = st === undefined ? '' :
+    row('user', 'Valaki a vezérlőpultnál', valaszol ? 'Igen' : 'Senki', valaszol)
+    + row('droplet', 'Automata modell', aiFut ? 'Fut' : 'Nem fut', mod === 'ai' ? aiFut : null)
+    + row('message-circle', 'Megválaszolatlan beszélgetés', String(HY.open), HY.open ? false : null)
+    + row('eye', 'Új kérdésnél a látogató ezt látja', latogato, mod === 'ai' && !aiFut ? false : null)
+    + (st?.at ? row('clock', 'Utolsó jel a vezérlőpultról', esc(timeLabel(st.at)), null) : '');
+}
+
 /* ================= ZERO QUEST PÁLYASZERKESZTŐ (csak admin) ================= */
 function zqEditor(v, again) { C.setTitle('<i class="ic ic-pencil"></i>', 'Zero Quest pálya', 'Pályaszerkesztő'); if (again && v.querySelector('#zqEd')) return;
   window.HGZQ_EDIT = true; v.innerHTML = `<div class="page" style="max-width:none;padding-bottom:0"><div class="eyebrow">// KEZELÉS</div>${tabs()}<div style="display:flex;justify-content:flex-end;margin:-.4rem 0 .5rem"><button class="btn plain" id="zqFull"><i class="ic ic-maximize"></i> Teljes képernyő</button></div>
@@ -91,7 +154,7 @@ let mq = '';
 /* vendégfiókok: a jelenlétüket (guests) és a lefoglalt/moderátor által adott nevüket (guestnames) mutatja; innen át is nevezhetők */
 /* ---------- gyanús eredmények (időmanipuláció stb.): a játék nem engedte ranglistára, itt ellenőrizhetők ---------- */
 const SUS = { list: [], at: 0, fail: false, names: {} };
-async function loadSuspects() { FB.getDocs(FB.collection(db, 'lbflags')).then(f => { SUS.flags = f.docs.map(d => ({ id: d.id, ...d.data() })); if (current === 'gyanus' && SUS.v) suspectsPage(SUS.v, true); }).catch(() => {}); const [s, b] = await Promise.all([FB.getDocs(FB.query(FB.collection(db, 'suspects'), FB.orderBy('at', 'desc'), FB.limit(300))).catch(() => null), import('./browse.js?v=202612040909').catch(() => null)]);
+async function loadSuspects() { FB.getDocs(FB.collection(db, 'lbflags')).then(f => { SUS.flags = f.docs.map(d => ({ id: d.id, ...d.data() })); if (current === 'gyanus' && SUS.v) suspectsPage(SUS.v, true); }).catch(() => {}); const [s, b] = await Promise.all([FB.getDocs(FB.query(FB.collection(db, 'suspects'), FB.orderBy('at', 'desc'), FB.limit(300))).catch(() => null), import('./browse.js?v=202612040942').catch(() => null)]);
   SUS.fail = !s; SUS.list = s ? s.docs.map(d => ({ id: d.id, ...d.data() })) : []; if (b) for (const g of b.GAMES) SUS.names[g.id] = g; SUS.at = Date.now(); }
 const WHY = { ido: 'Időmanipuláció (lassítás/gyorsítás)' };
 function suspectsPage(v, again) {
@@ -853,7 +916,7 @@ async function statsPage(v) {
     const st = { nyitott: ['Nyitott', '#6cc6ff'], folyamatban: ['Folyamatban', '#ffa94d'], kesz: ['Kész', '#5ee08a'], elutasitva: ['Elutasítva', '#ff7a6e'] };
     $('#stIdea').innerHTML = s.size ? hbars(Object.entries(st).map(([k, [l, c]]) => [l, s.docs.filter(d => d.data().status === k).length, c]), ' db') : '<div class="estate"><i class="ic ic-lightbulb"></i><b>Még nincs beküldött ötlet</b></div>';
   }).catch(() => { $('#stIdea').innerHTML = '<p class="hint">Nem elérhető.</p>'; });
-  import('./browse.js?v=202612040909').then(({ GAMES }) => Promise.all(GAMES.map(g => FB.getDocs(lbScores(g.id)).then(s => [g.name, s.size]).catch(() => [g.name, 0]))))
+  import('./browse.js?v=202612040942').then(({ GAMES }) => Promise.all(GAMES.map(g => FB.getDocs(lbScores(g.id)).then(s => [g.name, s.size]).catch(() => [g.name, 0]))))
     .then(l => { $('#stArc').innerHTML = hbars(l, ' játékos'); });
 }
 const lbScores = g => FB.collection(db, 'leaderboards', g, 'scores');

@@ -1,25 +1,25 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612040909';
-import * as Tema from './tema.js?v=202612040909';
+import { lang as curLang, setLang } from './i18n.js?v=202612040942';
+import * as Tema from './tema.js?v=202612040942';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612040909';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612040909';
-import * as Admin from './admin.js?v=202612040909';
-import * as Browse from './browse.js?v=202612040909';
-import * as Notif from './notif.js?v=202612040909';
-import * as Profile from './profile.js?v=202612040909';
-import * as Party from './party.js?v=202612040909';
-import * as Premier from './premier.js?v=202612040909';
-import * as Ideas from './ideas.js?v=202612040909';
-import * as Player from './player.js?v=202612040909';
-import * as Cmdk from './cmdk.js?v=202612040909';
-import * as Stk from './stickers.js?v=202612040909';
-import * as Friends from './friends.js?v=202612040909';
-import * as Bo from './bo-ui.js?v=202612040909';
-import * as Tabs from './tabs.js?v=202612040909';
-import * as Eszkozok from './eszkozok.js?v=202612040909';
-import { bootOut, pageIn, I } from './fx.js?v=202612040909';
-import * as Settings from './beallitasok.js?v=202612040909';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612040942';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612040942';
+import * as Admin from './admin.js?v=202612040942';
+import * as Browse from './browse.js?v=202612040942';
+import * as Notif from './notif.js?v=202612040942';
+import * as Profile from './profile.js?v=202612040942';
+import * as Party from './party.js?v=202612040942';
+import * as Premier from './premier.js?v=202612040942';
+import * as Ideas from './ideas.js?v=202612040942';
+import * as Player from './player.js?v=202612040942';
+import * as Cmdk from './cmdk.js?v=202612040942';
+import * as Stk from './stickers.js?v=202612040942';
+import * as Friends from './friends.js?v=202612040942';
+import * as Bo from './bo-ui.js?v=202612040942';
+import * as Tabs from './tabs.js?v=202612040942';
+import * as Eszkozok from './eszkozok.js?v=202612040942';
+import { bootOut, pageIn, I } from './fx.js?v=202612040942';
+import * as Settings from './beallitasok.js?v=202612040942';
 
 const S = {
   premieres: {},
@@ -402,8 +402,9 @@ function renderMe() {
   const m = S.me; if (!m) return;
   const st = mutedUntil() ? `<i class="ic ic-volume-x"></i> némítva` : S.guest ? '' : roleOf(roleKey(m)).label;
   $('#meMenu').innerHTML = `<span class="avw">${avatar(m, 40)}<i class="on${S.guest ? '' : ' y'}"></i></span><div><b>${esc(m.name)}</b><small>${S.guest ? 'Csak nézés · Regisztráció' : esc(roleOf(roleKey(m)).label) + ' · Profil'}</small></div>`;
-  $('#navAdmin').hidden = !isStaff();
-  if (isStaff()) { $('#navAdmin').href = '#/admin/' + Admin.firstTab(); Admin.watch(); }
+  const adm = isStaff() || Admin.hasTabs();   // a Hydra AI menü a tulajnak és Zerónak rang nélkül is jár
+  $('#navAdmin').hidden = !adm;
+  if (adm) { $('#navAdmin').href = '#/admin/' + Admin.firstTab(); Admin.watch(); }
   const ni = $('#navIdeas'); if (ni) ni.hidden = !!S.guest;
   $('#meBtn').innerHTML = `<span class="avw">${avatar(m, 34)}<i class="on y"></i></span><div><b>${esc(m.name)}</b><small>${esc(st)}</small></div>`;
 }
