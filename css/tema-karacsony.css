@@ -172,13 +172,12 @@ html.tema-static #page.pgin::before{display:none}
 .tema-fa .egok circle{animation:tema-leg 1.8s ease-in-out var(--dl) infinite alternate;transform-box:fill-box;transform-origin:center}
 .tema-fa .csillag{transform-box:fill-box;transform-origin:center;animation:tema-csillag 4s ease-in-out infinite;filter:drop-shadow(0 0 4px #ffd27a)}
 .tema-fa.rezeg{animation:tema-rezeg .5s ease}
-.tema-fa.uj::after{content:"";position:absolute;right:2px;top:12px;width:10px;height:10px;border-radius:50%;background:#ff5c5c;box-shadow:0 0 0 3px rgba(255,92,92,.25);animation:tema-leg 1.4s ease-in-out infinite alternate}
 @keyframes tema-csillag{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.15) rotate(8deg)}}
 @keyframes tema-rezeg{0%,100%{transform:rotate(0)}20%{transform:rotate(-6deg)}45%{transform:rotate(5deg)}70%{transform:rotate(-3deg)}}
 body.hasplayer .tema-fa{bottom:96px}
 body.chatmode .tema-fa,body.hastabs .tema-fa{display:none}
 /* játék közben semmi lebegő díszítés (hó, fa, hóember, dér, szán, tűzijáték stb.) */
-body.tabgame #tema-ho,body.tabgame #tema-ho2,body.tabgame [class^="tema-"]:not(.tema-adv){display:none!important}
+body.tabgame #tema-ho,body.tabgame #tema-ho2,body.tabgame [class^="tema-"]{display:none!important}
 
 /* ---------- kikukucskáló hóember ---------- */
 .tema-hoember{position:fixed;bottom:-84px;z-index:37;width:66px;pointer-events:none;animation:tema-kuk 7s cubic-bezier(.4,0,.2,1) forwards}
@@ -215,50 +214,6 @@ body.tabgame #tema-ho,body.tabgame #tema-ho2,body.tabgame [class^="tema-"]:not(.
 .tema-katt{position:fixed;z-index:95;pointer-events:none;margin:-.5em 0 0 -.5em;font-size:11px;line-height:1;color:#fff;text-shadow:0 0 6px rgba(190,225,255,.9);font-style:normal;
   animation:tema-kattp .85s cubic-bezier(.2,.7,.3,1) forwards}
 @keyframes tema-kattp{0%{transform:translate(0,0) scale(.6) rotate(0);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1) rotate(160deg);opacity:0}}
-.tema-szikra{position:fixed;z-index:96;pointer-events:none;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c);animation:tema-szik .9s ease-out forwards}
-@keyframes tema-szik{to{transform:translate(var(--dx),var(--dy)) scale(.3);opacity:0}}
-
-/* ---------- adventi naptár ---------- */
-.tema-adv{position:fixed;inset:0;z-index:85;display:grid;place-items:center;padding:1rem;background:rgba(2,4,10,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .35s}
-.tema-adv.be{opacity:1}
-.tema-adv-in{position:relative;width:min(760px,100%);max-height:calc(100vh - 2rem);overflow:auto;padding:1.6rem 1.5rem 1.4rem;border-radius:22px;
-  background:radial-gradient(120% 80% at 50% -20%,rgba(179,40,58,.35),transparent 60%),linear-gradient(180deg,#0d1730,#070d1c);
-  border:1px solid rgba(236,196,120,.3);box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06);transform:translateY(14px) scale(.98);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
-.tema-adv.be .tema-adv-in{transform:none}
-.tema-adv-x{position:absolute;right:.9rem;top:.9rem;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#ddd}
-.tema-adv-x:hover{background:rgba(255,255,255,.15);color:#fff}
-.tema-adv-fej{text-align:center;margin-bottom:1.2rem}
-.tema-adv-fej span{font-size:.7rem;font-weight:700;letter-spacing:.3em;color:#7fbfee}
-.tema-adv-fej h2{font-family:var(--head);font-weight:900;font-size:clamp(1.6rem,4.5vw,2.3rem);padding-top:.12em;background:linear-gradient(180deg,#fff3c4,#e8b656 60%,#a8702a);-webkit-background-clip:text;background-clip:text;color:transparent}
-.tema-adv-fej p{color:#b9b3a6;font-size:.9rem;margin-top:.2rem}
-.tema-adv-racs{display:grid;grid-template-columns:repeat(6,1fr);gap:.55rem;perspective:900px}
-@media (max-width:560px){.tema-adv-racs{grid-template-columns:repeat(4,1fr)}}
-.tema-ajto{position:relative;aspect-ratio:1;padding:0;border:0;background:none;cursor:pointer;transform-style:preserve-3d}
-.tema-ajto .hat{position:absolute;inset:0;display:grid;place-items:center;border-radius:12px;background:radial-gradient(circle at 50% 40%,rgba(255,226,154,.25),rgba(10,16,32,.9));box-shadow:inset 0 0 0 1px rgba(236,196,120,.35)}
-.tema-ajto .hat i{font-style:normal;font-size:clamp(1.3rem,3.6vw,1.8rem);opacity:0;transform:scale(.5);transition:all .4s .25s cubic-bezier(.3,1.5,.5,1)}
-.tema-ajto .lap{position:absolute;inset:0;display:grid;place-items:center;border-radius:12px;transform-origin:0 50%;backface-visibility:hidden;
-  background:linear-gradient(145deg,#c62b3c,#8f1d2c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),inset 0 -8px 16px rgba(0,0,0,.25),0 6px 14px -6px rgba(0,0,0,.6);
-  transition:transform .7s cubic-bezier(.3,.7,.2,1)}
-.tema-ajto:nth-child(3n) .lap{background:linear-gradient(145deg,#1f6b4a,#124430)}
-.tema-ajto:nth-child(4n) .lap{background:linear-gradient(145deg,#2a3f78,#18264a)}
-.tema-ajto:nth-child(5n) .lap{background:linear-gradient(145deg,#b8862e,#7a5414)}
-.tema-ajto .lap::before{content:"";position:absolute;inset:5px;border-radius:8px;border:1px dashed rgba(255,255,255,.22)}
-.tema-ajto .lap b{position:relative;font-family:var(--head);font-weight:900;font-size:clamp(1.05rem,3vw,1.45rem);color:#fff3c4;text-shadow:0 2px 6px rgba(0,0,0,.4)}
-.tema-ajto:hover .lap{transform:rotateY(-14deg)}
-.tema-ajto.nyitva .lap{transform:rotateY(-105deg)}
-.tema-ajto.nyitva .hat i{opacity:1;transform:none}
-.tema-ajto.zarva{cursor:not-allowed}
-.tema-ajto.zarva .lap{filter:saturate(.6) brightness(.75)}
-.tema-ajto.zarva:hover .lap{transform:none}
-.tema-ajto.ma .lap{box-shadow:inset 0 0 0 2px #ffe29a,0 0 18px rgba(255,214,140,.55);animation:tema-ma 2.4s ease-in-out infinite}
-@keyframes tema-ma{0%,100%{box-shadow:inset 0 0 0 2px #ffe29a,0 0 10px rgba(255,214,140,.35)}50%{box-shadow:inset 0 0 0 2px #ffe29a,0 0 22px rgba(255,214,140,.7)}}
-.tema-ajto.rezeg{animation:tema-rezeg .45s ease}
-.tema-adv-tart{margin-top:1.2rem;min-height:4.6rem;display:flex;align-items:center;justify-content:center}
-.tema-adv-tart .hint{color:#9a9486;text-align:center}
-.tema-adv-uz{display:flex;gap:1rem;align-items:flex-start;width:100%;padding:1rem 1.1rem;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(236,196,120,.22);animation:tema-be .45s cubic-bezier(.2,.8,.2,1)}
-.tema-adv-uz>i{font-style:normal;font-size:2.2rem;line-height:1}
-.tema-adv-uz b{color:#fff3c4;font-size:.8rem;letter-spacing:.16em;text-transform:uppercase}
-.tema-adv-uz p{margin:.25rem 0 .6rem;color:#e6dfd0;line-height:1.5}
 
 /* ---------- szilveszteri visszaszámláló + tűzijáték ---------- */
 .tema-tuz{position:fixed;inset:0;width:100%;height:100%;z-index:39;pointer-events:none}
@@ -267,9 +222,6 @@ body.tabgame #tema-ho,body.tabgame #tema-ho2,body.tabgame [class^="tema-"]:not(.
 .tema-szamlalo b{font-family:var(--head);font-weight:900;font-size:clamp(2.2rem,8vw,5rem);background:linear-gradient(180deg,#fff,#e8b656 60%,#a8702a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 30px rgba(255,214,140,.6));animation:tema-hoho 6s ease forwards;display:block}
 @keyframes tema-ugro{0%{transform:scale(1.6);opacity:0}30%{transform:scale(1);opacity:1}100%{opacity:.85}}
 
-/* ---------- ünnepi sáv: naptár gomb ---------- */
-.tema-sav .tema-naptar{margin-left:auto}
-@media (max-width:640px){.tema-sav .tema-naptar{margin-left:0}}
 
 /* ---------- megállítás az extrákra is ---------- */
 html.tema-pause .tema-szan,html.tema-pause .tema-hoember{display:none}
@@ -277,7 +229,7 @@ html.tema-static .tema-szan,html.tema-static .tema-hoember,html.tema-static .tem
 @media (prefers-reduced-motion:reduce){.tema-szan,.tema-hoember,.tema-katt,.tema-tuz,.tema-sarki{display:none}}
 
 /* =====================================================================
-   ADVENTI SÁV (koszorú, élő visszaszámláló, naptár gomb)
+   ADVENTI SÁV (koszorú, élő visszaszámláló)
    ===================================================================== */
 .tema-sav{isolation:isolate;overflow:hidden;flex-wrap:nowrap;gap:1.3rem;padding:1.05rem 3.6rem 1.05rem 1.2rem;border:0;border-radius:20px;
   background:radial-gradient(120% 140% at 0% 50%,rgba(179,40,58,.38),transparent 55%),radial-gradient(90% 140% at 100% 50%,rgba(31,107,74,.34),transparent 60%),linear-gradient(110deg,#140d1c,#0c1428 55%,#0b1a1a)}
@@ -316,22 +268,14 @@ html.tema-static .tema-szan,html.tema-static .tema-hoember,html.tema-static .tem
 .tema-ora small{font-size:.6rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#9a9486}
 
 /* naptár gomb */
-.tema-naptar{margin-left:auto;flex:none;display:flex;align-items:center;gap:.7rem;padding:.65rem 1rem .65rem .8rem;border-radius:14px;cursor:pointer;text-align:left;color:#1d1204;
   background:linear-gradient(180deg,#ffe8ad,#f0c46a 45%,#d9a043);border:0;box-shadow:0 10px 26px -10px rgba(232,182,86,.8),inset 0 1px 0 rgba(255,255,255,.6);
   transition:transform .2s cubic-bezier(.2,.8,.2,1),filter .2s;position:relative}
-.tema-naptar:hover{transform:translateY(-2px);filter:brightness(1.06)}
-.tema-naptar .ic{width:1.6em;height:1.6em}
-.tema-naptar span{display:flex;flex-direction:column;line-height:1.15}
-.tema-naptar b{font-weight:800;font-size:.95rem}
-.tema-naptar small{font-size:.74rem;font-weight:600;opacity:.75}
-.tema-naptar.van::after{content:"";position:absolute;right:-4px;top:-4px;width:12px;height:12px;border-radius:50%;background:#e0475a;border:2px solid #fff3c4;animation:tema-leg 1.2s ease-in-out infinite alternate}
-.tema-naptar.van .ic{animation:tema-billen 2.6s ease-in-out infinite}
 
 /* elrendezés kisebb képernyőn */
 .tema-sor{display:flex;align-items:center;gap:.8rem;margin-top:.45rem;flex-wrap:wrap}
 .tema-ora .cella{flex-direction:row;align-items:baseline;gap:.3rem;min-width:0;padding:.35rem .6rem}
 .tema-ora .num{font-size:1.15rem}
-@media (max-width:760px){.tema-sav{flex-wrap:wrap;padding-right:3rem}.tema-naptar{margin-left:0;width:100%}}
+@media (max-width:760px){.tema-sav{flex-wrap:wrap;padding-right:3rem}}
 @media (max-width:560px){.tema-koszoru{width:74px;height:52px}.tema-sav{gap:.8rem;padding:.9rem 2.8rem .9rem .9rem}.tema-sav-szov{flex:1}.tema-sor{width:100%}.tema-ora{width:100%;justify-content:space-between}.tema-ora .cella{flex:1;flex-direction:column;align-items:center}}
 html.tema-static .tema-sav::before,html.tema-static .tema-sav-ho i,html.tema-static .tema-koszoru .lang{animation:none!important}
 html.tema-static .tema-sav-ho{display:none}

@@ -49,8 +49,6 @@ export function setSnow(on) { ls.set(K.ho, on ? '1' : '0'); apply(); }
 export function setAnim(on) { ls.set(K.anim, on ? '1' : '0'); apply(); }
 export function setAdmin(mod) { adminMod = ['auto', 'be', 'ki'].includes(mod) ? mod : 'auto'; apply(); }
 export const admin = () => adminMod;
-/* adventi naptár (a Beállításokból is megnyitható, ha a téma aktív) */
-export const advent = () => fx?.advent?.();
 
 addEventListener('storage', e => { if ([K.pref, K.ho, K.anim].includes(e.key)) apply(); });
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', apply);
