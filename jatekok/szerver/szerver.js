@@ -224,7 +224,7 @@
   // saját tervek: a mentésben lévő kész tervek alkatrészként élnek (a kulcsuk a terv azonosítója); a kivezetett terv már nem vehető, de működik
   // egy saját alkatrész használatban van-e: beépítve, tartalék gépben, a földön vagy raktáron
   const partUsed = id => { const m = x => x && String(x).replace(/^!/, '') === id, hd = d => ['cpu', 'ram', 'hdd', 'pci', 'psu', 'col', 'fan'].some(k => (d[k] || []).some(m)) || m(d.mb) || m(d.mb2); return (S.inv[id] || 0) > 0 || [...devs(), ...(S.spare || []), ...(S.loose || [])].some(hd); };
-  const regDesign = d => { if (d && d.done && d.spec && d.kind !== 'gchip' && d.kind !== 'core') PART[d.id] = { ...d.spec, n: d.name, cu: 1, old: d.old || d.del ? 1 : 0 }; };
+  const regDesign = d => { if (d && d.done && d.spec && d.kind !== 'gchip' && d.kind !== 'core' && d.kind !== 'gcore') PART[d.id] = { ...d.spec, n: d.name, cu: 1, old: d.old || d.del ? 1 : 0 }; };
   // semmi se ragadjon be: az ismeretlen alkatrész és a lapjába nem illő memória helyére azonos méretű, a géppel működő alkatrész kerül
   function fixParts() { for (const k in PART) if (PART[k].cu) delete PART[k]; S.designs = (S.designs || []).filter(d => d && d.id && d.kind); S.designs.forEach(regDesign); S.res = S.res || {}; S.rp = S.rp || 0;
     const near = (v, ok) => { let b = null; for (const k in PART) { const P = PART[k]; if (P.k !== 'ram' || P.old || P.cu || !ok(P)) continue; if (!b || Math.abs(Math.log(P.v / v)) < Math.abs(Math.log(PART[b].v / v))) b = k; } return b; }, DEF = { cpu: 'c4', ram: 'r8', hdd: 'd1', psu: 'p650', col: 'h_old', fan: 'f_old' };
@@ -650,7 +650,7 @@
     rackTo: (ctx, i, k) => drawTo(ctx, k, 0, 0, rwOf(S.racks[i]) + 28, RACK[S.racks[i].t].u * U + 14, () => drawRack(i)), wallTo: (ctx, k, key) => { const W = wallDim(key); drawTo(ctx, k, 0, 0, W.w, W.h, () => drawWall(key)); }, wallKeys, dw, rwOf, fitsRack: (d, ri) => (!DEV[d.t].wide || !!RACK[S.racks[ri].t].wide) && !!DEV[d.t].bm === !!RACK[S.racks[ri].t].bat, offX, maxOf, ubase, looseTo: (ctx, d, k) => drawTo(ctx, k, 0, 0, dw(d), DEV[d.t].u * U, () => drawLoose(d)) };
   function toggle3D(on) { if (on === undefined) on = !(F3 && F3.on); if (!on) { if (F3) F3.stop(); $('#c3').hidden = true; cv.hidden = false; return; }
     const go = () => { $('#c3').hidden = false; cv.hidden = true; F3.start(); }; if (F3) return go(); if (f3load) return; f3load = 1;
-    import('./fps.js?v=202612041319').then(m => { F3 = m; m.init($('#c3'), window.SZ3); go(); }).catch(e => { console.error(e); f3load = 0; toast('A 3D nézet nem indult el (WebGL kell hozzá).', 1); }); }
+    import('./fps.js?v=202612041433').then(m => { F3 = m; m.init($('#c3'), window.SZ3); go(); }).catch(e => { console.error(e); f3load = 0; toast('A 3D nézet nem indult el (WebGL kell hozzá).', 1); }); }
   $('#bPh').onclick = () => view ? closeP() : openP(lastApp, '');
 
   /* ---------- főciklus ---------- */
