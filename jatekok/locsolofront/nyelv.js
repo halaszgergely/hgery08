@@ -56,7 +56,7 @@ const EN = {
   'Ide nem lehet – válassz szabad szárazföldet.': 'Not here – choose free land.', 'Nincs elég aranyad.': 'Not enough gold.', 'Bombához rakétasiló kell (szövetségesre nem lőhetsz).': 'Bombs need a missile silo (you cannot hit allies).',
   'Öntözőhajót a saját kikötőd közelében, vízre lehet tenni.': 'Warships go on water near your own port.', 'Kikötőt a saját partodra lehet építeni.': 'Ports can be built on your own coast.',
   'Ide nem lehet építeni (saját terület, 4 mezőnyi hely kell).': 'Cannot build here (your land, 4 tiles of space needed).', 'Szövetségest nem támadhatsz.': 'You cannot attack an ally.',
-  'Válassz épületet az alsó sávból (1–0), aztán kattints ide.': 'Choose a building from the bottom bar (1–0), then click here.', 'Kilépsz a meccsből?': 'Leave the match?',
+  'Válassz épületet az alsó sávból (1–0), aztán kattints ide.': 'Choose a building from the bottom bar (1–0), then click here.', 'Kilépsz a meccsből?': 'Leave the match?', 'Mégse': 'Cancel', 'Felbontás': 'Break alliance',
   'Biztosan felbontod? 30 mp-ig gyengébb lesz a védelmed, és a botok árulónak tartanak.': 'Really break it? Your defense is weaker for 30 s, and bots will see you as a traitor.',
   'Hiba a szimulációban – frissítsd az oldalt.': 'Simulation error – reload the page.', 'Köszönjük, a jelentést megkapták a moderátorok.': 'Thanks, the moderators received your report.',
   'Link a vágólapon.': 'Link copied.', 'Te lettél a gazda.': 'You are now the host.', 'Nézőként csatlakoztál – a meccs már megy.': 'You joined as a spectator – the match is running.',
