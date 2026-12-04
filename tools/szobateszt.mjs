@@ -80,4 +80,34 @@ await t('FPS: legfeljebb 5 hazavitt locsolófej', assertFails(fs(bela, 'bela', {
 await t('FPS: ismeretlen pálya mező', assertFails(fs(bela, 'bela', { games: increment(1), m_hold: increment(1) })));
 await t('FPS: szabályos második meccs', assertSucceeds(fs(bela, 'bela', { games: increment(1), kos: increment(9), boss: increment(1), m_kert: increment(1) })));
 
+console.log('--- HGWS Locsolófront: nyilvános szobák („bárkivel”)');
+const lf = (host, x = {}) => room(host, { game: 'locsolofront', map: 'europa', max: 12, pub: true, vis: [], ...x });
+await t('LF: 16 fős szoba', assertSucceeds(setDoc(R(anna, 'lf16'), lf('anna', { max: 16, pub: false }))));
+await t('LF: 17 fős szoba nem', assertFails(setDoc(R(anna, 'lf17'), lf('anna', { max: 17 }))));
+await t('LF: más játék nem lehet nyilvános', assertFails(setDoc(R(anna, 'lfx'), room('anna', { pub: true }))));
+await t('LF: más játék 9 fővel továbbra sem', assertFails(setDoc(R(anna, 'lfy'), room('anna', { max: 9 }))));
+await t('LF: nyilvános szoba', assertSucceeds(setDoc(R(anna, 'lfp'), lf('anna'))));
+await t('LF: idegen listázhatja a nyilvános szobákat', assertSucceeds(getDocs(query(collection(dora, 'rooms'), where('game', '==', 'locsolofront'), where('pub', '==', true)))));
+await t('LF: idegen nem listázhat mindent', assertFails(getDocs(query(collection(dora, 'rooms'), where('game', '==', 'locsolofront')))));
+await t('LF: idegen beléphet a nyilvános szobába', assertSucceeds(updateDoc(R(dora, 'lfp'), { members: arrayUnion('dora'), updatedAt: serverTimestamp() })));
+await t('LF: idegen nem léphet be a privát szobába', assertFails(updateDoc(R(dora, 'lf16'), { members: arrayUnion('dora'), updatedAt: serverTimestamp() })));
+await t('LF: a belépő nem állíthat be mást', assertFails(updateDoc(R(csaba, 'lfp'), { members: arrayUnion('csaba'), max: 16, updatedAt: serverTimestamp() })));
+await t('LF: a gazda privátra állíthatja', assertSucceeds(updateDoc(R(anna, 'lfp'), { pub: false, updatedAt: serverTimestamp() })));
+await t('LF: privát lett – idegen már nem léphet be', assertFails(updateDoc(R(csaba, 'lfp'), { members: arrayUnion('csaba'), updatedAt: serverTimestamp() })));
+await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'rooms', 'lff'), { ...lf('anna', { max: 2, members: ['anna', 'bela'] }), createdAt: new Date(), updatedAt: new Date() }));
+await t('LF: betelt nyilvános szobába nem', assertFails(updateDoc(R(dora, 'lff'), { members: arrayUnion('dora'), updatedAt: serverTimestamp() })));
+
+console.log('--- HGWS Locsolófront: statisztika (lfstats)');
+const LS = (db, uid, d) => setDoc(doc(db, 'lfstats', uid), { updatedAt: serverTimestamp(), ...d });
+await t('LFS: más nevében nem', assertFails(LS(anna, 'bela', { games: 1, wins: 0, kills: 0, best: 5, rating: 1010 })));
+await t('LFS: első meccs túl nagy pontváltozással nem', assertFails(LS(anna, 'anna', { games: 1, wins: 1, kills: 2, best: 70, rating: 1100 })));
+await t('LFS: első meccs', assertSucceeds(LS(anna, 'anna', { games: 1, wins: 1, kills: 2, best: 72, rating: 1030 })));
+await t('LFS: idegen olvashatja (rangsor)', assertSucceeds(getDoc(doc(dora, 'lfstats', 'anna'))));
+await t('LFS: 45 mp-en belül nem írható újra', assertFails(LS(anna, 'anna', { games: 2, wins: 1, kills: 3, best: 72, rating: 1040 })));
+await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'lfstats', 'anna'), { updatedAt: new Date(Date.now() - 120e3) }));
+await t('LFS: két meccs egyszerre nem', assertFails(LS(anna, 'anna', { games: 3, wins: 1, kills: 3, best: 72, rating: 1040 })));
+await t('LFS: +41 pont nem', assertFails(LS(anna, 'anna', { games: 2, wins: 2, kills: 3, best: 72, rating: 1071 })));
+await t('LFS: a legjobb terület nem csökkenhet', assertFails(LS(anna, 'anna', { games: 2, wins: 1, kills: 3, best: 50, rating: 1020 })));
+await t('LFS: szabályos második meccs', assertSucceeds(LS(anna, 'anna', { games: 2, wins: 1, kills: 5, best: 72, rating: 1001 })));
+
 console.log(`\n${n - bad} / ${n} rendben`); await env.cleanup(); process.exit(bad ? 1 : 0);

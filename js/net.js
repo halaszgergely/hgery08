@@ -6,9 +6,26 @@
 // A kapcsolat felépülése után a Firestore-t nem használjuk: kapcsolatonként 2 írás (offer + answer, az ICE-jelöltek az SDP-ben mennek).
 // TURN (nem kötelező):  localStorage.hgws_turn = '{"urls":"turn:...","username":"...","credential":"..."}'  vagy  window.HGWS_TURN = {...}
 
+// TURN a saját Cloudflare Workerünkről (tools/cf-turn): rövid életű hitelesítő adatok, a modul betöltésekor magától lekéri.
+// Most KIKAPCSOLVA (csak STUN): a Cloudflare Realtime bekapcsolásához bankkártya kell. Ha egyszer telepítve lesz a Worker
+// (tools/cf-turn/README.md), elég a TURN_API-t true-ra állítani.
+const TURN_API = false;
+let cfTurn = [], turnP = null;
+export function loadTurn() {
+  if (turnP) return turnP;
+  turnP = (async () => { try {
+    if (!TURN_API || typeof location === 'undefined' || !/(^|\.)hgery08\.hu$/.test(location.hostname)) return;
+    const c = new AbortController(), tm = setTimeout(() => c.abort(), 4000);
+    const r = await fetch('/turn-api/ice', { signal: c.signal, credentials: 'omit' }); clearTimeout(tm); if (!r.ok) return;
+    const j = await r.json(); if (Array.isArray(j.iceServers)) cfTurn = j.iceServers.filter(s => s && s.urls);
+  } catch (_) {} })();
+  return turnP;
+}
+if (typeof window !== 'undefined') loadTurn();
 export function iceServers() {
   const l = [{ urls: 'stun:stun.cloudflare.com:3478' }];
   try { const t = (typeof window !== 'undefined' && window.HGWS_TURN) || JSON.parse(localStorage.getItem('hgws_turn') || 'null'); if (t && t.urls) l.push(t); } catch (_) {}
+  for (const s of cfTurn) l.push(s);
   return l;
 }
 export const hasTurn = () => iceServers().length > 1;

@@ -1,0 +1,141 @@
+<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="robots" content="noindex,nofollow"><title>HGWS Locsolófront – HGWS Arcade</title>
+<link rel="icon" type="image/png" href="../../img/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css?v=202612042229">
+</head><body>
+<canvas id="c"></canvas>
+
+<!-- ===== játék közbeni felület ===== -->
+<div id="hud" hidden>
+  <div id="lb" class="pn"><div class="pnh"><b>Ranglista</b><button class="ib" id="lbT" title="Kicsinyítés">–</button></div><table id="lbTab"></table></div>
+  <div id="tr" class="row">
+    <span id="clock" class="pill"></span>
+    <button class="ib" id="hPause" title="Szünet (P)">⏸</button><button class="ib" id="hSpeed" title="Sebesség">1×</button>
+    <button class="ib" id="hView" title="Terep / országok (Szóköz)">🗺️</button><button class="ib" id="hSnd" title="Hang (M)">🔊</button>
+    <button class="ib" id="hChat" title="Gyorsüzenet">💬</button><button class="ib" id="hHelp" title="Súgó">?</button><button class="ib" id="hQuit" title="Kilépés">⏏</button>
+  </div>
+  <div id="info" class="pn" hidden></div>
+  <div id="bar">
+    <div id="build" class="row"></div>
+    <div id="stat" class="row">
+      <span class="pill gold"><i>🪙</i><b id="sGold">0</b></span>
+      <span class="pill troop"><b id="sTroop">0 / 0</b><small id="sGrow"></small></span>
+      <label class="pill ratio" title="Támadási arány: a katonáid ennyi százaléka indul egy támadásra (Q / E)">⚔️ <input type="range" id="sRatio" min="1" max="100" value="20"><b id="sRatioV">20%</b></label>
+      <span id="sPre" class="pill pre"><button data-r="10">10</button><button data-r="25">25</button><button data-r="50">50</button><button data-r="100">100</button></span>
+    </div>
+  </div>
+  <div id="log" class="pn"><div class="pnh"><b>Események</b><button class="ib" id="logT">–</button></div><div id="logL"></div></div>
+  <div id="banner" hidden></div>
+  <div id="ctx" class="pn" hidden></div>
+  <div id="qc" class="pn" hidden></div>
+  <div id="snd" class="pn" hidden><div class="pnh"><b>Hang</b><button class="ib" id="sndX">✕</button></div>
+    <label>Effektek <input type="range" id="sndFx" min="0" max="100"></label><label>Zene <input type="range" id="sndMu" min="0" max="100"></label></div>
+  <div id="tut" class="pn" hidden></div>
+  <div id="rp" class="pn" hidden><b>🎬 Visszajátszás</b><button class="ib" id="rpPause">⏸</button><button class="ib" id="rpS">1×</button>
+    <div class="rpb"><i id="rpP"></i></div><span id="rpT" class="mut"></span><label class="who">Kinek a szemével <select id="rpWho"></select></label></div>
+</div>
+
+<!-- ===== főmenü ===== -->
+<div class="scr" id="menu"><div class="card">
+  <h1>HGWS LOCSOLÓFRONT<small>VALÓS IDEJŰ TERÜLETFOGLALÓ STRATÉGIA</small></h1>
+  <p class="lead">Kis bázisról indulsz, és locsolórendszerekkel hódítod meg a térképet. Foglald el a szárazföld 72%-át, és tiéd a győzelem.</p>
+  <div class="row big">
+    <button class="b go" id="mSolo">Egyjátékos</button>
+    <button class="b" id="mQuick">⚡ Gyors játék – bárkivel</button>
+    <button class="b" id="mParty">Party létrehozása</button>
+  </div>
+  <div class="row" style="margin-top:10px"><button class="b sm" id="mTut">🎓 Bevezető (5 lépés)</button><button class="b sm" id="mReplay">🎬 Visszajátszás</button><button class="b sm" id="mStats">📊 Statisztika és rangsor</button><input type="file" id="mReplayF" accept=".json,application/json" hidden></div>
+  <div id="mNote" class="note"></div>
+  <h2>Nyilvános szobák</h2><div id="pubRooms" class="rooms"></div>
+  <h2 id="frH">Barátaid szobái</h2><div id="frRooms" class="rooms"></div>
+  <div id="st"></div>
+</div></div>
+
+<!-- ===== beállítás (egyjátékos és party) ===== -->
+<div class="scr" id="setup" hidden><div class="card wide">
+  <div class="row"><h1 class="grow" id="suT">EGYJÁTÉKOS</h1><button class="b sm" id="suBack">Vissza</button></div>
+  <h2>Térkép</h2><div id="maps"></div>
+  <div class="cols">
+    <div>
+      <h2>Botok</h2>
+      <div class="row"><label class="chk"><input type="checkbox" id="suBots" checked> botok a meccsben</label></div>
+      <div class="row" id="suBotRow"><label>Botok száma <b id="suBotV"></b><input type="range" id="suBotN" min="1" max="60" value="20"></label>
+        <label>Nehézség<select id="suDiff"><option value="0">Könnyű</option><option value="1" selected>Közepes</option><option value="2">Nehéz</option></select></label></div>
+    </div>
+    <div>
+      <h2>Szabályok</h2>
+      <div class="row"><label>Mód<select id="suMode"><option value="0">Mindenki mindenki ellen</option><option value="2">2 csapat</option><option value="3">3 csapat</option><option value="4">4 csapat</option></select></label>
+        <label>Kezdő arany<select id="suGold"><option value="0">0</option><option value="100000">100 000</option><option value="1000000">1 000 000</option><option value="10000000">10 000 000</option></select></label></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="suBombs" checked> bombák engedélyezve</label></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:16px"><button class="b go" id="suGo">Indítás</button><span id="suSt" class="grow mut"></span></div>
+</div></div>
+
+<!-- ===== váróterem ===== -->
+<div class="scr" id="lobby" hidden><div class="card wide">
+  <div class="row"><h1 class="grow">VÁRÓTEREM<small id="lSub"></small></h1><button class="b sm" id="lLeave">Kilépés</button></div>
+  <div class="cols">
+    <div>
+      <h2>Játékosok <span id="lCnt" class="mut"></span></h2><div id="lPl" class="pl"></div>
+      <div id="lTeamRow" class="row" hidden><span class="mut">Csapatod:</span><span id="lTeams" class="row"></span></div>
+      <div id="lChatBox"><h2>Csevegés</h2><div id="lChat"></div><div class="row"><input id="lMsg" class="grow inp" maxlength="140" placeholder="Üzenet a váróterembe…"><button class="b sm" id="lSend">Küldés</button></div></div>
+      <div id="lQuickBox" hidden><h2>Gyorsüzenet</h2><div id="lQuick" class="row"></div></div>
+    </div>
+    <div>
+      <div id="lHost">
+        <h2>Beállítások</h2>
+        <div class="row"><label>Térkép<select id="lMap"></select></label><label>Max. játékos<select id="lMax"></select></label></div>
+        <div class="row"><label class="chk"><input type="checkbox" id="lBots" checked> botok</label><label>Botok száma <b id="lBotV"></b><input type="range" id="lBotN" min="1" max="60" value="16"></label>
+          <label>Nehézség<select id="lDiff"><option value="0">Könnyű</option><option value="1" selected>Közepes</option><option value="2">Nehéz</option></select></label></div>
+        <div class="row"><label>Mód<select id="lMode"><option value="0">Mindenki mindenki ellen</option><option value="2">2 csapat</option><option value="3">3 csapat</option><option value="4">4 csapat</option></select></label>
+          <label>Kezdő arany<select id="lGold"><option value="0">0</option><option value="100000">100 000</option><option value="1000000">1 000 000</option></select></label>
+          <label class="chk"><input type="checkbox" id="lBombs" checked> bombák</label></div>
+        <div class="row"><label>Láthatóság<select id="lVis"><option value="priv">Privát – csak meghívóval / barátoknak</option><option value="pub">Nyilvános – bárki beléphet</option></select></label></div>
+        <h2>Meghívás</h2><div id="lFr" class="row"></div>
+        <div class="row" style="margin-top:8px"><input class="lnk grow" id="lLink" readonly><button class="b sm" id="lCopy">Link másolása</button></div>
+      </div>
+      <div id="lInfo" class="mut"></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:16px"><button class="b" id="lReady">Kész</button><button class="b go" id="lStart">Indítás</button><span id="lSt" class="grow mut"></span></div>
+</div></div>
+
+<!-- ===== eredmény ===== -->
+<div class="scr" id="res" hidden><div class="card">
+  <h1 id="rT"></h1><div id="rS" class="mut"></div>
+  <table id="rTab" class="tab"></table>
+  <div class="row" style="margin-top:16px"><button class="b go" id="rAgain">Új meccs</button><button class="b" id="rWatch">Tovább nézem</button><button class="b" id="rSave" title="A meccs visszajátszása fájlba">💾 Visszajátszás</button><button class="b" id="rLeave">Kilépés</button><span id="rSt" class="grow mut"></span></div>
+</div></div>
+
+<!-- ===== statisztika ===== -->
+<div class="scr" id="stats" hidden><div class="card">
+  <div class="row"><h1 class="grow">STATISZTIKA</h1><button class="b sm" id="stX">Vissza</button></div>
+  <div id="stMe"></div><h2>Rangsor (online meccsek)</h2><table id="stTop" class="tab"></table>
+  <p class="mut" style="margin-top:10px;font-size:12px">A pontszám (Élő-szerű) csak legalább két emberes online meccseken változik: aki az emberek közül jobb helyen végez, mint amit az erősorrend alapján várni lehetett, pontot kap.</p>
+</div></div>
+
+<div class="scr" id="rpMenu" hidden><div class="card">
+  <div class="row"><h1 class="grow">VISSZAJÁTSZÁS</h1><button class="b sm" id="rmX">Vissza</button></div>
+  <p class="lead">Az utolsó meccsed automatikusan megmarad ezen a gépen. Régebbit a meccs végén menthetsz fájlba (💾), és innen töltheted vissza.</p>
+  <div class="row" style="margin-top:12px"><button class="b go" id="rmLast">Utolsó meccs</button><button class="b" id="rmFile">Fájl megnyitása…</button><span id="rmSt" class="mut"></span></div>
+</div></div>
+
+<!-- ===== súgó ===== -->
+<div class="scr" id="help" hidden><div class="card">
+  <div class="row"><h1 class="grow">SÚGÓ</h1><button class="b sm" id="helpX">Bezárás</button></div>
+  <ul class="help">
+    <li><b>Kezdés:</b> kattints a térképre, oda kerül a bázisod.</li>
+    <li><b>Támadás:</b> kattints egy szomszédos (semleges vagy ellenséges) területre. A katonáid ennyi százaléka indul: a csúszka (Q / E). Ha vízen túl kattintasz, hajóval mennek.</li>
+    <li><b>Katonák:</b> a létszám a maximum kb. felénél nő a leggyorsabban – ne merítsd le, de ne is hagyd teletöltődni.</li>
+    <li><b>Terep:</b> a domb, a hegy és a folyó lassabb és drágább, a Védőtorony körül 2,5× nehezebb támadni.</li>
+    <li><b>Építés:</b> 1–0 gomb vagy az alsó sáv, aztán kattints a saját területedre. Vízmű = több katona, Szivattyútelep = több arany, Kikötő = kereskedelem (part mentén). Bombához Rakétasiló kell, ellene Esőpajzs véd.</li>
+    <li><b>Jobb klikk / hosszú érintés</b> egy országon: szövetség, felbontás, adományozás, gyorsüzenet, bomba.</li>
+    <li><b>Nézet:</b> görgő vagy csippentés = nagyítás, húzás / WASD = mozgatás, Szóköz = terep / országok, C = ugrás a saját területedre.</li>
+    <li><b>Visszavonás:</b> egy folyó támadást az eseménynaplóban vonhatsz vissza – a támadó katonák 25%-a elvész.</li>
+    <li><b>Győzelem:</b> a szárazföld 72%-a, vagy ha már csak te maradsz (csapatjátékban a csapatod).</li>
+  </ul>
+</div></div>
+<div id="toast"></div>
+<script type="module" src="./kliens.js?v=202612042229"></script>
+</body></html>

@@ -547,16 +547,18 @@ service cloud.firestore {
     // ---- többjátékos szobák (js/net.js): WebRTC-bemutatkozás. A meccs alatt nem írunk ide. ----
     // vis: akik a szobát a listájukban látják és beléphetnek (a gazda barátai / meghívottjai) – a belépésnél a barátságot külön is ellenőrizzük
     function roomOk(d) {
-      return d.keys().hasOnly(['host', 'hostName', 'game', 'mode', 'map', 'max', 'open', 'state', 'members', 'vis', 'createdAt', 'updatedAt'])
+      return d.keys().hasOnly(['host', 'hostName', 'game', 'mode', 'map', 'max', 'open', 'pub', 'state', 'members', 'vis', 'createdAt', 'updatedAt'])
         && d.host is string && d.hostName is string && d.hostName.size() <= 40
-        && d.game in ['vizagyuio', 'drift', 'locsolohaboru', 'kohovar'] && d.mode is string && d.mode.size() <= 16 && d.map is string && d.map.size() <= 16
-        && d.max is int && d.max >= 2 && d.max <= 8 && d.open is bool && d.state in ['lobby', 'play']
+        && d.game in ['vizagyuio', 'drift', 'locsolohaboru', 'kohovar', 'locsolofront'] && d.mode is string && d.mode.size() <= 16 && d.map is string && d.map.size() <= 16
+        && d.max is int && d.max >= 2 && d.max <= (d.game == 'locsolofront' ? 16 : 8) && d.open is bool && d.state in ['lobby', 'play']
+        && d.get('pub', false) is bool && (d.get('pub', false) == false || d.game == 'locsolofront')
         && d.members is list && d.members.size() >= 1 && d.members.size() <= d.max
         && d.vis is list && d.vis.size() <= 100 && d.updatedAt == request.time;
     }
     match /rooms/{rid} {
       allow get: if signedIn();   // a szobaazonosító maga a meghívó; a dokumentumban csak azonosítók és beállítások vannak
-      allow list: if signedIn() && (request.auth.uid in resource.data.vis || request.auth.uid in resource.data.members);
+      // nyilvános szoba (HGWS Locsolófront: „bárkivel”) – bárki láthatja
+      allow list: if signedIn() && (request.auth.uid in resource.data.vis || request.auth.uid in resource.data.members || resource.data.get('pub', false) == true);
       allow create: if active() && roomOk(request.resource.data)
         && request.resource.data.host == request.auth.uid && request.resource.data.members == [request.auth.uid]
         && request.resource.data.state == 'lobby' && request.resource.data.createdAt == request.time;
@@ -570,6 +572,10 @@ service cloud.firestore {
           || (changed().hasOnly(['members', 'updatedAt']) && !(request.auth.uid in resource.data.members)
             && request.resource.data.members == resource.data.members.concat([request.auth.uid])
             && request.auth.uid in resource.data.vis && areFriends(request.auth.uid, resource.data.host))
+          // belépés nyilvános szobába: bárki, ha van hely (a létszámot a roomOk ellenőrzi)
+          || (changed().hasOnly(['members', 'updatedAt']) && !(request.auth.uid in resource.data.members)
+            && request.resource.data.members == resource.data.members.concat([request.auth.uid])
+            && resource.data.get('pub', false) == true)
           // kilépés
           || (changed().hasOnly(['members', 'updatedAt']) && request.auth.uid in resource.data.members
             && request.resource.data.members == resource.data.members.removeAll([request.auth.uid]))
@@ -605,6 +611,20 @@ service cloud.firestore {
         && request.resource.data.games == resource.data.games + 1 && mpStep('wins', 1) && mpStep('kos', 40) && mpStep('boss', 1)
         && mpStep('m_volgy', 1) && mpStep('m_aszaly', 1) && mpStep('m_gyar', 1) && mpStep('m_atemelo', 1)
         && request.resource.data.updatedAt == request.time && resource.data.updatedAt < request.time - duration.value(45, 's');
+    }
+    // ---- HGWS Locsolófront statisztika és pontszám: mindenki a sajátját írja, meccsenként korlátozott lépésekben, legfeljebb 45 mp-enként ----
+    function lfOk(d) { return d.keys().hasOnly(['games', 'wins', 'kills', 'best', 'rating', 'updatedAt']) && d.games is int && d.wins is int && d.kills is int
+      && d.best is int && d.best >= 0 && d.best <= 100 && d.rating is int && d.rating >= 0 && d.rating <= 5000 && d.wins <= d.games && d.updatedAt == request.time; }
+    match /lfstats/{uid} {
+      allow read: if signedIn();
+      allow create: if active() && request.auth.uid == uid && lfOk(request.resource.data)
+        && request.resource.data.games == 1 && request.resource.data.wins <= 1 && request.resource.data.kills >= 0 && request.resource.data.kills <= 60
+        && request.resource.data.rating >= 960 && request.resource.data.rating <= 1040;
+      allow update: if active() && request.auth.uid == uid && lfOk(request.resource.data)
+        && request.resource.data.games == resource.data.games + 1 && request.resource.data.wins - resource.data.wins >= 0 && request.resource.data.wins - resource.data.wins <= 1
+        && request.resource.data.kills - resource.data.kills >= 0 && request.resource.data.kills - resource.data.kills <= 60 && request.resource.data.best >= resource.data.best
+        && request.resource.data.rating - resource.data.rating >= -40 && request.resource.data.rating - resource.data.rating <= 40
+        && resource.data.updatedAt < request.time - duration.value(45, 's');
     }
     // ---- Locsolóháború statisztika: ugyanaz a minta, mint az mpstats-nál ----
     match /fpsstats/{uid} {

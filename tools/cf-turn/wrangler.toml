@@ -1,0 +1,15 @@
+# HGWS TURN-hitelesítő – Cloudflare Worker. Telepítés: lásd README.md
+name = "hgws-turn"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# csak ez az útvonal megy a Workerhez, minden más marad a GitHub Pages-en
+routes = [
+  { pattern = "hgery08.hu/turn-api/*", zone_name = "hgery08.hu" },
+  { pattern = "www.hgery08.hu/turn-api/*", zone_name = "hgery08.hu" }
+]
+
+# titkok (NEM ide írandók, hanem: npx wrangler secret put …):
+#   TURN_KEY_ID    – a TURN-kulcs azonosítója (Cloudflare → Realtime → TURN)
+#   TURN_KEY_TOKEN – a TURN-kulcs API-tokenje
+#   SO             – tetszőleges hosszú véletlen szöveg az IP-címek hash-eléséhez
