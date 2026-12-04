@@ -25,10 +25,15 @@ export const crystal = (c, col) => str(parse(c).map(l => l.map(q => q === EMPTY 
 export const MIX = { 1: 'r', 2: 'g', 4: 'b', 3: 'y', 5: 'p', 6: 'c', 7: 'w' }, BIT = { r: 1, g: 2, b: 4 };
 export const COL = { u: '#b8c0cc', r: '#ff5a4d', g: '#5ee08a', b: '#4a9dff', y: '#ffd23f', p: '#d77bff', c: '#4fe0e0', w: '#ffffff' };
 /* rajz: (cx, cy) közép, r sugár */
-export function draw(g, code, cx, cy, r) { const L = parse(code); g.save(); g.lineJoin = 'round'; g.lineWidth = Math.max(1, r * .09); g.strokeStyle = '#1b222d';
-  g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.arc(cx, cy + r * .08, r * 1.04, 0, 7); g.fill();
-  L.forEach((l, li) => { const s = r * (1 - li * .22); l.forEach((q, k) => { if (q === EMPTY) return; const a0 = -Math.PI / 2 + k * Math.PI / 2, a1 = a0 + Math.PI / 2, ax = Math.cos(a0), ay = Math.sin(a0), bx = Math.cos(a1), by = Math.sin(a1), P = (u, v) => [cx + (ax * u + bx * v) * s, cy + (ay * u + by * v) * s];
-    if (q === 'P-') { const [px, py] = P(.42, .42); g.fillStyle = '#5b6677'; g.beginPath(); g.arc(px, py, s * .16, 0, 7); g.fill(); g.stroke(); return; }
-    if (q[0] === 'c') { g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, s * .96, a0, a1); g.closePath(); g.globalAlpha = .78; g.fillStyle = COL[q[1]] || COL.u; g.fill(); g.globalAlpha = 1; g.save(); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = Math.max(1, r * .05); g.stroke(); const [m0, m1] = [P(.62, .1), P(.1, .62)]; g.beginPath(); g.moveTo(m0[0], m0[1]); g.lineTo(m1[0], m1[1]); g.stroke(); g.restore(); return; }
-    g.beginPath(); g.moveTo(cx, cy); if (q[0] === 'C') g.arc(cx, cy, s, a0, a1); else { const pts = q[0] === 'R' ? [P(.92, 0), P(.92, .92), P(0, .92)] : q[0] === 'S' ? [P(.58, 0), P(.98, .98), P(0, .58)] : [P(.95, 0), P(.95, .62), P(0, .62)]; for (const p of pts) g.lineTo(p[0], p[1]); }
-    g.closePath(); g.fillStyle = COL[q[1]] || COL.u; g.fill(); g.stroke(); }); }); g.restore(); }
+const dkc = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+/* rajz: (cx, cy) közép, r sugár. Minden réteg kiemelkedő, oldalfallal; a felsőbb rétegek kisebbek és feljebb ülnek */
+export function draw(g, code, cx, cy, r) { const L = parse(code), ex = r * .12; g.save(); g.lineJoin = 'round';
+  g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(cx, cy + r * .2, r * 1.02, r * .96, 0, 0, 7); g.fill();
+  L.forEach((l, li) => { const s = r * (1 - li * .2), oy = cy - li * r * .1;
+    const path = (q, k, y0, sc) => { const a0 = -Math.PI / 2 + k * Math.PI / 2, a1 = a0 + Math.PI / 2, ax = Math.cos(a0), ay = Math.sin(a0), bx = Math.cos(a1), by = Math.sin(a1), ss = s * sc, P = (u, v) => [cx + (ax * u + bx * v) * ss, y0 + (ay * u + by * v) * ss]; g.beginPath();
+      if (q === 'P-') { const [px, py] = P(.42, .42); g.arc(px, py, s * .15, 0, 7); return; } g.moveTo(cx, y0); if (q[0] === 'C' || q[0] === 'c') g.arc(cx, y0, ss, a0, a1); else { const pts = q[0] === 'R' ? [P(.92, 0), P(.92, .92), P(0, .92)] : q[0] === 'S' ? [P(.58, 0), P(.98, .98), P(0, .58)] : [P(.95, 0), P(.95, .62), P(0, .62)]; for (const p of pts) g.lineTo(p[0], p[1]); } g.closePath(); };
+    const col = q => q === 'P-' ? '#6f7a8a' : COL[q[1]] || COL.u;
+    l.forEach((q, k) => { if (q === EMPTY) return; path(q, k, oy + ex, q[0] === 'c' ? .96 : 1); g.globalAlpha = q[0] === 'c' ? .55 : 1; g.fillStyle = dkc(col(q), .58); g.fill(); g.globalAlpha = 1; });
+    l.forEach((q, k) => { if (q === EMPTY) return; path(q, k, oy, q[0] === 'c' ? .96 : 1); if (q[0] === 'c') { g.globalAlpha = .72; g.fillStyle = col(q); g.fill(); g.globalAlpha = 1; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = Math.max(1, r * .05); g.stroke(); return; }
+      const gr = g.createLinearGradient(cx - s, oy - s, cx + s, oy + s); gr.addColorStop(0, dkc(col(q), 1.12)); gr.addColorStop(1, dkc(col(q), .9)); g.fillStyle = gr; g.fill(); g.strokeStyle = 'rgba(10,14,22,.45)'; g.lineWidth = Math.max(.8, r * .04); g.stroke(); }); });
+  g.restore(); }
