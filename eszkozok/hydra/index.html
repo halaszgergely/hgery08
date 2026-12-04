@@ -184,7 +184,31 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 .bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#2f8cff,#5fd8ff);transition:width .3s}
 /* vezérlőpult: automata válasz kapcsolója */
 .sw.warn .d{background:#e0a03b;box-shadow:0 0 8px #e0a03b}
-#aiBtn{flex:1;justify-content:center}
+/* AI menü (főkapcsoló + a gépen futó modell) */
+.aiwrap{position:relative}
+#aiMenuBtn{flex:1;justify-content:center}
+#aiMenuBtn .car{margin-left:auto;color:var(--muted);font-size:11px}
+.sw.ember .d{background:var(--gold);box-shadow:0 0 8px var(--gold)}
+.aimenu{position:absolute;left:10px;right:10px;bottom:calc(100% + 6px);background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.5);padding:12px;z-index:30;animation:rise .2s ease-out both}
+.amh{display:flex;align-items:center;gap:8px;font-size:15px;margin-bottom:10px}
+.amlbl{font-size:12px;color:var(--muted);margin-bottom:6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:rgba(0,0,0,.25);border:1px solid var(--line)}
+.seg button{padding:9px 6px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--muted);transition:background .2s,color .2s}
+.seg button:hover{color:var(--text)}
+.seg button.on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 4px 14px rgba(58,167,255,.35)}
+.seg button[data-m="ember"].on{background:linear-gradient(135deg,#d9a441,#a8741c);box-shadow:0 4px 14px rgba(232,182,86,.3)}
+.amnote{font-size:12.5px;color:var(--muted);margin:8px 2px 0;line-height:1.45}
+.amnote.bad,#hidTxt.bad{color:#ffb3a6}
+.amsep{height:1px;background:var(--line);margin:12px 0}
+.amrow{display:flex;align-items:center;gap:10px}
+.amrow>div{flex:1;min-width:0}.amrow b{display:block;font-size:14px}.amrow span{display:block;font-size:12px;color:var(--muted)}
+.tgl{width:42px;height:24px;border-radius:999px;background:#2a3446;position:relative;flex:none;transition:background .2s}
+.tgl::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+.tgl.on{background:#2fae6a}.tgl.on::after{transform:translateX(18px)}
+.amlink{margin-top:8px;font-size:12.5px;color:#bfe9ff;padding:5px 10px;border-radius:999px;border:1px solid rgba(95,216,255,.4)}
+.amlink:hover{background:var(--hover)}
+.amwarn{margin-top:10px;font-size:12px;color:#ffd79a;background:rgba(224,160,59,.12);border:1px solid rgba(224,160,59,.35);border-radius:10px;padding:8px 10px}
+.amwarn code{font-size:11.5px}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important}}
 </style></head><body>
 <div class="caustic"></div><canvas id="fx"></canvas>
@@ -227,8 +251,19 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
   <div class="alist">
     <div class="atop"><span class="logo"></span><b>Beszélgetések</b><button class="pill sw" id="sw"><span class="d"></span><span id="swt">Offline</span></button></div>
     <div id="chats"></div>
-    <div class="atop" style="border-top:1px solid var(--line);border-bottom:0;padding-bottom:0">
-      <button class="pill sw" id="aiBtn"><span class="d"></span><span id="ait">Qwen: ki</span></button></div>
+    <div class="atop aiwrap" style="border-top:1px solid var(--line);border-bottom:0;padding-bottom:0">
+      <button class="pill sw" id="aiMenuBtn" aria-haspopup="true"><span class="d"></span>🤖 <span id="ait">AI menü</span><span class="car">▴</span></button>
+      <div class="aimenu" id="aiMenu" hidden>
+        <div class="amh"><span class="logo"></span><b>AI menü</b></div>
+        <div class="amlbl">Főkapcsoló – ki válaszoljon a látogatóknak?</div>
+        <div class="seg" id="modSeg"><button data-m="ember" title="Mi válaszolunk kézzel">👤 Mi</button><button data-m="ai" title="A gépen futó modell válaszol">🤖 AI</button></div>
+        <div class="amnote" id="modNote"></div>
+        <div class="amsep"></div>
+        <div class="amrow"><div><b>Modell ezen a gépen</b><span id="hidTxt">Ki</span></div>
+          <button class="tgl" id="aiBtn" role="switch" aria-checked="false" aria-label="Modell ezen a gépen"></button></div>
+        <button class="amlink" id="releBtn" hidden>↻ Újrapróbálás (reléablakkal)</button>
+        <div class="amwarn" id="ruleWarn" hidden>⚠️ Az új <code>firestore.rules</code> még nincs közzétéve a Firebase Console-ban: a főkapcsoló addig csak ezen a gépen él, és a látogatók nem látják, ki válaszol.</div>
+      </div></div>
     <div class="atop" style="border-bottom:0">
       <button class="pill" id="notifBtn">🔔 Értesítések</button><button class="pill" id="toChat" style="margin-left:auto">👁 Látogatói nézet</button></div>
   </div>
@@ -242,5 +277,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612040001"></script>
+<script type="module" src="fo.js?v=202612040909"></script>
 </body></html>

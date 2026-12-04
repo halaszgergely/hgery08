@@ -84,6 +84,13 @@ await t('Zero jelenléte (meta/hydra)', assertSucceeds(setDoc(doc(zero, 'meta', 
 await t('Zero jelenléte automata válasszal (ai)', assertSucceeds(setDoc(doc(zero, 'meta', 'hydra'), { online: true, at: serverTimestamp(), ai: true })));
 await t('az ai mező csak logikai lehet', assertFails(setDoc(doc(zero, 'meta', 'hydra'), { online: true, at: serverTimestamp(), ai: 'igen' })));
 await t('a jelenlétbe más mező nem kerülhet', assertFails(setDoc(doc(zero, 'meta', 'hydra'), { online: true, at: serverTimestamp(), ai: true, gep: 'x' })));
+await t('főkapcsoló: mi válaszolunk (mod: ember, összefésülve)', assertSucceeds(setDoc(doc(zero, 'meta', 'hydra'), { online: true, at: serverTimestamp(), mod: 'ember' }, { merge: true })));
+await t('főkapcsoló: AI válaszol (mod: ai)', assertSucceeds(setDoc(doc(owner, 'meta', 'hydra'), { online: true, at: serverTimestamp(), mod: 'ai' }, { merge: true })));
+await t('a főkapcsoló csak ember / ai lehet', assertFails(setDoc(doc(owner, 'meta', 'hydra'), { online: true, at: serverTimestamp(), mod: 'robot' }, { merge: true })));
+await t('modellt futtató lap szívverése (ai + aiAt)', assertSucceeds(setDoc(doc(zero, 'meta', 'hydra'), { online: true, at: serverTimestamp(), ai: true, aiAt: serverTimestamp() }, { merge: true })));
+await t('a másik lap szívverése nem nyúl az aiAt-hez', assertSucceeds(setDoc(doc(owner, 'meta', 'hydra'), { online: true, at: serverTimestamp() }, { merge: true })));
+await t('az aiAt nem hamisítható régebbire', assertFails(setDoc(doc(owner, 'meta', 'hydra'), { online: true, at: serverTimestamp(), aiAt: Timestamp.fromMillis(Date.now() - 60e3) }, { merge: true })));
+await t('más nem kapcsolhatja át a főkapcsolót', assertFails(setDoc(doc(anna, 'meta', 'hydra'), { online: true, at: serverTimestamp(), mod: 'ember' }, { merge: true })));
 await t('Zero értesítést kap (batch-ben)', assertSucceeds(send(guest('nora'), 'nora', 'Szia Zero', { notif: {} }).then(() => null) ));
 await t('látogató értesítése Zerónak', assertSucceeds((() => { const g = guest('olga'), b = writeBatch(g);
   b.set(doc(collection(g, 'hydra', 'olga', 'msgs')), { role: 'user', text: 'x', at: serverTimestamp(), t: 0 });
