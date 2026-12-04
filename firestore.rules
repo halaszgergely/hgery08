@@ -481,6 +481,14 @@ service cloud.firestore {
       allow write: if perm('manageTags');
     }
 
+    // Arcade-játékok beállításai (Kezelés → Játékok): láthatóság, kategória, jelvények – mindenki olvassa, adminok írják (js/jatek-beall.js)
+    match /meta/jatekok {
+      allow read: if true;
+      allow write: if perm('publishMedia') && request.resource.data.keys().hasOnly(['j', 'at', 'by'])
+        && request.resource.data.j is map && request.resource.data.j.size() <= 200
+        && request.resource.data.at == request.time && request.resource.data.by == request.auth.uid;
+    }
+
     // ünnepi téma az egész oldalon (Kezelés → Ünnepi téma); a vendégek is olvassák
     match /meta/tema {
       allow read: if true;
