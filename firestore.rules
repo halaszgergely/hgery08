@@ -612,6 +612,20 @@ service cloud.firestore {
         && mpStep('m_volgy', 1) && mpStep('m_aszaly', 1) && mpStep('m_gyar', 1) && mpStep('m_atemelo', 1)
         && request.resource.data.updatedAt == request.time && resource.data.updatedAt < request.time - duration.value(45, 's');
     }
+    // ---- HGWS Locsolófront statisztika és pontszám: mindenki a sajátját írja, meccsenként korlátozott lépésekben, legfeljebb 45 mp-enként ----
+    function lfOk(d) { return d.keys().hasOnly(['games', 'wins', 'kills', 'best', 'rating', 'updatedAt']) && d.games is int && d.wins is int && d.kills is int
+      && d.best is int && d.best >= 0 && d.best <= 100 && d.rating is int && d.rating >= 0 && d.rating <= 5000 && d.wins <= d.games && d.updatedAt == request.time; }
+    match /lfstats/{uid} {
+      allow read: if signedIn();
+      allow create: if active() && request.auth.uid == uid && lfOk(request.resource.data)
+        && request.resource.data.games == 1 && request.resource.data.wins <= 1 && request.resource.data.kills >= 0 && request.resource.data.kills <= 60
+        && request.resource.data.rating >= 960 && request.resource.data.rating <= 1040;
+      allow update: if active() && request.auth.uid == uid && lfOk(request.resource.data)
+        && request.resource.data.games == resource.data.games + 1 && request.resource.data.wins - resource.data.wins >= 0 && request.resource.data.wins - resource.data.wins <= 1
+        && request.resource.data.kills - resource.data.kills >= 0 && request.resource.data.kills - resource.data.kills <= 60 && request.resource.data.best >= resource.data.best
+        && request.resource.data.rating - resource.data.rating >= -40 && request.resource.data.rating - resource.data.rating <= 40
+        && resource.data.updatedAt < request.time - duration.value(45, 's');
+    }
     // ---- Locsolóháború statisztika: ugyanaz a minta, mint az mpstats-nál ----
     match /fpsstats/{uid} {
       allow read: if signedIn();

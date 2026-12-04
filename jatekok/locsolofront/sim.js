@@ -13,17 +13,17 @@ const TDEL = [0, 0, 0, 3, 6, 4];              // terep: késleltetés a frontvon
 export const EPULET = [
   { k: 'varos',  n: 'Vízmű',            ikon: '🏙️', ar: 125000, skala: 1, max: 5, le: 'Max. létszám +25 000' },
   { k: 'gyar',   n: 'Szivattyútelep',   ikon: '🏭', ar: 125000, skala: 1, max: 5, le: 'Arany +40/kör' },
-  { k: 'kikoto', n: 'Kikötő',           ikon: '⚓', ar: 125000, skala: 1, max: 5, le: 'Kereskedelem, hajógyártás', part: 1 },
+  { k: 'kikoto', n: 'Kikötő',           ikon: '⚓', ar: 125000, skala: 1, max: 5, le: 'Kereskedőhajókat küld más kikötőkbe (arany mindkét félnek)', part: 1 },
   { k: 'vedo',   n: 'Védőtorony',       ikon: '🛡️', ar: 50000,  skala: .5, max: 9, le: 'A közelben 2,5× nehezebb támadni' },
   { k: 'silo',   n: 'Rakétasiló',       ikon: '🚀', ar: 1000000, skala: 1, max: 9, le: 'Bombák indítása' },
   { k: 'pajzs',  n: 'Esőpajzs',         ikon: '☂️', ar: 1500000, skala: 1, max: 9, le: 'Lelövi a közeli bombákat' },
-  { k: 'hajo',   n: 'Öntözőhajó',       ikon: '🚢', ar: 250000, skala: .5, max: 9, le: 'Elsüllyeszti az ellenséges szállítóhajókat', viz: 1 },
+  { k: 'hajo',   n: 'Öntözőhajó',       ikon: '🚢', ar: 250000, skala: .5, max: 9, le: 'Járőrözik a kikötőd körül: elsüllyeszti a támadó hajókat, elfogja az ellenség kereskedőhajóit', viz: 1 },
   { k: 'atom',   n: 'Árvízbomba',       ikon: '💣', ar: 750000, bomba: 1, r: 14, le: 'Kis körzetet áraszt el' },
   { k: 'hidro',  n: 'Szökőár-bomba',    ikon: '🌊', ar: 5000000, bomba: 1, r: 38, le: 'Nagy körzetet áraszt el' },
   { k: 'mirv',   n: 'Nagy Özönvíz',     ikon: '☔', ar: 25000000, bomba: 1, r: 12, db: 14, le: '14 töltet az ellenfél egész területére' }
 ];
 export const EP = Object.fromEntries(EPULET.map((e, i) => [e.k, { ...e, i }]));
-const VEDO_R = 15, PAJZS_R = 70, HAJO_R = 14, KIKOTO_R = 30, EPULET_TAV = 4;
+const VEDO_R = 15, PAJZS_R = 70, HAJO_R = 12, HAJO_LAT = 26, KIKOTO_R = 30, EPULET_TAV = 4, KER_T = 300, ISZAP_T = 1200, HAB_T = 1200;
 
 /* ---------- PRNG (mulberry32; az állapota .s-ben, hogy menthető legyen) ---------- */
 function rng(s) { const f = () => { s = (s + 0x6D2B79F5) | 0; f.s = s; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0); }; f.s = s; return f; }
@@ -50,11 +50,11 @@ export class Sim {
     this.shore = new Uint8Array(this.N); let land = 0;
     for (let c = 0; c < this.N; c++) { const t = this.ter[c]; if (t >= PLAIN) { land++; for (const d of this.nb(c)) if (this.ter[d] === WATER) { this.shore[c] = 1; break; } } }
     this.land = land; this.tick = 0; this.r = rng(cfg.seed | 0 || 1); this.seq = 1;
-    this.P = [null]; this.A = []; this.B = []; this.U = []; this.M = []; this.ch = []; this.ev = []; this.over = null;
+    this.P = [null]; this.A = []; this.B = []; this.U = []; this.M = []; this.T = []; this.mud = []; this.war = {}; this.routes = {}; this.ch = []; this.ev = []; this.over = null;
     const n = cfg.players.length;
     cfg.players.forEach((s, i) => this.P.push({ id: i + 1, name: s.name, uid: s.uid || '', human: !!s.human, bot: !s.human, color: s.color | 0, team: s.team | 0,
       diff: s.diff != null ? s.diff : (cfg.diff | 0), alive: true, spawned: false, troops: 0, gold: cfg.gold | 0, tiles: 0, x0: 1e9, y0: 1e9, x1: -1, y1: -1,
-      cnt: { varos: 0, gyar: 0, kikoto: 0, vedo: 0, silo: 0, pajzs: 0, hajo: 0 }, allies: [], req: [], traitor: 0, rel: new Int8Array(n + 2), maxPct: 0, kills: 0,
+      cnt: { varos: 0, gyar: 0, kikoto: 0, vedo: 0, silo: 0, pajzs: 0, hajo: 0 }, allies: [], req: [], emb: [], mark: 0, markT: 0, traitor: 0, rel: new Int8Array(n + 2), maxPct: 0, kills: 0, trade: 0,
       think: 5 + (i * 7) % 23, nbc: null, nbt: 0, sx: s.x, sy: s.y, place: 0, deadAt: 0 }));
     this.spawnEnd = cfg.spawnTicks | 0;   // 0: addig tart, amíg minden ember le nem rakta a bázisát
     this.phase = 'spawn';
@@ -111,7 +111,8 @@ export class Sim {
     if (this.over) return;
     for (const p of this.P) if (p && p.alive) this.income(p);
     for (let i = 0; i < this.A.length; i++) if (!this.attackStep(this.A[i])) { const a = this.A[i]; this.A.splice(i--, 1); if (this.P[a.p].alive) this.P[a.p].troops += a.troops; }
-    this.boats(); this.missiles(); this.ships();
+    this.boats(); this.missiles(); this.ships(); this.trade();
+    if (this.mud.length && this.tick % 20 === 0) this.mud = this.mud.filter(m => m.until > this.tick);
     for (const p of this.P) if (p && p.alive && p.bot && this.tick >= p.think) { this.ai(p); p.think = this.tick + [30, 15, 8][p.diff] + this.rnd(6); }
     if (this.tick % 10 === 0) this.relax();
     this.deaths();
@@ -122,7 +123,7 @@ export class Sim {
     if (t < mx) p.troops = t + (12 + t * .006 + Math.sqrt(p.tiles) * .4) * (1 - t / mx);
     else p.troops = t - (t - mx) * .01;
     let g = 5 + p.tiles * .06 + p.cnt.gyar * 40;
-    if (p.cnt.kikoto) { let partner = 0; for (const q of this.P) if (q && q.alive && q !== p && q.cnt.kikoto) partner++; g += p.cnt.kikoto * 15 * Math.min(5, partner); }
+    g += p.cnt.kikoto * 5;   // a kikötő fő bevétele a kereskedőhajókból jön (trade())
     p.gold += g; if (this.pct(p) > p.maxPct) p.maxPct = this.pct(p);
   }
   relax() { for (const p of this.P) if (p && p.bot) for (let i = 1; i < p.rel.length; i++) { if (p.rel[i] > 0) p.rel[i]--; else if (p.rel[i] < 0) p.rel[i]++; } }
@@ -143,6 +144,8 @@ export class Sim {
       case 'ally': return this.allyReq(p, m.o | 0);
       case 'unally': return this.unally(p, m.o | 0);
       case 'donate': return this.donate(p, m.o | 0, m.g ? 'g' : 't', Math.max(1, Math.min(100, m.r | 0)));
+      case 'emb': { const o = m.o | 0; if (!this.P[o] || o === p.id) return; if (p.emb.includes(o)) p.emb = p.emb.filter(x => x !== o); else { p.emb.push(o); this.relAdd(o, p.id, -15); } this.event({ k: 'emb', a: p.id, b: o, on: p.emb.includes(o) }); return; }
+      case 'mark': { const o = m.o | 0; if (o && (!this.P[o] || this.allied(p.id, o))) return; p.mark = o; p.markT = this.tick + 600; this.event({ k: 'mark', p: p.id, o }); return; }
     }
   }
 
@@ -151,6 +154,7 @@ export class Sim {
     if (c < 0 || c >= this.N || !this.isLand(c)) return;
     const tgt = this.own[c]; if (tgt === p.id || this.allied(p.id, tgt)) return;
     const troops = Math.floor(p.troops * ratio / 100); if (troops < 1) return;
+    if (tgt) this.hostile(p.id, tgt);
     if (this.landAttack(p, tgt, troops)) { this.relAdd(tgt, p.id, -12); return; }
     this.boatAttack(p, c, troops);
   }
@@ -177,6 +181,9 @@ export class Sim {
     }
     return n > 0;
   }
+  hostile(a, b) { const k = a < b ? a + ',' + b : b + ',' + a; this.war[k] = this.tick + HAB_T; }
+  atWar(a, b) { if (!a || !b || a === b || this.allied(a, b)) return false; const k = a < b ? a + ',' + b : b + ',' + a, A = this.P[a], B = this.P[b];
+    return (this.war[k] || 0) > this.tick || A.emb.includes(b) || B.emb.includes(a); }
   /* frontvonal-prioritás: a támadás kiindulópontjától mért távolság (így kerek, nem rombusz alakú a terjeszkedés), zaj a szakadozott
      szélhez, a nehéz terep később kerül sorra */
   push(a, c) {
@@ -184,8 +191,9 @@ export class Sim {
     a.h.push(Math.floor(Math.sqrt(dx * dx + dy * dy) * 8) + (this.r() & 63) + TDEL[this.ter[c]] * 12, c);
   }
   origin(a, c) { const P = this.P[a.p]; if (c >= 0) { a.ox = c % this.W; a.oy = (c / this.W) | 0; } else { a.ox = (P.x0 + P.x1) >> 1; a.oy = (P.y0 + P.y1) >> 1; } }
+  inMud(c) { if (!this.mud.length) return false; const x = c % this.W, y = (c / this.W) | 0; for (const m of this.mud) if ((x - m.x) ** 2 + (y - m.y) ** 2 <= m.r * m.r) return true; return false; }
   cellCost(a, c) {
-    const t = TMUL[this.ter[c]];
+    const t = TMUL[this.ter[c]] * (this.inMud(c) ? 2 : 1);
     if (!a.tgt) return 3 * t;
     const D = this.P[a.tgt], dens = D.troops / Math.max(1, D.tiles); let m = 1;
     if (D.cnt.vedo) { const x = c % this.W, y = (c / this.W) | 0; for (const u of this.U) if (u.k === 'vedo' && u.p === D.id) { const dx = u.c % this.W - x, dy = ((u.c / this.W) | 0) - y; if (dx * dx + dy * dy <= VEDO_R * VEDO_R) { m = 2.5; break; } } }
@@ -274,7 +282,7 @@ export class Sim {
     const e = EP[k]; if (!e) return;
     if (e.bomba) return this.launch(p, k, c);
     if (!this.canBuild(p, k, c)) return;
-    p.gold -= this.price(p, k); const U = { id: this.seq++, k, p: p.id, c, hp: k === 'hajo' ? 1000 : 0, cd: 0 }; this.U.push(U); this.uAt[c] = U.id; p.cnt[k]++;
+    p.gold -= this.price(p, k); const U = { id: this.seq++, k, p: p.id, c, hp: k === 'hajo' ? 1000 : 0, cd: 0, home: c, tx: -1, kt: k === 'kikoto' ? this.tick + 60 + this.rnd(KER_T) : 0 }; this.U.push(U); if (k !== 'hajo') this.uAt[c] = U.id; p.cnt[k]++;
     this.event({ k: 'build', p: p.id, b: k, c });
   }
 
@@ -294,7 +302,7 @@ export class Sim {
       targets.push(...cells);
     } else targets.push(c);
     for (const t of targets) this.M.push({ id: this.seq++, p: p.id, k, from: best.c, to: t, t0: this.tick, t1: this.tick + 30 + Math.floor(Math.sqrt((best.c % W - t % W) ** 2 + (((best.c / W) | 0) - ((t / W) | 0)) ** 2) / 6), r: e.r });
-    if (o) { this.relAdd(o, p.id, -100); for (const q of this.P) if (q && q.bot && q.id !== p.id) this.relAdd(q.id, p.id, -15); }
+    if (o) { this.hostile(p.id, o); this.relAdd(o, p.id, -100); for (const q of this.P) if (q && q.bot && q.id !== p.id) this.relAdd(q.id, p.id, -15); }
     this.event({ k: 'nuke', p: p.id, o, b: k, c });
   }
   missiles() {
@@ -324,20 +332,73 @@ export class Sim {
     }
     for (const o in lost) { const P = this.P[o]; P.troops -= P.troops * Math.min(1, lost[o] / Math.max(1, P.tiles + lost[o])) * 1.5; if (P.troops < 0) P.troops = 0; }
     for (const s of this.B) if (Math.abs(s.c % W - x) <= R && Math.abs(((s.c / W) | 0) - y) <= R) s.troops = 0;
+    for (const v of [...this.U]) if (v.k === 'hajo' && (v.c % W - x) ** 2 + (((v.c / W) | 0) - y) ** 2 <= R * R) this.unitKill(v);
+    this.T = this.T.filter(t => (t.c % W - x) ** 2 + (((t.c / W) | 0) - y) ** 2 > R * R);
+    this.mud.push({ x, y, r: Math.ceil(R * 1.25), until: this.tick + ISZAP_T });
+    for (const o in lost) this.hostile(m.p, +o);
     this.event({ k: 'boom', c: m.to, r: R, b: m.k, p: m.p });
   }
 
-  /* ================= öntözőhajók ================= */
+  /* ================= öntözőhajók: járőr a kikötő körül, üldözés, elfogás ================= */
+  waterStep(c, tx) {   // egy lépés vízen a cél felé (mohó, 8 irányból a legközelebbi vízmező)
+    const W = this.W, x = c % W, y = (c / W) | 0, gx = tx % W, gy = (tx / W) | 0; let best = c, bd = (x - gx) ** 2 + (y - gy) ** 2;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if ((!dx && !dy) || X < 0 || Y < 0 || X >= W || Y >= this.H) continue; const d = Y * W + X; if (this.ter[d] !== 1) continue; const dd = (X - gx) ** 2 + (Y - gy) ** 2; if (dd < bd) { bd = dd; best = d; } }
+    return best;
+  }
   ships() {
-    const W = this.W;
+    const W = this.W, d2 = (a, b) => (a % W - b % W) ** 2 + (((a / W) | 0) - ((b / W) | 0)) ** 2;
     for (const u of this.U) {
-      if (u.k !== 'hajo') continue; const x = u.c % W, y = (u.c / W) | 0;
-      for (const b of this.B) if (b.p !== u.p && !this.allied(u.p, b.p) && (b.c % W - x) ** 2 + (((b.c / W) | 0) - y) ** 2 <= HAJO_R * HAJO_R) { b.troops = 0; b.i = b.path.length; b.sunk = 1; }
+      if (u.k !== 'hajo') continue;
+      // célpont: a legközelebbi ellenséges szállítóhajó, kereskedőhajó vagy hadihajó a látótávolságon belül
+      let tgt = -1, bd = HAJO_LAT * HAJO_LAT;
+      for (const b of this.B) if (b.p !== u.p && !this.allied(u.p, b.p)) { const d = d2(b.c, u.c); if (d < bd) { bd = d; tgt = b.c; } }
+      for (const t of this.T) if (t.p !== u.p && this.atWar(u.p, t.p)) { const d = d2(t.c, u.c); if (d < bd) { bd = d; tgt = t.c; } }
+      for (const v of this.U) if (v.k === 'hajo' && v.p !== u.p && this.atWar(u.p, v.p)) { const d = d2(v.c, u.c); if (d < bd) { bd = d; tgt = v.c; } }
+      if (tgt < 0 && (u.tx < 0 || u.c === u.tx || this.tick % 60 === u.id % 60)) {   // járőrözés a kikötő körül
+        for (let k = 0; k < 12; k++) { const c = this.near(u.home, 22); if (c >= 0 && this.ter[c] === 1) { u.tx = c; break; } } }
+      const go = tgt >= 0 ? tgt : u.tx;
+      if (go >= 0 && this.tick % 2 === 0) { const n = this.waterStep(u.c, go); if (n === u.c && tgt < 0) u.tx = -1; u.c = n; }
+      // támadás a hatótávon belül
+      for (const b of this.B) if (b.p !== u.p && !this.allied(u.p, b.p) && d2(b.c, u.c) <= HAJO_R * HAJO_R) { b.sunk = 1; }
+      for (const t of this.T) if (t.p !== u.p && this.atWar(u.p, t.p) && d2(t.c, u.c) <= HAJO_R * HAJO_R && !t.got) { t.got = u.p; }
       if (u.cd > this.tick) continue;
-      for (const v of this.U) if (v.k === 'hajo' && v.p !== u.p && !this.allied(u.p, v.p) && (v.c % W - x) ** 2 + (((v.c / W) | 0) - y) ** 2 <= HAJO_R * HAJO_R) { v.hp -= 120; u.cd = this.tick + 5; break; }
+      for (const v of this.U) if (v.k === 'hajo' && v.p !== u.p && this.atWar(u.p, v.p) && d2(v.c, u.c) <= HAJO_R * HAJO_R) { v.hp -= 120; u.cd = this.tick + 5; break; }
     }
     for (let i = 0; i < this.B.length; i++) if (this.B[i].sunk) { this.event({ k: 'sunk', p: this.B[i].p, c: this.B[i].c }); this.B.splice(i--, 1); }
     for (const v of [...this.U]) if (v.k === 'hajo' && v.hp <= 0) { this.unitKill(v); this.event({ k: 'sunk', p: v.p, c: v.c }); }
+  }
+
+  /* ================= kereskedelem: kereskedőhajók két játékos kikötője között ================= */
+  route(a, b) {   // vízi útvonal két kikötő között (gyorsítótárazva)
+    const key = a.id + '-' + b.id; if (key in this.routes) return this.routes[key];
+    const st = this.nb(a.c).find(d => this.ter[d] === 1), en = this.nb(b.c).find(d => this.ter[d] === 1); let path = null;
+    if (st != null && en != null) {
+      const g = ++this.gen, Q = [st]; this.mark[st] = g; this.prev[st] = -1;
+      for (let qi = 0; qi < Q.length && qi < 400000; qi++) { const c = Q[qi]; if (c === en) { const o = []; for (let k = c; k >= 0; k = this.prev[k]) o.push(k); o.reverse(); path = o.length <= 2500 ? Int32Array.from(o) : null; break; }
+        for (const d of this.nb(c)) if (this.ter[d] === 1 && this.mark[d] !== g) { this.mark[d] = g; this.prev[d] = c; Q.push(d); } }
+    }
+    const keys = Object.keys(this.routes); if (keys.length > 300) delete this.routes[keys[0]];
+    return (this.routes[key] = path);
+  }
+  trade() {
+    for (const u of this.U) {
+      if (u.k !== 'kikoto' || u.kt > this.tick) continue; u.kt = this.tick + KER_T + this.rnd(60);
+      if (this.T.filter(t => t.from === u.id).length >= 2) continue;
+      const P = this.P[u.p], cand = this.U.filter(v => v.k === 'kikoto' && v.p !== u.p && this.P[v.p].alive && !P.emb.includes(v.p) && !this.P[v.p].emb.includes(u.p));
+      if (!cand.length) continue;
+      const v = cand[this.rnd(cand.length)], path = this.route(u, v); if (!path || path.length < 8) continue;
+      this.T.push({ id: this.seq++, p: u.p, q: v.p, from: u.id, to: v.id, path: Array.from(path), i: 0, c: path[0], gold: 4000 + path.length * 25 });
+    }
+    for (let i = 0; i < this.T.length; i++) {
+      const t = this.T[i];
+      if (t.got) { const G = this.P[t.got]; G.gold += t.gold; this.event({ k: 'capture', p: t.got, o: t.p, g: t.gold, c: t.c }); this.T.splice(i--, 1); continue; }
+      if (!this.P[t.p].alive || !this.U.some(v => v.id === t.to)) { this.T.splice(i--, 1); continue; }
+      t.i = Math.min(t.path.length - 1, t.i + 2); t.c = t.path[t.i];
+      if (t.i < t.path.length - 1) continue;
+      this.T.splice(i--, 1); const A = this.P[t.p], B = this.P[t.q];
+      if (A.alive) { A.gold += t.gold; A.trade += t.gold; } if (B.alive) { B.gold += t.gold; B.trade += t.gold; }
+      this.event({ k: 'trade', a: t.p, b: t.q, g: t.gold });
+    }
   }
 
   /* ================= diplomácia ================= */
@@ -365,8 +426,8 @@ export class Sim {
       p.alive = false; p.deadAt = this.tick; p.troops = 0;
       const killer = this.A.filter(a => a.tgt === p.id).map(a => a.p)[0]; if (killer) this.P[killer].kills++;
       for (const u of [...this.U]) if (u.p === p.id) this.unitKill(u);
-      this.A = this.A.filter(a => a.p !== p.id); this.B = this.B.filter(b => b.p !== p.id);
-      for (const q of this.P) if (q) { q.allies = q.allies.filter(x => x !== p.id); q.req = q.req.filter(x => x !== p.id); }
+      this.A = this.A.filter(a => a.p !== p.id); this.B = this.B.filter(b => b.p !== p.id); this.T = this.T.filter(t => t.p !== p.id && t.q !== p.id);
+      for (const q of this.P) if (q) { q.allies = q.allies.filter(x => x !== p.id); q.req = q.req.filter(x => x !== p.id); q.emb = q.emb.filter(x => x !== p.id); }
       this.event({ k: 'dead', p: p.id, by: killer || 0 });
     }
     if (this.tick % 5) return;
@@ -397,64 +458,86 @@ export class Sim {
       for (const d of this.nb(c)) { const o = own[d]; if (o === p.id || !this.isLand(d)) continue; if (!o) { neutral++; if (this.rnd(neutral) === 0) nCell = d; } else { cnt[o] = (cnt[o] || 0) + 1; at[o] = d; } } }
     p.nbc = { cnt, at, neutral, nCell, shore, shoreCell }; p.nbt = this.tick; return p.nbc;
   }
+  leader() { let L = null; for (const q of this.P) if (q && q.alive && (!L || q.tiles > L.tiles)) L = q; return L; }
   ai(p) {
-    const D = p.diff, S = this.survey(p), mx = this.maxT(p), ratio = [30, 40, 55][D];
-    // szövetségi kérések elbírálása
+    const D = p.diff, S = this.survey(p), mx = this.maxT(p), ratio = [30, 40, 55][D], L = this.leader();
+    // szövetségi kérések elbírálása (a vezetővel óvatosabbak)
     for (const q of this.P) if (q && q.alive && q.req.includes(p.id)) {
-      const ok = p.rel[q.id] >= 0 && q.traitor <= this.tick && q.tiles < p.tiles * (D === 2 ? 1.5 : 3) && this.rnd(100) < 70;
+      const big = q.tiles > this.land * .3;
+      const ok = p.rel[q.id] >= 0 && q.traitor <= this.tick && !big && q.tiles < p.tiles * (D === 2 ? 1.5 : 3) && this.rnd(100) < 70;
       if (ok) this.allyReq(p, q.id); else if (this.rnd(100) < 30) q.req = q.req.filter(x => x !== p.id);
     }
+    // a túl nagyra nőtt szövetségest a nehéz bot elhagyja
+    if (D === 2 && L && L !== p && p.allies.includes(L.id) && L.tiles > this.land * .4 && this.rnd(100) < 10) this.unally(p, L.id);
     // segítség a bajban lévő szövetségesnek
     for (const a of p.allies) { const A = this.P[a]; if (A.alive && A.troops < this.maxT(A) * .15 && p.troops > mx * .5 && this.rnd(100) < 10) this.donate(p, a, 't', 20); }
-    // építkezés
-    this.aiBuild(p, S);
+    // embargó a gyűlölt ellenfelekre
+    if (D >= 1 && this.rnd(100) < 10) for (const q of this.P) if (q && q.alive && q !== p && p.rel[q.id] < -50 && !p.emb.includes(q.id) && !this.allied(p.id, q.id)) { p.emb.push(q.id); break; }
+    // a vesztésre álló támadás visszavonása
+    for (const a of this.A) if (a.p === p.id && a.tgt) { const T = this.P[a.tgt]; if (a.troops < (6 + T.troops / Math.max(1, T.tiles)) * 4 && T.troops > p.troops * 1.5 && this.rnd(100) < 50) { p.troops += a.troops * .75; a.troops = 0; } }
+    this.aiBuild(p, S, L);
     // 1. semleges terület – a botok korán, mohón terjeszkednek
     if (S.neutral > 0 && S.nCell >= 0) { if (p.troops > Math.min(mx * [.35, .25, .2][D], [10000, 8000, 6000][D])) this.attackCmd(p, S.nCell, ratio + 10); return; }
     if (p.troops < mx * [.6, .45, .32][D]) return;
-    // 2. a leggyengébb nem szövetséges szomszéd
+    // 2. a szövetséges / csapattárs által megjelölt célpont, ha szomszéd
+    for (const q of this.P) if (q && q !== p && q.alive && q.markT > this.tick && q.mark && this.allied(p.id, q.id) && S.cnt[q.mark] && !this.allied(p.id, q.mark) && p.troops > this.P[q.mark].troops * .6) return this.attackCmd(p, S.at[q.mark], ratio);
+    // 3. összefogás a vezető ellen: ha a vezető már nagy és szomszéd, őt támadják
+    if (L && L !== p && L.tiles > this.land * .22 && S.cnt[L.id] && !this.allied(p.id, L.id) && p.troops > L.troops / Math.max(1, L.tiles) * S.cnt[L.id] * 6 && this.rnd(100) < [20, 45, 70][D]) return this.attackCmd(p, S.at[L.id], ratio);
+    // 4. a leggyengébb nem szövetséges szomszéd
     let best = 0, bs = -1e9;
     for (const o in S.cnt) { const O = this.P[o]; if (!O.alive || this.allied(p.id, +o)) continue;
       const ratioT = p.troops / Math.max(1, O.troops), sc = ratioT * 10 - p.rel[o] / 10 + (O.traitor > this.tick ? 8 : 0) + (O.human && D === 2 ? 2 : 0) + S.cnt[o] / 50;
       if (sc > bs) { bs = sc; best = +o; } }
     if (best && p.troops > this.P[best].troops * [1.8, 1.25, 1.0][D]) return this.attackCmd(p, S.at[best], ratio);
-    if (best && !p.req.includes(best) && this.P[best].tiles > p.tiles * 2 && this.rnd(100) < 5) this.allyReq(p, best);
-    // 3. hajóval: semleges vagy gyengébb terület a tengeren túl
-    if (S.shore && this.rnd(100) < 25) {
-      for (let k = 0; k < 40; k++) { const c = this.rnd(this.N); if (!this.shore[c]) continue; const o = this.own[c]; if (o === p.id || this.allied(p.id, o)) continue;
-        if (o && this.P[o].troops > p.troops * .6) continue; return this.attackCmd(p, c, Math.min(60, ratio + 10)); }
+    if (best && !p.req.includes(best) && this.P[best].tiles > p.tiles * 2 && this.P[best].tiles < this.land * .3 && this.rnd(100) < 5) this.allyReq(p, best);
+    // 5. hajóval: a legközelebbi semleges vagy gyengébb part (szigetek), több mintából választva
+    if (S.shore && this.rnd(100) < 30 && this.B.filter(b => b.p === p.id).length < 2) {
+      const cx = (p.x0 + p.x1) / 2, cy = (p.y0 + p.y1) / 2; let pick = -1, pd = 1e18;
+      for (let k = 0; k < 80; k++) { const c = this.rnd(this.N); if (!this.shore[c]) continue; const o = this.own[c]; if (o === p.id || this.allied(p.id, o)) continue;
+        if (o && this.P[o].troops > p.troops * .6) continue; const d = (c % this.W - cx) ** 2 + (((c / this.W) | 0) - cy) ** 2 * (o ? 1.5 : 1); if (d < pd) { pd = d; pick = c; } }
+      if (pick >= 0) return this.attackCmd(p, pick, Math.min(60, ratio + 10));
     }
   }
-  aiBuild(p, S) {
+  aiBuild(p, S, L) {
     const D = p.diff, can = k => p.gold >= this.price(p, k);
     const spot = (part) => { for (let k = 0; k < 30; k++) { const X = p.x0 + this.rnd(p.x1 - p.x0 + 1), Y = p.y0 + this.rnd(p.y1 - p.y0 + 1), c = Y * this.W + X; if (this.own[c] === p.id && (!part || this.shore[c])) return c; } return -1; };
     const tryB = (k, part) => { const c = spot(part); if (c >= 0 && this.canBuild(p, k, c)) { this.build(p, k, c); return true; } return false; };
-    if (D === 2 && p.cnt.silo) { // a legutáltabb nagy szomszédra bomba
-      let t = 0, w = 0; for (const q of this.P) if (q && q.alive && q !== p && !this.allied(p.id, q.id)) { const v = -p.rel[q.id] + q.tiles / 200; if (v > w) { w = v; t = q.id; } }
-      if (t && w > 25) { const T = this.P[t]; const k = can('hidro') && T.tiles > 3000 ? 'hidro' : can('atom') ? 'atom' : null;
-        if (k) { for (let i = 0; i < 30; i++) { const X = T.x0 + this.rnd(T.x1 - T.x0 + 1), Y = T.y0 + this.rnd(T.y1 - T.y0 + 1), c = Y * this.W + X; if (this.own[c] === t) return this.launch(p, k, c); } } }
+    if (D === 2 && p.cnt.silo) { // bomba: a vezetőre (ha nem mi vagyunk) vagy a legutáltabbra, a vízműveire célozva
+      let t = 0, w = 0; for (const q of this.P) if (q && q.alive && q !== p && !this.allied(p.id, q.id)) { const v = -p.rel[q.id] + q.tiles / 200 + (q === L && q.tiles > this.land * .25 ? 60 : 0); if (v > w) { w = v; t = q.id; } }
+      if (t && w > 25) { const T = this.P[t]; const k = can('mirv') && T.tiles > this.land * .3 ? 'mirv' : can('hidro') && T.tiles > 3000 ? 'hidro' : can('atom') ? 'atom' : null;
+        if (k) { const cities = this.U.filter(u => u.p === t && (u.k === 'varos' || u.k === 'silo' || u.k === 'gyar'));
+          if (cities.length) return this.launch(p, k, cities[this.rnd(cities.length)].c);
+          for (let i = 0; i < 30; i++) { const X = T.x0 + this.rnd(T.x1 - T.x0 + 1), Y = T.y0 + this.rnd(T.y1 - T.y0 + 1), c = Y * this.W + X; if (this.own[c] === t) return this.launch(p, k, c); } } }
     }
     if (D === 2 && p.tiles > this.land / 25 && !p.cnt.silo) { if (can('silo')) tryB('silo'); if (p.gold < this.price(p, 'silo') * 1.2 && p.troops < this.maxT(p) * .95) return; }   // spórol a silóra
     if (p.troops > this.maxT(p) * .8 && can('varos') && tryB('varos')) return;
     if (can('gyar') && p.cnt.gyar <= p.cnt.varos && tryB('gyar')) return;
-    if (S.shore && !p.cnt.kikoto && can('kikoto') && tryB('kikoto', 1)) return;
+    if (S.shore && p.cnt.kikoto < 1 + (p.tiles > this.land / 20 ? 1 : 0) && can('kikoto') && tryB('kikoto', 1)) return;
     if (can('varos') && this.rnd(3) === 0 && tryB('varos')) return;
-    if (D >= 1 && p.cnt.vedo < 3 && Object.keys(S.cnt).length && can('vedo') && this.rnd(4) === 0) { const c = S.at[Object.keys(S.cnt)[0]]; for (const d of this.nb(c)) if (this.own[d] === p.id && this.canBuild(p, 'vedo', d)) return this.build(p, 'vedo', d); }
+    // védőtorony a legerősebb ellenséges szomszéd felé
+    if (D >= 1 && p.cnt.vedo < 2 + D * 2 && can('vedo') && this.rnd(3) === 0) { let o = 0, ot = 0; for (const q in S.cnt) if (!this.allied(p.id, +q) && this.P[q].troops > ot) { ot = this.P[q].troops; o = +q; }
+      if (o && ot > p.troops * .7) { const c = S.at[o]; for (let r = 1; r < 6; r++) for (const d of [c - r, c + r, c - r * this.W, c + r * this.W]) if (d >= 0 && d < this.N && this.own[d] === p.id && this.canBuild(p, 'vedo', d)) return this.build(p, 'vedo', d); } }
+    // öntözőhajó, ha ellenséges hajók járnak a közelben
+    if (D >= 1 && p.cnt.kikoto && p.cnt.hajo < D && can('hajo') && this.B.some(b => !this.allied(b.p, p.id) && b.p !== p.id)) { const port = this.U.find(u => u.k === 'kikoto' && u.p === p.id);
+      if (port) for (let k = 0; k < 20; k++) { const c = this.near(port.c, 8); if (c >= 0 && this.canBuild(p, 'hajo', c)) return this.build(p, 'hajo', c); } }
     if (D >= 1 && !p.cnt.pajzs && this.P.some(q => q && q.alive && q !== p && q.cnt.silo) && can('pajzs') && tryB('pajzs')) return;
   }
 
   /* ================= állapot: kivonat a felületnek, hash, mentés ================= */
   summary() {
     return this.P.slice(1).map(p => ({ id: p.id, name: p.name, color: p.color, team: p.team, human: p.human, bot: p.bot, alive: p.alive, spawned: p.spawned,
-      troops: Math.floor(p.troops), max: this.maxT(p), gold: Math.floor(p.gold), tiles: p.tiles, cnt: p.cnt, allies: p.allies.slice(), req: p.req.slice(), traitor: p.traitor > this.tick, kills: p.kills, maxPct: p.maxPct, uid: p.uid, diff: p.diff }));
+      troops: Math.floor(p.troops), max: this.maxT(p), gold: Math.floor(p.gold), tiles: p.tiles, cnt: p.cnt, allies: p.allies.slice(), req: p.req.slice(), traitor: p.traitor > this.tick, kills: p.kills, maxPct: p.maxPct, uid: p.uid, diff: p.diff, emb: p.emb.slice(), mark: p.markT > this.tick ? p.mark : 0, trade: p.trade }));
   }
   units() {
     return { U: this.U.map(u => [u.id, EP[u.k].i, u.p, u.c]), B: this.B.map(b => [b.id, b.p, b.c, Math.floor(b.troops), b.land]),
-      M: this.M.map(m => [m.id, EP[m.k].i, m.p, m.from, m.to, m.t0, m.t1]), A: this.A.map(a => [a.id, a.p, a.tgt, Math.floor(a.troops)]) };
+      M: this.M.map(m => [m.id, EP[m.k].i, m.p, m.from, m.to, m.t0, m.t1]), A: this.A.map(a => [a.id, a.p, a.tgt, Math.floor(a.troops)]),
+      T: this.T.map(t => [t.id, t.p, t.c]), D: this.mud.map(m => [m.x, m.y, m.r, m.until]) };
   }
   hash() {
     let h = 2166136261 >>> 0; const o = this.own;
     for (let i = 0; i < o.length; i += 1) h = Math.imul(h ^ o[i], 16777619) >>> 0;
     for (const p of this.P) if (p) h = Math.imul(h ^ (Math.floor(p.troops) & 0xffffff) ^ (Math.floor(p.gold) & 0xffff) << 8, 16777619) >>> 0;
+    for (const u of this.U) h = Math.imul(h ^ u.c ^ u.id << 3, 16777619) >>> 0; for (const t of this.T) h = Math.imul(h ^ t.c, 16777619) >>> 0;
     return h >>> 0;
   }
   /* teljes állapot (újracsatlakozáshoz, deszinkron-javításhoz) – a térkép nem kell bele, az a kliensnél megvan */
@@ -463,7 +546,8 @@ export class Sim {
     return {
       tick: this.tick, phase: this.phase, spawnEnd: this.spawnEnd, seq: this.seq, rs: this.r.s, over: this.over, t0: this.t0,
       own: rle(this.own),
-      P: this.P.slice(1).map(p => ({ ...p, rel: Array.from(p.rel), cnt: { ...p.cnt }, allies: p.allies.slice(), req: p.req.slice() })),
+      P: this.P.slice(1).map(p => ({ ...p, rel: Array.from(p.rel), cnt: { ...p.cnt }, allies: p.allies.slice(), req: p.req.slice(), emb: p.emb.slice() })),
+      T: this.T.map(t => ({ ...t, path: t.path.slice() })), mud: this.mud.map(m => ({ ...m })), war: { ...this.war },
       A: this.A.map(a => ({ ...a, h: heap(a.h) })), B: this.B.map(b => ({ ...b, path: Array.from(b.path) })), U: this.U.map(u => ({ ...u })), M: this.M.map(m => ({ ...m }))
     };
   }
@@ -472,8 +556,8 @@ export class Sim {
     this.own = unrle(s.own, this.N); this.r = rng(s.rs);
     this.P = [null, ...s.P.map(p => ({ ...p, rel: Int8Array.from(p.rel) }))];
     this.A = s.A.map(a => { const h = new Heap(Math.max(64, a.h.c.length)); h.p.set(a.h.p); h.c.set(a.h.c); h.n = a.h.c.length; return { ...a, h }; });
-    this.B = s.B.map(b => ({ ...b, path: Int32Array.from(b.path) })); this.U = s.U.map(u => ({ ...u })); this.M = s.M.map(m => ({ ...m }));
-    this.uAt.fill(0); for (const u of this.U) this.uAt[u.c] = u.id;
+    this.B = s.B.map(b => ({ ...b, path: Int32Array.from(b.path) })); this.U = s.U.map(u => ({ ...u })); this.M = s.M.map(m => ({ ...m })); this.T = (s.T || []).map(t => ({ ...t, path: t.path.slice() })); this.mud = (s.mud || []).map(m => ({ ...m })); this.war = { ...(s.war || {}) }; this.routes = {};
+    this.uAt.fill(0); for (const u of this.U) if (u.k !== 'hajo') this.uAt[u.c] = u.id;
   }
 }
 

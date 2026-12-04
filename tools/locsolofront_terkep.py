@@ -110,7 +110,30 @@ def dem_load():
                 r0 = (LAT1 - 1 - la) * 300; c0 = (lo - LON0) * 300; mos[r0:r0 + 300, c0:c0 + 300] = a
     DEM = (mos, LAT0, LAT1, LON0, LON1); return DEM
 
-def dem_at(lon, lat):
+TILES = {}
+def dem_tile(la, lo):
+    if (la, lo) in TILES: return TILES[(la, lo)]
+    a = None; nm = ('N%02dE%03d.hgt' % (la, lo))
+    for zp in glob.glob(os.path.join(ROOT, 'adat', 'dem', '*.zip')):
+        with zipfile.ZipFile(zp) as zf:
+            for n in zf.namelist():
+                if os.path.basename(n) == nm: a = np.frombuffer(zf.read(n), '>i2').reshape(1201, 1201).astype(np.float32); a[a < -1000] = np.nan
+    TILES[(la, lo)] = a; return a
+def dem_fine(lon, lat):
+    """teljes felbontású (3\" ≈ 90 m) domborzat, csempénként betöltve – a kis (Budapest, Balaton, Borsod) térképekhez"""
+    out = np.full(lon.shape, np.nan, np.float32); LA = np.floor(lat).astype(int); LO = np.floor(lon).astype(int)
+    for la, lo in set(zip(LA.ravel().tolist(), LO.ravel().tolist())):
+        a = dem_tile(la, lo); m = (LA == la) & (LO == lo)
+        if a is None: continue
+        r = np.clip(((la + 1 - lat[m]) * 1200).round().astype(int), 0, 1200); c = np.clip(((lon[m] - lo) * 1200).round().astype(int), 0, 1200)
+        out[m] = a[r, c]
+    return out
+
+def dem_at(lon, lat, fine=False):
+    if fine:
+        z = dem_fine(lon, lat); ok = ~np.isnan(z)
+        if ok.any(): z2 = nd.gaussian_filter(np.where(ok, z, np.nanmean(z)), .8); z = np.where(ok, z2, np.nan)
+        return z
     mos, LAT0, LAT1, LON0, LON1 = dem_load(); h, w = mos.shape
     x = (lon - LON0) / (LON1 - LON0) * w; y = (LAT1 - lat) / (LAT1 - LAT0) * h
     ok = (x >= 0) & (x < w - 1) & (y >= 0) & (y < h - 1)
@@ -124,7 +147,7 @@ def terrain_from_height(land, z, hill=200, mtn=550):
 
 # ---------------- valós (Natural Earth) térképek ----------------
 def real_map(lon0, lon1, lat0, lat1, w, h, land_name='ne_50m_land', rivers=0, seed=1, use_dem=False, extra_mtn=(), ne_mtn=True):
-    geo = Geo(lon0, lon1, lat0, lat1, w, h)
+    geo = Geo(lon0, lon1, lat0, lat1, w, h); global PROJ, LASTGEO; PROJ = geo.px; LASTGEO = geo
     land = raster_polys(geo, ne(land_name), ss=2)
     lakes = raster_polys(geo, ne('ne_10m_lakes'), ss=2, filt=lambda f: (f['properties'].get('scalerank') or 0) <= (6 if w * h < 900000 else 3))
     land &= ~lakes
@@ -163,6 +186,8 @@ def clean(t):
 # ---------------- magyar térképek (országos 250 m-es rács) ----------------
 TAJ = None
 LASTBOX = None
+PROJ = None
+LASTGEO = None
 def taj():
     global TAJ
     if TAJ is None:
@@ -173,7 +198,7 @@ def taj():
 KXN, KYN, LONC, LATC = 111320 * math.cos(math.radians(47.2)), 111190, 16.0, 48.65
 def nat_to_ll(X, Y): return LONC + X / KXN, LATC - Y / KYN
 
-def hu_map(x0, y0, x1, y1, w, h, mask_fn=None, lake_min=60, river_rank=9, river_m=500):
+def hu_map(x0, y0, x1, y1, w, h, mask_fn=None, lake_min=60, river_rank=9, river_m=500, fine=False):
     """nemzeti méterkoordinátás téglalap (x0..x1, y0..y1) → w×h rács"""
     global LASTBOX; LASTBOX = (x0, y0, x1, y1)
     cls, meta = taj(); R = meta['R']
@@ -185,7 +210,8 @@ def hu_map(x0, y0, x1, y1, w, h, mask_fn=None, lake_min=60, river_rank=9, river_
     wat = (c == 3).astype(np.float32); sc = (x1 - x0) / w / R
     if sc < .9: wat = nd.gaussian_filter(wat, .6 / sc); wat = wat > .45
     else: wat = nd.maximum_filter(wat, 2) > 0 if sc > 1.5 else wat > .5
-    lon, lat = nat_to_ll(X, Y); z = np.nan_to_num(dem_at(lon, lat), nan=100)
+    lon, lat = nat_to_ll(X, Y); z = np.nan_to_num(dem_at(lon, lat, fine), nan=100)
+    global PROJ; PROJ = lambda lo, la: (((lo - LONC) * KXN - x0) / (x1 - x0) * w, ((LATC - la) * KYN - y0) / (y1 - y0) * h)
     t = terrain_from_height(np.ones_like(wat), z)                    # a víz helyére előbb szárazföld, a tavak és folyók alább
     # vékony víz = folyó (átkelhető), a vastagabb tavak maradnak víz
     thick = nd.binary_opening(wat, iterations=2); lab, n = nd.label(thick); sz = nd.sum(thick, lab, range(1, n + 1))
@@ -243,7 +269,8 @@ def budapest(w=900, h=820):
     wat |= np.asarray(big_im, np.float32).reshape(h, S, w, S).mean((1, 3)) / 255 > .5
     stream = np.asarray(sm) > 0
     xs = X0 + (np.arange(w) + .5) / w * 2 * half_w; ys = Y0 + (np.arange(h) + .5) / h * 2 * half_h; X, Y = np.meshgrid(xs, ys)
-    lon, lat = nat_to_ll(ax + X * sx, ay + Y); z = np.nan_to_num(dem_at(lon, lat), nan=110)
+    lon, lat = nat_to_ll(ax + X * sx, ay + Y); z = np.nan_to_num(dem_at(lon, lat, True), nan=110)
+    global PROJ; PROJ = lambda lo, la: ((((lo - LONC) * KXN - ax) / sx - X0) / (2 * half_w) * w, ((LATC - la) * KYN - ay - Y0) / (2 * half_h) * h)
     t = terrain_from_height(~wat, z, 200, 400)
     # a Duna hajózható, a kis tavak és patakok folyóként átkelhetők
     lab, n = nd.label(wat); sz = nd.sum(wat, lab, range(1, n + 1)); big = np.isin(lab, np.nonzero(sz >= 400)[0] + 1)
@@ -332,7 +359,7 @@ TERKEPEK = {
     'karpat':       lambda: real_map(15.5, 27, 43.8, 49.8, 1000, 765, 'ne_10m_land', rivers=5, seed=12, use_dem=True, ne_mtn=False,
                                      extra_mtn=[([[23.9, 48.2], [24.6, 47.9], [25.2, 47.6], [25.6, 47.2], [25.9, 46.6], [26.2, 46.1], [26.0, 45.7], [25.4, 45.45], [24.5, 45.5], [23.6, 45.35]], 16)]),
     'magyarorszag': None,   # a téglalap az adatból jön (main)
-    'borsod':       lambda: (lambda b: hu_map(b[0], b[1], b[2], b[3], int((b[2] - b[0]) / 170), int((b[3] - b[1]) / 170), county_mask('borsod-abauj-zemplen')[0]))(county_box('borsod-abauj-zemplen')),
+    'borsod':       lambda: (lambda b: hu_map(b[0], b[1], b[2], b[3], int((b[2] - b[0]) / 170), int((b[3] - b[1]) / 170), county_mask('borsod-abauj-zemplen')[0], fine=True))(county_box('borsod-abauj-zemplen')),
     'balaton':      None,   # a téglalap az adatból jön (main)
     'budapest':     lambda: BP.setdefault('r', budapest())[0],
     'locsolofej':   locsolofej,
@@ -352,6 +379,43 @@ def balaton_box():
         if 17.2 < lo < 18.3 and 46.6 < la < 47.1 and sz[i - 1] > best: best, bi = sz[i - 1], i
     ys, xs = np.nonzero(lab == bi); return xs.min() * R, ys.min() * R, xs.max() * R, ys.max() * R
 
+FOLYO_HU = {'Danube': 'Duna', 'Tisza': 'Tisza', 'Tisa': 'Tisza', 'Donau': 'Duna', 'Sio': 'Sió', 'Soroksari Duna': 'Ráckevei-Duna', 'Ialomita': 'Ialomița', 'Mur': 'Mura', 'Kizilirmak': 'Kızılırmak', 'Dnipro': 'Dnyeper', 'Lower Tunguska': 'Alsó-Tunguszka', 'Drava': 'Dráva', 'Drau': 'Dráva', 'Sava': 'Száva', 'Mures': 'Maros', 'Mureș': 'Maros', 'Raba': 'Rába', 'Rába': 'Rába', 'Sajo': 'Sajó', 'Sajó': 'Sajó', 'Hornad': 'Hernád',
+  'Hernád': 'Hernád', 'Bodrog': 'Bodrog', 'Zagyva': 'Zagyva', 'Koros': 'Körös', 'Olt': 'Olt', 'Siret': 'Szeret', 'Prut': 'Prut', 'Vah': 'Vág', 'Váh': 'Vág', 'Hron': 'Garam', 'Morava': 'Morva', 'Rhine': 'Rajna', 'Rhein': 'Rajna',
+  'Elbe': 'Elba', 'Oder': 'Odera', 'Vistula': 'Visztula', 'Wisla': 'Visztula', 'Dnieper': 'Dnyeper', 'Dniester': 'Dnyeszter', 'Don': 'Don', 'Volga': 'Volga', 'Loire': 'Loire', 'Seine': 'Szajna', 'Rhone': 'Rhône', 'Rhône': 'Rhône',
+  'Po': 'Pó', 'Ebro': 'Ebro', 'Tagus': 'Tejo', 'Thames': 'Temze', 'Nile': 'Nílus', 'Niger': 'Niger', 'Congo': 'Kongó', 'Zambezi': 'Zambézi', 'Amazon': 'Amazonas', 'Amazonas': 'Amazonas', 'Mississippi': 'Mississippi', 'Missouri': 'Missouri',
+  'Yangtze': 'Jangce', 'Chang Jiang': 'Jangce', 'Huang': 'Sárga-folyó', 'Huang He': 'Sárga-folyó', 'Mekong': 'Mekong', 'Ganges': 'Gangesz', 'Indus': 'Indus', 'Euphrates': 'Eufrátesz', 'Tigris': 'Tigris', 'Ob': 'Ob', 'Yenisey': 'Jenyiszej',
+  'Lena': 'Léna', 'Amur': 'Amur', 'Parana': 'Paraná', 'Paraná': 'Paraná', 'Orinoco': 'Orinoco', 'Yukon': 'Yukon', 'Murray': 'Murray', 'Darling': 'Darling', 'St. Lawrence': 'Szent Lőrinc', 'Colorado': 'Colorado', 'Rio Grande': 'Rio Grande'}
+def cimkek(k, t, proj, ne_towns):
+    h, w = t.shape; out = {'v': [], 'f': []}
+    if ne_towns:   # városok: a Natural Earth lakott helyei, magyar névvel, népesség szerint
+        L = []
+        for f in ne('ne_10m_populated_places'):
+            pr = f['properties']; lo, la = f['geometry']['coordinates'][:2]; x, y = proj(lo, la)
+            if 0 <= x < w and 0 <= y < h and t[int(y), int(x)] >= PLAIN: L.append([pr.get('NAME_HU') or pr['NAME'], int(x), int(y), pr.get('POP_MAX') or 0])
+        L.sort(key=lambda r: -r[3]); out['v'] = [r[:3] for r in L[:90]]
+    # folyók: a térképen lévő leghosszabb szakasz közepén, a folyásiránnyal együtt
+    best = {}
+    for f in ne('ne_10m_rivers_lake_centerlines'):
+        nm = f['properties'].get('name') or ''; nm = FOLYO_HU.get(nm, nm if ne_towns or k in ('karpat',) else '')
+        if not nm or '?' in nm: continue
+        for ln in lines(f['geometry']):
+            P = [proj(p[0], p[1]) for p in ln]; P = [(x, y) for x, y in P if 0 <= x < w and 0 <= y < h]
+            if len(P) < 4: continue
+            L = sum(math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) for i in range(len(P) - 1))
+            if L < (30 if w * h < 700000 else 60) or (nm in best and best[nm][0] >= L): continue
+            m = P[len(P) // 2]; a = P[max(0, len(P) // 2 - 2)]; b = P[min(len(P) - 1, len(P) // 2 + 2)]
+            ang = math.atan2(b[1] - a[1], b[0] - a[0]); ang = ang - math.pi if ang > math.pi / 2 else ang + math.pi if ang < -math.pi / 2 else ang
+            best[nm] = (L, [nm, int(m[0]), int(m[1]), round(ang, 2)])
+    out['f'] = [v[1] for v in sorted(best.values(), key=lambda v: -v[0])[:25]]
+    # kisebb magyar folyók (a Natural Earthben nincsenek benne): kézzel megadott pont, csak a magyar térképeken
+    if not ne_towns:
+        for nm, lo, la in HU_FOLYO:
+            x, y = proj(lo, la)
+            if 0 <= x < w and 0 <= y < h and t[int(y), int(x)] != VOID and nm not in [r[0] for r in out['f']]: out['f'].append([nm, int(x), int(y), 0])
+    return out
+HU_FOLYO = [('Sajó', 20.72, 48.17), ('Hernád', 21.15, 48.30), ('Bodrog', 21.57, 48.30), ('Tisza', 21.30, 48.05), ('Zagyva', 19.86, 47.60), ('Rába', 17.25, 47.50),
+  ('Körös', 20.55, 46.82), ('Zala', 17.15, 46.85), ('Sió', 18.20, 46.83), ('Kapos', 18.0, 46.40), ('Ipoly', 19.05, 48.05), ('Bódva', 20.75, 48.40)]
+
 def main():
     os.makedirs(OUT, exist_ok=True); want = sys.argv[1:] or list(TERKEPEK)
     # az országos és a balatoni térkép téglalapja az adatból
@@ -359,10 +423,11 @@ def main():
     hu = np.argwhere(cls != 4); y0, x0 = hu.min(0) * R - 6000; y1, x1 = hu.max(0) * R + 6000
     TERKEPEK['magyarorszag'] = lambda: hu_map(x0, y0, x1, y1, 1100, int(1100 * (y1 - y0) / (x1 - x0)), lake_min=60, river_m=700)
     bx0, by0, bx1, by1 = balaton_box(); pad = 9000; bw = bx1 - bx0 + 2 * pad
-    TERKEPEK['balaton'] = lambda: hu_map(bx0 - pad, by0 - pad * 2.2, bx1 + pad, by1 + pad * 2.2, 900, int(900 * (by1 - by0 + pad * 4.4) / bw), lake_min=300)
+    TERKEPEK['balaton'] = lambda: hu_map(bx0 - pad, by0 - pad * 2.2, bx1 + pad, by1 + pad * 2.2, 900, int(900 * (by1 - by0 + pad * 4.4) / bw), lake_min=300, fine=True)
     nevp = os.path.join(OUT, 'nevek.json'); nevek = json.load(open(nevp, encoding='utf-8')) if os.path.exists(nevp) else {}
+    ckp = os.path.join(OUT, 'cimkek.json')
     for k in want:
-        global LASTBOX; LASTBOX = None
+        global LASTBOX, PROJ, LASTGEO; LASTBOX = None; PROJ = None; LASTGEO = None
         t = TERKEPEK[k](); h, w = t.shape
         # magyar térképek: a rajta lévő települések (a botok nevéhez és a kezdőpontokhoz), népesség szerint
         if LASTBOX:
@@ -383,6 +448,11 @@ def main():
                 if 0 <= px < w and 0 <= py < h and t[py, px] >= PLAIN and nm not in [r[0] for r in L]: L.append([nm, px, py])
             nevek[k] = L[:120]
         json.dump(nevek, open(nevp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        # címkék: városok (a nem magyar valós térképeken a Natural Earth magyar neveivel) és folyók
+        if PROJ is not None:
+            ck = json.load(open(ckp, encoding='utf-8')) if os.path.exists(ckp) else {}
+            ck[k] = cimkek(k, t, PROJ, LASTGEO is not None and not LASTBOX and k != 'budapest')
+            json.dump(ck, open(ckp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         Image.fromarray(t.astype(np.uint8), 'L').save(os.path.join(OUT, k + '.png'), optimize=True)
         cnt = np.bincount(t.ravel(), minlength=6)
         print(f'{k:14s} {w}×{h}  szárazföld {int(cnt[2:].sum()):>8d}  víz {int(cnt[1]):>8d}  hegy {int(cnt[4]):>7d}  folyó {int(cnt[5]):>6d}')

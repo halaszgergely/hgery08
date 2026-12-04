@@ -1,7 +1,7 @@
 <!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="robots" content="noindex,nofollow"><title>HGWS Locsolófront – HGWS Arcade</title>
 <link rel="icon" type="image/png" href="../../img/favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="ui.css?v=202612042156">
+<link rel="stylesheet" href="ui.css?v=202612042219">
 </head><body>
 <canvas id="c"></canvas>
 
@@ -21,12 +21,18 @@
       <span class="pill gold"><i>🪙</i><b id="sGold">0</b></span>
       <span class="pill troop"><b id="sTroop">0 / 0</b><small id="sGrow"></small></span>
       <label class="pill ratio" title="Támadási arány: a katonáid ennyi százaléka indul egy támadásra (Q / E)">⚔️ <input type="range" id="sRatio" min="1" max="100" value="20"><b id="sRatioV">20%</b></label>
+      <span id="sPre" class="pill pre"><button data-r="10">10</button><button data-r="25">25</button><button data-r="50">50</button><button data-r="100">100</button></span>
     </div>
   </div>
   <div id="log" class="pn"><div class="pnh"><b>Események</b><button class="ib" id="logT">–</button></div><div id="logL"></div></div>
   <div id="banner" hidden></div>
   <div id="ctx" class="pn" hidden></div>
   <div id="qc" class="pn" hidden></div>
+  <div id="snd" class="pn" hidden><div class="pnh"><b>Hang</b><button class="ib" id="sndX">✕</button></div>
+    <label>Effektek <input type="range" id="sndFx" min="0" max="100"></label><label>Zene <input type="range" id="sndMu" min="0" max="100"></label></div>
+  <div id="tut" class="pn" hidden></div>
+  <div id="rp" class="pn" hidden><b>🎬 Visszajátszás</b><button class="ib" id="rpPause">⏸</button><button class="ib" id="rpS">1×</button>
+    <div class="rpb"><i id="rpP"></i></div><span id="rpT" class="mut"></span><label class="who">Kinek a szemével <select id="rpWho"></select></label></div>
 </div>
 
 <!-- ===== főmenü ===== -->
@@ -38,6 +44,7 @@
     <button class="b" id="mQuick">⚡ Gyors játék – bárkivel</button>
     <button class="b" id="mParty">Party létrehozása</button>
   </div>
+  <div class="row" style="margin-top:10px"><button class="b sm" id="mTut">🎓 Bevezető (5 lépés)</button><button class="b sm" id="mReplay">🎬 Visszajátszás</button><button class="b sm" id="mStats">📊 Statisztika és rangsor</button><input type="file" id="mReplayF" accept=".json,application/json" hidden></div>
   <div id="mNote" class="note"></div>
   <h2>Nyilvános szobák</h2><div id="pubRooms" class="rooms"></div>
   <h2 id="frH">Barátaid szobái</h2><div id="frRooms" class="rooms"></div>
@@ -98,7 +105,20 @@
 <div class="scr" id="res" hidden><div class="card">
   <h1 id="rT"></h1><div id="rS" class="mut"></div>
   <table id="rTab" class="tab"></table>
-  <div class="row" style="margin-top:16px"><button class="b go" id="rAgain">Új meccs</button><button class="b" id="rWatch">Tovább nézem</button><button class="b" id="rLeave">Kilépés</button><span id="rSt" class="grow mut"></span></div>
+  <div class="row" style="margin-top:16px"><button class="b go" id="rAgain">Új meccs</button><button class="b" id="rWatch">Tovább nézem</button><button class="b" id="rSave" title="A meccs visszajátszása fájlba">💾 Visszajátszás</button><button class="b" id="rLeave">Kilépés</button><span id="rSt" class="grow mut"></span></div>
+</div></div>
+
+<!-- ===== statisztika ===== -->
+<div class="scr" id="stats" hidden><div class="card">
+  <div class="row"><h1 class="grow">STATISZTIKA</h1><button class="b sm" id="stX">Vissza</button></div>
+  <div id="stMe"></div><h2>Rangsor (online meccsek)</h2><table id="stTop" class="tab"></table>
+  <p class="mut" style="margin-top:10px;font-size:12px">A pontszám (Élő-szerű) csak legalább két emberes online meccseken változik: aki az emberek közül jobb helyen végez, mint amit az erősorrend alapján várni lehetett, pontot kap.</p>
+</div></div>
+
+<div class="scr" id="rpMenu" hidden><div class="card">
+  <div class="row"><h1 class="grow">VISSZAJÁTSZÁS</h1><button class="b sm" id="rmX">Vissza</button></div>
+  <p class="lead">Az utolsó meccsed automatikusan megmarad ezen a gépen. Régebbit a meccs végén menthetsz fájlba (💾), és innen töltheted vissza.</p>
+  <div class="row" style="margin-top:12px"><button class="b go" id="rmLast">Utolsó meccs</button><button class="b" id="rmFile">Fájl megnyitása…</button><span id="rmSt" class="mut"></span></div>
 </div></div>
 
 <!-- ===== súgó ===== -->
@@ -117,5 +137,5 @@
   </ul>
 </div></div>
 <div id="toast"></div>
-<script type="module" src="./kliens.js?v=202612042156"></script>
+<script type="module" src="./kliens.js?v=202612042219"></script>
 </body></html>

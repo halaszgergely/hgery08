@@ -97,4 +97,17 @@ await t('LF: privát lett – idegen már nem léphet be', assertFails(updateDoc
 await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'rooms', 'lff'), { ...lf('anna', { max: 2, members: ['anna', 'bela'] }), createdAt: new Date(), updatedAt: new Date() }));
 await t('LF: betelt nyilvános szobába nem', assertFails(updateDoc(R(dora, 'lff'), { members: arrayUnion('dora'), updatedAt: serverTimestamp() })));
 
+console.log('--- HGWS Locsolófront: statisztika (lfstats)');
+const LS = (db, uid, d) => setDoc(doc(db, 'lfstats', uid), { updatedAt: serverTimestamp(), ...d });
+await t('LFS: más nevében nem', assertFails(LS(anna, 'bela', { games: 1, wins: 0, kills: 0, best: 5, rating: 1010 })));
+await t('LFS: első meccs túl nagy pontváltozással nem', assertFails(LS(anna, 'anna', { games: 1, wins: 1, kills: 2, best: 70, rating: 1100 })));
+await t('LFS: első meccs', assertSucceeds(LS(anna, 'anna', { games: 1, wins: 1, kills: 2, best: 72, rating: 1030 })));
+await t('LFS: idegen olvashatja (rangsor)', assertSucceeds(getDoc(doc(dora, 'lfstats', 'anna'))));
+await t('LFS: 45 mp-en belül nem írható újra', assertFails(LS(anna, 'anna', { games: 2, wins: 1, kills: 3, best: 72, rating: 1040 })));
+await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'lfstats', 'anna'), { updatedAt: new Date(Date.now() - 120e3) }));
+await t('LFS: két meccs egyszerre nem', assertFails(LS(anna, 'anna', { games: 3, wins: 1, kills: 3, best: 72, rating: 1040 })));
+await t('LFS: +41 pont nem', assertFails(LS(anna, 'anna', { games: 2, wins: 2, kills: 3, best: 72, rating: 1071 })));
+await t('LFS: a legjobb terület nem csökkenhet', assertFails(LS(anna, 'anna', { games: 2, wins: 1, kills: 3, best: 50, rating: 1020 })));
+await t('LFS: szabályos második meccs', assertSucceeds(LS(anna, 'anna', { games: 2, wins: 1, kills: 5, best: 72, rating: 1001 })));
+
 console.log(`\n${n - bad} / ${n} rendben`); await env.cleanup(); process.exit(bad ? 1 : 0);
