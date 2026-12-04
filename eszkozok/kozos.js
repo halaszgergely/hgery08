@@ -1,4 +1,4 @@
-// HGWS – Online eszközeink: közös segédfüggvények (import { $, toast, masol, tar } from '../kozos.js?v=202612041201').
+// HGWS – Online eszközeink: közös segédfüggvények (import { $, toast, masol, tar } from '../kozos.js?v=202612041209').
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

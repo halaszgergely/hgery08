@@ -1,8 +1,8 @@
 /* ÓLOMTÉL – kezelőfelület, bevitel, játékhurok, mentés. Zárt béta: csak helyi mentés, ranglista nélkül. */
-import { Sim, W, H } from './sim.js?v=202612040942';
-import { Rajz } from './rajz.js?v=202612040942';
-import { M, U, KAT, TECH, REAKTOR, GOZ_NEVL, TORVENY, IMPORT, NAPOK, HOSZINT, kovBetores } from './adat.js?v=202612040942';
-import { DONTES } from './sim.js?v=202612040942';
+import { Sim, W, H } from './sim.js?v=202612041209';
+import { Rajz } from './rajz.js?v=202612041209';
+import { M, U, KAT, TECH, REAKTOR, GOZ_NEVL, TORVENY, IMPORT, NAPOK, HOSZINT, kovBetores } from './adat.js?v=202612041209';
+import { DONTES } from './sim.js?v=202612041209';
 
 const KULCS = 'hgws-olomtel-v1', $ = s => document.querySelector(s), ui = $('#ui'), cv = $('#c');
 const f0 = v => Math.round(v).toLocaleString('hu-HU'), f1 = v => (Math.round(v * 10) / 10).toLocaleString('hu-HU');
