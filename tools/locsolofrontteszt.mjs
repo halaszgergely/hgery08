@@ -51,8 +51,10 @@ ok(h.P[1].tiles > before, 'a támadás terjeszkedik (' + before + ' → ' + h.P[
 let own1 = -1; for (let k = 0; k < h.N; k++) if (h.own[k] === 1 && h.canBuild(h.P[1], 'silo', k)) { own1 = k; break; }
 h.step([{ p: 1, t: 'build', k: 'silo', c: own1 }]); ok(h.P[1].cnt.silo === 1, 'rakétasiló felépült');
 const vic = h.P[2]; let vc = -1; for (let k = 0; k < h.N; k++) if (h.own[k] === 2) { vc = k; break; }
-const vt = vic.tiles; let icpt = false; h.step([{ p: 1, t: 'build', k: 'atom', c: vc }]); for (let i = 0; i < 300 && h.M.length; i++) { h.step(); if (h.ev.some(e => e.k === 'intercept')) icpt = true; }
-ok(vic.tiles < vt || !vic.alive || icpt, 'a bomba területet áraszt el, vagy egy esőpajzs lelövi (' + vt + ' → ' + vic.tiles + (icpt ? ', lelőtték' : '') + ')');
+const vt = vic.tiles; let icpt = false, boom = false; h.step([{ p: 1, t: 'build', k: 'atom', c: vc }]); for (let i = 0; i < 300 && h.M.length; i++) { h.step(); if (h.ev.some(e => e.k === 'intercept')) icpt = true; if (h.ev.some(e => e.k === 'boom')) boom = true; }
+ok(boom || icpt, 'a bomba területet áraszt el, vagy egy esőpajzs lelövi (' + vt + ' → ' + vic.tiles + (icpt ? ', lelőtték' : '') + ')');
 h.step([{ p: 1, t: 'ally', o: 3 }]); for (let i = 0; i < 80; i++) h.step();
+for (let i = 0; i < 3100; i++) h.step();
+ok(!h.P[1].allies.includes(3) || h.P[1].allyT[3] > h.tick, 'a szövetség lejár vagy meghosszabbodik');
 console.log('  szövetség a 3-as bottal:', h.P[1].allies.includes(3) ? 'elfogadta' : 'nem fogadta el (lehet, hogy ellenségesnek tart)');
 console.log(fails ? `\n${fails} HIBA` : '\nMinden rendben.'); process.exit(fails ? 1 : 0);

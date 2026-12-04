@@ -347,7 +347,7 @@ def hold(w=640, h=640):
 
 # ---------------- térképlista ----------------
 TERKEPEK = {
-    'vilag':        lambda: real_map(-180, 180, -58, 80, 1600, 614, rivers=0, seed=1),
+    'vilag':        lambda: real_map(-180, 180, -58, 80, 2400, 920, 'ne_10m_land', rivers=3, seed=1),
     'europa':       lambda: real_map(-25, 45, 34, 72, 1000, 880, 'ne_10m_land', rivers=3, seed=2, use_dem=True),
     'eszakamerika': lambda: real_map(-170, -50, 7, 75, 1100, 880, rivers=3, seed=3),
     'delamerika':   lambda: real_map(-95, -30, -57, 15, 720, 880, rivers=3, seed=4),
@@ -445,7 +445,7 @@ def main():
     bx0, by0, bx1, by1 = balaton_box(); pad = 9000; bw = bx1 - bx0 + 2 * pad
     TERKEPEK['balaton'] = lambda: hu_map(bx0 - pad, by0 - pad * 2.2, bx1 + pad, by1 + pad * 2.2, 900, int(900 * (by1 - by0 + pad * 4.4) / bw), lake_min=300, fine=True)
     nevp = os.path.join(OUT, 'nevek.json'); nevek = json.load(open(nevp, encoding='utf-8')) if os.path.exists(nevp) else {}
-    ckp = os.path.join(OUT, 'cimkek.json')
+    ckp = os.path.join(OUT, 'cimkek.json'); okp = os.path.join(OUT, 'orszagok.json')
     for k in want:
         global LASTBOX, PROJ, LASTGEO, LASTZ; LASTBOX = None; PROJ = None; LASTGEO = None; LASTZ = None
         t = TERKEPEK[k](); h, w = t.shape
@@ -469,6 +469,31 @@ def main():
             nevek[k] = L[:120]
         json.dump(nevek, open(nevp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         # címkék: városok (a nem magyar valós térképeken a Natural Earth magyar neveivel) és folyók
+        # országok (a „valódi országok” nemzetekhez): név, ISO-kód (zászló), a címkepont helye, népesség
+        if LASTGEO is not None and not LASTBOX:
+            ok_ = json.load(open(okp, encoding='utf-8')) if os.path.exists(okp) else {}; L = []
+            for f in ne('ne_50m_admin_0_countries'):
+                pr = f['properties']; iso = pr.get('ISO_A2_EH') or pr.get('ISO_A2') or ''; x, y = LASTGEO.px(pr['LABEL_X'], pr['LABEL_Y'])
+                if len(iso) != 2 or iso == '-9' or not (0 <= x < w and 0 <= y < h): continue
+                # a címkepont legyen szárazföldön; ha nem, a közelében keresünk
+                xi, yi = int(x), int(y); fx = None
+                for r in range(0, 12):
+                    for dy in range(-r, r + 1):
+                        for dx in range(-r, r + 1):
+                            X, Y = xi + dx, yi + dy
+                            if 0 <= X < w and 0 <= Y < h and t[Y, X] >= PLAIN: fx = (X, Y); break
+                        if fx: break
+                    if fx: break
+                if fx: L.append([pr.get('NAME_HU') or pr.get('NAME'), iso.lower(), fx[0], fx[1], int(pr.get('POP_EST') or 0)])
+            L.sort(key=lambda r: -r[4])
+            # kis térképen kevés az ország: a tartományok / megyék is jönnek (az országuk zászlajával)
+            if len(L) < 15:
+                for f in ne('ne_10m_admin_1_states_provinces'):
+                    pr = f['properties']; iso = (pr.get('iso_a2') or '').lower(); x, y = LASTGEO.px(pr['longitude'], pr['latitude'])
+                    if len(iso) != 2 or not (0 <= x < w and 0 <= y < h) or t[int(y), int(x)] < PLAIN: continue
+                    L.append([pr.get('name_hu') or pr.get('name'), iso, int(x), int(y), 0])
+            ok_[k] = [r[:4] for r in L[:120]]
+            json.dump(ok_, open(okp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         if PROJ is not None:
             ck = json.load(open(ckp, encoding='utf-8')) if os.path.exists(ckp) else {}
             ck[k] = cimkek(k, t, PROJ, LASTGEO is not None and not LASTBOX and k != 'budapest')

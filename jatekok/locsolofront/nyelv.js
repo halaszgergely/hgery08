@@ -131,6 +131,10 @@ const EN = {
   'Jobb klikk (telefonon hosszú érintés) egy szomszéd bot területén → „Szövetség kérése”. A szövetségest nem lehet megtámadni, és katonát, aranyat küldhetsz neki.': 'Right click (long press on phones) a neighbouring bot → “Request alliance”. Allies cannot be attacked, and you can send them troops and gold.',
   'Kattints a tengeren túli szárazföldre (egy szigetre vagy a túlpartra): a katonáid hajóval mennek át. A ⚓ kikötők kereskedőhajói pedig aranyat hoznak.': 'Click land across the sea (an island or the far shore): your troops cross by boat. The trade ships of ⚓ ports bring gold.',
   'Vendég': 'Guest', 'Én': 'Me',
+  '⏳ A szövetséged {0} játékossal 30 mp múlva lejár': '⏳ Your alliance with {0} expires in 30 s', 'Meghosszabbítás': 'Renew', 'Hagyjuk': 'Let it expire',
+  '🤝 {0} meghosszabbítaná a szövetséget': '🤝 {0} wants to renew the alliance', '🤝 Szövetség meghosszabbítva: <b>{0}</b> (újabb 5 perc)': '🤝 Alliance renewed: <b>{0}</b> (5 more minutes)',
+  '⌛ Lejárt a szövetség: <b>{0}</b>': '⌛ Alliance expired: <b>{0}</b>', '👋 <b>{0}</b> csatlakozott a meccshez': '👋 <b>{0}</b> joined the match', '🤝 <b>{0}</b> szövetséget ajánl (5 perc)': '🤝 <b>{0}</b> offers an alliance (5 min)',
+  'Szövetség lejár': 'Alliance ends in', 'Nevük': 'Names', 'Valódi országok (zászlóval)': 'Real countries (with flags)', 'HGWS-cégek': 'HGWS companies', 'Nemzetek neve': 'Nation names',
   // ---- FrontWars-szerű felület, törzsek
   'KLASSZIKUS': 'CLASSIC', 'CSAPATOK': 'TEAMS', 'Terület ↓': 'Owned ↓', 'Támadás': 'Attack', 'Katona küldése': 'Donate troops', 'Arany küldése': 'Donate gold', 'Beállítások': 'Settings',
   '🗺️ Terep / országok (Szóköz)': '🗺️ Terrain / countries (Space)', '? Súgó': '? Help', '🔔 Események': '🔔 Events', 'Újrakezdés': 'Restart', 'Újrakezded a meccset?': 'Restart the match?', 'Több játékos': 'More players',

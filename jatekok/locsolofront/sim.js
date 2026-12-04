@@ -23,6 +23,7 @@ export const EPULET = [
   { k: 'mirv',   n: 'Nagy Özönvíz',     ikon: '☔', ar: 25000000, bomba: 1, r: 12, db: 14, le: '14 töltet az ellenfél egész területére' }
 ];
 export const EP = Object.fromEntries(EPULET.map((e, i) => [e.k, { ...e, i }]));
+export const MAXP = 600, ALLY_T = 3000;   // legfeljebb ennyi játékos (törzsekkel együtt); a szövetség hossza körökben (5 perc)
 const VEDO_R = 15, PAJZS_R = 70, HAJO_R = 12, HAJO_LAT = 26, KIKOTO_R = 30, EPULET_TAV = 4, KER_T = 300, ISZAP_T = 1200, HAB_T = 1200;
 
 /* ---------- PRNG (mulberry32; az állapota .s-ben, hogy menthető legyen) ---------- */
@@ -51,23 +52,25 @@ export class Sim {
     for (let c = 0; c < this.N; c++) { const t = this.ter[c]; if (t >= PLAIN) { land++; for (const d of this.nb(c)) if (this.ter[d] === WATER) { this.shore[c] = 1; break; } } }
     this.land = land; this.tick = 0; this.r = rng(cfg.seed | 0 || 1); this.seq = 1;
     this.P = [null]; this.A = []; this.B = []; this.U = []; this.M = []; this.T = []; this.mud = []; this.war = {}; this.routes = {}; this.ch = []; this.ev = []; this.over = null;
-    const n = cfg.players.length;
-    cfg.players.forEach((s, i) => this.P.push({ id: i + 1, name: s.name, uid: s.uid || '', human: !!s.human, bot: !s.human, tribe: !!s.tribe, color: s.color | 0, team: s.team | 0,
-      diff: s.diff != null ? s.diff : (cfg.diff | 0), alive: true, spawned: false, troops: 0, gold: cfg.gold | 0, tiles: 0, x0: 1e9, y0: 1e9, x1: -1, y1: -1,
-      cnt: { varos: 0, gyar: 0, kikoto: 0, vedo: 0, silo: 0, pajzs: 0, hajo: 0 }, allies: [], req: [], emb: [], mark: 0, markT: 0, traitor: 0, rel: new Int8Array(n + 2), maxPct: 0, kills: 0, trade: 0,
-      think: 5 + (i * 7) % 23, nbc: null, nbt: 0, sx: s.x, sy: s.y, place: 0, deadAt: 0 }));
+    cfg.players.forEach((s, i) => this.P.push(this.newPlayer(s, i)));
     this.spawnEnd = cfg.spawnTicks | 0;   // 0: addig tart, amíg minden ember le nem rakta a bázisát
     this.phase = 'spawn';
     // a botok rögtön lerakják a bázisukat
     for (const p of this.P) if (p && p.bot) this.autoSpawn(p);
   }
 
+  newPlayer(s, i) {
+    return { id: i + 1, name: s.name, uid: s.uid || '', human: !!s.human, bot: !s.human, tribe: !!s.tribe, color: s.color != null ? s.color | 0 : i, team: s.team | 0, flag: s.flag || '',
+      diff: s.diff != null ? s.diff : (this.cfg.diff | 0), alive: true, spawned: false, troops: 0, gold: this.cfg.gold | 0, tiles: 0, x0: 1e9, y0: 1e9, x1: -1, y1: -1,
+      cnt: { varos: 0, gyar: 0, kikoto: 0, vedo: 0, silo: 0, pajzs: 0, hajo: 0 }, allies: [], allyT: {}, ren: [], req: [], emb: [], mark: 0, markT: 0, traitor: 0, rel: new Int8Array(MAXP + 2), maxPct: 0, kills: 0, trade: 0,
+      think: 5 + (i * 7) % 23, nbc: null, nbt: 0, sx: s.x, sy: s.y, place: 0, deadAt: 0 };
+  }
   /* --- segédek --- */
   nb(c) { const x = c % this.W, o = []; if (x > 0) o.push(c - 1); if (x < this.W - 1) o.push(c + 1); if (c >= this.W) o.push(c - this.W); if (c < this.N - this.W) o.push(c + this.W); return o; }
   rnd(n) { return this.r() % n; }
   isLand(c) { return this.ter[c] >= PLAIN; }
   allied(a, b) { if (!a || !b || a === b) return a === b && a > 0; const A = this.P[a], B = this.P[b]; return (this.cfg.teams > 1 && !A.tribe && !B.tribe && A.team === B.team) || A.allies.includes(b); }
-  maxT(p) { return 1500 + p.tiles * 25 + p.cnt.varos * 25000; }
+  maxT(p) { return (p.tribe ? 6000 : 1500) + p.tiles * 25 + p.cnt.varos * 25000; }
   price(p, k) { const e = EP[k]; if (e.bomba) return e.ar; const n = p.cnt[k] || 0; return Math.floor(e.ar * Math.min(e.max, 1 + n * e.skala)); }
   pct(p) { return p.tiles * 100 / this.land; }
   event(e) { this.ev.push(e); }
@@ -114,7 +117,7 @@ export class Sim {
     this.boats(); this.missiles(); this.ships(); this.trade();
     if (this.mud.length && this.tick % 20 === 0) this.mud = this.mud.filter(m => m.until > this.tick);
     for (const p of this.P) if (p && p.alive && p.bot && this.tick >= p.think) { if (p.tribe) { this.tribeAi(p); p.think = this.tick + 50 + this.rnd(40); } else { this.ai(p); p.think = this.tick + [30, 15, 8][p.diff] + this.rnd(6); } }
-    if (this.tick % 10 === 0) this.relax();
+    if (this.tick % 10 === 0) { this.relax(); this.allyTimers(); }
     this.deaths();
   }
 
@@ -130,6 +133,10 @@ export class Sim {
 
   /* ================= parancsok ================= */
   cmd(m) {
+    // csatlakozás futó meccshez (a gazda adja ki, p: 0): az első 3 percben új ember lép be, véletlen szabad helyre
+    if (m.t === 'join') { if (this.over || this.P.length > MAXP || this.P.some(q => q && q.uid && q.uid === m.uid) || (this.phase === 'play' && this.tick - (this.t0 || 0) > 1800)) return;
+      const q = this.newPlayer({ name: String(m.name || 'Játékos').slice(0, 24), uid: String(m.uid || ''), human: true, team: m.team | 0, color: this.P.length - 1 }, this.P.length - 1); this.P.push(q);
+      if (this.phase === 'play') this.autoSpawn(q); this.event({ k: 'join', p: q.id }); return; }
     const p = this.P[m.p]; if (!p) return;
     switch (m.t) {
       case 'spawn': if (this.phase === 'spawn' && p.alive) this.spawn(p, m.c | 0); return;
@@ -198,6 +205,7 @@ export class Sim {
     const D = this.P[a.tgt], dens = D.troops / Math.max(1, D.tiles); let m = 1;
     if (D.cnt.vedo) { const x = c % this.W, y = (c / this.W) | 0; for (const u of this.U) if (u.k === 'vedo' && u.p === D.id) { const dx = u.c % this.W - x, dy = ((u.c / this.W) | 0) - y; if (dx * dx + dy * dy <= VEDO_R * VEDO_R) { m = 2.5; break; } } }
     if (D.traitor > this.tick) m *= .5;
+    if (D.tribe) m *= 1.8;   // a törzsek szívósan védekeznek: lassabban fogynak el, hosszabb a meccs eleje
     return (6 + dens) * t * m;
   }
   attackStep(a) {
@@ -403,15 +411,29 @@ export class Sim {
 
   /* ================= diplomácia ================= */
   allyReq(p, o) {
-    const O = this.P[o]; if (!O || !O.alive || o === p.id || this.allied(p.id, o) || O.tribe || p.tribe) return;
-    if (O.req.includes(p.id)) { O.req = O.req.filter(x => x !== p.id); p.req = p.req.filter(x => x !== o); p.allies.push(o); O.allies.push(p.id); this.relAdd(o, p.id, 30); this.relAdd(p.id, o, 30); this.event({ k: 'ally', a: p.id, b: o }); return; }
+    const O = this.P[o]; if (!O || !O.alive || o === p.id || O.tribe || p.tribe) return;
+    if (p.allies.includes(o)) { // meghosszabbítás: ha mindketten kérik, újabb 5 perc
+      if (O.ren.includes(p.id)) { O.ren = O.ren.filter(x => x !== p.id); p.ren = p.ren.filter(x => x !== o); p.allyT[o] = O.allyT[p.id] = this.tick + ALLY_T; this.event({ k: 'allyrenew', a: p.id, b: o }); }
+      else if (!p.ren.includes(o)) { p.ren.push(o); this.event({ k: 'allyrenreq', a: p.id, b: o }); }
+      return; }
+    if (this.allied(p.id, o)) return;
+    if (O.req.includes(p.id)) { O.req = O.req.filter(x => x !== p.id); p.req = p.req.filter(x => x !== o); p.allies.push(o); O.allies.push(p.id); p.allyT[o] = O.allyT[p.id] = this.tick + ALLY_T;
+      this.relAdd(o, p.id, 30); this.relAdd(p.id, o, 30); this.event({ k: 'ally', a: p.id, b: o }); return; }
     if (!p.req.includes(o)) { p.req.push(o); this.event({ k: 'allyreq', a: p.id, b: o }); }
   }
   unally(p, o) {
     const O = this.P[o]; if (!O || !p.allies.includes(o)) { p.req = p.req.filter(x => x !== o); return; }
-    p.allies = p.allies.filter(x => x !== o); O.allies = O.allies.filter(x => x !== p.id); p.traitor = this.tick + 300;
+    p.allies = p.allies.filter(x => x !== o); O.allies = O.allies.filter(x => x !== p.id); delete p.allyT[o]; delete O.allyT[p.id]; p.ren = p.ren.filter(x => x !== o); O.ren = O.ren.filter(x => x !== p.id); p.traitor = this.tick + 300;
     for (const q of this.P) if (q && q.bot && q !== p) this.relAdd(q.id, p.id, q.id === o ? -80 : -25);
     this.event({ k: 'unally', a: p.id, b: o });
+  }
+  /* a szövetségek lejárnak (5 perc), előtte 30 mp-cel figyelmeztetés; a botok meghosszabbítják, ha jóban vannak */
+  allyTimers() {
+    for (const p of this.P) { if (!p || !p.alive) continue;
+      for (const o of p.allies.slice()) { const t = p.allyT[o]; if (t == null || o < p.id) continue; const O = this.P[o];
+        if (t <= this.tick) { p.allies = p.allies.filter(x => x !== o); O.allies = O.allies.filter(x => x !== p.id); delete p.allyT[o]; delete O.allyT[p.id]; p.ren = p.ren.filter(x => x !== o); O.ren = O.ren.filter(x => x !== p.id); this.event({ k: 'allyend', a: p.id, b: o }); continue; }
+        if (t - this.tick <= 300 && t - this.tick > 290) this.event({ k: 'allywarn', a: p.id, b: o });
+        for (const [X, Y] of [[p, O], [O, p]]) if (X.bot && t - this.tick <= 300 && !X.ren.includes(Y.id) && X.rel[Y.id] >= 0 && !(Y.tiles > this.land * .4)) this.allyReq(X, Y.id); } }
   }
   donate(p, o, what, r) {
     const O = this.P[o]; if (!O || !O.alive || !this.allied(p.id, o)) return;
@@ -427,7 +449,7 @@ export class Sim {
       const killer = this.A.filter(a => a.tgt === p.id).map(a => a.p)[0]; if (killer) this.P[killer].kills++;
       for (const u of [...this.U]) if (u.p === p.id) this.unitKill(u);
       this.A = this.A.filter(a => a.p !== p.id); this.B = this.B.filter(b => b.p !== p.id); this.T = this.T.filter(t => t.p !== p.id && t.q !== p.id);
-      for (const q of this.P) if (q) { q.allies = q.allies.filter(x => x !== p.id); q.req = q.req.filter(x => x !== p.id); q.emb = q.emb.filter(x => x !== p.id); }
+      for (const q of this.P) if (q) { q.allies = q.allies.filter(x => x !== p.id); q.req = q.req.filter(x => x !== p.id); q.emb = q.emb.filter(x => x !== p.id); q.ren = q.ren.filter(x => x !== p.id); delete q.allyT[p.id]; }
       this.event({ k: 'dead', p: p.id, by: killer || 0, tribe: p.tribe });
     }
     if (this.tick % 5) return;
@@ -532,7 +554,7 @@ export class Sim {
   /* ================= állapot: kivonat a felületnek, hash, mentés ================= */
   summary() {
     return this.P.slice(1).map(p => ({ id: p.id, name: p.name, color: p.color, team: p.team, human: p.human, bot: p.bot, tribe: p.tribe, alive: p.alive, spawned: p.spawned,
-      troops: Math.floor(p.troops), max: this.maxT(p), gold: Math.floor(p.gold), tiles: p.tiles, cnt: p.cnt, allies: p.allies.slice(), req: p.req.slice(), traitor: p.traitor > this.tick, kills: p.kills, maxPct: p.maxPct, uid: p.uid, diff: p.diff, emb: p.emb.slice(), mark: p.markT > this.tick ? p.mark : 0, trade: p.trade }));
+      troops: Math.floor(p.troops), max: this.maxT(p), gold: Math.floor(p.gold), tiles: p.tiles, cnt: p.cnt, allies: p.allies.slice(), req: p.req.slice(), traitor: p.traitor > this.tick, kills: p.kills, maxPct: p.maxPct, uid: p.uid, diff: p.diff, emb: p.emb.slice(), mark: p.markT > this.tick ? p.mark : 0, trade: p.trade, flag: p.flag, ren: p.ren.slice(), allyT: Object.fromEntries(Object.entries(p.allyT).map(([k, v]) => [k, v - this.tick])) }));
   }
   units() {
     return { U: this.U.map(u => [u.id, EP[u.k].i, u.p, u.c]), B: this.B.map(b => [b.id, b.p, b.c, Math.floor(b.troops), b.land]),
@@ -552,7 +574,7 @@ export class Sim {
     return {
       tick: this.tick, phase: this.phase, spawnEnd: this.spawnEnd, seq: this.seq, rs: this.r.s, over: this.over, t0: this.t0,
       own: rle(this.own),
-      P: this.P.slice(1).map(p => ({ ...p, rel: Array.from(p.rel), cnt: { ...p.cnt }, allies: p.allies.slice(), req: p.req.slice(), emb: p.emb.slice() })),
+      P: this.P.slice(1).map(p => ({ ...p, rel: Array.from(p.rel), cnt: { ...p.cnt }, allies: p.allies.slice(), req: p.req.slice(), emb: p.emb.slice(), ren: p.ren.slice(), allyT: { ...p.allyT } })),
       T: this.T.map(t => ({ ...t, path: t.path.slice() })), mud: this.mud.map(m => ({ ...m })), war: { ...this.war },
       A: this.A.map(a => ({ ...a, h: heap(a.h) })), B: this.B.map(b => ({ ...b, path: Array.from(b.path) })), U: this.U.map(u => ({ ...u })), M: this.M.map(m => ({ ...m }))
     };
