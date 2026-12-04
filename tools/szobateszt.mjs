@@ -80,4 +80,21 @@ await t('FPS: legfeljebb 5 hazavitt locsolófej', assertFails(fs(bela, 'bela', {
 await t('FPS: ismeretlen pálya mező', assertFails(fs(bela, 'bela', { games: increment(1), m_hold: increment(1) })));
 await t('FPS: szabályos második meccs', assertSucceeds(fs(bela, 'bela', { games: increment(1), kos: increment(9), boss: increment(1), m_kert: increment(1) })));
 
+console.log('--- HGWS Locsolófront: nyilvános szobák („bárkivel”)');
+const lf = (host, x = {}) => room(host, { game: 'locsolofront', map: 'europa', max: 12, pub: true, vis: [], ...x });
+await t('LF: 16 fős szoba', assertSucceeds(setDoc(R(anna, 'lf16'), lf('anna', { max: 16, pub: false }))));
+await t('LF: 17 fős szoba nem', assertFails(setDoc(R(anna, 'lf17'), lf('anna', { max: 17 }))));
+await t('LF: más játék nem lehet nyilvános', assertFails(setDoc(R(anna, 'lfx'), room('anna', { pub: true }))));
+await t('LF: más játék 9 fővel továbbra sem', assertFails(setDoc(R(anna, 'lfy'), room('anna', { max: 9 }))));
+await t('LF: nyilvános szoba', assertSucceeds(setDoc(R(anna, 'lfp'), lf('anna'))));
+await t('LF: idegen listázhatja a nyilvános szobákat', assertSucceeds(getDocs(query(collection(dora, 'rooms'), where('game', '==', 'locsolofront'), where('pub', '==', true)))));
+await t('LF: idegen nem listázhat mindent', assertFails(getDocs(query(collection(dora, 'rooms'), where('game', '==', 'locsolofront')))));
+await t('LF: idegen beléphet a nyilvános szobába', assertSucceeds(updateDoc(R(dora, 'lfp'), { members: arrayUnion('dora'), updatedAt: serverTimestamp() })));
+await t('LF: idegen nem léphet be a privát szobába', assertFails(updateDoc(R(dora, 'lf16'), { members: arrayUnion('dora'), updatedAt: serverTimestamp() })));
+await t('LF: a belépő nem állíthat be mást', assertFails(updateDoc(R(csaba, 'lfp'), { members: arrayUnion('csaba'), max: 16, updatedAt: serverTimestamp() })));
+await t('LF: a gazda privátra állíthatja', assertSucceeds(updateDoc(R(anna, 'lfp'), { pub: false, updatedAt: serverTimestamp() })));
+await t('LF: privát lett – idegen már nem léphet be', assertFails(updateDoc(R(csaba, 'lfp'), { members: arrayUnion('csaba'), updatedAt: serverTimestamp() })));
+await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'rooms', 'lff'), { ...lf('anna', { max: 2, members: ['anna', 'bela'] }), createdAt: new Date(), updatedAt: new Date() }));
+await t('LF: betelt nyilvános szobába nem', assertFails(updateDoc(R(dora, 'lff'), { members: arrayUnion('dora'), updatedAt: serverTimestamp() })));
+
 console.log(`\n${n - bad} / ${n} rendben`); await env.cleanup(); process.exit(bad ? 1 : 0);

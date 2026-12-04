@@ -1,0 +1,357 @@
+// HGWS Locsolófront – a futó meccs: rajz, bevitel, felület. A szimuláció a szal.js workerben fut; a körök forrását (egyjátékos
+// időzítő vagy hálózat) a kliens.js adja: startGame({ …, send(cmd) }) után a feedTurns([[n, cmds], …]) hajtja előre a játékot.
+import { EPULET, EP, TPS, WIN_PCT } from './sim.js?v=202612042156';
+import { SZINEK, CSAPAT_SZIN, CSAPAT_NEV } from './terkepek.js?v=202612042156';
+
+const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const fmt = n => { n = Math.floor(n || 0); const a = Math.abs(n); return a >= 1e6 ? (n / 1e6).toFixed(a >= 1e7 ? 1 : 2).replace('.', ',') + 'M' : a >= 1e3 ? (n / 1e3).toFixed(a >= 1e5 ? 0 : 1).replace('.', ',') + 'K' : String(n); };
+export const QUICK = ['Szövetség?', 'Segíts!', 'Köszi!', 'Támadjuk meg őt!', 'Ne támadj!', 'Bocsi!', 'Jó játék!', 'Szép volt!', '👋', '😂', '😡', '💦'];
+const DIFF = ['könnyű', 'közepes', 'nehéz'];
+
+/* ---------- hang ---------- */
+const Snd = (() => { let ac = null, on = (() => { try { return localStorage.getItem('hgws_lf_snd') !== '0'; } catch (_) { return true; } })();
+  const ctx = () => { if (!ac) try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {} if (ac && ac.state === 'suspended') ac.resume(); return ac; };
+  const blip = (f, d = .1, type = 'sine', vol = .08, slide = 0) => { if (!on) return; const a = ctx(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + .02); };
+  const noise = (d = .4, vol = .2, freq = 400) => { if (!on) return; const a = ctx(); if (!a) return; const n = Math.floor(a.sampleRate * d), b = a.createBuffer(1, n, a.sampleRate), c = b.getChannelData(0);
+    for (let i = 0; i < n; i++) c[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2; const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol; s.buffer = b; s.connect(f).connect(g).connect(a.destination); s.start(); };
+  return { get on() { return on; }, toggle() { on = !on; try { localStorage.setItem('hgws_lf_snd', on ? '1' : '0'); } catch (_) {} if (on) blip(660, .08); return on; },
+    click: () => blip(720, .05, 'triangle', .05), build: () => { blip(440, .08, 'square', .04); setTimeout(() => blip(660, .1, 'square', .04), 70); },
+    alarm: () => { blip(520, .18, 'sawtooth', .05, .7); setTimeout(() => blip(520, .18, 'sawtooth', .05, .7), 220); }, boom: () => { noise(1.2, .35, 300); blip(70, .8, 'sine', .2, .4); },
+    good: () => [660, 880, 1100].forEach((f, i) => setTimeout(() => blip(f, .1, 'square', .04), i * 70)), splash: () => noise(.25, .12, 1800), launch: () => blip(200, .9, 'sawtooth', .05, 4) };
+})();
+
+/* ---------- állapot ---------- */
+let G = null;           // a futó meccs
+const cv = $('#c'), g = cv.getContext('2d');
+let DPR = 1, CW = 0, CH = 0;
+function resize() { DPR = Math.min(devicePixelRatio || 1, 2); CW = innerWidth; CH = innerHeight; cv.width = CW * DPR; cv.height = CH * DPR; if (G) G.dirtyAll = true; }
+addEventListener('resize', resize); resize();
+
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const TERC = [[11, 14, 20], [27, 62, 112], [118, 158, 92], [150, 141, 96], [168, 168, 172], [86, 160, 205]];
+
+/* =================================================================== indulás */
+export function startGame(o) {
+  stopGame();
+  const { map, cfg, pid } = o, W = map.w, H = map.h, N = W * H;
+  G = { o, map, cfg, pid, W, H, N, own: new Uint16Array(N), pl: [], u: { U: [], B: [], M: [], A: [] }, lab: [], tick: 0, phase: 'spawn', over: null, t0: 0,
+    s: 1, ox: 0, oy: 0, alt: false, sel: null, ratio: (() => { try { return +localStorage.getItem('hgws_lf_ratio') || 20; } catch (_) { return 20; } })(),
+    fx: [], log: [], hover: -1, hx: 0, hy: 0, dead: false, ended: false, muted: new Set(), lastTroop: 0, grow: 0, lastHud: 0, pend: [], speed: 1, paused: false, endShown: false, watch: false,
+    pcol: [], spawnPick: -1 };
+  // a terep alapképe (enyhe árnyalással) és a játékosszínek
+  G.base = new Uint32Array(N); const ter = map.ter;
+  for (let c = 0; c < N; c++) { const t = ter[c], k = TERC[t], x = c % W, y = (c / W) | 0; let j = ((x * 73856093 ^ y * 19349663) >>> 0) % 13 - 6;
+    if (t === 1) { let sh = 0; if ((x > 0 && ter[c - 1] >= 2) || (x < W - 1 && ter[c + 1] >= 2) || (y > 0 && ter[c - W] >= 2) || (y < H - 1 && ter[c + W] >= 2)) sh = 22; j = j / 3 + sh; }
+    G.base[c] = (255 << 24) | (clamp(k[2] + j) << 16) | (clamp(k[1] + j) << 8) | clamp(k[0] + j); }
+  G.cols = cfg.players.map((p, i) => cfg.teams > 1 ? shade(CSAPAT_SZIN[p.team % 4], (i % 5) * 9 - 18) : SZINEK[(p.color != null ? p.color : i) % SZINEK.length]).map(hex);
+  G.img = new ImageData(W, H); G.px = new Uint32Array(G.img.data.buffer); G.px.set(G.base);
+  G.off = document.createElement('canvas'); G.off.width = W; G.off.height = H; G.octx = G.off.getContext('2d'); G.octx.putImageData(G.img, 0, 0);
+  G.dx0 = W; G.dy0 = H; G.dx1 = -1; G.dy1 = -1;
+  // nézet: az egész térkép a képernyőn
+  G.s = Math.min(CW / W, (CH - 40) / H) * .96; G.ox = (W - CW / G.s) / 2; G.oy = (H - CH / G.s) / 2;
+  // a worker
+  G.wk = new Worker(new URL('./szal.js?v=' + (new URL(import.meta.url).searchParams.get('v') || ''), import.meta.url), { type: 'module' });
+  G.wk.onmessage = e => onWorker(e.data);
+  G.wk.onerror = e => { console.error('szimuláció', e); toast('Hiba a szimulációban – frissítsd az oldalt.'); };
+  const terCopy = map.ter.slice(); G.wk.postMessage({ t: 'init', w: W, h: H, ter: terCopy.buffer, cfg }, [terCopy.buffer]);
+  buildBar(); $('#hud').hidden = false; $('#hPause').hidden = $('#hSpeed').hidden = !!o.mp; $('#hChat').hidden = !o.mp; $('#sRatio').value = G.ratio; $('#sRatioV').textContent = G.ratio + '%';
+  $('#logL').innerHTML = ''; $('#info').hidden = true; $('#ctx').hidden = true; $('#qc').hidden = true;
+  banner(pid <= 0 ? 'Nézőként figyeled a meccset.' : o.mp ? 'Válaszd ki a kezdőhelyed – kattints a térképre!' : 'Kattints a térképre: ide kerül a bázisod.');
+  cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(frame);
+  return G;
+}
+export function stopGame() { if (!G) return; try { G.wk.terminate(); } catch (_) {} cancelAnimationFrame(G.raf); G = null; $('#hud').hidden = true; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); }
+export const game = () => G;
+export function feedTurns(l) { if (G && l.length) G.wk.postMessage({ t: 'turns', l }); }
+export function saveState() { return new Promise(res => { if (!G) return res(null); const id = Math.random(); const f = e => { if (e.data.t === 'save' && e.data.id === id) { G.wk.removeEventListener('message', f); res(e.data.s); } }; G.wk.addEventListener('message', f); G.wk.postMessage({ t: 'save', id }); }); }
+export function loadState(s) { if (G) G.wk.postMessage({ t: 'load', s }); }
+const clamp = v => v < 0 ? 0 : v > 255 ? 255 : v | 0;
+function shade(h, d) { const [r, gg, b] = hex(h); return '#' + [r, gg, b].map(v => clamp(v + d).toString(16).padStart(2, '0')).join(''); }
+
+/* =================================================================== a worker üzenetei */
+function onWorker(m) {
+  if (!G) return;
+  if (m.t === 'own') { G.own.set(m.own); for (let c = 0; c < G.N; c++) paintCell(c); G.dx0 = 0; G.dy0 = 0; G.dx1 = G.W - 1; G.dy1 = G.H - 1; return; }
+  if (m.t !== 'upd') return;
+  G.lastUpd = performance.now();
+  const ch = m.ch, own = G.own, W = G.W;
+  for (let i = 0; i < ch.length; i += 2) own[ch[i]] = ch[i + 1];
+  for (let i = 0; i < ch.length; i += 2) { const c = ch[i]; paintCell(c); if (c % W) paintCell(c - 1); if (c % W < W - 1) paintCell(c + 1); if (c >= W) paintCell(c - W); if (c < G.N - W) paintCell(c + W); }
+  const prevPhase = G.phase; G.tick = m.tick; G.phase = m.phase; G.t0 = m.t0 || 0; G.pl = m.pl; G.u = m.u; if (m.lab) G.lab = m.lab;
+  const me = G.pl[G.pid - 1];
+  if (me) { const dt = (m.tick - (G.lastT || m.tick)); if (dt > 0) { G.grow = G.grow * .7 + (me.troops - G.lastTroop) / dt * TPS * .3; } G.lastT = m.tick; G.lastTroop = me.troops; }
+  if (prevPhase === 'spawn' && G.phase === 'play') { banner(''); Snd.good(); if (me && me.spawned) center(me); }
+  for (const e of m.ev) onEvent(e);
+  if (m.hash && G.o.onHash) for (const [n, h] of m.hash) G.o.onHash(n, h);
+  if (m.over && !G.over) { G.over = m.over; endGame(); }
+  if (me && !me.alive && !G.dead && G.phase === 'play') { G.dead = true; endGame(); }
+  if (G.o.onTick) G.o.onTick(m.tick);
+}
+function paintCell(c) {
+  const o = G.own[c], W = G.W;
+  if (!o) { G.px[c] = G.base[c]; } else {
+    const col = G.cols[o - 1] || [200, 200, 200], b = G.base[c];
+    const x = c % W; let edge = false;
+    if ((x > 0 && G.own[c - 1] !== o) || (x < W - 1 && G.own[c + 1] !== o) || (c >= W && G.own[c - W] !== o) || (c < G.N - W && G.own[c + W] !== o)) edge = true;
+    let r, gg, bb;
+    if (edge) { const k = o === G.pid ? 1.12 : .78; r = col[0] * k; gg = col[1] * k; bb = col[2] * k; }
+    else { const a = G.alt ? .16 : .52; r = (b & 255) * (1 - a) + col[0] * a; gg = ((b >> 8) & 255) * (1 - a) + col[1] * a; bb = ((b >> 16) & 255) * (1 - a) + col[2] * a; }
+    G.px[c] = (255 << 24) | (clamp(bb) << 16) | (clamp(gg) << 8) | clamp(r);
+  }
+  const x = c % W, y = (c / W) | 0; if (x < G.dx0) G.dx0 = x; if (x > G.dx1) G.dx1 = x; if (y < G.dy0) G.dy0 = y; if (y > G.dy1) G.dy1 = y;
+}
+function repaintAll() { for (let c = 0; c < G.N; c++) paintCell(c); }
+
+/* =================================================================== események */
+const nameOf = id => { const p = G.pl[id - 1]; return p ? p.name : 'semleges terület'; };
+function logLine(html, cls, act) {
+  const el = document.createElement('div'); el.className = cls || ''; el.innerHTML = html; if (act) act(el);
+  const L = $('#logL'); L.prepend(el); while (L.children.length > 60) L.lastChild.remove();
+}
+function onEvent(e) {
+  const me = G.pid;
+  switch (e.k) {
+    case 'start': logLine('A játék elindult. Foglalj területet!', 'warn'); break;
+    case 'atk': if (e.o === me) { logLine(`⚔️ <b>${esc(nameOf(e.p))}</b> megtámadott (${fmt(e.n)})`, 'bad'); Snd.alarm(); }
+      else if (e.p === me) logLine(`⚔️ Támadás: ${esc(nameOf(e.o) || 'semleges')} (${fmt(e.n)})`, '', el => retreatBtn(el, e)); break;
+    case 'boat': if (e.o === me) { logLine(`🚤 <b>${esc(nameOf(e.p))}</b> hajóval közelít (${fmt(e.n)})`, 'bad'); Snd.alarm(); } else if (e.p === me) logLine(`🚤 Hajó úton: ${esc(e.o ? nameOf(e.o) : 'semleges part')} (${fmt(e.n)})`); break;
+    case 'boatlost': if (e.p === me) logLine('🌊 A partraszállás elbukott.', 'bad'); break;
+    case 'sunk': if (e.p === me) logLine('⚓ Elsüllyedt egy hajód.', 'bad'); G.fx.push({ k: 'splash', c: e.c, t: performance.now() }); Snd.splash(); break;
+    case 'allyreq': if (e.b === me) { logLine(`🤝 <b>${esc(nameOf(e.a))}</b> szövetséget ajánl`, 'warn', el => { const y = document.createElement('button'); y.className = 'b sm go'; y.textContent = 'Elfogad'; y.onclick = () => { send({ t: 'ally', o: e.a }); el.remove(); };
+        const n = document.createElement('button'); n.className = 'b sm'; n.textContent = 'Elutasít'; n.onclick = () => el.remove(); el.append(y, n); }); Snd.click(); }
+      else if (e.a === me) logLine(`🤝 Szövetségi ajánlat elküldve: ${esc(nameOf(e.b))}`); break;
+    case 'ally': if (e.a === me || e.b === me) { logLine(`🤝 Szövetség: <b>${esc(nameOf(e.a === me ? e.b : e.a))}</b>`, 'good'); Snd.good(); } break;
+    case 'unally': if (e.b === me) { logLine(`💔 <b>${esc(nameOf(e.a))}</b> felbontotta a szövetséget – áruló!`, 'bad'); Snd.alarm(); } else if (e.a === me) logLine(`💔 Felbontottad a szövetséget: ${esc(nameOf(e.b))}. 30 mp-ig gyengébb a védelmed.`, 'warn'); break;
+    case 'donate': if (e.b === me) logLine(`🎁 <b>${esc(nameOf(e.a))}</b> küldött: ${e.t ? fmt(e.t) + ' katona' : fmt(e.g) + ' arany'}`, 'good'); break;
+    case 'build': if (e.p === me) Snd.build(); break;
+    case 'nuke': if (e.o === me) { logLine(`☢️ <b>${esc(nameOf(e.p))}</b> ${EP[e.b].n.toLowerCase()} indított rád!`, 'bad'); Snd.alarm(); } else if (e.p === me) { logLine(`🚀 ${EP[e.b].n} elindítva.`); } else logLine(`🚀 ${esc(nameOf(e.p))} ${EP[e.b].n.toLowerCase()} indított – célpont: ${esc(e.o ? nameOf(e.o) : 'semleges')}`); Snd.launch(); break;
+    case 'boom': G.fx.push({ k: 'boom', c: e.c, r: e.r, t: performance.now() }); Snd.boom(); break;
+    case 'intercept': G.fx.push({ k: 'icpt', c: e.c, t: performance.now() }); if (e.p === me) logLine('☂️ Az esőpajzsod lelőtt egy bombát!', 'good'); break;
+    case 'dead': if (e.p === me) break; if (e.by === me) { logLine(`🏆 Kiejtetted: <b>${esc(nameOf(e.p))}</b>`, 'good'); Snd.good(); } else logLine(`☠️ ${esc(nameOf(e.p))} kiesett${e.by ? ' – ' + esc(nameOf(e.by)) + ' ejtette ki' : ''}.`); break;
+  }
+}
+function retreatBtn(el, e) { /* az aktív támadás azonosítóját a következő frissítés hozza: a gomb a legutóbbi saját támadást vonja vissza ugyanarra a célpontra */
+  const b = document.createElement('button'); b.className = 'b sm'; b.textContent = 'Visszavonás'; b.title = 'A támadó katonák 25%-a elvész';
+  b.onclick = () => { const a = G.u.A.find(a => a[1] === G.pid && a[2] === e.o); if (a) send({ t: 'ret', a: a[0] }); b.remove(); }; el.append(b);
+  setTimeout(() => b.remove(), 30000);
+}
+export function chatIn(from, m, to) {
+  if (!G || G.muted.has(from)) return; const t = QUICK[m]; if (!t) return;
+  logLine(`💬 <b>${esc(nameOf(from))}</b>${to && to !== 0 ? (to === G.pid ? ' (neked)' : ' → ' + esc(nameOf(to))) : ''}: ${esc(t)}`, 'warn');
+  const lab = G.lab.find(l => l[0] === from); if (lab) G.fx.push({ k: 'bubble', x: lab[1], y: lab[2], txt: t, t: performance.now() });
+}
+
+/* =================================================================== parancs küldése */
+function send(cmd) { if (!G) return; if (G.watch && !G.o.mp) return; G.o.send(cmd); }
+
+/* =================================================================== rajz */
+function frame(now) {
+  if (!G) return; G.raf = requestAnimationFrame(frame);
+  if (G.dx1 >= 0) { G.octx.putImageData(G.img, 0, 0, G.dx0, G.dy0, G.dx1 - G.dx0 + 1, G.dy1 - G.dy0 + 1); G.dx0 = G.W; G.dy0 = G.H; G.dx1 = -1; G.dy1 = -1; }
+  keysPan();
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = '#05080e'; g.fillRect(0, 0, CW, CH);
+  const s = G.s; g.imageSmoothingEnabled = s < 1.5;
+  g.drawImage(G.off, -G.ox * s, -G.oy * s, G.W * s, G.H * s);
+  const X = cx => (cx - G.ox) * s, Y = cy => (cy - G.oy) * s, W = G.W;
+  // épületek
+  if (s > .9) { g.textAlign = 'center'; g.textBaseline = 'middle'; const fs = Math.max(11, Math.min(26, s * 4.2)); g.font = fs + 'px system-ui,"Segoe UI Emoji",sans-serif';
+    for (const [, ki, p, c] of G.u.U) { const x = X(c % W + .5), y = Y(((c / W) | 0) + .5); if (x < -30 || y < -30 || x > CW + 30 || y > CH + 30) continue;
+      const col = G.cols[p - 1]; g.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},.9)`; g.beginPath(); g.arc(x, y, fs * .62, 0, 7); g.fill(); g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 1.5; g.stroke();
+      g.fillText(EPULET[ki].ikon, x, y + 1); } }
+  else { for (const [, ki, p, c] of G.u.U) { if (ki < 4) continue; const col = G.cols[p - 1]; g.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; g.fillRect(X(c % W) - 2, Y((c / W) | 0) - 2, 5, 5); } }
+  // hajók
+  for (const [, p, c, tr] of G.u.B) { const x = X(c % W + .5), y = Y(((c / W) | 0) + .5), col = G.cols[p - 1], r = Math.max(4, s * 1.6);
+    g.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; g.strokeStyle = '#000'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x, y, r * 1.5, r * .8, 0, 0, 7); g.fill(); g.stroke();
+    if (s > 1.2) { g.font = '700 11px Inter'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(fmt(tr), x, y - r - 6); } }
+  // bombák röptükben
+  const tk = G.tick + Math.min(1, (now - (G.lastUpd || now)) / (100 / (G.speed || 1)));
+  for (const [, ki, p, from, to, t0, t1] of G.u.M) { const u = Math.max(0, Math.min(1, (tk - t0) / (t1 - t0))), fx = from % W, fy = (from / W) | 0, tx = to % W, ty = (to / W) | 0;
+    const d = Math.hypot(tx - fx, ty - fy), x = fx + (tx - fx) * u, y = fy + (ty - fy) * u - Math.sin(u * Math.PI) * d * .25;
+    g.strokeStyle = 'rgba(255,255,255,.25)'; g.setLineDash([4, 6]); g.lineWidth = 1; g.beginPath(); g.moveTo(X(fx), Y(fy)); g.quadraticCurveTo(X((fx + tx) / 2), Y((fy + ty) / 2 - d * .5), X(tx), Y(ty)); g.stroke(); g.setLineDash([]);
+    g.fillStyle = p === G.pid ? '#ffe29a' : '#ff5a4d'; g.beginPath(); g.arc(X(x), Y(y), 4, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(255,90,77,.6)'; g.beginPath(); g.arc(X(tx + .5), Y(ty + .5), EPULET[ki].r * s, 0, 7); g.stroke(); }
+  // effektek
+  G.fx = G.fx.filter(f => { const a = (now - f.t) / 1000;
+    if (f.k === 'boom') { if (a > 1.6) return false; const x = X(f.c % W + .5), y = Y(((f.c / W) | 0) + .5), r = f.r * s * (0.3 + a * .8);
+      g.fillStyle = `rgba(120,200,255,${.55 * (1 - a / 1.6)})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = `rgba(255,255,255,${.8 * (1 - a / 1.6)})`; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r * 1.15, 0, 7); g.stroke(); return true; }
+    if (f.k === 'icpt' || f.k === 'splash') { if (a > .8) return false; const x = X(f.c % W + .5), y = Y(((f.c / W) | 0) + .5); g.strokeStyle = `rgba(190,230,255,${1 - a / .8})`; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 6 + a * 30, 0, 7); g.stroke(); return true; }
+    if (f.k === 'bubble') { if (a > 4) return false; const x = X(f.x), y = Y(f.y) - 26; g.font = '700 13px Inter'; const w = g.measureText(f.txt).width + 16; g.fillStyle = `rgba(14,21,34,${.92 * Math.min(1, 4 - a)})`; rr(x - w / 2, y - 13, w, 24, 10); g.fill(); g.fillStyle = `rgba(255,226,154,${Math.min(1, 4 - a)})`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(f.txt, x, y); return true; }
+    return false; });
+  // nevek és létszámok
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const [id, lx, ly] of G.lab) { const p = G.pl[id - 1]; if (!p || !p.alive) continue; const sz = Math.max(2.5, Math.min(60, Math.sqrt(p.tiles) * .32)) * s; if (sz < 8) continue;
+    const x = X(lx), y = Y(ly); if (x < -200 || y < -100 || x > CW + 200 || y > CH + 100) continue; const fs = Math.min(30, sz);
+    g.font = `800 ${fs}px Inter,sans-serif`; g.lineWidth = Math.max(2, fs / 5); g.strokeStyle = 'rgba(0,0,0,.65)'; g.lineJoin = 'round';
+    let nm = p.name; if (nm.length > 22) nm = nm.slice(0, 21) + '…';
+    const pre = (p.allies.includes(G.pid) ? '🤝 ' : '') + (p.traitor ? '💔 ' : '');
+    g.strokeText(pre + nm, x, y - fs * .55); g.fillStyle = id === G.pid ? '#ffe29a' : '#fff'; g.fillText(pre + nm, x, y - fs * .55);
+    g.font = `700 ${fs * .85}px Inter,sans-serif`; g.strokeText(fmt(p.troops), x, y + fs * .5); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText(fmt(p.troops), x, y + fs * .5); }
+  // kurzor: lerakás / építés
+  if (G.hover >= 0) { const c = G.hover, x = X(c % W), y = Y((c / W) | 0);
+    if (G.phase === 'spawn') { const ok = G.map.ter[c] >= 2 && !G.own[c]; g.strokeStyle = ok ? '#5ee08a' : '#ff5a4d'; g.lineWidth = 2; g.beginPath(); g.arc(x + s / 2, y + s / 2, 4.5 * s, 0, 7); g.stroke(); }
+    else if (G.sel) { const e = EP[G.sel], ok = canBuildHere(G.sel, c); g.strokeStyle = ok ? '#5ee08a' : '#ff5a4d'; g.lineWidth = 2; g.beginPath(); g.arc(x + s / 2, y + s / 2, Math.max(8, (e.bomba ? e.r : 2) * s), 0, 7); g.stroke();
+      g.font = '18px system-ui,"Segoe UI Emoji"'; g.fillText(e.ikon, x + s / 2, y + s / 2 - Math.max(16, (e.bomba ? e.r : 2) * s) - 8); } }
+  if (now - G.lastHud > 200) { G.lastHud = now; hud(); }
+}
+function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function center(p) { const l = G.lab.find(l => l[0] === p.id); if (!l) return; G.s = Math.max(G.s, 2.2); G.ox = l[1] - CW / G.s / 2; G.oy = l[2] - CH / G.s / 2; }
+
+/* =================================================================== felület */
+function buildBar() {
+  $('#build').innerHTML = EPULET.map((e, i) => `<button class="bb${e.bomba && !G.cfg.bombs ? ' hid' : ''}" data-k="${e.k}" title="${esc(e.n)} – ${esc(e.le)} (${(i + 1) % 10})"><em>${(i + 1) % 10}</em><i>${e.ikon}</i><s></s></button>`).join('');
+}
+$('#build').onclick = e => { const b = e.target.closest('[data-k]'); if (!b || !G) return; selBuild(b.dataset.k); };
+function selBuild(k) { if (!G) return; if (EP[k].bomba && !G.cfg.bombs) return; G.sel = G.sel === k ? null : k; Snd.click(); hud(); }
+function priceOf(p, k) { const e = EP[k]; if (e.bomba) return e.ar; const n = p.cnt[k] || 0; return Math.floor(e.ar * Math.min(e.max, 1 + n * e.skala)); }
+function canBuildHere(k, c) {
+  const me = G.pl[G.pid - 1]; if (!me || !me.alive) return false; const e = EP[k], W = G.W; if (me.gold < priceOf(me, k)) return false;
+  if (e.bomba) { if (!me.cnt.silo) return false; const o = G.own[c]; return !(o && (me.allies.includes(o) || (G.cfg.teams > 1 && G.pl[o - 1].team === me.team))); }
+  const x = c % W, y = (c / W) | 0;
+  if (e.viz) return G.map.ter[c] === 1 && G.u.U.some(u => u[1] === EP.kikoto.i && u[2] === G.pid && (u[3] % W - x) ** 2 + (((u[3] / W) | 0) - y) ** 2 <= 900);
+  if (G.own[c] !== G.pid || G.map.ter[c] < 2) return false;
+  if (e.part) { let sh = false; for (const d of [c - 1, c + 1, c - W, c + W]) if (d >= 0 && d < G.N && G.map.ter[d] === 1) sh = true; if (!sh) return false; }
+  return !G.u.U.some(u => Math.abs(u[3] % W - x) <= 4 && Math.abs(((u[3] / W) | 0) - y) <= 4);
+}
+function hud() {
+  if (!G) return; const me = G.pl[G.pid - 1];
+  // ranglista
+  const alive = G.pl.filter(p => p.spawned || G.phase === 'spawn'); let rows;
+  if (G.cfg.teams > 1) { const T = {}; for (const p of G.pl) { const t = T[p.team] || (T[p.team] = { tiles: 0, troops: 0, gold: 0, n: 0 }); if (p.alive) { t.tiles += p.tiles; t.troops += p.troops; t.gold += p.gold; t.n++; } }
+    rows = Object.entries(T).sort((a, b) => b[1].tiles - a[1].tiles).map(([t, v], i) => `<tr class="${me && +t === me.team ? 'me' : ''}"><td>${i + 1}</td><td><i style="background:${CSAPAT_SZIN[t % 4]}"></i>${CSAPAT_NEV[t % 4]} csapat (${v.n})</td><td>${(v.tiles * 100 / landCount()).toFixed(1)}%</td><td>${fmt(v.gold)}</td><td>${fmt(v.troops)}</td></tr>`).join('');
+    const mine = [...G.pl].filter(p => me && p.team === me.team && p.alive).sort((a, b) => b.tiles - a.tiles).slice(0, 6);
+    rows += mine.map(p => `<tr class="${p.id === G.pid ? 'me' : ''}"><td></td><td><i style="background:rgb(${G.cols[p.id - 1]})"></i>${esc(p.name)}</td><td>${(p.tiles * 100 / landCount()).toFixed(1)}%</td><td>${fmt(p.gold)}</td><td>${fmt(p.troops)}</td></tr>`).join('');
+  } else {
+    const s = [...alive].sort((a, b) => (b.alive - a.alive) || b.tiles - a.tiles), top = s.slice(0, 8); if (me && !top.includes(me)) top.push(me);
+    rows = top.map(p => `<tr class="${p.id === G.pid ? 'me' : ''}${p.alive ? '' : ' dead'}"><td>${s.indexOf(p) + 1}</td><td><i style="background:rgb(${G.cols[p.id - 1]})"></i>${esc(p.name)}</td><td>${(p.tiles * 100 / landCount()).toFixed(1)}%</td><td>${fmt(p.gold)}</td><td>${fmt(p.troops)}</td></tr>`).join('');
+  }
+  $('#lbTab').innerHTML = `<tr><th>#</th><th>${G.cfg.teams > 1 ? 'Csapat' : 'Játékos'}</th><th>Terület</th><th>Arany</th><th>Katona</th></tr>` + rows;
+  // saját adatok
+  if (me) { $('#sGold').textContent = fmt(me.gold); $('#sTroop').textContent = fmt(me.troops) + ' / ' + fmt(me.max); $('#sGrow').textContent = G.grow > 0 ? '+' + fmt(G.grow) + '/mp' : '';
+    for (const b of document.querySelectorAll('.bb')) { const k = b.dataset.k, pr = priceOf(me, k); b.querySelector('s').textContent = fmt(pr); b.classList.toggle('off', me.gold < pr || (EP[k].bomba && !me.cnt.silo)); b.classList.toggle('on', G.sel === k); } }
+  // óra
+  const sec = G.phase === 'play' ? Math.floor((G.tick - G.t0) / TPS) : 0; $('#clock').textContent = G.phase === 'spawn' ? (G.cfg.spawnTicks ? 'Kezdés: ' + Math.max(0, Math.ceil((G.cfg.spawnTicks - G.tick) / TPS)) + ' mp' : 'Bázis lerakása') : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+  $('#hPause').textContent = G.paused ? '▶' : '⏸'; $('#hSpeed').textContent = G.speed + '×'; $('#hSnd').textContent = Snd.on ? '🔊' : '🔇';
+  info();
+}
+let _land = 0; function landCount() { if (!_land || _land.m !== G.map) { let n = 0; for (const t of G.map.ter) if (t >= 2) n++; _land = { n, m: G.map }; } return _land.n; }
+function relOf(p) { if (p.id === G.pid) return ''; const me = G.pl[G.pid - 1];
+  if (me && (me.allies.includes(p.id) || (G.cfg.teams > 1 && p.team === me.team))) return '<span class="rel" style="color:#5ee08a">szövetséges</span>';
+  if (!p.bot) return '<span class="rel" style="color:#8b9ab0">ember</span>';
+  return p.traitor ? '<span class="rel" style="color:#ff5a4d">áruló</span>' : '<span class="rel" style="color:#e8b656">bot</span>'; }
+function info() {
+  const id = G.hover >= 0 ? G.own[G.hover] : 0, el = $('#info');
+  if (!id) { if (G.hover >= 0 && G.phase === 'play' && G.map.ter[G.hover] >= 2) { el.hidden = false; el.innerHTML = `<h3>Semleges terület</h3><div class="kv"><span>Terep</span><b>${['', '', 'síkság', 'domb', 'hegy', 'folyó'][G.map.ter[G.hover]]}</b></div>`; } else el.hidden = true; return; }
+  const p = G.pl[id - 1]; if (!p) { el.hidden = true; return; } el.hidden = false;
+  const atk = G.u.A.filter(a => a[1] === id).reduce((s, a) => s + a[3], 0), c = p.cnt;
+  el.innerHTML = `<h3><i style="background:rgb(${G.cols[id - 1]})"></i>${esc(p.name)}</h3>
+    <div class="kv"><span>Típus</span><b>${p.id === G.pid ? 'te' : p.bot ? (p.human ? 'bot (kilépett játékos)' : 'bot, ' + DIFF[p.diff]) : 'ember'} ${relOf(p)}</b></div>
+    ${G.cfg.teams > 1 ? `<div class="kv"><span>Csapat</span><b style="color:${CSAPAT_SZIN[p.team % 4]}">${CSAPAT_NEV[p.team % 4]}</b></div>` : ''}
+    <div class="kv"><span>Terület</span><b>${(p.tiles * 100 / landCount()).toFixed(2)}%</b></div>
+    <div class="kv"><span>Katona</span><b>${fmt(p.troops)} / ${fmt(p.max)}</b></div>
+    <div class="kv"><span>Támadó katona</span><b style="color:#ff8a7a">${fmt(atk)}</b></div>
+    <div class="kv"><span>Arany</span><b style="color:#ffe29a">${fmt(p.gold)}</b></div>
+    <div class="tags">${EPULET.filter(e => !e.bomba).map(e => `<span title="${esc(e.n)}">${e.ikon} ${c[e.k] || 0}</span>`).join('')}</div>`;
+}
+function banner(t) { const b = $('#banner'); b.hidden = !t; b.textContent = t || ''; }
+export function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
+
+/* =================================================================== bevitel */
+const keys = new Set(); let drag = null, pinch = null, lpT = 0;
+const cellAt = (sx, sy) => { const x = Math.floor(sx / G.s + G.ox), y = Math.floor(sy / G.s + G.oy); return x < 0 || y < 0 || x >= G.W || y >= G.H ? -1 : y * G.W + x; };
+function zoomAt(sx, sy, f) { const ns = Math.max(.25, Math.min(40, G.s * f)); const wx = sx / G.s + G.ox, wy = sy / G.s + G.oy; G.s = ns; G.ox = wx - sx / ns; G.oy = wy - sy / ns; }
+cv.addEventListener('wheel', e => { if (!G) return; e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * .0015)); }, { passive: false });
+cv.addEventListener('contextmenu', e => { e.preventDefault(); if (G) openCtx(e.clientX, e.clientY, cellAt(e.offsetX, e.offsetY)); });
+const ptrs = new Map();
+cv.addEventListener('pointerdown', e => { if (!G) return; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); $('#ctx').hidden = true; $('#qc').hidden = true;
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: G.s }; drag = null; clearTimeout(lpT); return; }
+  if (e.button === 2) return;
+  drag = { x: e.clientX, y: e.clientY, ox: G.ox, oy: G.oy, moved: e.button === 1, btn: e.button };
+  if (e.pointerType === 'touch') { clearTimeout(lpT); lpT = setTimeout(() => { if (drag && !drag.moved) { drag = null; openCtx(e.clientX, e.clientY, cellAt(e.clientX, e.clientY)); } }, 550); } });
+cv.addEventListener('pointermove', e => { if (!G) return; if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, (pinch.s * d / pinch.d) / G.s); return; }
+  G.hover = cellAt(e.offsetX, e.offsetY);
+  if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && dx * dx + dy * dy > 36) { drag.moved = true; clearTimeout(lpT); } if (drag.moved) { G.ox = drag.ox - dx / G.s; G.oy = drag.oy - dy / G.s; } } });
+const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; clearTimeout(lpT); if (!G || !drag) return; const d = drag; drag = null; if (d.moved || d.btn !== 0 || e.type === 'pointercancel') return; click(cellAt(e.offsetX, e.offsetY)); };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('pointerleave', () => { if (G) G.hover = -1; });
+
+function click(c) {
+  if (c < 0 || !G) return; const me = G.pl[G.pid - 1]; if (!me) return;
+  if (G.phase === 'spawn') { if (G.map.ter[c] >= 2 && !G.own[c]) { send({ t: 'spawn', c }); banner(G.o.mp ? 'Kezdőhely kiválasztva – a meccs hamarosan indul (még áthelyezheted).' : ''); Snd.click(); } else toast('Ide nem lehet – válassz szabad szárazföldet.'); return; }
+  if (!me.alive) return;
+  if (G.sel) { const k = G.sel; if (!canBuildHere(k, c)) { toast(me.gold < priceOf(me, k) ? 'Nincs elég aranyad.' : EP[k].bomba ? 'Bombához rakétasiló kell (szövetségesre nem lőhetsz).' : EP[k].viz ? 'Öntözőhajót a saját kikötőd közelében, vízre lehet tenni.' : EP[k].part ? 'Kikötőt a saját partodra lehet építeni.' : 'Ide nem lehet építeni (saját terület, 4 mezőnyi hely kell).'); return; }
+    send({ t: 'build', k, c }); if (!keys.has('Shift')) G.sel = null; return; }
+  const o = G.own[c]; if (o === G.pid) return;
+  if (G.map.ter[c] < 2) return;
+  if (o && (me.allies.includes(o) || (G.cfg.teams > 1 && G.pl[o - 1].team === me.team))) { toast('Szövetségest nem támadhatsz.'); return; }
+  send({ t: 'atk', c, r: G.ratio }); Snd.click();
+}
+function openCtx(x, y, c) {
+  if (c < 0 || !G || G.phase !== 'play') return; const me = G.pl[G.pid - 1]; if (!me || !me.alive) return;
+  const o = G.own[c], p = o ? G.pl[o - 1] : null, el = $('#ctx'), B = [];
+  const ally = p && (me.allies.includes(o) || (G.cfg.teams > 1 && p.team === me.team)), team = p && G.cfg.teams > 1 && p.team === me.team;
+  el.innerHTML = `<div class="t">${p ? esc(p.name) : G.map.ter[c] >= 2 ? 'Semleges terület' : 'Víz'}</div>`;
+  const add = (t, f, dis) => { const b = document.createElement('button'); b.textContent = t; b.disabled = !!dis; b.onclick = () => { el.hidden = true; f(); }; el.append(b); B.push(b); };
+  if (o === G.pid) { add('🏗️ Építés itt…', () => toast('Válassz épületet az alsó sávból (1–0), aztán kattints ide.')); }
+  else if (G.map.ter[c] >= 2 && !ally) add('⚔️ Támadás (' + G.ratio + '%)', () => send({ t: 'atk', c, r: G.ratio }));
+  if (p && o !== G.pid) {
+    if (!ally) add(me.req.includes(o) ? '🤝 Szövetség kérve…' : '🤝 Szövetség kérése', () => send({ t: 'ally', o }), me.req.includes(o));
+    if (ally && !team) add('💔 Szövetség felbontása', () => { if (confirm('Biztosan felbontod? 30 mp-ig gyengébb lesz a védelmed, és a botok árulónak tartanak.')) send({ t: 'unally', o }); });
+    if (ally) { add('🎁 Katona küldése (' + G.ratio + '%)', () => send({ t: 'donate', o, r: G.ratio })); add('🪙 Arany küldése (' + G.ratio + '%)', () => send({ t: 'donate', o, g: 1, r: G.ratio })); }
+    if (G.o.mp) { add('💬 Gyorsüzenet neki…', () => openQuick(o)); if (!p.bot) add(G.muted.has(o) ? '🔊 Némítás feloldása' : '🔇 Némítás', () => { if (G.muted.has(o)) G.muted.delete(o); else G.muted.add(o); }); }
+    if (G.cfg.bombs && me.cnt.silo && !ally) for (const e of EPULET.filter(e => e.bomba)) add(`${e.ikon} ${e.n} (${fmt(e.ar)})`, () => send({ t: 'build', k: e.k, c }), me.gold < e.ar);
+  }
+  if (!B.length) return;
+  el.hidden = false; const r = el.getBoundingClientRect(); el.style.left = Math.min(x, innerWidth - r.width - 8) + 'px'; el.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
+}
+function openQuick(to) { const el = $('#qc'); el.innerHTML = QUICK.map((t, i) => `<button class="b sm" data-q="${i}">${esc(t)}</button>`).join(''); el.hidden = false; el.dataset.to = to || 0; }
+$('#qc').onclick = e => { const b = e.target.closest('[data-q]'); if (!b || !G) return; $('#qc').hidden = true; G.o.quick && G.o.quick(+b.dataset.q, +$('#qc').dataset.to || 0); };
+function keysPan() { if (!G || !keys.size) return; const v = 14 / G.s; if (keys.has('w') || keys.has('ArrowUp')) G.oy -= v; if (keys.has('s') || keys.has('ArrowDown')) G.oy += v; if (keys.has('a') || keys.has('ArrowLeft')) G.ox -= v; if (keys.has('d') || keys.has('ArrowRight')) G.ox += v; }
+addEventListener('keydown', e => { if (!G || $('#hud').hidden || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys.add(k === 'shift' ? 'Shift' : k);
+  if (k === ' ') { e.preventDefault(); G.alt = !G.alt; repaintAll(); }
+  else if (/^[0-9]$/.test(k)) { const i = (+k + 9) % 10; if (EPULET[i]) selBuild(EPULET[i].k); }
+  else if (k === 'Escape') { G.sel = null; $('#ctx').hidden = true; $('#qc').hidden = true; }
+  else if (k === 'q' || k === 'e') { setRatio(G.ratio + (k === 'e' ? 5 : -5)); }
+  else if (k === 'c') { const me = G.pl[G.pid - 1]; if (me) center(me); }
+  else if (k === 'm') { Snd.toggle(); }
+  else if (k === 'p' && !G.o.mp) G.o.pause && G.o.pause();
+  else if (k === '+' || k === '=') zoomAt(CW / 2, CH / 2, 1.25); else if (k === '-') zoomAt(CW / 2, CH / 2, .8); });
+addEventListener('keyup', e => { keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key); if (e.key === 'Shift') keys.delete('Shift'); });
+addEventListener('blur', () => keys.clear());
+function setRatio(v) { if (!G) return; G.ratio = Math.max(1, Math.min(100, Math.round(v))); $('#sRatio').value = G.ratio; $('#sRatioV').textContent = G.ratio + '%'; try { localStorage.setItem('hgws_lf_ratio', G.ratio); } catch (_) {} }
+$('#sRatio').oninput = e => setRatio(+e.target.value);
+$('#hView').onclick = () => { if (!G) return; G.alt = !G.alt; repaintAll(); };
+$('#hSnd').onclick = () => { Snd.toggle(); hud(); };
+$('#hPause').onclick = () => G && G.o.pause && G.o.pause();
+$('#hSpeed').onclick = () => G && G.o.speedUp && G.o.speedUp();
+$('#hChat').onclick = () => { if (!G) return; const el = $('#qc'); if (!el.hidden) return void (el.hidden = true); openQuick(0); };
+$('#hHelp').onclick = () => { $('#help').hidden = false; };
+$('#helpX').onclick = () => { $('#help').hidden = true; };
+$('#hQuit').onclick = () => { if (!G) return; if (G.phase === 'play' && !G.ended && !confirm('Kilépsz a meccsből?')) return; G.o.onQuit && G.o.onQuit(); };
+$('#lbT').onclick = () => $('#lb').classList.toggle('min');
+$('#logT').onclick = () => $('#log').classList.toggle('min');
+
+/* =================================================================== vége */
+export function score() {
+  if (!G) return 0; const me = G.pl[G.pid - 1]; if (!me) return 0;
+  const won = G.over && (G.over.p === G.pid || (G.cfg.teams > 1 && G.over.team === me.team));
+  const opp = G.pl.filter(p => p.id !== G.pid && !(G.cfg.teams > 1 && p.team === me.team)).length;
+  return Math.floor(Math.min(100, me.maxPct) * 10) + (won ? 1000 + Math.min(1000, opp * 25) * (1 + (G.cfg.diff || 0) * .5) : 0) | 0;
+}
+function endGame() {
+  if (!G || G.endShown) return; G.endShown = true; G.ended = true;
+  const me = G.pl[G.pid - 1], won = G.over && me && (G.over.p === G.pid || (G.cfg.teams > 1 && G.over.team === me.team));
+  const pts = score();
+  $('#rT').textContent = G.over ? (won ? 'GYŐZELEM!' : 'VÉGE') : 'KIESTÉL';
+  const wn = G.over ? (G.over.p ? G.pl[G.over.p - 1].name : CSAPAT_NEV[G.over.team % 4] + ' csapat') : '';
+  $('#rS').textContent = (G.over ? 'Győztes: ' + wn + ' · ' : '') + 'Legnagyobb területed: ' + (me ? me.maxPct.toFixed(1) : 0) + '% · pontszám: ' + pts;
+  const order = [...G.pl].sort((a, b) => (b.alive - a.alive) || b.tiles - a.tiles || b.maxPct - a.maxPct);
+  $('#rTab').innerHTML = '<tr><th>#</th><th>Játékos</th><th>Terület</th><th>Csúcs</th><th>Kiejtett</th></tr>' + order.slice(0, 16).map((p, i) => `<tr class="${p.id === G.pid ? 'me' : ''}"><td>${i + 1}</td><td>${esc(p.name)}${p.bot && !p.human ? ' 🤖' : ''}</td><td>${(p.tiles * 100 / landCount()).toFixed(1)}%</td><td>${p.maxPct.toFixed(1)}%</td><td>${p.kills}</td></tr>`).join('');
+  $('#rWatch').hidden = !!G.over && false; $('#res').hidden = false; if (won) Snd.good(); else Snd.boom();
+  G.o.onEnd && G.o.onEnd({ won, pts, over: G.over });
+}
+$('#rWatch').onclick = () => { $('#res').hidden = true; if (G) G.watch = true; };
+export function setPaused(p, sp) { if (!G) return; G.paused = p; if (sp) G.speed = sp; hud(); }
+export function markUpd() { if (G) G.lastUpd = performance.now(); }
+export { WIN_PCT };
