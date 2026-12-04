@@ -78,3 +78,26 @@ if (window.top !== window) { const sent = {}; const syncB = () => { const bests 
 /* a HGWS oldalba ágyazva a játékból kilépve az új Arcade-listára megyünk vissza (js/arcade-lista.js) */
 if (window.top !== window) { let was = false; const chk = () => { const open = gEl.classList.contains('open') || !EXT.hidden; if (was && !open) parent.postMessage({ hgws: 'nav', to: '#/arcade' }, location.origin); was = open; };
   new MutationObserver(chk).observe(gEl, { attributes: true, attributeFilter: ['class'] }); new MutationObserver(chk).observe(EXT, { attributes: true, attributeFilter: ['hidden'] }); }
+
+/* ---------- teljes képernyő minden játékhoz ----------
+   Az arcade.html maga megy teljes képernyőre (az oldalba ágyazott keretnek is van allow="fullscreen" engedélye), így a belső
+   játékok (#game) és a külön oldalon futók (#ext) egyformán kitöltik a képernyőt. Esc vagy a gomb újra: kilépés.
+   Ahol a böngésző nem tudja (pl. iPhone Safari), a gomb nem jelenik meg. */
+(() => {
+  const btn = $('#fsBtn'), d = document, el = d.documentElement;
+  const can = !!(d.fullscreenEnabled || d.webkitFullscreenEnabled);
+  const isFs = () => !!(d.fullscreenElement || d.webkitFullscreenElement);
+  const enter = () => { try { const r = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen && el.webkitRequestFullscreen(); if (r && r.catch) r.catch(() => {}); } catch (_) {} };
+  const exit = () => { try { (d.exitFullscreen || d.webkitExitFullscreen).call(d); } catch (_) {} };
+  const playing = () => gEl.classList.contains('open') || !EXT.hidden;
+  let t = 0;
+  const show = () => { if (!can || !playing()) { btn.hidden = true; return; } btn.hidden = false; btn.classList.remove('away'); clearTimeout(t); t = setTimeout(() => btn.classList.add('away'), 3000); };
+  const paint = () => { const f = isFs(); btn.textContent = f ? '🗗' : '⛶'; btn.title = btn.ariaLabel = f ? 'Kilépés a teljes képernyőből (Esc)' : 'Teljes képernyő'; };
+  btn.onclick = e => { e.stopPropagation(); if (isFs()) exit(); else enter(); show(); };
+  d.addEventListener('fullscreenchange', () => { paint(); show(); }); d.addEventListener('webkitfullscreenchange', () => { paint(); show(); });
+  for (const ev of ['pointermove', 'pointerdown', 'keydown']) addEventListener(ev, show, { passive: true });
+  // a külön oldalon futó játék a saját keretében kap egeret, onnan nem jön esemény: időnként rápillantunk
+  setInterval(() => { if (!playing()) { btn.hidden = true; if (isFs()) exit(); } else if (btn.hidden) show(); }, 700);
+  try { $('#extf').addEventListener('load', show); } catch (_) {}
+  paint();
+})();
