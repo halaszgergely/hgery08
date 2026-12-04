@@ -37,7 +37,9 @@ export class Vaszon extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.W = Math.max(16, Math.min(1024, +env.SZELES || 256)); this.H = Math.max(16, Math.min(1024, +env.MAGAS || 256));
-    this.CD = Math.max(1, +env.COOLDOWN_MP || 30) * 1000;
+    const cd = Number(env.COOLDOWN_MP);   // 0 = azonnal rakható (nincs várakozás)
+    this.CD = (env.COOLDOWN_MP == null || env.COOLDOWN_MP === '' || !Number.isFinite(cd) ? 30 : Math.max(0, cd)) * 1000;
+    this.MAX_UZENET = this.CD ? 20 : 100;   // üzenet-rate limit / 10 mp / kapcsolat
     this.MENTES_PERC = Math.max(1, +env.MENTES_PERC || 10);
     this.sql = ctx.storage.sql;
     this.uzenetek = new Map();   // socket → [időablak kezdete, darab] – üzenet-rate limit (hibernáláskor elveszhet, nem gond)
@@ -87,10 +89,10 @@ export class Vaszon extends DurableObject {
   online() { this.mind(JSON.stringify({ t: 'n', n: this.ctx.getWebSockets().length })); }
 
   async webSocketMessage(ws, msg) {
-    // üzenet-rate limit: legfeljebb 20 üzenet / 10 mp / kapcsolat
+    // üzenet-rate limit: legfeljebb MAX_UZENET üzenet / 10 mp / kapcsolat (várakozás nélkül több)
     const most = Date.now(), r = this.uzenetek.get(ws) || [most, 0];
     if (most - r[0] > 10000) { r[0] = most; r[1] = 0; } r[1]++; this.uzenetek.set(ws, r);
-    if (r[1] > 20) { try { ws.close(1008, 'Túl sok üzenet'); } catch {} return; }
+    if (r[1] > this.MAX_UZENET) { try { ws.close(1008, 'Túl sok üzenet'); } catch {} return; }
     if (typeof msg !== 'string' || msg.length > 200) return;
     let m; try { m = JSON.parse(msg); } catch { return; }
     if (m.t !== 'p') return;
@@ -99,17 +101,19 @@ export class Vaszon extends DurableObject {
     if (this.tiltott.has(k)) return ws.send(JSON.stringify({ t: 'hiba', m: 'Le vagy tiltva a vászonról.' }));
     const x = m.x | 0, y = m.y | 0, c = m.c | 0;
     if (x < 0 || y < 0 || x >= this.W || y >= this.H || c < 0 || c >= PALETTA.length || !Number.isInteger(m.x) || !Number.isInteger(m.y)) return;
-    const kov = this.kovetkezo(k);
-    if (kov > 0) return ws.send(JSON.stringify({ t: 'cd', kov }));
+    if (this.CD) {
+      const kov = this.kovetkezo(k);
+      if (kov > 0) return ws.send(JSON.stringify({ t: 'cd', kov }));
+      this.sql.exec('INSERT INTO varakozas (k, t) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET t = excluded.t', k, most);
+    }
     const i = y * this.W + x;
-    this.sql.exec('INSERT INTO varakozas (k, t) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET t = excluded.t', k, most);
     if (this.v[i] !== c) {
       this.v[i] = c;
       this.sql.exec('INSERT INTO pixel (i, c, k, a, t) VALUES (?, ?, ?, ?, ?) ON CONFLICT(i) DO UPDATE SET c = excluded.c, k = excluded.k, a = excluded.a, t = excluded.t', i, c, k, anon, most);
       this.sql.exec("INSERT INTO allapot (k, v) VALUES ('valtozott', '1') ON CONFLICT(k) DO UPDATE SET v = '1'");
       this.mind(JSON.stringify({ t: 'p', x, y, c }));
     }
-    ws.send(JSON.stringify({ t: 'cd', kov: this.CD }));
+    if (this.CD) ws.send(JSON.stringify({ t: 'cd', kov: this.CD }));
   }
   webSocketClose(ws) { this.uzenetek.delete(ws); try { ws.close(); } catch {} this.online(); }
   webSocketError(ws) { this.uzenetek.delete(ws); this.online(); }

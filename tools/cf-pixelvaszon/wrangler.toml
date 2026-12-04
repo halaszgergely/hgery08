@@ -20,7 +20,7 @@ new_sqlite_classes = ["Vaszon"]
 [vars]
 SZELES = "256"        # a vászon mérete pixelben (legfeljebb 1024 × 1024)
 MAGAS = "256"
-COOLDOWN_MP = "1"     # IDEIGLENES (2026.12.04.), alapból "30" – ennyi másodpercenként tehet le egy pixelt egy látogató (IP-cím alapján)
+COOLDOWN_MP = "0"     # IDEIGLENES (2026.12.04.): 0 = azonnal rakható; alapból "30" – ennyi másodpercenként tehet le egy pixelt egy látogató (IP-cím alapján)
 MENTES_PERC = "10"    # ilyen gyakran készül mentés (snapshot), ha változott a vászon
 # titkok (NEM ide írandók, hanem: wrangler secret put …):
 #   ADMIN_JELSZO – az admin eszközök jelszava
