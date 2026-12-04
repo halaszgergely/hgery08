@@ -3,8 +3,8 @@
    - díszek: égősor, mikulássapka, ünnepi sáv díszgömbökkel és visszaszámlálóval, csillagos ég, dér, hópárkány
    - minden JS-animáció egyetlen requestAnimationFrame-ciklusban fut, és leáll: rejtett lapon, film / játék / premier /
      közös nézés alatt, teljes képernyőn, illetve ha a felhasználó kikapcsolta az animációkat vagy a gépen mozgáscsökkentés van. */
-import { t, lang } from './i18n.js?v=202612042312';
-import * as Extra from './tema-extra.js?v=202612042312';
+import { t, lang } from './i18n.js?v=202612042335';
+import * as Extra from './tema-extra.js?v=202612042335';
 
 let cfg = { snow: true, anim: true }, running = false, raf = 0, mo = null, timers = [], unhook = [];
 const H = document.documentElement, $ = s => document.querySelector(s);
@@ -103,7 +103,7 @@ function hullocsillag() { const e = document.querySelector('.tema-eg'); if (!e |
   b.style.cssText = `--x:${40 + Math.random() * 55}%;--y:${5 + Math.random() * 40}%`; e.appendChild(b); setTimeout(() => b.remove(), 1800); }
 
 /* ünnepi sáv: adventi koszorú (a gyertyák az advent vasárnapjai szerint gyúlnak), élő visszaszámláló Szentestéig,
-   kiemelt adventi naptár gomb; december 24-től karácsonyi, 31-én szilveszteri szöveg. Évente egyszer bezárható. */
+   december 24-től karácsonyi, 31-én szilveszteri szöveg. Évente egyszer bezárható. */
 function adventVasarnapok(y) { const sz = new Date(y, 11, 24); const v4 = new Date(y, 11, 24 - sz.getDay()); return [21, 14, 7, 0].map(k => new Date(y, 11, v4.getDate() - k)); }
 function egoGyertyak(d = new Date()) {
   if (d.getMonth() === 0 || (d.getMonth() === 11 && d.getDate() >= 24)) return 4;
@@ -134,13 +134,10 @@ function sav() {
   const s = savSzoveg(), el = document.createElement('div'); el.className = 'tema-sav';
   const fel = s.fel ? esc(t(s.fel).replace('{0}', s.n)) : '';
   const ora = s.ora ? `<div class="tema-ora" aria-label="${esc(t('Visszaszámlálás Szentestéig'))}">${[['n', t('nap')], ['o', t('óra')], ['p', t('perc')], ['mp', t('mp')]].map(([k, l]) => `<span class="cella"><span class="num" data-k="${k}"><span>00</span></span><small>${esc(l)}</small></span>`).join('')}</div>` : '';
-  const mai = Extra.maiAblak();
   el.innerHTML = `<span class="tema-sav-feny" aria-hidden="true"></span><span class="tema-sav-ho" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<i style="--x:${(i * 6.3 + 2).toFixed(1)}%;--d:${(6 + (i * 7 % 5)).toFixed(1)}s;--dl:-${(i * 1.3 % 8).toFixed(1)}s;--s:${2 + i % 3}px"></i>`).join('')}</span>
     ${KOSZORU(s.n ?? 4)}
     <div class="tema-sav-szov"><small>${fel}</small><h3>${esc(t(s.cim))}</h3>${s.ora ? `<div class="tema-sor"><span class="tsz">${esc(t('Szentestéig még'))}</span>${ora}</div>` : ''}</div>
-    <button class="tema-naptar${mai ? ' van' : ''}"><i class="ic ic-gift"></i><span><b>${esc(t('Adventi naptár'))}</b><small>${mai ? esc(t('Ma nyitható: {0}. ablak').replace('{0}', mai)) : esc(t('Nézd meg a meglepetéseket'))}</small></span></button>
     <button class="tx" aria-label="${esc(t('Sáv bezárása'))}"><i class="ic ic-x"></i></button>`;
-  el.querySelector('.tema-naptar').onclick = () => Extra.advent();
   el.querySelector('.tx').onclick = () => { try { localStorage.setItem(savKey(), '1'); } catch (_) {} el.style.transition = 'opacity .4s,transform .4s'; el.style.opacity = '0'; el.style.transform = 'translateY(-6px)'; setTimeout(() => el.remove(), 420); };
   rows.prepend(el); savFrissit(true);
 }
@@ -198,7 +195,6 @@ export function start(o) {
   raf = requestAnimationFrame(loop);
   Extra.start({ paused, anim: () => cfg.anim, puff, burst: n => Ho.burst(n) });
 }
-export const advent = () => Extra.advent();
 export function config(o) {
   cfg = { ...cfg, ...o };
   const hoOn = cfg.snow && cfg.anim;
