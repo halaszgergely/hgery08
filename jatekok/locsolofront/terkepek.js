@@ -32,9 +32,9 @@ export const TERKEPEK = [
     varosok: ['Rózsakert', 'Szórófej', 'Nyélvég', 'Csepphegy', 'Permetfalva', 'Fúvóka', 'Tömlőd', 'Kannás', 'Sugárvár', 'Esőköz', 'Pocsolya', 'Harmatfalva', 'Spriccelő', 'Locsolóháza'] },
   { id: 'szivattyu', n: 'Szivattyú-kontinens', cs: 'fantazia', meret: 'nagy', bot: 24, le: 'Kitalált kontinens folyókkal, tavakkal és hegyekkel.',
     varosok: ['Nyomásváros', 'Turbinafalva', 'Szelepvár', 'Csőköz', 'Dugattyús', 'Membránd', 'Örvényes', 'Szűrőháza', 'Tolózár', 'Aknavár', 'Szivattyúd', 'Vízmércés', 'Csapágyas', 'Kútfő', 'Forrásvég', 'Tározó', 'Zsilipfalva', 'Gátőr', 'Mederszél', 'Torkolat', 'Hordalék', 'Patakköz', 'Nádas', 'Ártér'] },
-  { id: 'mars', n: 'Mars', cs: 'fantazia', meret: 'közepes', bot: 20, le: 'Öntözetlen vörös bolygó – víz nincs, csak szárazföldi harc. A kanyonon nehéz átkelni.',
+  { id: 'mars', pal: 'mars', n: 'Mars', cs: 'fantazia', meret: 'közepes', bot: 20, le: 'Öntözetlen vörös bolygó – víz nincs, csak szárazföldi harc. A kanyonon nehéz átkelni.',
     varosok: ['Olympus', 'Tharsis', 'Hellas', 'Elysium', 'Valles', 'Gale', 'Jezero', 'Utopia', 'Arcadia', 'Syrtis', 'Noachis', 'Argyre', 'Chryse', 'Isidis', 'Tempe', 'Amazonis', 'Cydonia', 'Meridiani', 'Arabia', 'Terra Sirenum'] },
-  { id: 'hold', n: 'Hold', cs: 'fantazia', meret: 'kicsi', bot: 10, le: 'Kicsi, kráteres – gyors meccsekhez.',
+  { id: 'hold', pal: 'hold', n: 'Hold', cs: 'fantazia', meret: 'kicsi', bot: 10, le: 'Kicsi, kráteres – gyors meccsekhez.',
     varosok: ['Tranquillitatis', 'Kopernikusz', 'Tycho', 'Kepler', 'Serenitatis', 'Imbrium', 'Apollo', 'Clavius', 'Plato', 'Aristarchus', 'Fecunditatis', 'Nubium'] }
 ];
 export const CSOPORT = { valos: 'Valós térképek', magyar: 'Magyar térképek', fantazia: 'HGWS-fantáziatérképek' };
@@ -46,3 +46,19 @@ export const SZINEK = ['#e8b656', '#4aa8ff', '#ff5a4d', '#5ee08a', '#b48cff', '#
   '#9bf6ff', '#ffc6ff', '#d00000', '#3f88c5', '#ffba08', '#136f63', '#8ac926', '#1982c4', '#6a4c93', '#ff595e', '#ffca3a', '#52b788', '#b5838d', '#e5989b', '#6d6875', '#83c5be', '#ffddd2', '#006d77', '#e29578', '#a3b18a'];
 export const CSAPAT_SZIN = ['#4aa8ff', '#ff5a4d', '#5ee08a', '#e8b656'];
 export const CSAPAT_NEV = ['Kék', 'Piros', 'Zöld', 'Arany'];
+
+/* törzsek: a térképet kitöltő sok kis, passzív bot (a FrontWars „Bot – Neutral” országai). Nevük: nép + államforma. */
+const NEP = ['Avar', 'Hun', 'Gót', 'Vizigót', 'Osztrogót', 'Kelta', 'Kun', 'Jász', 'Besenyő', 'Frank', 'Viking', 'Mór', 'Bizánci', 'Római', 'Pártus', 'Mongol', 'Tatár', 'Szász', 'Normann',
+  'Longobárd', 'Vandál', 'Etruszk', 'Föníciai', 'Karthágói', 'Maja', 'Inka', 'Azték', 'Zulu', 'Maori', 'Svéd', 'Plantagenet', 'Habsburg', 'Árpád-házi', 'Szkíta', 'Szarmata', 'Dák', 'Illír',
+  'Trák', 'Hettita', 'Asszír', 'Babiloni', 'Perzsa', 'Óperzsa', 'Burgund', 'Bretón', 'Gall', 'Pikt', 'Skót', 'Ír', 'Walesi', 'Norvég', 'Dán', 'Finn', 'Észt', 'Lív', 'Porosz', 'Morva', 'Cseh',
+  'Lengyel', 'Litván', 'Rusz', 'Kozák', 'Szeldzsuk', 'Oszmán', 'Mameluk', 'Berber', 'Núbiai', 'Etióp', 'Mali', 'Songhai', 'Kongói', 'Bantu', 'Polinéz', 'Hawaii', 'Apacs', 'Sziú', 'Irokéz',
+  'Csirokí', 'Navajo', 'Olmék', 'Tolték', 'Mapucse', 'Guaraní', 'Ainu', 'Mandzsu', 'Han', 'Tang', 'Ming', 'Csola', 'Gupta', 'Maurja', 'Khmer', 'Thai', 'Burmai', 'Jávai', 'Maláj', 'Tibeti', 'Ujgur'];
+const FORMA = ['Tartomány', 'Köztársaság', 'Törzs', 'Fejedelemség', 'Kánság', 'Szövetség', 'Királyság', 'Horda', 'Grófság', 'Városállam', 'Szultánság', 'Hercegség', 'Bánság', 'Őrgrófság',
+  'Nemzetség', 'Liga', 'Unió', 'Birodalom', 'Kalifátus', 'Rendek', 'Klán', 'Telep', 'Konföderáció', 'Emírség'];
+export function torzsNevek(n, rnd) {
+  const used = new Set(), out = [];
+  for (let i = 0; i < n; i++) { let nm = '', k = 0; do { nm = NEP[rnd() % NEP.length] + ' ' + FORMA[rnd() % FORMA.length]; } while (used.has(nm) && ++k < 20); if (used.has(nm)) nm += ' ' + (i + 1); used.add(nm); out.push(nm); }
+  return out;
+}
+/* ajánlott törzsszám a térkép szárazföldjéből (kb. 1500 mezőnként egy, legfeljebb 400) */
+export const torzsAjanlott = land => Math.max(20, Math.min(400, Math.round(land / 1500)));

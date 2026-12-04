@@ -3,11 +3,11 @@
 //   gazda → mindenki  { e:'t', n, c:[parancsok] }       vendég → gazda  { e:'c', c:parancs }
 //   ellenőrzés: 50 körönként állapot-hash, eltérésnél a gazda teljes állapotot küld (e:'sn' darabokban) – a deszinkron magától javul.
 //   gazdaváltáskor az új gazda bekéri a társaktól a nála hiányzó köröket (e:'mig' / e:'have'), és onnan folytatja.
-import { T, LANG } from './nyelv.js?v=202612042236';
-import { TPS } from './sim.js?v=202612042236';
-import { TERKEPEK, CSOPORT, botNev } from './terkepek.js?v=202612042236';
-import { startGame, stopGame, feedTurns, saveState, loadState, chatIn, pingIn, toast, score, game, setPaused, replayWho, QUICK } from './jatek.js?v=202612042236';
-import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612042236';
+import { T, LANG } from './nyelv.js?v=202612042254';
+import { TPS } from './sim.js?v=202612042254';
+import { TERKEPEK, CSOPORT, botNev, torzsNevek, torzsAjanlott } from './terkepek.js?v=202612042254';
+import { startGame, stopGame, feedTurns, saveState, loadState, chatIn, pingIn, toast, score, game, setPaused, replayWho, QUICK } from './jatek.js?v=202612042254';
+import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612042254';
 
 const VER = new URL(import.meta.url).searchParams.get('v') || '';   // a térképfájlok gyorsítótár-kulcsa: a verzio.py által frissített ?v=
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), LOCAL = Q.has('local'), GAME = 'locsolofront';
@@ -24,20 +24,24 @@ async function loadMap(id) {
   const img = new Image(); img.src = 'terkepek/' + id + '.png?v=' + VER; await img.decode();
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
   const d = x.getImageData(0, 0, c.width, c.height).data, ter = new Uint8Array(c.width * c.height); for (let i = 0; i < ter.length; i++) ter[i] = d[i * 4];
-  return (MAPS[id] = { id, w: c.width, h: c.height, ter, img });
+  // magasságtérkép (domborzati árnyékoláshoz) – ha nincs, a rajz a mezőtípusból becsül
+  let hgt = null; try { const im2 = new Image(); im2.src = 'terkepek/' + id + '-m.png?v=' + VER; await im2.decode(); x.clearRect(0, 0, c.width, c.height); x.drawImage(im2, 0, 0);
+    const d2 = x.getImageData(0, 0, c.width, c.height).data; hgt = new Uint8Array(ter.length); for (let i = 0; i < ter.length; i++) hgt[i] = d2[i * 4]; } catch (_) {}
+  return (MAPS[id] = { id, w: c.width, h: c.height, ter, hgt, img, pal: mapOf(id).pal || '' });
 }
 let CIMKE = null;
 async function labelsFor(id) { if (!CIMKE) try { CIMKE = await (await fetch('terkepek/cimkek.json?v=' + VER)).json(); } catch (_) { CIMKE = {}; }
   const NV = await nevek(), c = CIMKE[id] || { v: [], f: [] }; return { v: NV[id] && NV[id].length ? NV[id] : c.v || [], f: c.f || [] }; }
 async function nevek() { if (!NEVEK) try { NEVEK = await (await fetch('terkepek/nevek.json?v=' + VER)).json(); } catch (_) { NEVEK = {}; } return NEVEK; }
 const PAL = [[11, 14, 20], [27, 62, 112], [118, 158, 92], [150, 141, 96], [168, 168, 172], [86, 160, 205]];
+const landOf = m => { if (m.land == null) { let n = 0; for (const t of m.ter) if (t >= 2) n++; m.land = n; } return m.land; };
 function preview(canvas, m) { const W = 220, H = Math.round(W * m.h / m.w); canvas.width = W; canvas.height = H; const x = canvas.getContext('2d'), out = x.createImageData(W, H);
   for (let y = 0; y < H; y++) for (let X = 0; X < W; X++) { const t = m.ter[Math.floor(y * m.h / H) * m.w + Math.floor(X * m.w / W)], k = PAL[t] || PAL[0], i = (y * W + X) * 4; out.data[i] = k[0]; out.data[i + 1] = k[1]; out.data[i + 2] = k[2]; out.data[i + 3] = 255; }
   x.putImageData(out, 0, 0); }
 
 /* =================================================================== játékoskonfiguráció */
 function rand32() { const a = new Uint32Array(1); crypto.getRandomValues(a); return (a[0] | 1) >>> 0; }
-async function makeCfg({ map, humans, bots, botN, diff, teams, gold, bombs, spawnTicks }) {
+async function makeCfg({ map, humans, bots, botN, diff, teams, gold, bombs, spawnTicks, tribes = 0 }) {
   const M = mapOf(map), NV = await nevek(), seed = rand32();
   // magyar térképen a legnagyobb települések közül, máshol a térkép városlistájából – keverve
   // valódi helyekről indulnak: a magyar térképen a települések, a többi valós térképen a Natural Earth városai (magyar névvel), a fantáziatérképen a kitalált nevek
@@ -49,13 +53,15 @@ async function makeCfg({ map, humans, bots, botN, diff, teams, gold, bombs, spaw
   const used = {}; const n = bots ? botN : 0;
   for (let i = 0; i < n; i++) { const b = pool[i % pool.length]; let nm = botNev(b.n, i + (rand32() % 7)); used[nm] = (used[nm] || 0) + 1; if (used[nm] > 1) nm += ' (' + used[nm] + ')';
     players.push({ name: nm, color: humans.length + i, team: T ? (humans.length + i) % T : 0, x: b.x, y: b.y }); }
+  // törzsek: sok kis passzív bot szétszórva a térképen
+  for (const nm of torzsNevek(tribes | 0, rand32)) players.push({ name: nm, tribe: true, color: players.length, team: 0 });
   return { map, seed, diff, teams: T, gold, bombs, spawnTicks, players };
 }
 
 /* =================================================================== indulás, azonosítás */
 async function boot() {
   if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 7), name: Q.get('name') || 'Teszt', guest: false }; sig = localSignal('hgws_lf'); return ready(); }
-  try { core = await import('../../js/core.js?v=202612042236'); } catch (e) { console.warn(e); }
+  try { core = await import('../../js/core.js?v=202612042254'); } catch (e) { console.warn(e); }
   if (!core || core.notConfigured || !core.auth) return ready();
   core.FB.onAuthStateChanged(core.auth, async u => {
     if (u && !u.isAnonymous) { me = { uid: u.uid, name: u.displayName || 'Tag', guest: false }; try { const s = await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid)); if (s.exists()) me.name = s.data().name || me.name; } catch (_) {} sig = fireSignal(core.FB, core.db); }
@@ -96,16 +102,18 @@ async function openSetup() {
   pickMap(suMap, true);
 }
 function pickMap(id, keepBots) { suMap = id; for (const b of document.querySelectorAll('.mp')) b.classList.toggle('on', b.dataset.m === id); const M = mapOf(id); $('#mpInfo').textContent = T(M.n) + ' – ' + T(M.le);
-  if (!keepBots || !$('#suBotN').dataset.touched) { $('#suBotN').value = M.bot; } $('#suBotV').textContent = $('#suBotN').value; try { localStorage.setItem('hgws_lf_map', id); } catch (_) {} }
+  if (!keepBots || !$('#suBotN').dataset.touched) { $('#suBotN').value = M.bot; } $('#suBotV').textContent = $('#suBotN').value;
+  loadMap(id).then(m => { if (suMap !== id || $('#suTrN').dataset.touched) return; $('#suTrN').value = torzsAjanlott(landOf(m)); $('#suTrV').textContent = $('#suTrN').value; }).catch(() => {}); try { localStorage.setItem('hgws_lf_map', id); } catch (_) {} }
 $('#maps').onclick = e => { const b = e.target.closest('[data-m]'); if (b) pickMap(b.dataset.m); };
 $('#suBotN').oninput = e => { e.target.dataset.touched = 1; $('#suBotV').textContent = e.target.value; };
+$('#suTrN').oninput = e => { e.target.dataset.touched = 1; $('#suTrV').textContent = e.target.value; };
 $('#suBots').onchange = e => { $('#suBotRow').style.opacity = e.target.checked ? 1 : .4; };
 $('#suBack').onclick = () => show('menu');
 $('#mSolo').onclick = () => openSetup();
 $('#suGo').onclick = async () => {
   $('#suGo').disabled = true; $('#suSt').textContent = 'Térkép betöltése…';
   try { const map = await loadMap(suMap);
-    const cfg = await makeCfg({ map: suMap, humans: [{ name: me.name || 'Én', uid: me.uid }], bots: $('#suBots').checked, botN: +$('#suBotN').value, diff: +$('#suDiff').value, teams: +$('#suMode').value, gold: +$('#suGold').value, bombs: $('#suBombs').checked, spawnTicks: 0 });
+    const cfg = await makeCfg({ map: suMap, humans: [{ name: me.name || 'Én', uid: me.uid }], bots: $('#suBots').checked, botN: +$('#suBotN').value, diff: +$('#suDiff').value, teams: +$('#suMode').value, gold: +$('#suGold').value, bombs: $('#suBombs').checked, spawnTicks: 0, tribes: +$('#suTrN').value });
     if (!cfg.players.length) throw new Error('nincs játékos'); runSolo(cfg, map); }
   catch (e) { console.error(e); $('#suSt').textContent = 'Nem sikerült betölteni a térképet.'; }
   $('#suGo').disabled = false; $('#suSt').textContent = '';
@@ -121,6 +129,7 @@ async function runSolo(cfg, map, tut) {
     send: c => S.q.push({ ...c, p: 1 }),
     pause: () => { S.paused = !S.paused; setPaused(S.paused, S.speed); },
     speedUp: () => { S.speed = S.speed >= 4 ? 1 : S.speed * 2; setPaused(S.paused, S.speed); },
+    restart: () => { const c2 = { ...cfg, seed: rand32() }; posted = 0; runSolo(c2, map, tut); },
     onQuit: () => { postScore(); saveRec(); quitToMenu(); },
     onEnd: r => { postScore(r.pts); saveRec(); } });
   S.iv = setInterval(() => { const now = performance.now(), dt = Math.min(1000, now - S.last); S.last = now; if (S.paused) return; S.acc += dt * S.speed * TPS / 1000;
@@ -165,7 +174,7 @@ const TUT = [
   { cim: '5. Hajó', txt: 'Kattints a tengeren túli szárazföldre (egy szigetre vagy a túlpartra): a katonáid hajóval mennek át. A ⚓ kikötők kereskedőhajói pedig aranyat hoznak.', ok: (G) => G.u.B.some(b => b[1] === G.pid) }
 ];
 $('#mTut').onclick = async () => { try { const map = await loadMap('locsolofej');
-  const cfg = await makeCfg({ map: 'locsolofej', humans: [{ name: me.name || 'Én', uid: me.uid }], bots: true, botN: 8, diff: 0, teams: 0, gold: 200000, bombs: false, spawnTicks: 0 }); posted = 0; runSolo(cfg, map, true); }
+  const cfg = await makeCfg({ map: 'locsolofej', humans: [{ name: me.name || 'Én', uid: me.uid }], bots: true, botN: 6, diff: 0, teams: 0, gold: 200000, bombs: false, spawnTicks: 0, tribes: 40 }); posted = 0; runSolo(cfg, map, true); }
   catch (e) { console.error(e); toast('Nem sikerült betölteni a bevezetőt.'); } };
 
 /* =================================================================== statisztika és rangsor (lfstats) */
@@ -198,7 +207,7 @@ async function report(uid, name, why) {
 
 /* =================================================================== többjátékos: szoba */
 let net = null, roomId = null, room = null, isHost = false;
-const L = { cfg: { map: 'magyarorszag', max: 8, bots: true, botN: 16, diff: 1, teams: 0, gold: 0, bombs: true, vis: 'priv' }, pl: [], chat: [], cdEnd: 0, st: 'lobby' };
+const L = { cfg: { map: 'magyarorszag', max: 8, bots: true, botN: 16, diff: 1, teams: 0, gold: 0, bombs: true, vis: 'priv', tribes: 200 }, pl: [], chat: [], cdEnd: 0, st: 'lobby' };
 let M = null;   // a futó online meccs: { cfg, n, hist, buf, pid, hashes, … }
 function roomDoc(extra) { const c = L.cfg; return { mode: c.teams ? 't' + c.teams : 'ffa', map: c.map, max: c.max, ...extra }; }
 $('#mParty').onclick = () => createRoom(false);
@@ -209,7 +218,7 @@ $('#mQuick').onclick = async () => {
   if (r) return enterRoom(r.id);
   // nincs nyitott: újat nyitunk, óránként változó térképpel
   const pool = ['europa', 'magyarorszag', 'afrika', 'brit', 'japan', 'mediterran', 'borsod', 'balaton', 'locsolofej', 'karpat', 'delamerika', 'budapest'];
-  L.cfg = { ...L.cfg, map: pool[Math.floor(Date.now() / 36e5) % pool.length], max: 12, bots: true, diff: 1, teams: 0, gold: 0, bombs: true, vis: 'pub' }; L.cfg.botN = mapOf(L.cfg.map).bot;
+  L.cfg = { ...L.cfg, map: pool[Math.floor(Date.now() / 36e5) % pool.length], max: 12, bots: true, diff: 1, teams: 0, gold: 0, bombs: true, vis: 'pub' }; L.cfg.botN = mapOf(L.cfg.map).bot; L.cfg.tribes = 150;
   createRoom(true);
 };
 async function createRoom(pub) {
@@ -275,20 +284,21 @@ function renderLobby() {
   $('#lTeamRow').hidden = !c.teams; $('#lTeams').innerHTML = c.teams ? Array.from({ length: c.teams }, (_, t) => `<button class="b sm${(L.pl.find(p => p.uid === me.uid) || {}).team === t ? ' on' : ''}" data-team="${t}">${['Kék', 'Piros', 'Zöld', 'Arany'][t]}</button>`).join('') : '';
   $('#lHost').hidden = !isHost; $('#lChatBox').hidden = pub; $('#lQuickBox').hidden = !pub;
   $('#lChat').innerHTML = L.chat.map(m => `<div><b>${esc(m.n)}:</b> ${esc(m.m)}</div>`).join(''); $('#lChat').scrollTop = 1e6;
-  if (isHost) { $('#lMap').value = c.map; $('#lMax').value = c.max; $('#lBots').checked = c.bots; $('#lBotN').value = c.botN; $('#lBotV').textContent = c.botN; $('#lDiff').value = c.diff; $('#lMode').value = c.teams; $('#lGold').value = c.gold; $('#lBombs').checked = c.bombs; $('#lVis').value = pub ? 'pub' : 'priv';
+  if (isHost) { $('#lMap').value = c.map; $('#lMax').value = c.max; $('#lBots').checked = c.bots; $('#lBotN').value = c.botN; $('#lBotV').textContent = c.botN; $('#lDiff').value = c.diff; $('#lMode').value = c.teams; $('#lGold').value = c.gold; $('#lBombs').checked = c.bombs; $('#lTrN').value = c.tribes || 0; $('#lTrV').textContent = c.tribes || 0; $('#lVis').value = pub ? 'pub' : 'priv';
     $('#lLink').value = location.origin + '/app.html#/arcade/' + GAME + '.' + roomId; }
   const wait = pub ? 0 : L.pl.filter(p => p.uid !== me.uid && !p.ready).length;
   $('#lStart').hidden = !isHost; $('#lStart').disabled = wait > 0 || (L.pl.length < 2 && !c.bots) || L.st !== 'lobby';
   $('#lReady').hidden = isHost || pub; const mine = L.pl.find(p => p.uid === me.uid); $('#lReady').textContent = T(mine && mine.ready ? 'Mégsem' : 'Kész');
   const cd = L.cdEnd ? Math.ceil((L.cdEnd - Date.now()) / 1000) : 0;
-  $('#lInfo').innerHTML = T('Térkép: <b>{0}</b> · {1} · botok: {2} · bombák: {3}', { 0: esc(T(mapOf(c.map).n)), 1: c.teams ? T(c.teams + ' csapat') : T('mindenki mindenki ellen'), 2: c.bots ? c.botN + ' (' + T(['könnyű', 'közepes', 'nehéz'][c.diff]) + ')' : T('nincsenek'), 3: T(c.bombs ? 'igen' : 'nem') })
+  $('#lInfo').innerHTML = T('Térkép: <b>{0}</b> · {1} · botok: {2} · bombák: {3}', { 0: esc(T(mapOf(c.map).n)), 1: c.teams ? T(c.teams + ' csapat') : T('mindenki mindenki ellen'), 2: (c.bots ? c.botN + ' (' + T(['könnyű', 'közepes', 'nehéz'][c.diff]) + ')' : T('nincsenek')) + ' + ' + (c.tribes || 0) + ' ' + T('törzs'), 3: T(c.bombs ? 'igen' : 'nem') })
     + (pub ? `<br>${cd > 0 ? T('<b style="color:#ffe29a">Indulás {0} mp múlva</b>', { 0: cd }) : T(L.st === 'play' ? 'A meccs már megy.' : 'Még egy játékosra várunk az indulás előtt – vagy a gazda most is indíthatja.')}` : '');
   if (!$('#lSt').textContent || $('#lSt').dataset.w) { $('#lSt').textContent = isHost && wait ? T('{0} játékos még nem kész…', { 0: wait }) : ''; $('#lSt').dataset.w = 1; }
 }
 async function renderFriends() { if (!isHost) return; const fr = await loadFriends(); $('#lFr').innerHTML = fr.length ? fr.slice(0, 30).map(f => `<span class="pill" style="font-size:12px">${esc(f.name)}</span>`).join('') + '<span class="mut" style="font-size:12px">– a barátaid a menüben látják a szobát</span>' : '<span class="mut">Küldd el a linket – privát szobába a barátaid léphetnek be.</span>'; }
 function hostSet(p) { if (!isHost) return; Object.assign(L.cfg, p); const vis = L.cfg.vis;
   sig.update(roomId, { ...roomDoc(), pub: vis === 'pub' }).catch(e => { console.warn(e); toast('Nem sikerült menteni a beállítást.'); }); sendLobby(); }
-$('#lMap').onchange = e => hostSet({ map: e.target.value, botN: mapOf(e.target.value).bot });
+$('#lMap').onchange = e => { const id = e.target.value; hostSet({ map: id, botN: mapOf(id).bot }); loadMap(id).then(m => { if (L.cfg.map === id) hostSet({ tribes: torzsAjanlott(landOf(m)) }); }).catch(() => {}); };
+$('#lTrN').oninput = e => { $('#lTrV').textContent = e.target.value; }; $('#lTrN').onchange = e => hostSet({ tribes: +e.target.value });
 $('#lMax').onchange = e => { const v = +e.target.value; if (v < L.pl.length) { toast('Ennyien már bent vannak.'); return renderLobby(); } hostSet({ max: v }); };
 $('#lBots').onchange = e => hostSet({ bots: e.target.checked });
 $('#lBotN').oninput = e => { $('#lBotV').textContent = e.target.value; }; $('#lBotN').onchange = e => hostSet({ botN: +e.target.value });
@@ -348,7 +358,7 @@ function onMsg(from, d) {
 async function startMatch() {
   if (!isHost || L.st !== 'lobby') return; L.st = 'play'; L.cdEnd = 0;
   const c = L.cfg, hum = L.pl.map(p => ({ uid: p.uid, name: p.name, team: p.team }));
-  const cfg = await makeCfg({ map: c.map, humans: hum, bots: c.bots, botN: c.botN, diff: c.diff, teams: c.teams, gold: c.gold, bombs: c.bombs, spawnTicks: 12 * TPS });
+  const cfg = await makeCfg({ map: c.map, humans: hum, bots: c.bots, botN: c.botN, diff: c.diff, teams: c.teams, gold: c.gold, bombs: c.bombs, spawnTicks: 12 * TPS, tribes: c.tribes || 0 });
   sig.update(roomId, { state: 'play' }).catch(() => {});
   bcast({ e: 'start', cfg }); sendLobby(); beginMatch(cfg, false);
 }

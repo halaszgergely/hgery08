@@ -131,6 +131,16 @@ const EN = {
   'Jobb klikk (telefonon hosszú érintés) egy szomszéd bot területén → „Szövetség kérése”. A szövetségest nem lehet megtámadni, és katonát, aranyat küldhetsz neki.': 'Right click (long press on phones) a neighbouring bot → “Request alliance”. Allies cannot be attacked, and you can send them troops and gold.',
   'Kattints a tengeren túli szárazföldre (egy szigetre vagy a túlpartra): a katonáid hajóval mennek át. A ⚓ kikötők kereskedőhajói pedig aranyat hoznak.': 'Click land across the sea (an island or the far shore): your troops cross by boat. The trade ships of ⚓ ports bring gold.',
   'Vendég': 'Guest', 'Én': 'Me',
+  // ---- FrontWars-szerű felület, törzsek
+  'KLASSZIKUS': 'CLASSIC', 'CSAPATOK': 'TEAMS', 'Terület ↓': 'Owned ↓', 'Támadás': 'Attack', 'Katona küldése': 'Donate troops', 'Arany küldése': 'Donate gold', 'Beállítások': 'Settings',
+  '🗺️ Terep / országok (Szóköz)': '🗺️ Terrain / countries (Space)', '? Súgó': '? Help', '🔔 Események': '🔔 Events', 'Újrakezdés': 'Restart', 'Újrakezded a meccset?': 'Restart the match?', 'Több játékos': 'More players',
+  'Te': 'You', 'Bot': 'Bot', 'Ember': 'Human', 'Nemzet (könnyű)': 'Nation (easy)', 'Nemzet (közepes)': 'Nation (normal)', 'Nemzet (nehéz)': 'Nation (hard)', 'Bot (kilépett játékos)': 'Bot (player left)',
+  'Szövetséges': 'Ally', 'Áruló': 'Traitor', 'Semleges': 'Neutral', 'Ellenséges': 'Hostile',
+  'Nemzetek (okos botok)': 'Nations (smart bots)', 'nemzetek a meccsben': 'nations in the match', 'Nemzetek száma': 'Number of nations', 'Törzsek (passzív botok)': 'Tribes (passive bots)', 'Törzsek száma': 'Number of tribes',
+  'A törzsek sok kis, semleges ország szétszórva a térképen: nem támadnak, csak védekeznek – őket hódítod meg először.': 'Tribes are many small neutral countries scattered across the map: they never attack, only defend – they are the first ones you conquer.',
+  'nemzetek': 'nations', 'Törzsek': 'Tribes', 'törzs': 'tribes', 'Katonák / maximum (növekedés másodpercenként)': 'Troops / maximum (growth per second)',
+  'Támadási arány (Q / E) és a vele induló katonák': 'Attack ratio (Q / E) and the troops it sends', 'Támadási arány (Q / E)': 'Attack ratio (Q / E)',
+  'Szövetségesnek küldött katonák aránya (jobb klikk egy szövetségesen)': 'Share of troops sent to an ally (right click an ally)', 'Szövetségesnek küldött arany aránya (jobb klikk egy szövetségesen)': 'Share of gold sent to an ally (right click an ally)',
   // ---- js/net.js állapotüzenetei
   'Csatlakozás a gazdához…': 'Connecting to the host…', 'Újracsatlakozás… ({0})': 'Reconnecting… ({0})', 'A gazda kiesett – gazdaváltás…': 'The host dropped – switching host…',
   'Nem sikerült csatlakozni a gazdához.': 'Could not connect to the host.', 'Nem sikerült csatlakozni – a két hálózat között közvetlen kapcsolat nem épült fel (TURN-kiszolgáló nincs beállítva).': 'Could not connect – no direct connection between the two networks (no TURN server configured).'

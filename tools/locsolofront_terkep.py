@@ -188,6 +188,7 @@ TAJ = None
 LASTBOX = None
 PROJ = None
 LASTGEO = None
+LASTZ = None   # a térkép valódi domborzata méterben (ahol van), a magasságtérképhez
 def taj():
     global TAJ
     if TAJ is None:
@@ -210,7 +211,7 @@ def hu_map(x0, y0, x1, y1, w, h, mask_fn=None, lake_min=60, river_rank=9, river_
     wat = (c == 3).astype(np.float32); sc = (x1 - x0) / w / R
     if sc < .9: wat = nd.gaussian_filter(wat, .6 / sc); wat = wat > .45
     else: wat = nd.maximum_filter(wat, 2) > 0 if sc > 1.5 else wat > .5
-    lon, lat = nat_to_ll(X, Y); z = np.nan_to_num(dem_at(lon, lat, fine), nan=100)
+    lon, lat = nat_to_ll(X, Y); z = np.nan_to_num(dem_at(lon, lat, fine), nan=100); global LASTZ; LASTZ = z
     global PROJ; PROJ = lambda lo, la: (((lo - LONC) * KXN - x0) / (x1 - x0) * w, ((LATC - la) * KYN - y0) / (y1 - y0) * h)
     t = terrain_from_height(np.ones_like(wat), z)                    # a víz helyére előbb szárazföld, a tavak és folyók alább
     # vékony víz = folyó (átkelhető), a vastagabb tavak maradnak víz
@@ -269,7 +270,7 @@ def budapest(w=900, h=820):
     wat |= np.asarray(big_im, np.float32).reshape(h, S, w, S).mean((1, 3)) / 255 > .5
     stream = np.asarray(sm) > 0
     xs = X0 + (np.arange(w) + .5) / w * 2 * half_w; ys = Y0 + (np.arange(h) + .5) / h * 2 * half_h; X, Y = np.meshgrid(xs, ys)
-    lon, lat = nat_to_ll(ax + X * sx, ay + Y); z = np.nan_to_num(dem_at(lon, lat, True), nan=110)
+    lon, lat = nat_to_ll(ax + X * sx, ay + Y); z = np.nan_to_num(dem_at(lon, lat, True), nan=110); global LASTZ; LASTZ = z
     global PROJ; PROJ = lambda lo, la: ((((lo - LONC) * KXN - ax) / sx - X0) / (2 * half_w) * w, ((LATC - la) * KYN - ay - Y0) / (2 * half_h) * h)
     t = terrain_from_height(~wat, z, 200, 400)
     # a Duna hajózható, a kis tavak és patakok folyóként átkelhetők
@@ -416,6 +417,25 @@ def cimkek(k, t, proj, ne_towns):
 HU_FOLYO = [('Sajó', 20.72, 48.17), ('Hernád', 21.15, 48.30), ('Bodrog', 21.57, 48.30), ('Tisza', 21.30, 48.05), ('Zagyva', 19.86, 47.60), ('Rába', 17.25, 47.50),
   ('Körös', 20.55, 46.82), ('Zala', 17.15, 46.85), ('Sió', 18.20, 46.83), ('Kapos', 18.0, 46.40), ('Ipoly', 19.05, 48.05), ('Bódva', 20.75, 48.40)]
 
+def magassag(t, z, seed=3):
+    """0–255-ös magasságtérkép a domborzati árnyékoláshoz. Szárazföld: valódi domborzat, ahol van, különben a mezőtípusból,
+    a parttól mért távolságból és zajból becsült; víz: a parttól mért távolság (a sekély víz világosabb)."""
+    h, w = t.shape; land = t >= PLAIN; wat = t == WATER
+    d = np.minimum(nd.distance_transform_edt(land), 60); n = fbm(w, h, seed + 99, 6, .02); n = (n - n.min()) / max(1e-6, n.max() - n.min())
+    base = np.choose(np.clip(t, 0, 5).astype(int), [0, 0, .12, .4, .62, .08]).astype(np.float32)
+    hb = nd.gaussian_filter(base, max(2.5, w / 260))
+    r = fbm(w, h, seed + 7, 5, .04); r = (r - r.min()) / max(1e-6, r.max() - r.min()); r = 1 - np.abs(2 * r - 1)       # gerincszerű zaj
+    mt = nd.gaussian_filter((t == MTN).astype(np.float32), 3); hl_ = nd.gaussian_filter((t == HILL).astype(np.float32), 2)
+    syn = hb + mt * .32 * r + hl_ * .1 * r + (n - .5) * .08 + .08 * np.sqrt(d / 60)
+    if z is not None:
+        zz = np.asarray(z, np.float32); ok = ~np.isnan(zz) & land
+        zn = np.sqrt(np.clip((np.nan_to_num(zz) - 70) / 1700, 0, 1)) * .95 + (n - .5) * .05
+        syn = np.where(ok, nd.gaussian_filter(zn, .7), syn)
+    hl = np.clip(syn, 0, 1) * 255
+    dw = np.minimum(nd.distance_transform_edt(wat), 31) * 8
+    out = np.where(land, hl, np.where(wat, dw, 0))
+    return out.astype(np.uint8)
+
 def main():
     os.makedirs(OUT, exist_ok=True); want = sys.argv[1:] or list(TERKEPEK)
     # az országos és a balatoni térkép téglalapja az adatból
@@ -427,7 +447,7 @@ def main():
     nevp = os.path.join(OUT, 'nevek.json'); nevek = json.load(open(nevp, encoding='utf-8')) if os.path.exists(nevp) else {}
     ckp = os.path.join(OUT, 'cimkek.json')
     for k in want:
-        global LASTBOX, PROJ, LASTGEO; LASTBOX = None; PROJ = None; LASTGEO = None
+        global LASTBOX, PROJ, LASTGEO, LASTZ; LASTBOX = None; PROJ = None; LASTGEO = None; LASTZ = None
         t = TERKEPEK[k](); h, w = t.shape
         # magyar térképek: a rajta lévő települések (a botok nevéhez és a kezdőpontokhoz), népesség szerint
         if LASTBOX:
@@ -454,6 +474,7 @@ def main():
             ck[k] = cimkek(k, t, PROJ, LASTGEO is not None and not LASTBOX and k != 'budapest')
             json.dump(ck, open(ckp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         Image.fromarray(t.astype(np.uint8), 'L').save(os.path.join(OUT, k + '.png'), optimize=True)
+        Image.fromarray(magassag(t, LASTZ), 'L').save(os.path.join(OUT, k + '-m.png'), optimize=True)
         cnt = np.bincount(t.ravel(), minlength=6)
         print(f'{k:14s} {w}×{h}  szárazföld {int(cnt[2:].sum()):>8d}  víz {int(cnt[1]):>8d}  hegy {int(cnt[4]):>7d}  folyó {int(cnt[5]):>6d}')
 
