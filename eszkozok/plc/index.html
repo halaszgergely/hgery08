@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: PLC létradiagram-szimulátor. Létralogika szerkesztése (érintkezők, tekercsek, S/R, élérzékelés,
+     TON/TOF/TP időzítők, CTU/CTD számlálók, összehasonlítás), ciklikus futtatás élő áramfolyás-kijelzéssel, és szimulált
+     folyamatok (szivattyús tartály, öntözőrendszer, közlekedési lámpa, motor), amelyeket a kimenetek vezérelnek. -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PLC-szimulátor · HGWS</title>
+<link rel="stylesheet" href="../kozos.css?v=202612050036">
+<link rel="stylesheet" href="plc.css?v=202612050036">
+</head><body>
+<div class="app">
+  <header class="fej">
+    <h1>🔌 PLC-szimulátor</h1>
+    <div class="vezerles">
+      <button id="futBtn" class="fut">▶ RUN</button>
+      <button class="ghost kicsi" id="lepes" title="Egy ciklus">⏭ Ciklus</button>
+      <span class="allapot" id="allapot"><i></i>STOP</span>
+      <span class="kis" id="ciklus"></span>
+    </div>
+    <div class="row jobb">
+      <select id="pelda" class="kicsi" aria-label="Példaprogram"><option value="">Példaprogram…</option></select>
+      <button class="ghost kicsi" id="uj">Új</button>
+      <button class="ghost kicsi" id="export">⬇ Mentés fájlba</button>
+      <button class="ghost kicsi" id="import">⬆ Megnyitás</button>
+      <input type="file" id="importF" accept=".json,.hgplc" hidden>
+    </div>
+  </header>
+  <div class="paletta" id="paletta"></div>
+  <div class="tulajd" id="tulajd" hidden></div>
+  <main class="fo">
+    <section class="letra" id="letra"></section>
+    <aside class="oldal">
+      <div class="card"><h2>Folyamat <select id="jelenet" class="kicsi" style="width:auto"></select></h2><div id="folyamat" class="folyamat"></div></div>
+      <div class="card"><h2>Bemenetek</h2><div class="io" id="bemenetek"></div></div>
+      <div class="card"><h2>Kimenetek</h2><div class="io" id="kimenetek"></div></div>
+      <div class="card"><h2>Változók</h2><div class="figy" id="figyelo"></div></div>
+    </aside>
+  </main>
+</div>
+<script type="module" src="fo.js?v=202612050036"></script>
+</body></html>

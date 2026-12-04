@@ -1,0 +1,25 @@
+# HGWS elérhetőség-figyelő (uptime) – Cloudflare Worker + Durable Object + cron. Telepítés: lásd README.md
+name = "hgws-uptime"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+routes = [
+  { pattern = "hgery08.hu/uptime-api/*", zone_name = "hgery08.hu" },
+  { pattern = "www.hgery08.hu/uptime-api/*", zone_name = "hgery08.hu" }
+]
+
+# ötpercenként ellenőriz
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[durable_objects.bindings]]
+name = "FIGYELO"
+class_name = "Figyelo"
+
+# SQLite-alapú Durable Object – az ingyenes Workers-csomagban is használható
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Figyelo"]
+
+# titkok (NEM ide írandók, hanem: wrangler secret put … vagy az irányítópulton):
+#   ADMIN_JELSZO – a figyelt címek szerkesztéséhez és a kézi ellenőrzéshez (a Kezelés → Statisztika oldalon kell megadni)

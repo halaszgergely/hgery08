@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: Kvíz és szavazás. Kahoot-szerű élő kvíz vagy szavazás: a házigazda (bejelentkezett tag)
+     kivetíti a kérdéseket, a játékosok kóddal vagy QR-kóddal csatlakoznak a telefonjukról (bejelentkezés nélkül is).
+     Firestore: kvizek/{kód} (+ valaszok/{uid}); a helyes válasz csak a felfedéskor kerül fel. Teszt: ?local=1 (localhost). -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kvíz és szavazás · HGWS</title>
+<link rel="stylesheet" href="../kozos.css?v=202612050036">
+<link rel="stylesheet" href="kviz.css?v=202612050036">
+</head><body>
+<div class="wrap" id="wrap">
+  <!-- MENÜ -->
+  <section data-v="menu" hidden>
+    <h1>🎯 Kvíz és szavazás</h1>
+    <div class="card csatl">
+      <h2>Csatlakozás</h2>
+      <form class="row" id="kodForm"><input type="text" id="kodBe" placeholder="KÓD" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" class="kodbe"><button>Belépés</button></form>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Saját kvízeim</h2><div class="row"><button class="ghost kicsi" id="ujSzav">+ Szavazás</button><button class="kicsi" id="ujKviz">+ Kvíz</button></div></div>
+      <div id="lista" class="lista"></div>
+      <div class="uzenet hiba" id="nemTag" hidden>Kvíz indításához jelentkezz be az oldalon. Csatlakozni bejelentkezés nélkül is lehet.</div>
+    </div>
+  </section>
+
+  <!-- SZERKESZTŐ -->
+  <section data-v="szerk" hidden>
+    <div class="row" style="justify-content:space-between;margin-bottom:12px"><button class="ghost kicsi" data-vissza>← Vissza</button><div class="row"><button class="ghost kicsi" id="szExport">⬇ Fájlba</button><button class="ghost kicsi" id="szImport">⬆ Fájlból</button><input type="file" id="szImportF" accept=".json" hidden><button id="szInd">▶ Indítás</button></div></div>
+    <div class="card"><div class="grid" style="grid-template-columns:1fr auto auto">
+      <label class="f">Cím<input type="text" id="szCim" maxlength="80"></label>
+      <label class="f">Típus<select id="szMod"><option value="kviz">Kvíz (pontozott)</option><option value="szav">Szavazás</option></select></label>
+      <label class="f">Alap idő<select id="szIdo"><option value="10">10 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="60">60 s</option><option value="0">Nincs</option></select></label>
+    </div></div>
+    <div id="kerdesek"></div>
+    <button class="ghost" id="ujKerdes" style="width:100%">+ Kérdés</button>
+  </section>
+
+  <!-- HÁZIGAZDA -->
+  <section data-v="host" hidden class="host">
+    <div class="host-fej"><b id="hCim"></b><span class="kis" id="hAllas"></span><span style="flex:1"></span><button class="ghost kicsi" id="hTeljes">⛶</button><button class="ghost kicsi" id="hBezar">Befejezés</button></div>
+    <div id="hTart"></div>
+  </section>
+
+  <!-- JÁTÉKOS -->
+  <section data-v="jatekos" hidden class="jat">
+    <div id="jTart"></div>
+  </section>
+</div>
+<script type="module" src="fo.js?v=202612050036"></script>
+</body></html>

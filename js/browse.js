@@ -1,16 +1,17 @@
 // HGWS – Netflix-stílusú filmes felület: kezdőlap, filmtár, saját lista, keresés, részletek, lejátszó
-import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612042341';
-import { stageHtml, confirmBox, modal } from './ui.js?v=202612042341';
-import * as Player from './player.js?v=202612042341';
-import * as Party from './party.js?v=202612042341';
-import * as Premier from './premier.js?v=202612042341';
-import * as VP from './vplayer.js?v=202612042341';
-import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612042341';
-import * as Promo from './promo.js?v=202612042341';
-import * as ArcL from './arcade-lista.js?v=202612042341';
-import { JATEKOK } from './arcade-manifest.js?v=202612042341';
-import * as JB from './jatek-beall.js?v=202612042341';
-import * as Tabs from './tabs.js?v=202612042341';
+import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612050036';
+import { stageHtml, confirmBox, modal } from './ui.js?v=202612050036';
+import * as Player from './player.js?v=202612050036';
+import * as Party from './party.js?v=202612050036';
+import * as Premier from './premier.js?v=202612050036';
+import * as VP from './vplayer.js?v=202612050036';
+import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612050036';
+import * as Promo from './promo.js?v=202612050036';
+import * as ArcL from './arcade-lista.js?v=202612050036';
+import { JATEKOK } from './arcade-manifest.js?v=202612050036';
+import * as JB from './jatek-beall.js?v=202612050036';
+import * as Tabs from './tabs.js?v=202612050036';
+import { unlistedHtml as eszkozUnl } from './eszkozok.js?v=202612050036';
 
 let C = null;
 export function init(ctx) { C = ctx; Promo.setup({ videos: () => C.S.videos, open: id => detail(id) }); }
@@ -295,7 +296,7 @@ export const GAMES = [
 ];
 const EXTRA = [{ id: 'boonline', name: 'Öntöző Birodalom Online', icon: '🌍', desc: 'Közös világ 13 régióval: telkek, piac, vezetékek, szövetkezetek, heti ostrom.', c: '#e8b656', href: '#/birodalom' }, { id: 'aranylocsolofej', name: 'Az Arany Locsolófej', icon: '🏆', desc: 'Filmes kalandjáték: szerezd vissza az Arany Locsolófejet Szikkadt Szilárdtól!', c: '#e8b656', demo: 1, tag: 'ÚJ' }, { id: 'locsolohaboru', name: 'Locsolóháború', icon: '💦', desc: 'Első személyű vízipisztoly-aréna 2–8 játékosnak – barátokkal vagy botok ellen.', c: '#4aa8ff', demo: 1, tag: 'ONLINE' }, { id: 'vizagyuio', name: 'Vízágyú.io', icon: '🔫', desc: 'Valós idejű locsolóaréna 2–8 játékosnak – barátokkal vagy botok ellen.', c: '#6cc6ff', demo: 1, tag: 'ONLINE' }, { id: 'zerochip', name: 'Zero Chip', icon: '🔌', desc: 'Építs áramköröket a tranzisztortól a processzorig – 61 küldetés.', c: '#3ecf8e', demo: 1 }, { id: 'zerospace', name: 'Zero Space Demo', icon: '🚀', desc: 'Építs űrhajót modulról modulra és vezesd csatába – korai demó, egyjátékos sandbox.', c: '#b2382a', demo: 1 }];
 /* Zero Quest – zárt béta: adminok és a „Béta-tesztelő” taggel rendelkezők */
-const betaOk = () => { try { return !!C && !C.S.guest && (C.isAdmin() || (C.S.me?.tags || []).some(id => /b[eé]ta/i.test(C.S.tags.find(t => t.id === id)?.name || ''))); } catch (_) { return false; } };
+export const betaOk = () => { try { return !!C && !C.S.guest && (C.isAdmin() || (C.S.me?.tags || []).some(id => /b[eé]ta/i.test(C.S.tags.find(t => t.id === id)?.name || ''))); } catch (_) { return false; } };
 const ZQ = { id: 'zeroquest', name: 'Zero Quest', icon: '⚔️', desc: 'A Szikkadt Korona – komor akció-szerepjáték a kiszáradt Ázottföldön.', c: '#e8b656', demo: 1 };
 /* Unlisted: játékok, amikkel már nem foglalkozunk – mindenki elérheti őket, de nem az Arcade-ban, hanem a külön #/unlisted oldalon vannak */
 const OT = { id: 'olomtel', name: 'Ólomtél', icon: '☢️', desc: 'Nehézipar a nukleáris télben: reaktor, finomító, kohászat.', c: '#9fb0c0' };
@@ -389,7 +390,8 @@ export async function mergeGuest(gid, uid) { const ok = s => typeof s === 'strin
 /* vendégként: ha a fiókot egy moderátor összevonta egy regisztrált fiókkal, szólunk, hogy azzal lépjen be */
 export async function mergedNotice() { if (!guest()) return; try { const s = await FB.getDoc(FB.doc(db, 'merges', C.uid())); if (!s.exists()) return; const u = S().users.get(s.data().into); toast(`Ezt a vendégfiókot összevontuk${u ? ' a(z) ' + u.name + ' fiókkal' : ' egy regisztrált fiókkal'} – az eredményeid ott vannak. Jelentkezz be azzal a fiókkal.`); } catch (_) {} }
 /* Unlisted: a külön lista; a játékok ugyanúgy a #/arcade/<id> címen indulnak, de a menüben az Unlisted világít */
-export function unlisted() { cleanup(); watchForced(); playing(''); document.title = 'Unlisted · HGWS'; ArcL.render($('#page'), arcCtx, 1); }
+export function unlisted() { cleanup(); watchForced(); playing(''); document.title = 'Unlisted · HGWS'; ArcL.render($('#page'), arcCtx, 1);
+  const esz = eszkozUnl({ admin: C.isAdmin(), beta: betaOk() }), hely = $('#page .abody'); if (esz && hely) hely.insertAdjacentHTML('afterend', esz); }
 export function arcade(id) {
   cleanup(); watchForced();
   document.title = 'Arcade · HGWS';

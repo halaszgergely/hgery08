@@ -13,12 +13,24 @@
      szin     – a kártya színe (#rrggbb)
      statusz  – '' | 'uj' | 'beta' | 'hamarosan'   (a 'hamarosan' kártya nem kattintható, mappa sem kell hozzá)
      link     – csak ha nem az eszkozok/<id>/index.html az eszköz (másik fájl vagy teljes https:// cím)
-     ujlap    – true: új böngészőfülön nyílik, nem az oldalba ágyazva (külső címnél mindig így nyílik) */
+     ujlap    – true: új böngészőfülön nyílik, nem az oldalba ágyazva (külső címnél mindig így nyílik)
+     unl      – true: alapból Unlisted (nincs a listában, linkkel és az Unlisted oldalon érhető el)
+
+   A láthatóságot, a jelvényt, a „csak béta” és az „előre” beállítást az adminok a Kezelés → Eszközök oldalon
+   felülírhatják (Firestore meta/eszkozok, js/eszkoz-beall.js) – ez a fájl csak az alapértéket adja. */
 export const ESZKOZOK = [
   { id: 'hydra', cim: 'Hydra AI', rovid: 'A HGWS saját mesterséges intelligenciája. Kérdezz tőle bármit – locsolás, PLC, élet.', ikon: 'droplet', szin: '#3aa7ff', statusz: 'uj' },
   { id: 'videoszerkeszto', cim: 'Videószerkesztő', rovid: 'Több sávos vágás, feliratozás, áttűnés és tömörítés megadott fájlméretre – közvetlenül a böngészőben.', ikon: 'film', szin: '#e8b656', statusz: 'uj' },
   { id: 'gifkeszito', cim: 'GIF-készítő', rovid: 'Videókból GIF, egyszerre több fájlból is – vágás, méret, sebesség, oda-vissza. Minden a böngészőben fut.', ikon: 'clapperboard', szin: '#ff8ad8', statusz: 'uj' },
   { id: 'fajlkuldo', cim: 'Fájlküldő', rovid: 'Fájlok közvetlenül egyik böngészőből a másikba – link vagy QR-kód, kétoldali elfogadás, ellenőrzőkód.', ikon: 'send', szin: '#5ee08a', statusz: 'uj' },
+  { id: 'feliratozo', cim: 'Feliratozó', rovid: 'Automatikus magyar felirat a videóhoz: beszédfelismerés a böngészőben, szerkesztés idővonalon, fordítás angolra, SRT/VTT és beégetés.', ikon: 'languages', szin: '#ffd35a', statusz: 'uj' },
+  { id: 'kozosnezes', cim: 'Közös nézés', rovid: 'YouTube-videó, videólink vagy saját fájl együtt, szinkronban – csevegéssel, kóddal vagy linkkel csatlakozva.', ikon: 'popcorn', szin: '#ff7a6e', statusz: 'beta' },
+  { id: 'kviz', cim: 'Kvíz és szavazás', rovid: 'Élő kvíz vagy szavazás kivetítőre: a játékosok kóddal vagy QR-kóddal csatlakoznak a telefonjukról.', ikon: 'trophy', szin: '#c79bff', statusz: 'beta' },
+  { id: 'utvonal', cim: 'Útvonaltervező', rovid: 'Több megálló a térképen, a legjobb sorrend, táv, idő, üzemanyag és költség, nyomtatható menetlevél, GPX.', ikon: 'globe', szin: '#4dd6c7', statusz: 'uj' },
+  { id: 'plc', cim: 'PLC-szimulátor', rovid: 'Létradiagram-szerkesztő időzítőkkel és számlálókkal, élő áramfolyással és szimulált folyamatokkal (tartály, öntözés, lámpa, motor).', ikon: 'gauge', szin: '#5ee08a', statusz: 'uj' },
+  { id: 'villany', cim: 'Elektromos kalkulátor', rovid: 'Keresztmetszet, feszültségesés, motoráram, Ohm-törvény, ellenállás-színkód, soros/párhuzamos, LED-előtét, RC/LC.', ikon: 'zap', szin: '#ffb000', statusz: 'uj' },
+  { id: 'modellnezo', cim: '3D-modellnéző', rovid: 'GLB, GLTF, OBJ, STL, PLY, FBX és 3MF megnyitása, méretek és mérés, animációk, átméretezés, export más formátumba.', ikon: 'maximize', szin: '#6cc6ff', statusz: 'uj' },
+  { id: 'kodjatszoter', cim: 'Kódjátszótér', rovid: 'HTML, CSS és JavaScript élő előnézettel és konzollal – mentett projektek, sablonok, megosztható link.', ikon: 'file-pen', szin: '#ff8ad8', statusz: 'uj' },
   { id: 'robosim', cim: 'RoboSim', rovid: 'Hattengelyes robotkar szimulátora: mozgatás, pontok betanítása, programírás és futtatás 3D-ben, .LS exporttal és importtal.', ikon: 'wrench', szin: '#2d6cdf', statusz: 'uj' },
   { id: 'kalkulator', cim: 'Öntözési kalkulátor', rovid: 'Mennyi víz kell a kertednek? Kertméret, növény, talaj és a helyi időjárás (párolgás, eső) alapján – liter/hét, gyakoriság, futási idő.', ikon: 'droplets', szin: '#3aa7ff', statusz: 'uj' },
   { id: 'locsoljakma', cim: 'Locsoljak ma?', rovid: 'Egyetlen kérdés, egyetlen válasz: IGEN, NEM vagy MAJD ESTE – a tegnapi, mai és várható eső, a hőség és a szél alapján.', ikon: 'sprout', szin: '#5ee08a', statusz: 'uj' },

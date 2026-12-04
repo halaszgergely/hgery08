@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- HGWS – Online eszközeink: Kódjátszótér. HTML / CSS / JS szerkesztő élő előnézettel (sandboxolt iframe), konzollal,
+     mentett projektekkel és linkkel megosztható kóddal (deflate + base64url a címben: #/eszkozok/kodjatszoter/k=…). -->
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kódjátszótér · HGWS</title>
+<link rel="stylesheet" href="../kozos.css?v=202612050036">
+<link rel="stylesheet" href="szerk.css?v=202612050036">
+</head><body>
+<div class="app" id="app">
+  <header class="fej">
+    <input type="text" id="nev" class="nev" value="Névtelen projekt" aria-label="Projekt neve" maxlength="60">
+    <div class="row gombok">
+      <button id="futtat" title="Futtatás (Ctrl+Enter)">▶ Futtatás</button>
+      <label class="chk kis"><input type="checkbox" id="auto" checked> Automatikus</label>
+      <select id="sablon" aria-label="Sablon" class="kicsi"><option value="">Sablon…</option></select>
+      <button class="ghost kicsi" id="projektek">📁 Projektek</button>
+      <button class="ghost kicsi" id="mentes" title="Mentés (Ctrl+S)">💾 Mentés</button>
+      <button class="ghost kicsi" id="megoszt">🔗 Megosztás</button>
+      <button class="ghost kicsi" id="letoltes">⬇ HTML</button>
+      <button class="ghost kicsi" id="elrendezes" title="Elrendezés">⇆</button>
+    </div>
+  </header>
+  <div class="mob-tabs" id="mobTabs"><button data-m="html" class="on">HTML</button><button data-m="css">CSS</button><button data-m="js">JS</button><button data-m="elo">Előnézet</button><button data-m="konzol">Konzol <span class="szam" id="mSzam"></span></button></div>
+  <main class="fo" id="fo">
+    <section class="szerk-oldal">
+      <div class="ftabs" id="ftabs"><button data-f="html" class="on">HTML</button><button data-f="css">CSS</button><button data-f="js">JS</button><span class="kis" id="poz"></span></div>
+      <div class="szerkek">
+        <div class="ed" data-f="html"></div><div class="ed" data-f="css" hidden></div><div class="ed" data-f="js" hidden></div>
+      </div>
+    </section>
+    <div class="huzo" id="huzo" aria-hidden="true"></div>
+    <section class="elo-oldal">
+      <div class="elo-fej"><span class="lab">Előnézet</span><span class="kis" id="ido"></span><span style="flex:1"></span>
+        <button class="ghost kicsi" id="ujablak" title="Megnyitás új lapon">↗</button><button class="ghost kicsi" id="teljes" title="Teljes képernyő">⛶</button></div>
+      <div class="keret"><iframe id="elo" title="Előnézet" sandbox="allow-scripts allow-forms allow-popups allow-pointer-lock allow-downloads"></iframe></div>
+      <div class="konzol" id="konzol">
+        <div class="k-fej"><span class="lab">Konzol</span><span class="szam" id="kSzam"></span><span style="flex:1"></span><button class="ghost kicsi" id="kTorol">Törlés</button></div>
+        <div class="k-lista" id="kLista"></div>
+        <form class="k-be" id="kBe"><span>›</span><input type="text" id="kBeI" autocomplete="off" spellcheck="false" aria-label="JavaScript az előnézetben"></form>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="panel" id="pPanel" hidden><div class="panel-b"><div class="row" style="justify-content:space-between"><h2>Mentett projektek</h2><button class="ghost kicsi" id="pBezar">✕</button></div>
+  <div class="row" style="margin:.4rem 0 .8rem"><button class="kicsi" id="pUj">+ Új projekt</button><button class="ghost kicsi" id="pImport">Importálás fájlból</button><input type="file" id="pFajl" accept=".html,.htm,.json" hidden></div>
+  <div id="pLista" class="plista"></div></div></div>
+<script type="module" src="fo.js?v=202612050036"></script>
+</body></html>
