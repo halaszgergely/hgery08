@@ -4,7 +4,8 @@ main = "worker.js"
 compatibility_date = "2026-11-01"
 
 routes = [
-  { pattern = "hgery08.hu/pixel-api/*", zone_name = "hgery08.hu" }
+  { pattern = "hgery08.hu/pixel-api/*", zone_name = "hgery08.hu" },
+  { pattern = "www.hgery08.hu/pixel-api/*", zone_name = "hgery08.hu" }
 ]
 
 [[durable_objects.bindings]]
