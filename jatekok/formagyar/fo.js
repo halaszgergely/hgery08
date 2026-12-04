@@ -1,24 +1,28 @@
 /* Formagyár – gyárépítő alakzatokkal (a shapez 2 játékmenete alapján, saját kóddal és grafikával). Az alakzatszabályok az alak.js-ben vannak. */
-import { cut, stack, rotate, paint, swap, pin, crystal, draw as drawShape, MIX, BIT, COL } from './alak.js?v=202612041209';
+import { cut, stack, rotate, paint, swap, pin, crystal, draw as drawShape, MIX, BIT, COL } from './alak.js?v=202612041210';
 const $ = s => document.querySelector(s), GAME = 'formagyar', KEY = 'hgws_formagyar_v1', DX = [1, 0, -1, 0], DY = [0, 1, 0, -1], K = (x, y) => x + ',' + y;
 /* épületek: c = cellák száma (a 2. cella a nézési iránytól jobbra), lv = melyik szinttől érhető el */
-const BLD = { belt: { n: 'Szalag', lv: 0 }, ext: { n: 'Kitermelő', lv: 0 }, trash: { n: 'Szemetes', lv: 0 }, half: { n: 'Féltörlő', lv: 3 }, rot: { n: 'Forgató', lv: 2 }, rotc: { n: 'Forgató ↺', lv: 2 }, cut: { n: 'Kettévágó', lv: 1, c: 2 }, split: { n: 'Elosztó', lv: 3 }, stack: { n: 'Rakodó', lv: 4, c: 2 }, tin: { n: 'Alagút be', lv: 4 }, tout: { n: 'Alagút ki', lv: 4 }, pump: { n: 'Szivattyú', lv: 5 }, pipe: { n: 'Cső', lv: 5 }, paint: { n: 'Festő', lv: 5, c: 2 }, rot2: { n: 'Forgató 180°', rs: 'r180' }, ovf: { n: 'Túlfolyó', rs: 'ovf' }, store: { n: 'Tároló', rs: 'store' }, swap: { n: 'Cserélő', rs: 'swap', c: 2 }, pin: { n: 'Tüskéző', rs: 'pin' }, cryst: { n: 'Kristályosító', rs: 'cryst', c: 2 } };
-const avail = t => BLD[t].rs ? !!S.rs[BLD[t].rs] : BLD[t].lv <= S.lvl;
+const BLD = { belt: { n: 'Szalag', lv: 0 }, ext: { n: 'Kitermelő', lv: 0 }, trash: { n: 'Szemetes', lv: 0 }, half: { n: 'Féltörlő', rs: 'u_half' }, rot: { n: 'Forgató', rs: 'u_rot' }, rotc: { n: 'Forgató ↺', rs: 'u_rot' }, cut: { n: 'Kettévágó', rs: 'u_cut', c: 2 }, split: { n: 'Elosztó', rs: 'u_split' }, stack: { n: 'Rakodó', rs: 'u_stack', c: 2 }, tin: { n: 'Alagút be', rs: 'u_tun' }, tout: { n: 'Alagút ki', rs: 'u_tun' }, pump: { n: 'Szivattyú', rs: 'u_paint' }, pipe: { n: 'Cső', rs: 'u_paint' }, paint: { n: 'Festő', rs: 'u_paint', c: 2 }, rot2: { n: 'Forgató 180°', rs: 'r180' }, ovf: { n: 'Túlfolyó', rs: 'ovf' }, store: { n: 'Tároló', rs: 'store' }, swap: { n: 'Cserélő', rs: 'swap', c: 2 }, pin: { n: 'Tüskéző', rs: 'pin' }, cryst: { n: 'Kristályosító', rs: 'cryst', c: 2 } };
+const avail = t => !BLD[t].rs || !!S.rs[BLD[t].rs];
+/* a régi mentésekben ezen a szinten nyíltak meg az eszközök – betöltéskor a kutatásuk megkapottnak számít */
+const OLDLV = { u_cut: 1, u_rot: 2, u_half: 3, u_split: 3, u_stack: 4, u_tun: 4, u_paint: 5 };
 const ORDER = Object.keys(BLD);
 const MS = [['CuCuCuCu', 500], ['CuCu----', 1000], ['--RuRu--', 2000], ['----SuSu', 3000], ['CuCuRuRu', 5000], ['CrCrCrCr', 8000], ['RbRbRbRb:CuCuCuCu', 12000], ['CyCyCyCy', 20000], ['CrCrRbRb', 30000], ['SwSwSwSw:CrCr----', 50000]];
 /* kutatás: alakzatokért vehető. Fokozatos fejlesztések (t: fokozatonként [alakzat, darab]) és egyszeri feloldások (u: épület). lv = melyik szinttől látszik */
 const T3 = (shapes, n0) => shapes.map((c, i) => [c, Math.round(n0 * Math.pow(3, i) / 100) * 100]);
-const RS = { belt: { n: 'Szalagsebesség', d: '+25%', t: T3(['CuCuCuCu', 'RuRuRuRu', 'CuCu----', 'CuCuRuRu', 'CrCrCrCr', 'RbRbRbRb:CuCuCuCu', 'CyCyCyCy', 'SwSwSwSw:CrCr----'], 200) },
+const RS = { u_cut: { n: 'Kettévágó', u: 'cut', t: [['CuCuCuCu', 300]] }, u_split: { n: 'Elosztó', u: 'split', t: [['RuRuRuRu', 400]], lv: 1 }, u_rot: { n: 'Forgatók', u: 'rot', t: [['CuCu----', 500]], lv: 1, req: 'u_cut' },
+  u_half: { n: 'Féltörlő', u: 'half', t: [['--RuRu--', 800]], lv: 2, req: 'u_cut' }, u_tun: { n: 'Alagút', u: 'tin', t: [['CuCu----', 1500]], lv: 3 }, u_stack: { n: 'Rakodó', u: 'stack', t: [['----SuSu', 1000]], lv: 3, req: 'u_cut' }, u_paint: { n: 'Festés (szivattyú, cső, festő)', u: 'paint', t: [['CuCuRuRu', 2000]], lv: 4 },
+  belt: { n: 'Szalagsebesség', d: '+25%', t: T3(['CuCuCuCu', 'RuRuRuRu', 'CuCu----', 'CuCuRuRu', 'CrCrCrCr', 'RbRbRbRb:CuCuCuCu', 'CyCyCyCy', 'SwSwSwSw:CrCr----'], 200) },
   mach: { n: 'Gépsebesség', d: '+25%', t: T3(['RuRuRuRu', '--RuRu--', '----SuSu', 'SuSuSuSu', 'CuCuRuRu', 'CgCgCgCg', 'CrCrRbRb', 'WuWuWuWu:SuSuSuSu'], 300), lv: 1 },
   ext: { n: 'Kitermelés', d: '+50%', t: T3(['CuCuCuCu', 'SuSuSuSu', 'RuRuRuRu', 'WuWuWuWu', 'CuRuCuRu', 'SuCuSuCu'], 400) },
   tun: { n: 'Alagút hossza', d: '+3 mező', t: T3(['----SuSu', 'CuCuRuRu', 'CbCbCbCb'], 1500), lv: 4 },
-  r180: { n: 'Forgató 180°', u: 'rot2', t: [['--RuRu--', 800]], lv: 2 }, ovf: { n: 'Túlfolyó elosztó', u: 'ovf', t: [['RuRuRuRu', 1500]], lv: 3 }, store: { n: 'Tároló', u: 'store', t: [['SuSuSuSu', 2000]], lv: 3 },
-  swap: { n: 'Cserélő', u: 'swap', t: [['CuCuRuRu', 2500]], lv: 4 }, pin: { n: 'Tüskéző', u: 'pin', t: [['RuRuRuRu:CuCuCuCu', 4000]], lv: 5 }, cryst: { n: 'Kristályosító', u: 'cryst', t: [['CrCrCrCr', 6000]], lv: 6 } };
+  r180: { n: 'Forgató 180°', u: 'rot2', t: [['--RuRu--', 800]], lv: 2, req: 'u_rot' }, ovf: { n: 'Túlfolyó elosztó', u: 'ovf', t: [['RuRuRuRu', 1500]], lv: 3 }, store: { n: 'Tároló', u: 'store', t: [['SuSuSuSu', 2000]], lv: 3 },
+  swap: { n: 'Cserélő', u: 'swap', t: [['CuCuRuRu', 2500]], lv: 4, req: 'u_cut' }, pin: { n: 'Tüskéző', u: 'pin', t: [['RuRuRuRu:CuCuCuCu', 4000]], lv: 5 }, cryst: { n: 'Kristályosító', u: 'cryst', t: [['CrCrCrCr', 6000]], lv: 6, req: 'u_paint' } };
 const S = { ents: [], grid: new Map(), lvl: 0, cnt: 0, cam: { x: 0, y: 0, z: innerWidth < 700 ? 17 : 40 }, tool: 'belt', dir: 0, mode: 'build', sel: null, clip: null, topo: 1, net: 1, tver: 1, rs: {}, store: {}, bps: [], rate: [] };
 const goal = () => { if (S.lvl < MS.length) return MS[S.lvl]; const n = S.lvl - MS.length, sh = 'CRSW', cs = 'urgbypcw', r = k => { let h = (n + 1) * 2654435761 + k * 40503; h ^= h >>> 13; h = Math.imul(h, 1274126177); return (h >>> 8) & 0xffff; }, q = k => sh[r(k) % 4] + cs[r(k + 9) % 8], a = q(1), b = q(2), l1 = a + a + b + b, l2 = r(5) % 2 ? ':' + q(3) + q(3) + '----' : ''; return [l1 + l2, 80000 + n * 40000]; };
 const speed = () => 2 * (1 + .25 * (S.rs.belt | 0)), mspeed = () => 1 + .25 * (S.rs.mach | 0), espeed = () => 1 + .5 * (S.rs.ext | 0), tunLen = () => 5 + 3 * (S.rs.tun | 0);
 /* a most elérhető kutatások: [azonosító, leírás, alakzat, darab, fokozat] */
-const research = () => Object.keys(RS).filter(k => (RS[k].lv | 0) <= S.lvl && (S.rs[k] | 0) < RS[k].t.length).map(k => { const R = RS[k], i = S.rs[k] | 0; return { k, R, c: R.t[i][0], n: R.t[i][1], i }; });
+const research = () => Object.keys(RS).filter(k => (RS[k].lv | 0) <= S.lvl && (S.rs[k] | 0) < RS[k].t.length && (!RS[k].req || S.rs[RS[k].req])).map(k => { const R = RS[k], i = S.rs[k] | 0; return { k, R, c: R.t[i][0], n: R.t[i][1], i }; });
 const wanted = () => { const w = new Set([goal()[0]]); for (const r of research()) w.add(r.c); return w; };
 
 /* ---------- pálya: lelőhelyek ---------- */
@@ -39,8 +43,8 @@ function accept(x, y, item, sx, sy) { if (inHub(x, y)) { deliver(item); return t
   if (t === 'trash') return true; if (t === 'ext' || t === 'pump' || t === 'pipe' || t === 'tout') return false;
   if (t === 'store') { const [bx, by] = back(e); if (bx !== sx || by !== sy || (e.q || (e.q = [])).length >= 500) return false; e.q.push(item); return true; }
   const i = t === 'stack' || t === 'swap' ? g.i : 0, [bx, by] = back(e, i); if (g.i !== i || bx !== sx || by !== sy || e.in[i]) return false; e.in[i] = item; return true; }
-function deliver(item) { if (!S.want || S.wv !== S.lvl + ':' + JSON.stringify(S.rs)) { S.want = wanted(); S.wv = S.lvl + ':' + JSON.stringify(S.rs); } if (!S.want.has(item)) return; S.store[item] = (S.store[item] || 0) + 1; const [c, n] = goal(); if (item === c) { S.rateN = (S.rateN | 0) + 1; if (S.store[c] >= n) { S.store[c] -= n; S.lvl++; const nb = ORDER.filter(t => BLD[t].lv === S.lvl); toast(`${S.lvl}. szint kész` + (nb.length ? ' · új épület: ' + nb.map(t => BLD[t].n).join(', ') : '')); bar(); score(); dirty(); } } S.hudD = 1; }
-function buy(k) { const r = research().find(x => x.k === k); if (!r || (S.store[r.c] | 0) < r.n) return; S.store[r.c] -= r.n; S.rs[k] = (S.rs[k] | 0) + 1; toast(r.R.u ? 'Feloldva: ' + BLD[r.R.u].n : `${r.R.n} ${S.rs[k]}. fokozat`); S.want = null; bar(); dirty(); S.hudD = 1; }
+function deliver(item) { if (!S.want || S.wv !== S.lvl + ':' + JSON.stringify(S.rs)) { S.want = wanted(); S.wv = S.lvl + ':' + JSON.stringify(S.rs); } if (!S.want.has(item)) return; S.store[item] = (S.store[item] || 0) + 1; const [c, n] = goal(); if (item === c) { S.rateN = (S.rateN | 0) + 1; if (S.store[c] >= n) { S.store[c] -= n; S.lvl++; const nr = Object.keys(RS).filter(k => RS[k].u && (RS[k].lv | 0) === S.lvl); toast(`${S.lvl}. szint kész` + (nr.length ? ' · új kutatás: ' + nr.map(k => RS[k].n).join(', ') : '')); bar(); score(); dirty(); } } S.hudD = 1; }
+function buy(k) { const r = research().find(x => x.k === k); if (!r || (S.store[r.c] | 0) < r.n) return; S.store[r.c] -= r.n; S.rs[k] = (S.rs[k] | 0) + 1; toast(r.R.u ? 'Feloldva: ' + r.R.n : `${r.R.n} ${S.rs[k]}. fokozat`); S.want = null; bar(); dirty(); S.hudD = 1; }
 /* csőhálózat: a festő a szomszédos csöveken át elért szivattyúk színét kapja; több szín összekeveredik */
 function netColor(e) { if (e.nv === S.net) return e.col; const seen = new Set(), st = cells(e).map(q => q.slice()); let bits = 0; while (st.length) { const [x, y] = st.pop(); for (let d = 0; d < 4; d++) { const nx = x + DX[d], ny = y + DY[d], k = K(nx, ny), g = S.grid.get(k); if (!g || seen.has(k)) continue; if (g.e.t === 'pipe') { seen.add(k); st.push([nx, ny]); } else if (g.e.t === 'pump') { seen.add(k); bits |= BIT[patchAt(nx, ny)[1]] || 0; } } } e.nv = S.net; e.col = MIX[bits] || null; return e.col; }
 const TIME = { half: .5, rot: .5, rotc: .5, rot2: .5, cut: .5, stack: .6, paint: .6, swap: .6, pin: .6, cryst: .8, ext: 1 };
@@ -60,8 +64,8 @@ function tick(dt) { if (S.topo) order(); const v = speed();
 
 /* ---------- mentés ---------- */
 let dirtyT = 0; const dirty = () => { clearTimeout(dirtyT); dirtyT = setTimeout(save, 800); };
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ v: 2, lvl: S.lvl, rs: S.rs, store: S.store, bps: S.bps, cam: S.cam, ents: S.ents.map(e => [ORDER.indexOf(e.t), e.x, e.y, e.d]) })); } catch (e) {} }
-function load() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!s) return; S.lvl = s.lvl | 0; S.rs = s.rs || { belt: Math.min(8, S.lvl >> 1), mach: Math.min(8, S.lvl >> 1) }; S.store = s.store || {}; S.bps = s.bps || []; if (s.cnt) S.store[goal()[0]] = s.cnt | 0; if (s.cam) S.cam = s.cam; for (const [t, x, y, d] of s.ents || []) if (ORDER[t]) put(ORDER[t], x, y, d, 1); } catch (e) {} }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ v: 3, lvl: S.lvl, rs: S.rs, store: S.store, bps: S.bps, cam: S.cam, ents: S.ents.map(e => [ORDER.indexOf(e.t), e.x, e.y, e.d]) })); } catch (e) {} }
+function load() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!s) return; S.lvl = s.lvl | 0; S.rs = s.rs || { belt: Math.min(8, S.lvl >> 1), mach: Math.min(8, S.lvl >> 1) }; S.store = s.store || {}; if ((s.v | 0) < 3) for (const k in OLDLV) if (OLDLV[k] <= S.lvl) S.rs[k] = 1; S.bps = s.bps || []; if (s.cnt) S.store[goal()[0]] = s.cnt | 0; if (s.cam) S.cam = s.cam; for (const [t, x, y, d] of s.ents || []) if (ORDER[t]) put(ORDER[t], x, y, d, 1); } catch (e) {} }
 const score = () => { try { if (window.top !== window && S.lvl > 0) parent.postMessage({ hgws: 'score', game: GAME, score: S.lvl }, location.origin); } catch (_) {} };
 
 /* ---------- rajz ---------- */

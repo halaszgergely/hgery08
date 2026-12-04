@@ -10,8 +10,8 @@ import {
 	NeutralToneMapping,
 	SRGBTransfer
 } from 'three';
-import { Pass, FullScreenQuad } from './Pass.js?v=202612041209';
-import { OutputShader } from '../shaders/OutputShader.js?v=202612041209';
+import { Pass, FullScreenQuad } from './Pass.js?v=202612041210';
+import { OutputShader } from '../shaders/OutputShader.js?v=202612041210';
 
 class OutputPass extends Pass {
 

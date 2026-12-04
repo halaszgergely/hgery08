@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- HGWS – Online eszközeink: QR-kód generátor – teljesen a böngészőben (kódoló: qr.js) -->
 <html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QR-kód generátor · HGWS</title>
-<link rel="stylesheet" href="../kozos.css?v=202612041209">
+<link rel="stylesheet" href="../kozos.css?v=202612041210">
 <style>
   .ket{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
   .mezok{display:grid;gap:10px}
@@ -47,8 +47,8 @@
 <p class="vedett">🔒 Az adataid nem hagyják el a böngésződet.</p>
 </div>
 <script type="module">
-import { qrKod } from './qr.js?v=202612041209';
-import { $, $$, toast, masol, letolt, esc } from '../kozos.js?v=202612041209';
+import { qrKod } from './qr.js?v=202612041210';
+import { $, $$, toast, masol, letolt, esc } from '../kozos.js?v=202612041210';
 const MEZOK = {
   szoveg: [['szoveg', 'Szöveg vagy webcím', 'textarea', 'https://hgery08.hu']],
   wifi: [['ssid', 'Hálózat neve (SSID)', 'text', 'HGWS-Locsolo'], ['jelszo', 'Jelszó', 'text', ''], ['titk', 'Titkosítás', ['WPA', 'WEP', 'nopass'], 'WPA'], ['rejtett', 'Rejtett hálózat', 'chk', false]],
