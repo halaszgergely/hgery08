@@ -12,7 +12,7 @@ routes = [
 [[d1_databases]]
 binding = "DB"
 database_name = "hgws-linkek"
-database_id = "IDE_JON_A_D1_AZONOSITO"   # a `wrangler d1 create hgws-linkek` kiírja
+database_id = "6820410b-c389-4b37-b487-843dcce407d7"
 
 [vars]
 OLDAL = "https://hgery08.hu"
