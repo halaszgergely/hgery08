@@ -20,11 +20,11 @@ import {
 	WebGLRenderTarget,
 	ZeroFactor
 } from 'three';
-import { Pass, FullScreenQuad } from './Pass.js?v=202612051142';
-import { generateMagicSquareNoise, GTAOShader, GTAODepthShader, GTAOBlendShader } from '../shaders/GTAOShader.js?v=202612051142';
-import { generatePdSamplePointInitializer, PoissonDenoiseShader } from '../shaders/PoissonDenoiseShader.js?v=202612051142';
-import { CopyShader } from '../shaders/CopyShader.js?v=202612051142';
-import { SimplexNoise } from '../math/SimplexNoise.js?v=202612051142';
+import { Pass, FullScreenQuad } from './Pass.js?v=202612051146';
+import { generateMagicSquareNoise, GTAOShader, GTAODepthShader, GTAOBlendShader } from '../shaders/GTAOShader.js?v=202612051146';
+import { generatePdSamplePointInitializer, PoissonDenoiseShader } from '../shaders/PoissonDenoiseShader.js?v=202612051146';
+import { CopyShader } from '../shaders/CopyShader.js?v=202612051146';
+import { SimplexNoise } from '../math/SimplexNoise.js?v=202612051146';
 
 class GTAOPass extends Pass {
 

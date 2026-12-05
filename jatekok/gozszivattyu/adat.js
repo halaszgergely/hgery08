@@ -81,10 +81,10 @@ export const FEJL = [
   { id: 'tulhevito', k: 'gep', n: 'Gőztúlhevítő', ar: 1400, l: 'A száraz, túlhevített gőz nem csapódik le a hengerben: ugyanahhoz a munkához 16%-kal kevesebb gőz kell.' },
   { id: 'kondenzator', k: 'gep', n: 'Kondenzátor', ar: 1500, l: 'A fáradt gőz vákuumba távozik: ugyanahhoz a munkához jóval kevesebb gőz kell.' },
   { id: 'henger', k: 'gep', n: 'Nagyobb henger és szivattyú', ar: 1600, l: '56 cm-es henger, a szivattyú fordulatonként másfélszer annyit szállít.' },
-  { id: 'kazan2', k: 'gep', n: 'Második kazán', ar: 2400, l: 'Kétszer akkora rostély és víztér: kétszer annyi gőz, de a szén is kétszer úgy fogy.' },
+  { id: 'kazan2', k: 'gep', n: 'Kétszintes kazán', ar: 2400, l: 'A kazán egy emelettel lejjebb nő: második dob és tűztér, kétszer akkora rostély és víztér. Kétszer annyi gőz, de a szén is kétszer úgy fogy.' },
   { id: 'gep2', k: 'gep', n: 'Kettős expanzió', ar: 2600, l: 'Középnyomású gép nagyobb hengerrel és saját szivattyúval. Az első gép fáradt gőze egy átömlőn át ebbe megy tovább: ugyanabból a gőzből több víz.' },
   { id: 'compound', k: 'gep', n: 'Gőzköpenyes hengerek', ar: 2800, kell: 'henger', l: 'Friss gőz fűti a hengerek falát, így kevesebb gőz csapódik le bennük: 15%-kal kevesebb gőz minden hengeren.' },
-  { id: 'kazan3', k: 'gep', n: 'Harmadik kazán', ar: 3800, kell: 'kazan2', l: 'Még egy kazán a sorban: háromszoros gőz és szénfogyasztás.' },
+  { id: 'kazan3', k: 'gep', n: 'Háromszintes kazán', ar: 3800, kell: 'kazan2', l: 'A kazán a harmadik szintre is lenyúlik: harmadik dob és tűztér, háromszoros gőz és szénfogyasztás.' },
   { id: 'gep3', k: 'gep', n: 'Hármas expanzió', ar: 4200, kell: ['gep2', 'kondenzator'], l: 'Kisnyomású gép a legnagyobb hengerrel és saját szivattyúval. A maradék gőznyomásból csak kondenzátor vákuumára dolgozva nyer még munkát.' },
   // tárolás
   { id: 'bunker', k: 'tar', n: 'Nagyobb szénbunker', ar: 400, l: '3 tonna helyett 10 tonna szén fér el.' },
