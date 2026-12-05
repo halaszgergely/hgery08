@@ -1,7 +1,7 @@
 /* DEEP PRESSURE – a legénység alakja. A tartást (poz) a mozgásból számoljuk, de nem közvetlenül rajzoljuk ki:
    a test pontjai rugókon követik (ettől laza a járás), eszméletlenül vagy leütve pedig rongybabaként esnek (Test).
    Pontok: 0 fej, 1 váll, 2 csípő, 3 könyök (elöl), 4 kéz (elöl), 5 könyök (hátul), 6 kéz (hátul), 7 térd (elöl), 8 láb (elöl), 9 térd (hátul), 10 láb (hátul). */
-import { rr } from './rajz-hajo.js?v=202612051603';
+import { rr } from './rajz-hajo.js?v=202612060023';
 const sot = (hex, k) => { const n = parseInt(hex.slice(1), 16); return `rgb(${Math.min(255, (n >> 16) * k) | 0},${Math.min(255, ((n >> 8) & 255) * k) | 0},${Math.min(255, (n & 255) * k) | 0})`; };
 const HAJ = ['#3a2a1e', '#1c1a1a', '#7a4a26', '#c9b48a'], clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = Math.random;
 const RUD = [[0, 1, .24], [1, 2, .5], [1, 3, .3], [3, 4, .29], [1, 5, .3], [5, 6, .29], [2, 7, .45], [7, 8, .45], [2, 9, .45], [9, 10, .45]];
