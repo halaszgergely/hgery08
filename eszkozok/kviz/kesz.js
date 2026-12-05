@@ -4,6 +4,61 @@ const K = (q, o, h, t = 20) => ({ q, o, h, t });
 const S = (q, o, t = 30) => ({ q, o, h: -1, t });
 
 export const KESZ = [
+  /* ---------- HGWS ---------- */
+  { id: 'hgws-arcade', ikon: '🎮', cim: 'HGWS Arcade', mod: 'kviz', ido: 20, k: [
+    K('Melyik játékban kell programozni a locsolódrónt, hogy arasson, ültessen és locsoljon?', ['Zero Chip', 'HGWS Drónkert', 'Formagyár', 'Kohóvár'], 1),
+    K('Hány kilométeres valódi vasúthálózaton fuvarozhatsz a Derail Hungaryben?', ['Kb. 1 400', 'Kb. 7 000', 'Kb. 14 000', 'Kb. 40 000'], 2),
+    K('Mennyi HGWS-dollárral indulsz a HGWS Tőzsdében?', ['10 000', '100 000', '1 000 000', '10 000 000'], 2),
+    K('Melyik városban játszódik a HGWS Vízfuvar?', ['Debrecen', 'Miskolc', 'Győr', 'Szeged'], 1),
+    K('Mit kell csinálni az Anyahajtóban?', ['Csavart behajtani a falba', 'Anyát hajtani egy végtelen menetes száron', 'Szivattyút indítani', 'Kábelt húzni'], 1),
+    K('Hány küldetés van a Zero Chipben, a tranzisztortól a processzorig?', ['21', '41', '61', '101'], 2),
+    K('Melyik bolygó tengerében merül a Deep Pressure tengeralattjárója?', ['Calyth', 'Ázottföld', 'Erekir', 'Serpulo'], 0),
+    K('Hány térképen lehet területet foglalni a HGWS Locsolófrontban?', ['7', '13', '19', '25'], 2),
+    K('Mi a célod a Víztorony című játékban?', ['Megtölteni a tornyot vízzel', 'Felmászni a tetejére az Arany Locsolófejért', 'Lebontani a tornyot', 'Megvédeni a tornyot a zombiktól'], 1),
+    K('Melyik játékban kell gőzgéppel tartani a nyomást és tölteni a víztornyot?', ['Nyomásmester', 'Ólomtél', 'HGWS Gőzszivattyú-telep', 'Az Átemelőtelep'], 2)] },
+
+  { id: 'hgws-szilard', ikon: '🌵', cim: 'Szikkadt Szilárd nyomában', mod: 'kviz', ido: 20, k: [
+    K('Ki a HGWS örök ellenfele, aki kiszárítaná a kerteket?', ['Szikkadt Szilárd', 'Nedves Norbert', 'Párás Pál', 'Locsoló Laci'], 0),
+    K('Mit lehet látni Szikkadt Szilárd csuklyája alatt?', ['Egy napszemüveget', 'Csak sötétséget és két vörös szemet', 'Egy kaktuszt', 'Semmit, mert nincs csuklyája'], 1),
+    K('Mi a címe a HGWS mozifilmjének, amelyből kalandjáték is készült?', ['A Szikkadt Korona', 'Az Arany Locsolófej', 'Az Aszály Istene', 'A Nagy Locsolás'], 1),
+    K('Hogy hívják Szilárdot az Aszálytúlélő végső harcában?', ['A Szárazúr', 'Szikkadt Szilárd, az aszály istene', 'Kaktuszkirály', 'Homokféreg'], 1),
+    K('Hogy hívják a varázslók csoportját, akik az Aszálytúlélő próbáit adják?', ['Vízügyi Tanács', 'Száraz Rend', 'Locsolók Céhe', 'Csőmesterek'], 0),
+    K('Mi a Zero Quest alcíme?', ['Az Arany Locsolófej', 'A Szikkadt Korona', 'Az Ázott Föld', 'A Vízügyi Tanács'], 1),
+    K('Hogy hívják a kiszáradt vidéket, ahol a Zero Quest játszódik?', ['Szárazföld', 'Ázottföld', 'Kaktuszvölgy', 'Porhon'], 1),
+    K('Hány Szárazúr van a Zero Questben?', ['Négy', 'Hat', 'Nyolc', 'Tizenkettő'], 2),
+    K('Hány befejezése van a Zero Questnek?', ['Egy', 'Három', 'Öt', 'Hét'], 2),
+    K('Melyik játékban kell megmenteni a hervadó virágokat, mielőtt Szilárd kiszárítja a kertet?', ['Locsoló Mester', 'Csepp Futam', 'Cseppugró', 'Water Blast'], 0)] },
+
+  { id: 'hgws-eszkozok', ikon: '🧰', cim: 'Online eszközeink', mod: 'kviz', ido: 20, k: [
+    K('Milyen három választ adhat a „Locsoljak ma?” eszköz?', ['Igen, nem, talán', 'Igen, nem, majd este', 'Most, holnap, soha', 'Reggel, délben, este'], 1),
+    K('Milyen gyakran tehet le egy pixelt egy tag a Pixelvásznon?', ['Másodpercenként', 'Fél percenként', 'Óránként', 'Naponta egyszer'], 1),
+    K('Hogyan kezdődnek a HGWS rövid linkjei?', ['hgery08.hu/r/', 'hgery08.hu/x/', 'hgws.hu/l/', 'hgery08.hu/go/'], 1),
+    K('Hogy hívják a HGWS saját mesterséges intelligenciáját?', ['Hydra AI', 'Zero AI', 'Locsoló GPT', 'Szilárd AI'], 0),
+    K('Hány tengelyes robotkart szimulál a RoboSim?', ['3', '4', '6', '8'], 2),
+    K('Melyik eszköz paródia, amelyben tömör arany és RGB locsolófejet lehet összeállítani?', ['Öntözési kalkulátor', 'Locsolófej-konfigurátor', 'Elektromos kalkulátor', 'Hibaüzenet-generátor'], 1),
+    K('Melyik eszköz készít Windows XP stílusú hibaablakokat?', ['Fejlesztői eszközök', 'Kódjátszótér', 'Hibaüzenet-generátor', 'HGWS Ügyfélszolgálat'], 2),
+    K('Hányadik a sorban a hívó a HGWS Ügyfélszolgálat leírása szerint?', ['1.', '3.', '10.', '99.'], 1),
+    K('Melyik eszközzel lehet létradiagramot szerkeszteni időzítőkkel és számlálókkal?', ['PLC-szimulátor', 'RoboSim', 'Elektromos kalkulátor', 'Útvonaltervező'], 0),
+    K('Mit csinál a Feliratozó?', ['Feliratot fordít PDF-ből', 'Beszédfelismeréssel magyar feliratot készít a videóhoz', 'Videót tömörít', 'GIF-et készít'], 1)] },
+
+  { id: 'hgws-alap', ikon: '💧', cim: 'Mennyire ismered a HGWS-t?', mod: 'kviz', ido: 20, k: [
+    K('Mit jelent a HGWS rövidítés?', ['Halász Gergely Watering Solutions', 'Hungarian Garden Water Systems', 'Hidraulikus Gépek Webshop', 'Home Garden Weather Station'], 0),
+    K('Mi a HGWS weboldalának címe?', ['hgws.hu', 'hgery08.hu', 'halaszgergely.hu', 'locsolas.hu'], 1),
+    K('Melyik városból indul a HGWS bázisa a Légi Öntözésben?', ['Budapest', 'Debrecen', 'Miskolc', 'Győr'], 2),
+    K('Melyik városból indítható a titkos rakéta a Légi Öntözésben?', ['Győr', 'Szeged', 'Pécs', 'Miskolc'], 0),
+    K('Ki támogatja a ZeroSites-jelvényes Arcade-játékokat?', ['A Zerosites', 'A HGWS Studios', 'A Vízügyi Tanács', 'Szikkadt Szilárd'], 0),
+    K('Mi a HGWS filmes ága?', ['HGWS Pictures', 'HGWS Studios', 'HGWS Films', 'HGWS Media'], 1),
+    K('Melyik oldalon találod azokat a játékokat, amelyeken a HGWS már nem dolgozik?', ['Arcade', 'Unlisted', 'Filmtár', 'Ötletek'], 1),
+    K('Mit kell csinálni a Water Blastban?', ['Víztömbökkel teli sorokat és oszlopokat kirakni', 'Vízágyúval lőni', 'Csöveket fektetni', 'Hajóval versenyezni'], 0),
+    K('Melyik HGWS-játékban vannak Trabanttól tankig mindenféle járművek?', ['HGWS Vízfuvar', 'Drift Király', 'HGWS: Locsoló Város', 'Derail Hungary'], 2),
+    K('Melyik eszközzel nézhettek együtt, szinkronban videót csevegéssel?', ['Közös nézés', 'Fájlküldő', 'Videószerkesztő', 'Kvíz és szavazás'], 0)] },
+
+  { id: 'hgws-szavazas', ikon: '🗳️', cim: 'HGWS-szavazás', mod: 'szav', ido: 30, k: [
+    S('Melyik a kedvenc HGWS-játékod?', ['Kohóvár', 'Cable Horror', 'Aszálytúlélő', 'Derail Hungary', 'HGWS Drónkert', 'Water Blast']),
+    S('Milyen új játékot szeretnél a HGWS Arcade-ba?', ['Stratégia', 'Verseny', 'Logikai', 'Többjátékos', 'Horror']),
+    S('Melyik Online eszközt használod a legtöbbet?', ['Hydra AI', 'Videószerkesztő', 'Fájlküldő', 'Pixelvászon', 'Még egyiket sem']),
+    S('Miről szóljon a következő HGWS-film?', ['Szikkadt Szilárd visszatér', 'Az Arany Locsolófej 2', 'A Vízügyi Tanács titka', 'Valami teljesen új'])] },
+
   { id: 'foldrajz', ikon: '🗺️', cim: 'Magyarország földrajza', mod: 'kviz', ido: 20, k: [
     K('Melyik Magyarország legmagasabb pontja?', ['Galyatető', 'Kékes', 'Dobogókő', 'Írott-kő'], 1),
     K('Melyik folyónak a leghosszabb a magyarországi szakasza?', ['Duna', 'Dráva', 'Tisza', 'Rába'], 2),
@@ -122,7 +177,7 @@ export const KESZ = [
     K('Mit mér a tenziométer a kertben?', ['A szél erejét', 'A talaj nedvességét', 'A napsütés idejét', 'A víz keménységét'], 1),
     K('Miért nem jó esténként sűrűn a leveleket locsolni?', ['Mert éjjel nő a víz ára', 'Mert a nedves lombon könnyebben elszaporodnak a gombás betegségek', 'Mert a víz megfagy', 'Mert a gyökér éjjel alszik'], 1),
     K('Melyik napon locsolkodnak a népszokás szerint?', ['Húsvéthétfő', 'Pünkösd', 'Szilveszter', 'Nagypéntek'], 0),
-    K('Mi a HGWS?', ['Halász Gergely Watering Solutions', 'Hungarian Garden Water Systems', 'Hidraulikus Gépek Webshop', 'Home Garden Weather Station'], 0)] },
+    K('Mi a feladata a mágnesszelepnek egy automata öntözőrendszerben?', ['Méri az esőt', 'Vezérlésre nyitja és zárja a víz útját', 'Szűri a vizet', 'Növeli a víznyomást'], 1)] },
 
   { id: 'osztalyprogram', ikon: '🎉', cim: 'Közös program', mod: 'szav', ido: 30, k: [
     S('Mit csináljunk legközelebb együtt?', ['Mozi', 'Kirándulás', 'Bowling', 'Társasjáték-est', 'Sütögetés']),

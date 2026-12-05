@@ -275,6 +275,7 @@ await t('kvíz (helyi mód): menü, szerkesztő, lobby', async () => {
 await t('kvíz: kész kvízek – szűrő, másolat, indítás', async () => {
   const l = await helyi('kviz'); ok(await l.p.locator('#kesz .kk').count() >= 10, 'kevés kész kvíz');
   await l.p.click('#keszSzuro [data-m="szav"]'); ok((await l.p.locator('#kesz .kk').count()) === (await l.p.locator('#kesz .kk:has-text("Szavazás")').count()), 'a szűrő nem szűr');
+  await l.p.click('#keszSzuro [data-m="hgws"]'); ok(await l.p.locator('#kesz .kk').count() === 5, 'HGWS-szűrő');
   await l.p.click('#keszSzuro [data-m=""]'); await l.p.click('[data-kesz="foldrajz"] [data-a="masol"]'); ok(await l.p.inputValue('#szCim') === 'Magyarország földrajza', 'nem másolta át');
   await l.p.click('[data-vissza]'); await l.p.click('[data-kesz="tortenelem"] [data-a="ind"]'); await l.p.waitForTimeout(300); ok(/^[A-Z0-9]{6}$/.test((await l.p.textContent('.kodnagy')).trim()), 'nem indult'); await vege(l);
 });

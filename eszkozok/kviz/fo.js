@@ -1,7 +1,7 @@
 // HGWS Kvíz és szavazás – szerkesztő, házigazda-nézet (kivetítés) és játékos-nézet (telefon)
-import { $, $$, esc, toast, tar, letolt, masol } from '../kozos.js?v=202612051055';
-import { KESZ } from './kesz.js?v=202612051055';
-import { qrSvg } from '../fajlkuldo/qr.js?v=202612051055';
+import { $, $$, esc, toast, tar, letolt, masol } from '../kozos.js?v=202612051058';
+import { KESZ } from './kesz.js?v=202612051058';
+import { qrSvg } from '../fajlkuldo/qr.js?v=202612051058';
 
 const ALAK = ['▲', '◆', '●', '■', '★', '⬟'];
 const KODABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -14,7 +14,7 @@ const uid8 = () => Math.random().toString(36).slice(2, 10);
 /* ================= háttér: Firestore vagy helyi (teszt) ================= */
 let B = null;
 async function hatterFire() {
-  const core = await import('../../js/core.js?v=202612051055').catch(() => null);
+  const core = await import('../../js/core.js?v=202612051058').catch(() => null);
   if (!core || core.notConfigured || !core.auth) return null;
   const FB = core.FB; await core.auth.authStateReady();
   const u = core.auth.currentUser, tag = !!u && !u.isAnonymous;
@@ -23,7 +23,7 @@ async function hatterFire() {
   let db = u ? core.db : null, me = u ? { uid: u.uid, nev, tag } : null;
   // bejelentkezés nélkül külön, névtelen Firebase-példánnyal játszik – az oldal belépését nem érinti
   async function jatekosDb() {
-    if (db) return; const { firebaseConfig } = await import('../../firebase-config.js?v=202612051055');
+    if (db) return; const { firebaseConfig } = await import('../../firebase-config.js?v=202612051058');
     const app = FB.initializeApp(firebaseConfig, 'kviz'), a = FB.getAuth(app); await a.authStateReady();
     const uu = a.currentUser || (await FB.signInAnonymously(a)).user; db = FB.getFirestore(app); me = { uid: uu.uid, nev: '', tag: false };
   }
@@ -73,7 +73,7 @@ let torolIgeny = null;
 let keszMod = '';
 function keszRajz() {
   $$('#keszSzuro [data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === keszMod));
-  $('#kesz').innerHTML = KESZ.filter(k => !keszMod || k.mod === keszMod).map(k => `<div class="kk" data-kesz="${k.id}"><span class="ik">${k.ikon}</span><div><b>${esc(k.cim)}</b><span class="kis">${k.mod === 'szav' ? 'Szavazás' : 'Kvíz'} · ${k.k.length} kérdés</span></div>
+  $('#kesz').innerHTML = KESZ.filter(k => !keszMod || (keszMod === 'hgws' ? k.id.startsWith('hgws-') : k.mod === keszMod)).map(k => `<div class="kk" data-kesz="${k.id}"><span class="ik">${k.ikon}</span><div><b>${esc(k.cim)}</b><span class="kis">${k.mod === 'szav' ? 'Szavazás' : 'Kvíz'} · ${k.k.length} kérdés</span></div>
     <button class="ghost kicsi" data-a="masol" title="Másolat a saját kvízeim közé, szerkeszthető">⧉<span> Saját</span></button><button class="kicsi" data-a="ind" title="Indítás"${B?.me?.tag ? '' : ' disabled'}>▶<span> Indítás</span></button></div>`).join('');
 }
 const keszMasolat = k => ({ ...JSON.parse(JSON.stringify(k)), id: uid8() });

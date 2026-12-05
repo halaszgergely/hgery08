@@ -8,7 +8,7 @@
        statusz – a kártya jelvénye; az 'uj' és a 'frissitve' egy hétig él (tol: 'ÉÉÉÉ-HH-NN', amikor beállították) ('uj' | 'frissitve' | 'online' | 'beta' | 'closedbeta' | 'demo' | '')
        kiemelt – 0 | 1 | 2
    Csak az alaptól eltérő mezők kerülnek a dokumentumba, így a manifest későbbi módosításai is érvényesek maradnak. */
-import { JATEKOK } from './arcade-manifest.js?v=202612051055';
+import { JATEKOK } from './arcade-manifest.js?v=202612051058';
 
 export const MEZOK = ['lathato', 'kat', 'zs', 'zart', 'statusz', 'kiemelt'];
 const ALAP = new Map(JATEKOK.map(g => [g.id, { lathato: g.unl ? 'unlisted' : 'arcade', kat: g.kat || '', zs: g.keszito === 'zerosites', zart: !!g.zart, statusz: g.statusz || '', kiemelt: g.kiemelt || 0, keszito: g.keszito || '' }]));
