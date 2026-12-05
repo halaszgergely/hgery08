@@ -329,3 +329,7 @@ html{scrollbar-color:rgba(232,182,86,.28) transparent;scrollbar-width:thin}
 #chat{grid-template-rows:minmax(0,1fr)}
 #chat>.side,#chat>.main,#chat>.members{min-height:0}
 .main .msgs{min-height:0}
+/* keskeny (csak ikonos) menüsáv: az ONLINE felirat és az ÚJ jelvény ne lógjon ki */
+@media (max-width:1180px) and (min-width:861px){.aoh{display:none}.anav .nhydra .nnew{position:absolute;right:6px;top:5px;margin:0;width:8px;height:8px;padding:0;border-radius:50%;font-size:0;overflow:hidden}}
+body.chatmode .aoh{display:none}
+body.chatmode .anav .nhydra .nnew{position:absolute;right:6px;top:5px;margin:0;width:8px;height:8px;padding:0;border-radius:50%;font-size:0;overflow:hidden}

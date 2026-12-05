@@ -358,7 +358,8 @@ body.chatmode{--side:76px}
 .alogo img{width:40px;height:40px;flex:none;filter:drop-shadow(0 4px 12px rgba(255,170,70,.35));transition:transform .3s}
 .alogo:hover img{transform:rotate(-10deg) scale(1.06)}
 .alogo span{font-family:var(--head);font-weight:900;font-size:1.55rem;letter-spacing:.1em;padding-top:.15em;background:linear-gradient(180deg,var(--gold1),var(--gold2) 55%,var(--gold3));-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap}
-.anav{display:flex;flex-direction:column;gap:.2rem}
+.anav{display:flex;flex-direction:column;gap:.2rem;flex:0 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;margin:0 -.8rem;padding:0 .8rem;scrollbar-width:none;overscroll-behavior:contain}
+.anav::-webkit-scrollbar{display:none}
 .anav a,.anav button{position:relative;display:flex;align-items:center;gap:.9rem;width:100%;padding:.72rem .85rem;border-radius:12px;color:#a9a4a0;text-decoration:none;font-weight:600;font-size:.98rem;text-align:left;transition:background .15s,color .15s;white-space:nowrap}
 .anav i{font-style:normal;width:24px;text-align:center;font-size:1.15rem;flex:none;filter:grayscale(.6) brightness(1.15);transition:filter .2s}
 .anav a:hover,.anav button:hover{background:rgba(255,255,255,.05);color:#fff}
@@ -366,7 +367,7 @@ body.chatmode{--side:76px}
 .anav a.on i{filter:none}
 .anav a.on::before{content:"";position:absolute;left:-.8rem;top:22%;bottom:22%;width:4px;border-radius:0 4px 4px 0;background:linear-gradient(180deg,var(--gold2),var(--water))}
 .nbdg{margin-left:auto;min-width:22px;height:22px;padding:0 6px;border-radius:7px;background:#fff;color:#000;font:700 .75rem/22px var(--text);text-align:center}
-.aonline{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:1.2rem;padding-top:1rem;border-top:1px solid rgba(255,255,255,.05)}
+.aonline{flex:1 1 0;min-height:2.4rem;overflow:hidden;display:flex;flex-direction:column;margin-top:1.2rem;padding-top:1rem;border-top:1px solid rgba(255,255,255,.05)}
 .aoh{font-family:var(--mono);font-size:.72rem;letter-spacing:.28em;color:#7d8794;padding:0 .85rem .6rem;white-space:nowrap}
 .aoh b{display:inline-block;margin-left:.5rem;padding:0 .4rem;border:1px solid rgba(255,255,255,.25);border-radius:4px;color:#ddd;font-weight:400;letter-spacing:0}
 #onList{overflow-y:auto;scrollbar-width:none}
@@ -391,6 +392,10 @@ body.chatmode .anav span,body.chatmode .alogo span,body.chatmode .aoh,body.chatm
 body.chatmode .anav a,body.chatmode .anav button{justify-content:center;padding:.75rem 0}
 body.chatmode .alogo,body.chatmode .onu,body.chatmode .ame{justify-content:center;padding-left:0;padding-right:0}
 body.chatmode .anav .nbdg{position:absolute;right:4px;top:4px;min-width:16px;height:16px;line-height:16px;font-size:.6rem;padding:0 3px;border-radius:5px}
+/* alacsonyabb képernyőn tömörebb menü, hogy minden menüpont kiférjen (ha így sem, a menü görgethető) */
+@media (max-height:940px){.alogo{padding-bottom:.85rem}.anav{gap:.1rem}.anav a,.anav button{padding-block:.5rem;line-height:1.3}.aonline{margin-top:.8rem;padding-top:.7rem}}
+@media (max-height:800px){.alogo{padding-bottom:.55rem}.alogo img{width:34px;height:34px}.alogo span{font-size:1.35rem}.anav{gap:0}.anav a,.anav button{padding-block:.4rem;font-size:.93rem;line-height:1.25}.ame{padding:.45rem .6rem;margin-top:.3rem}}
+@media (max-height:680px){.anav a,.anav button{padding-block:.34rem}.aonline{display:none}}
 /* mobil: kihúzható menü */
 .ascrim{display:none}
 @media (max-width:860px){
