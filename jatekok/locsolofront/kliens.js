@@ -3,13 +3,13 @@
 //   gazda → mindenki  { e:'t', n, c:[parancsok] }       vendég → gazda  { e:'c', c:parancs }
 //   ellenőrzés: 50 körönként állapot-hash, eltérésnél a gazda teljes állapotot küld (e:'sn' darabokban) – a deszinkron magától javul.
 //   gazdaváltáskor az új gazda bekéri a társaktól a nála hiányzó köröket (e:'mig' / e:'have'), és onnan folytatja.
-import { T, LANG } from './nyelv.js?v=202612051146';
-import { TPS } from './sim.js?v=202612051146';
-import { TERKEPEK, CSOPORT, botNev, torzsNevek, torzsAjanlott } from './terkepek.js?v=202612051146';
-import { startGame, stopGame, feedTurns, saveState, loadState, chatIn, pingIn, toast, score, game, setPaused, replayWho, QUICK } from './jatek.js?v=202612051146';
-import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612051146';
+import { T, LANG } from './nyelv.js?v=202612051214';
+import { TPS } from './sim.js?v=202612051214';
+import { TERKEPEK, CSOPORT, botNev, torzsNevek, torzsAjanlott } from './terkepek.js?v=202612051214';
+import { startGame, stopGame, feedTurns, saveState, loadState, chatIn, pingIn, toast, score, game, setPaused, replayWho, QUICK } from './jatek.js?v=202612051214';
+import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612051214';
 
-const VER = new URL(import.meta.url).searchParams.get('v') || '';   // a térképfájlok gyorsítótár-kulcsa: a verzio.py által frissített ?v=
+const VER = new URL(import.meta.url).searchParams.get('v') || '';   // a térképfájlok gyorsítótár-kulcsa: a verzio.py által frissített 
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), LOCAL = Q.has('local'), GAME = 'locsolofront';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let me = { uid: '', name: 'Vendég', guest: true }, core = null, sig = null;
@@ -21,19 +21,19 @@ function status(t, k = '') { const el = $('#st'); el.textContent = t || ''; el.c
 const MAPS = {}; let NEVEK = null;
 async function loadMap(id) {
   if (MAPS[id]) return MAPS[id];
-  const img = new Image(); img.src = 'terkepek/' + id + '.png?v=' + VER; await img.decode();
+  const img = new Image(); img.src = 'terkepek/' + id + '.png' + VER; await img.decode();
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
   const d = x.getImageData(0, 0, c.width, c.height).data, ter = new Uint8Array(c.width * c.height); for (let i = 0; i < ter.length; i++) ter[i] = d[i * 4];
   // magasságtérkép (domborzati árnyékoláshoz) – ha nincs, a rajz a mezőtípusból becsül
-  let hgt = null; try { const im2 = new Image(); im2.src = 'terkepek/' + id + '-m.png?v=' + VER; await im2.decode(); x.clearRect(0, 0, c.width, c.height); x.drawImage(im2, 0, 0);
+  let hgt = null; try { const im2 = new Image(); im2.src = 'terkepek/' + id + '-m.png' + VER; await im2.decode(); x.clearRect(0, 0, c.width, c.height); x.drawImage(im2, 0, 0);
     const d2 = x.getImageData(0, 0, c.width, c.height).data; hgt = new Uint8Array(ter.length); for (let i = 0; i < ter.length; i++) hgt[i] = d2[i * 4]; } catch (_) {}
   return (MAPS[id] = { id, w: c.width, h: c.height, ter, hgt, img, pal: mapOf(id).pal || '' });
 }
 let CIMKE = null, ORSZ = null;
-async function orszagok() { if (!ORSZ) try { ORSZ = await (await fetch('terkepek/orszagok.json?v=' + VER)).json(); } catch (_) { ORSZ = {}; } return ORSZ; }
-async function labelsFor(id) { if (!CIMKE) try { CIMKE = await (await fetch('terkepek/cimkek.json?v=' + VER)).json(); } catch (_) { CIMKE = {}; }
+async function orszagok() { if (!ORSZ) try { ORSZ = await (await fetch('terkepek/orszagok.json' + VER)).json(); } catch (_) { ORSZ = {}; } return ORSZ; }
+async function labelsFor(id) { if (!CIMKE) try { CIMKE = await (await fetch('terkepek/cimkek.json' + VER)).json(); } catch (_) { CIMKE = {}; }
   const NV = await nevek(), c = CIMKE[id] || { v: [], f: [] }; return { v: NV[id] && NV[id].length ? NV[id] : c.v || [], f: c.f || [] }; }
-async function nevek() { if (!NEVEK) try { NEVEK = await (await fetch('terkepek/nevek.json?v=' + VER)).json(); } catch (_) { NEVEK = {}; } return NEVEK; }
+async function nevek() { if (!NEVEK) try { NEVEK = await (await fetch('terkepek/nevek.json' + VER)).json(); } catch (_) { NEVEK = {}; } return NEVEK; }
 const PAL = [[11, 14, 20], [27, 62, 112], [118, 158, 92], [150, 141, 96], [168, 168, 172], [86, 160, 205]];
 const landOf = m => { if (m.land == null) { let n = 0; for (const t of m.ter) if (t >= 2) n++; m.land = n; } return m.land; };
 function preview(canvas, m) { const W = 220, H = Math.round(W * m.h / m.w); canvas.width = W; canvas.height = H; const x = canvas.getContext('2d'), out = x.createImageData(W, H);
@@ -64,7 +64,7 @@ async function makeCfg({ map, humans, bots, botN, diff, teams, gold, bombs, spaw
 /* =================================================================== indulás, azonosítás */
 async function boot() {
   if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 7), name: Q.get('name') || 'Teszt', guest: false }; sig = localSignal('hgws_lf'); return ready(); }
-  try { core = await import('../../js/core.js?v=202612051146'); } catch (e) { console.warn(e); }
+  try { core = await import('../../js/core.js?v=202612051214'); } catch (e) { console.warn(e); }
   if (!core || core.notConfigured || !core.auth) return ready();
   core.FB.onAuthStateChanged(core.auth, async u => {
     if (u && !u.isAnonymous) { me = { uid: u.uid, name: u.displayName || 'Tag', guest: false }; try { const s = await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid)); if (s.exists()) me.name = s.data().name || me.name; } catch (_) {} sig = fireSignal(core.FB, core.db); }

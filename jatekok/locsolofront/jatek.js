@@ -1,8 +1,8 @@
 // HGWS Locsolófront – a futó meccs: rajz, bevitel, felület. A szimuláció a szal.js workerben fut; a körök forrását (egyjátékos
 // időzítő vagy hálózat) a kliens.js adja: startGame({ …, send(cmd) }) után a feedTurns([[n, cmds], …]) hajtja előre a játékot.
-import { EPULET, EP, TPS, WIN_PCT } from './sim.js?v=202612051146';
-import { SZINEK, CSAPAT_SZIN, CSAPAT_NEV } from './terkepek.js?v=202612051146';
-import { T, LANG } from './nyelv.js?v=202612051146';
+import { EPULET, EP, TPS, WIN_PCT } from './sim.js?v=202612051214';
+import { SZINEK, CSAPAT_SZIN, CSAPAT_NEV } from './terkepek.js?v=202612051214';
+import { T, LANG } from './nyelv.js?v=202612051214';
 
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DEC = LANG === 'en' ? '.' : ',';
@@ -11,7 +11,7 @@ export const QUICK = ['Szövetség?', 'Segíts!', 'Köszi!', 'Támadjuk meg őt!
 const DIFF = ['könnyű', 'közepes', 'nehéz'];
 
 /* ---------- hang ---------- */
-import { Snd } from './hang.js?v=202612051146';
+import { Snd } from './hang.js?v=202612051214';
 export { Snd };
 
 /* ---------- állapot ---------- */
@@ -67,7 +67,7 @@ export function startGame(o) {
   // nézet: az egész térkép a képernyőn
   G.s = Math.min(CW / W, (CH - 40) / H) * .96; G.ox = (W - CW / G.s) / 2; G.oy = (H - CH / G.s) / 2;
   // a worker
-  G.wk = new Worker(new URL('./szal.js?v=' + (new URL(import.meta.url).searchParams.get('v') || ''), import.meta.url), { type: 'module' });
+  G.wk = new Worker(new URL('./szal.js' + (new URL(import.meta.url).searchParams.get('v') || ''), import.meta.url), { type: 'module' });
   G.wk.onmessage = e => onWorker(e.data);
   G.wk.onerror = e => { console.error('szimuláció', e); toast(T('Hiba a szimulációban – frissítsd az oldalt.')); };
   const terCopy = map.ter.slice(); G.wk.postMessage({ t: 'init', w: W, h: H, ter: terCopy.buffer, cfg }, [terCopy.buffer]);
@@ -111,7 +111,7 @@ function onWorker(m) {
 function col(id) { let c = G.cols[id - 1]; if (!c) { const p = G.pl[id - 1]; c = G.cols[id - 1] = p && p.tribe ? tribeCol(id - 1) : pasztell(hex(SZINEK[(id - 1) % SZINEK.length])); } return c; }
 /* zászlók: egy képben (zaszlo.png, 48×36-os kockák), a kódok sorrendje a zaszlo.json-ban */
 const FLAG = { img: null, map: null };
-(async () => { try { const v = new URL(import.meta.url).searchParams.get('v') || ''; const j = await (await fetch(new URL('./zaszlo.json?v=' + v, import.meta.url))).json(); const im = new Image(); im.src = new URL('./zaszlo.png?v=' + v, import.meta.url).href; await im.decode();
+(async () => { try { const v = new URL(import.meta.url).searchParams.get('v') || ''; const j = await (await fetch(new URL('./zaszlo.json' + v, import.meta.url))).json(); const im = new Image(); im.src = new URL('./zaszlo.png' + v, import.meta.url).href; await im.decode();
   FLAG.map = new Map(j.k.map((k, i) => [k, i])); FLAG.j = j; FLAG.img = im; FLAG.url = im.src; } catch (_) {} })();
 function flagHtml(code) { if (!code || !FLAG.map || !FLAG.map.has(code)) return ''; const i = FLAG.map.get(code), j = FLAG.j, sc = 20 / j.w;
   return `<i class="flag" style="background-image:url(${FLAG.url});background-size:${j.cols * j.w * sc}px auto;background-position:-${(i % j.cols) * j.w * sc}px -${Math.floor(i / j.cols) * j.h * sc}px"></i>`; }
@@ -486,11 +486,18 @@ $('#lb .pnh').onclick = () => $('#lb').classList.toggle('min');
 $('#logT').onclick = () => $('#log').classList.toggle('min');
 
 /* =================================================================== vége */
+/** Nehézségi szorzó: az ellenfelek ereje (ember 3, nemzet nehézség szerint, törzs alig számít), csökkenti a szövetségesek ereje és a kezdő arany. */
+export function scoreMult() {
+  if (!G) return 0; const me = G.pl[G.pid - 1]; if (!me) return 0;
+  const ero = p => p.tribe ? 0.005 : !p.bot || p.human ? 3 : [0.6, 1, 1.6][p.diff ?? G.cfg.diff ?? 1];
+  let ellen = 0, sajat = 1;
+  for (const p of G.pl) { if (p.id === G.pid) continue; if (G.cfg.teams > 1 && p.team === me.team) sajat += ero(p); else ellen += ero(p); }
+  return Math.min(3, 0.15 + ellen / 10) * Math.min(1, 2 * ellen / (ellen + sajat)) / (1 + (G.cfg.gold || 0) / 200000);
+}
 export function score() {
   if (!G) return 0; const me = G.pl[G.pid - 1]; if (!me) return 0;
   const won = G.over && (G.over.p === G.pid || (G.cfg.teams > 1 && G.over.team === me.team));
-  const opp = G.pl.filter(p => p.id !== G.pid && !(G.cfg.teams > 1 && p.team === me.team)).length;
-  return Math.floor(Math.min(100, me.maxPct) * 10) + (won ? 1000 + Math.min(1000, opp * 25) * (1 + (G.cfg.diff || 0) * .5) : 0) | 0;
+  return Math.round((Math.min(100, me.maxPct) * 10 + (won ? 1000 : 0)) * scoreMult());
 }
 function endGame() {
   if (!G || G.endShown) return; G.endShown = true; G.ended = true;
@@ -498,7 +505,8 @@ function endGame() {
   const pts = score();
   $('#rT').textContent = T(G.over ? (won ? 'GYŐZELEM!' : 'VÉGE') : 'KIESTÉL');
   const wn = G.over ? (G.over.p ? G.pl[G.over.p - 1].name : T(CSAPAT_NEV[G.over.team % 4] + ' csapat')) : '', mp = me ? me.maxPct.toFixed(1) : 0;
-  $('#rS').textContent = G.over ? T('Győztes: {0} · Legnagyobb területed: {1}% · pontszám: {2}', { 0: wn, 1: mp, 2: pts }) : T('Legnagyobb területed: {0}% · pontszám: {1}', { 0: mp, 1: pts });
+  const sz = '×' + scoreMult().toFixed(2).replace('.', T(','));
+  $('#rS').textContent = G.over ? T('Győztes: {0} · Legnagyobb területed: {1}% · pontszám: {2} (nehézség {3})', { 0: wn, 1: mp, 2: pts, 3: sz }) : T('Legnagyobb területed: {0}% · pontszám: {1} (nehézség {2})', { 0: mp, 1: pts, 2: sz });
   const order = [...G.pl].sort((a, b) => (b.alive - a.alive) || b.tiles - a.tiles || b.maxPct - a.maxPct);
   $('#rTab').innerHTML = '<tr><th>#</th><th>Játékos</th><th>Terület</th><th>Csúcs</th><th>Kiejtett</th></tr>' + order.slice(0, 16).map((p, i) => `<tr class="${p.id === G.pid ? 'me' : ''}"><td>${i + 1}</td><td>${esc(p.name)}${p.bot && !p.human ? ' 🤖' : ''}</td><td>${(p.tiles * 100 / landCount()).toFixed(1)}%</td><td>${p.maxPct.toFixed(1)}%</td><td>${p.kills}</td></tr>`).join('');
   $('#rWatch').hidden = !!G.over && false; $('#res').hidden = false; if (won) Snd.good(); else Snd.boom();
