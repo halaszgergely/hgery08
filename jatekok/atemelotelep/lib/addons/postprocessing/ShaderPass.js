@@ -2,7 +2,7 @@ import {
 	ShaderMaterial,
 	UniformsUtils
 } from 'three';
-import { Pass, FullScreenQuad } from './Pass.js?v=202612050957';
+import { Pass, FullScreenQuad } from './Pass.js?v=202612050959';
 
 class ShaderPass extends Pass {
 
