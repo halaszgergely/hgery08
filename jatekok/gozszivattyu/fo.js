@@ -1,9 +1,9 @@
 /* HGWS GŐZSZIVATTYÚ-TELEP – indítás, főciklus, bemenet, kezelőfelület, mentés, ranglista.
    A fizika a sim.js-ben fut fix lépésközzel; gyorsításnál a lépések száma nő, nem a lépésköz. Háttérfülön a játék áll. */
-import { Sim } from './sim.js?v=202612051142';
-import { Rajz, HELY } from './rajz.js?v=202612051142';
-import { Hang } from './hang.js?v=202612051142';
-import { LEPES, K, FEJL, FEJL_K, KARB, KELL_SZOVEG, SZERZ, SZABAD, OKTATO, ESEM, hianyzik } from './adat.js?v=202612051142';
+import { Sim } from './sim.js?v=202612051146';
+import { Rajz, HELY } from './rajz.js?v=202612051146';
+import { Hang } from './hang.js?v=202612051146';
+import { LEPES, K, FEJL, FEJL_K, KARB, KELL_SZOVEG, SZERZ, SZABAD, OKTATO, ESEM, hianyzik } from './adat.js?v=202612051146';
 
 const KULCS = 'hgws-gozszivattyu-v1', GAME = 'gozszivattyu', TAU = Math.PI * 2;
 const $ = s => document.querySelector(s), cv = $('#c'), ui = $('#ui');
