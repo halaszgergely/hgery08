@@ -1,8 +1,8 @@
 // Kohóvár – a Serpulo-hadjárat: az eredeti szektorok (SectorPresets), a bolygórács (PlanetGrid) és a technológiafa (SerpuloTechTree).
 // Az adatok: palyak/serpulo.json (eszkoz/serpulo.py generálja) és palyak/serpulo/*.msav (az eredeti pályák).
-import { BLOCKS, UNITS, ITEMS, LIQUIDS, TECH, rcost, ucost } from './adat.js?v=202612051010';
-import { LSN, SECSPR } from './kepadat.js?v=202612051010';
-import { readMsav, blockOf, itemOf } from './msav.js?v=202612051010';
+import { BLOCKS, UNITS, ITEMS, LIQUIDS, TECH, rcost, ucost } from './adat.js?v=202612051018';
+import { LSN, SECSPR } from './kepadat.js?v=202612051018';
+import { readMsav, blockOf, itemOf } from './msav.js?v=202612051018';
 
 async function bytes(p) {
   const u = new URL(p, import.meta.url);

@@ -1,27 +1,27 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612051010';
-import * as Tema from './tema.js?v=202612051010';
+import { lang as curLang, setLang } from './i18n.js?v=202612051018';
+import * as Tema from './tema.js?v=202612051018';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612051010';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612051010';
-import * as Admin from './admin.js?v=202612051010';
-import * as Browse from './browse.js?v=202612051010';
-import * as Notif from './notif.js?v=202612051010';
-import * as Profile from './profile.js?v=202612051010';
-import * as Party from './party.js?v=202612051010';
-import * as Premier from './premier.js?v=202612051010';
-import * as Ideas from './ideas.js?v=202612051010';
-import * as Player from './player.js?v=202612051010';
-import * as Cmdk from './cmdk.js?v=202612051010';
-import * as Stk from './stickers.js?v=202612051010';
-import * as Friends from './friends.js?v=202612051010';
-import * as Bo from './bo-ui.js?v=202612051010';
-import * as Tabs from './tabs.js?v=202612051010';
-import * as Eszkozok from './eszkozok.js?v=202612051010';
-import { bootOut, pageIn, I } from './fx.js?v=202612051010';
-import * as Settings from './beallitasok.js?v=202612051010';
-import * as JB from './jatek-beall.js?v=202612051010';
-import * as EB from './eszkoz-beall.js?v=202612051010';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612051018';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612051018';
+import * as Admin from './admin.js?v=202612051018';
+import * as Browse from './browse.js?v=202612051018';
+import * as Notif from './notif.js?v=202612051018';
+import * as Profile from './profile.js?v=202612051018';
+import * as Party from './party.js?v=202612051018';
+import * as Premier from './premier.js?v=202612051018';
+import * as Ideas from './ideas.js?v=202612051018';
+import * as Player from './player.js?v=202612051018';
+import * as Cmdk from './cmdk.js?v=202612051018';
+import * as Stk from './stickers.js?v=202612051018';
+import * as Friends from './friends.js?v=202612051018';
+import * as Bo from './bo-ui.js?v=202612051018';
+import * as Tabs from './tabs.js?v=202612051018';
+import * as Eszkozok from './eszkozok.js?v=202612051018';
+import { bootOut, pageIn, I } from './fx.js?v=202612051018';
+import * as Settings from './beallitasok.js?v=202612051018';
+import * as JB from './jatek-beall.js?v=202612051018';
+import * as EB from './eszkoz-beall.js?v=202612051018';
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
 
@@ -597,12 +597,17 @@ function shellUi() {
   $('#aoh').onclick = () => { const m = ao.classList.toggle('min'); try { localStorage.setItem('hgws_onmin', m ? '1' : '0'); } catch (_) {} };
   if (!S.guest) setTimeout(() => Profile.checkBadges(), 4000);
 }
+function umNyit(g, v) {
+  let o = {}; try { o = JSON.parse(localStorage.getItem('hgws_umenu') || '{}'); } catch {}
+  if (v === undefined) return !!o[g];
+  o[g] = v; try { localStorage.setItem('hgws_umenu', JSON.stringify(o)); } catch {}
+}
 function userMenu(anchor) {
   const m = S.me;
   if (S.guest) {
     const p = popover(anchor, `<div class="umenu"><div class="mh">${avatar(m, 40)}<div><b>Vendég</b><small>Csak filmnézés</small></div></div>
       <button data-a="reg"><i class="ic ic-sparkles"></i> Regisztráció</button><button data-a="login"><i class="ic ic-key-round"></i> Belépés</button><a href="#/lista"><i class="ic ic-plus"></i> Saját lista</a>
-      <hr><a href="https://bombasz.hu" target="_blank" rel="noopener"><i class="ic ic-handshake"></i> Partner: Bombasz ↗</a><a href="https://zeroarmageddon.github.io/BFG-Managger/BFG_App.html" target="_blank" rel="noopener"><i class="ic ic-handshake"></i> Partner: Zerosites ↗</a><a href="mailto:info@hgery08.hu"><i class="ic ic-mail"></i> Kapcsolat: info@hgery08.hu</a><a href="oldalak/miert_igyal.html"><i class="ic ic-beer"></i> Ma miért igyál?</a><a href="oldalak/vizsga.html"><i class="ic ic-file-pen"></i> Közigazgatási vizsga – gyakorló</a><button data-a="login"><i class="ic ic-log-out"></i> Kilépés</button></div>`);
+      <hr><a href="https://bombasz.hu" target="_blank" rel="noopener"><i class="ic ic-handshake"></i> Partner: Bombasz ↗</a><a href="https://zeroarmageddon.github.io/BFG-Managger/BFG_App.html" target="_blank" rel="noopener"><i class="ic ic-handshake"></i> Partner: Zerosites ↗</a><a href="mailto:info@hgery08.hu"><i class="ic ic-mail"></i> Kapcsolat: info@hgery08.hu</a><a href="oldalak/miert_igyal.html"><i class="ic ic-beer"></i> Ma miért igyál?</a><a href="oldalak/vizsga.html"><i class="ic ic-file-pen"></i> Közigazgatási vizsga – gyakorló</a><button data-a="login"><i class="ic ic-log-out"></i> Kilépés</button></div>`, 'upop');
     const r = anchor.getBoundingClientRect();
     p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.left < innerWidth / 2 ? r.left : r.right - p.offsetWidth)) + 'px';
     p.style.top = Math.max(8, r.bottom + 8 + p.offsetHeight > innerHeight ? r.top - p.offsetHeight - 8 : r.bottom + 8) + 'px';
@@ -610,12 +615,18 @@ function userMenu(anchor) {
     return;
   }
   const p = popover(anchor, `<div class="umenu"><div class="mh">${avatar(m, 40)}<div><b>${esc(m.name)}</b><small>${esc(roleOf(roleKey(m)).label)}</small></div></div>
-    <a href="#/profil/${esc(uid())}"><i class="ic ic-circle-user"></i> Profilom</a><button data-a="set"><i class="ic ic-settings"></i> Profil és beállítások</button><button data-a="install" class="instb"><i class="ic ic-download"></i> Alkalmazás telepítése</button><a href="#/lista"><i class="ic ic-plus"></i> Saját lista</a><a href="#/chat"><i class="ic ic-message-circle"></i> Közösség</a><a href="#/dm"><i class="ic ic-mail"></i> Privát üzenetek</a><a href="#/otletek"><i class="ic ic-lightbulb"></i> Ötletek</a>
-    ${isStaff() ? `<hr>${Admin.menuLinks()}` : ''}
-    <hr><a href="https://bombasz.hu" target="_blank" rel="noopener"><i class="ic ic-handshake"></i> Partner: Bombasz ↗</a><a href="https://zeroarmageddon.github.io/BFG-Managger/BFG_App.html" target="_blank" rel="noopener"><i class="ic ic-handshake"></i> Partner: Zerosites ↗</a><a href="mailto:info@hgery08.hu"><i class="ic ic-mail"></i> Kapcsolat: info@hgery08.hu</a><a href="oldalak/miert_igyal.html"><i class="ic ic-beer"></i> Ma miért igyál?</a><a href="oldalak/vizsga.html"><i class="ic ic-file-pen"></i> Közigazgatási vizsga – gyakorló</a><button data-a="out"><i class="ic ic-log-out"></i> Kijelentkezés</button></div>`);
+    <a href="#/profil/${esc(uid())}"><i class="ic ic-circle-user"></i> Profilom</a><button data-a="set"><i class="ic ic-settings"></i> Profil és beállítások</button><button data-a="install" class="instb"><i class="ic ic-download"></i> Alkalmazás telepítése</button><a href="#/dm"><i class="ic ic-mail"></i> Privát üzenetek</a>
+    ${isStaff() && Admin.hasTabs() ? `<details class="umg" data-g="kez"${umNyit('kez') ? ' open' : ''}><summary><i class="ic ic-shield"></i> Kezelés${Admin.pendingN() ? ` <span class="cnt">${Admin.pendingN()}</span>` : ''}<i class="ic ic-chevron-down umc"></i></summary>${Admin.menuLinks()}</details>` : ''}
+    <details class="umg" data-g="egyeb"${umNyit('egyeb') ? ' open' : ''}><summary><i class="ic ic-ellipsis-vertical"></i> Egyebek<i class="ic ic-chevron-down umc"></i></summary><a href="https://bombasz.hu" target="_blank" rel="noopener"><i class="ic ic-handshake"></i> Partner: Bombasz ↗</a><a href="https://zeroarmageddon.github.io/BFG-Managger/BFG_App.html" target="_blank" rel="noopener"><i class="ic ic-handshake"></i> Partner: Zerosites ↗</a><a href="mailto:info@hgery08.hu"><i class="ic ic-mail"></i> Kapcsolat: info@hgery08.hu</a><a href="oldalak/miert_igyal.html"><i class="ic ic-beer"></i> Ma miért igyál?</a><a href="oldalak/vizsga.html"><i class="ic ic-file-pen"></i> Közigazgatási vizsga – gyakorló</a></details><hr><button data-a="out"><i class="ic ic-log-out"></i> Kijelentkezés</button></div>`, 'upop');
   const r = anchor.getBoundingClientRect();
   p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.left < innerWidth / 2 ? r.left : r.right - p.offsetWidth)) + 'px';
   p.style.top = Math.max(8, r.bottom + 8 + p.offsetHeight > innerHeight ? r.top - p.offsetHeight - 8 : r.bottom + 8) + 'px';
+  p.querySelectorAll('details.umg').forEach(d => d.addEventListener('toggle', () => {
+    umNyit(d.dataset.g, d.open);
+    const t = parseFloat(p.style.top) || 0, h = p.offsetHeight;
+    if (t + h > innerHeight - 8) p.style.top = Math.max(8, innerHeight - h - 8) + 'px';
+    if (d.open) d.scrollIntoView({ block: 'nearest' });
+  }));
   p.addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (e.target.closest('a,button')) closePop(); if (a === 'set') settings(); if (a === 'install') installApp(); if (a === 'out') signOutKeep(); });
 }
 

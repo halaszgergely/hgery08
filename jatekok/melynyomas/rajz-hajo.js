@@ -1,5 +1,5 @@
 /* MÉLYNYOMÁS – a tengeralattjáró rajza. Minden méterben készül (a rajzvászon léptéke 1 egység = 1 m). */
-import { CW, DH, TEST, LOVEG_HELY, FENYSZORO } from './adat.js?v=202612051010';
+import { CW, DH, TEST, LOVEG_HELY, FENYSZORO } from './adat.js?v=202612051018';
 
 export const HX0 = -3.2, HY0 = -3.2, HW = 33, HH = 15.2;        // az előre megrajzolt rétegek helyi kerete (m)
 const mkRnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647;

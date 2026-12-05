@@ -9,7 +9,7 @@
      cimkek     – keresőszavak (tömb)
      ikon, szin – a generált borító emojija és színe (akkor látszik, ha nincs kép)
      kepek      – borítóképek útvonalai (tömb); ha több van, a kártyán váltakoznak. Üresen a generált borító látszik.
-     statusz    – 'uj' | 'online' | 'beta' | 'closedbeta' | 'demo' | '' (a kártya jelvénye)
+     statusz    – 'uj' | 'frissitve' | 'online' | 'beta' | 'closedbeta' | 'demo' | '' (a kártya jelvénye; az 'uj' és a 'frissitve' egy hét után magától lekerül)
      hozzaadva  – ÉÉÉÉ-HH-NN (az „Újdonságok” sorhoz és az „Újak elöl” rendezéshez)
      kiemelt    – 2: a nagy kiemelt kártya, 1: kis kiemelt, 0: nem kiemelt
      egyseg     – a rekord mértékegysége (pont, m, Ft…)
@@ -25,7 +25,7 @@ export const KATEGORIAK = [
   { k: 'logikai', n: 'Logikai', t: 'Logikai' }, { k: 'ur', n: 'Űr', t: 'Űr' }, { k: 'kaland', n: 'Kaland', t: 'Kaland' }];
 export const UJ_NAPOK = 30; // ennyi napig számít újdonságnak egy játék
 export const JATEKOK = [
-  { id: 'tozsde', cim: 'HGWS Tőzsde', rovid: 'Kereskedj kitalált részvényekkel 1 000 000 HGWS-dollárból – ki lesz a leggazdagabb?', kat: 'szimulator', cimkek: ['tőzsde', 'részvény', 'kereskedés', 'pénz', 'gazdaság', 'szimulátor', 'egyjátékos'], ikon: '📈', szin: '#ffb000', kepek: [], statusz: 'uj',
+  { id: 'tozsde', cim: 'HGWS Tőzsde', rovid: 'Kereskedj kitalált részvényekkel 1 000 000 HGWS-dollárból – ki lesz a leggazdagabb?', kat: 'szimulator', cimkek: ['tőzsde', 'részvény', 'kereskedés', 'pénz', 'gazdaság', 'szimulátor', 'egyjátékos'], ikon: '📈', szin: '#ffb000', kepek: [], statusz: 'uj', hozzaadva: '2026-12-05',
     hosszu: 'Locsolófej Zrt., Kapibara Holding, Cable Horror Datacenter és a többi kitalált HGWS-cég részvényei élő, véletlenszerű árfolyammal mozognak, a hírek pedig felforgatják a piacot. 1 000 000 HGWS-dollárral indulsz: vegyél olcsón, adj el drágán, és építsd a vagyonod. A ranglistára a valaha elért legnagyobb nettó vagyonod kerül.',
     iranyitas: ['Kattints egy részvényre a piac listájában', 'Írd be a darabszámot, majd VÉTEL vagy ELADÁS', 'Max vétel / Mind eladása – gyors gombok', 'Csőd / újrakezdés – új játék 1 000 000 H$-ral (az eredmény a saját rekordok közé kerül)'],
     hozzaadva: '2026-12-05', kiemelt: 0, egyseg: 'H$', ranglista: true },
