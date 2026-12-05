@@ -3,6 +3,7 @@
 import { Gep, alapok, Hiba } from '../jatekok/dronkert/nyelv.js';
 import { Vilag } from '../jatekok/dronkert/vilag.js';
 import { OKTATO, FOLD } from '../jatekok/dronkert/adat.js';
+import { javaslatok, FUGGVENY, KULCSSZO, ALLANDO } from '../jatekok/dronkert/kieg.js';
 let rossz = 0;
 const ures = () => ({ sz: 1, p: null, g: 0, w: 0, e: 0, sz2: 0, tr: 0 }), kert = n => { const w = new Vilag(); w.s.n = n; w.s.m = Array.from({ length: n * n }, ures); for (const f of FOLD) if (f.id !== 'arany') w.s.f[f.id] = 1; return w; };
 const var_ = (nev, kap, vart) => { if (kap !== vart) rossz++; console.log(`${kap === vart ? '✓' : '✗'} ${nev}: ${kap}`); };
@@ -56,5 +57,19 @@ OKTATO.forEach((l, i) => { if (!l.kod) return;
   if (hiba || !kesz) rossz++;
   console.log(`${hiba || !kesz ? '✗' : '✓'} ${i + 1}. ${l.c}${hiba ? ' – HIBA ' + hiba.sor + '. sor: ' + hiba.message : kesz ? ' – ' + Math.round(t / 30) + ' mp' : ' – nem érte el a célt (' + JSON.stringify(v.s.st) + ')'}`);
 });
+
+/* kódkiegészítés */
+{
+  const mind = { szint: () => 1, fajlok: [{ n: 'main', kod: '' }, { n: 'seged', kod: 'def sor_arat(n):\n    pass\n' }], akt: 0 }, semmi = { ...mind, szint: () => 0 };
+  const j = (s, k = mind) => { const r = javaslatok(s.replace('|', ''), s.indexOf('|'), k); return r ? r.lista.map(x => x.c).join(',') : ''; };
+  const esetek = [['har|', 'harvest'], ['gpx|', 'get_pos_x'], ['Entities.C|', 'Cactus,Carrot'], ['mo|', '', semmi], ['wh|', '', semmi], ['# har|', ''], ['print("har|', ''], ['def ha|', ''],
+    ['szamlalo = 1\nsz|', 'szamlalo'], ['seged.|', 'sor_arat'], ['import s|', 'seged'], ['x = 1\nx|', ''], ['if|', ''], ['move(|', 'North,East,South,West'], ['plant(ca|', 'Entities.Cactus,Entities.Carrot,can_move,can_harvest'],
+    ['use_item(|', 'Items.Water,Items.Fertilizer,Items.Weird_Substance'], ['print(|', ''], ['a.ap|', 'append']];
+  let jo = 0; for (const [be, ki, k] of esetek) { if (j(be, k) === ki) jo++; else { rossz++; console.log(`✗ kiegészítés: ${be} → ${j(be, k)} (várt: ${ki})`); } }
+  const ids = new Set(FOLD.map(f => f.id)), w = new Vilag(null).beepitett(() => {});
+  for (const n in FUGGVENY) { if (!w[n]) { rossz++; console.log('✗ kiegészítés: nincs ilyen függvény: ' + n); } for (const k of [].concat(FUGGVENY[n][1] || [])) if (!ids.has(k)) { rossz++; console.log('✗ kiegészítés: rossz feloldás: ' + n); } }
+  for (const o of [KULCSSZO, ALLANDO]) for (const n in o) if (o[n] && !ids.has(o[n])) { rossz++; console.log('✗ kiegészítés: rossz feloldás: ' + n); }
+  console.log(`✓ kódkiegészítés – ${jo}/${esetek.length} eset`);
+}
 
 console.log(rossz ? rossz + ' hiba' : '✓ minden rendben'); process.exit(rossz ? 1 : 0);
