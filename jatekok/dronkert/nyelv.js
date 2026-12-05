@@ -3,7 +3,7 @@
    a következő képkockáig vár – így a végtelen ciklus sem fagyasztja le az oldalt, a drón műveletei pedig időbe kerülnek. */
 
 export class Hiba extends Error { constructor(u, sor) { super(u); this.sor = sor; } }
-const KULCS = new Set(['if', 'elif', 'else', 'while', 'for', 'in', 'def', 'return', 'break', 'continue', 'pass', 'and', 'or', 'not', 'True', 'False', 'None', 'global']);
+const KULCS = new Set(['if', 'elif', 'else', 'while', 'for', 'in', 'def', 'return', 'break', 'continue', 'pass', 'and', 'or', 'not', 'True', 'False', 'None', 'global', 'import', 'from']);
 const JEL3 = ['**=', '//='], JEL2 = ['**', '//', '==', '!=', '<=', '>=', '+=', '-=', '*=', '/=', '%='], JEL1 = '+-*/%<>=()[]{},:.';
 
 /* ---------- tokenizálás (a behúzásból BE / KI tokenek lesznek) ---------- */
@@ -56,6 +56,8 @@ export function elemez(src) {
     if (ha('return')) u = { t: 'return', e: ez('UJSOR') || ez('VEGE') ? null : kif(), sor };
     else if (ha('break')) u = { t: 'break', sor }; else if (ha('continue')) u = { t: 'continue', sor }; else if (ha('pass')) u = { t: 'pass', sor };
     else if (ha('global')) { const l = [kell('nev').v]; while (ha(',')) l.push(kell('nev').v); u = { t: 'global', l, sor }; }
+    else if (ha('import')) u = { t: 'import', n: kell('nev', 'fájlnév').v, sor };
+    else if (ha('from')) { const n = kell('nev', 'fájlnév').v; kell('import'); kell('*', 'csillag'); u = { t: 'import', n, sor }; }
     else {
       const e = kif(), op = most().t;
       if (op === '=' || ['+=', '-=', '*=', '/=', '%=', '//=', '**='].includes(op)) { p++; if (e.t !== 'nev' && e.t !== 'index') throw new Hiba('Ennek nem lehet értéket adni.', sor); u = { t: 'ertek', cel: e, op: op === '=' ? null : op.slice(0, -1), e: kif(), sor }; }
@@ -103,7 +105,7 @@ export function szoveg(v, belul = false) {
   if (typeof v === 'string') return belul ? "'" + v + "'" : v;
   if (Array.isArray(v)) return '[' + v.map(x => szoveg(x, true)).join(', ') + ']';
   if (v instanceof Map) return '{' + [...v].map(([k, x]) => szoveg(k, true) + ': ' + szoveg(x, true)).join(', ') + '}';
-  if (v && v.t === 'k') return v.n; if (v && (v.t === 'fn' || v.t === 'bi')) return '<függvény ' + v.n + '>';
+  if (v && v.t === 'k') return v.n; if (v && v.t === 'ns') return v.n; if (v && (v.t === 'fn' || v.t === 'bi')) return '<függvény ' + v.n + '>';
   return String(v);
 }
 const egyenlo = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => egyenlo(x, b[i])));
@@ -113,16 +115,28 @@ const BREAK = { j: 'break' }, CONT = { j: 'continue' };
 
 /** Egy futó program. `beepitett`: név → érték vagy { t:'bi', n, f(args, sor), ar: műveleti költség }. */
 export class Gep {
-  constructor(src, beepitett, ki) {
-    this.fa = elemez(src); this.kredit = 0; this.sor = 0; this.melyseg = 0; this.ki = ki || (() => {});
-    this.glob = new Map(Object.entries(beepitett)); this.vege = false;
-    this.gen = this.futtat();
+  /** opts.fajl(nev) → egy másik programfájl forrása (import); opts.szalVege(id) → egy mellékszál (drón) befejezte. */
+  constructor(src, beepitett, ki, opts = {}) {
+    this.fa = elemez(src); this.kredit = 0; this.sor = 0; this.melyseg = 0; this.ki = ki || (() => {}); this.opts = opts;
+    this.glob = new Map(Object.entries(beepitett)); this.alap = new Set(this.glob.keys()); this.vege = false; this.betoltve = new Set(); this.kovId = 0; this.eredm = new Map();
+    this.szalak = [this.ujSzal(this.futtat())]; this.akt = this.szalak[0];
   }
-  /** Futtat, amíg van kredit. Igaz, ha a program véget ért. Hibát dob (Hiba), ha a program hibázik. */
-  lep(kredit) {
-    if (this.vege) return true; this.kredit = Math.min(this.kredit + kredit, kredit * 3 + 400);
-    if (this.kredit <= 0) return false;
-    const r = this.gen.next(); if (r.done) this.vege = true; return this.vege;
+  ujSzal(gen) { return { gen, kredit: 0, sor: 0, melyseg: 0, id: this.kovId++, kesz: false }; }
+  get foSor() { return this.szalak[0].sor; }
+  /** Új szál: a megadott (paraméter nélküli) függvényt futtatja. A szál azonosítóját adja vissza. */
+  indit(f) { const g = this; const sz = this.ujSzal((function* () { const j = yield* g.blokk(f.b, { v: new Map(), g: new Set() }); return j && j.j === 'return' ? j.v : null; })()); this.szalak.push(sz); return sz.id; }
+  /** A program saját (nem beépített) globális változói. */
+  valtozok() { return [...this.glob].filter(([k, v]) => !this.alap.has(k) && !(v && v.t === 'fn')); }
+  /** Minden szál fut, amíg van kreditje (`egy`: pontosan egy utasítás szálanként). Igaz, ha a főprogram véget ért. Hibát dob (Hiba), ha a program hibázik. */
+  lep(kredit, egy = false) {
+    if (this.vege) return true;
+    for (const sz of this.szalak.slice()) {
+      if (sz.kesz) continue; sz.kredit = egy ? 1 : Math.min(sz.kredit + kredit, kredit * 3 + 400); if (sz.kredit <= 0) continue;
+      this.akt = sz; this.kredit = sz.kredit; this.sor = sz.sor; this.melyseg = sz.melyseg; let r;
+      try { r = sz.gen.next(); } finally { sz.kredit = this.kredit; sz.sor = this.sor; sz.melyseg = this.melyseg; }
+      if (r.done) { sz.kesz = true; this.eredm.set(sz.id, r.value === undefined ? null : r.value); if (sz.id === 0) { this.vege = true; return true; } if (this.opts.szalVege) this.opts.szalVege(sz.id); }
+    }
+    this.szalak = this.szalak.filter(sz => !sz.kesz); return false;
   }
   *futtat() { yield* this.blokk(this.fa, { v: this.glob, g: null }); }
   *ar(n) { this.kredit -= n; while (this.kredit <= 0) yield; }
@@ -147,6 +161,8 @@ export class Gep {
       case 'return': return { j: 'return', v: u.e ? yield* this.ert(u.e, k) : null };
       case 'break': return BREAK; case 'continue': return CONT; case 'pass': return null;
       case 'global': if (k.g) for (const n of u.l) k.g.add(n); return null;
+      case 'import': { if (this.betoltve.has(u.n)) return null; this.betoltve.add(u.n); const src = this.opts.fajl && this.opts.fajl(u.n); if (src == null) throw new Hiba(`Nincs ilyen programfájl: ${u.n}`, u.sor);
+        let fa; try { fa = elemez(src); } catch (e) { throw new Hiba(`${u.n}, ${e.sor}. sor: ${e.message}`, u.sor); } const j = yield* this.blokk(fa, { v: this.glob, g: null }); this.sor = u.sor; void j; return null; }
     }
     return null;
   }
@@ -189,7 +205,7 @@ export class Gep {
       case 'hiv': {
         const f = yield* this.ert(e.f, k), arg = []; for (const x of e.arg) arg.push(yield* this.ert(x, k));
         if (!f || (f.t !== 'fn' && f.t !== 'bi')) throw new Hiba(`${tipus(f)} nem hívható meg.`, e.sor);
-        if (f.t === 'bi') { const v = f.f(arg, e.sor, this); this.sor = e.sor; if (f.ar) yield* this.ar(f.ar()); return v === undefined ? null : v; }
+        if (f.t === 'bi') { let v = f.f(arg, e.sor, this); this.sor = e.sor; if (f.var) while (v === undefined) { this.kredit = Math.min(this.kredit, 0); yield; v = f.f(arg, e.sor, this); } if (f.ar) yield* this.ar(f.ar()); return v === undefined ? null : v; }
         if (arg.length !== f.par.length) throw new Hiba(`A(z) ${f.n}() ${f.par.length} paramétert vár, ${arg.length} érkezett.`, e.sor);
         if (++this.melyseg > 150) throw new Hiba('Túl mély rekurzió (150 szint).', e.sor);
         const uj = { v: new Map(f.par.map((p, i) => [p, arg[i]])), g: new Set() }, j = yield* this.blokk(f.b, uj); this.melyseg--; this.sor = e.sor;
@@ -200,6 +216,7 @@ export class Gep {
   }
   metodus(a, n, sor) {
     const bi = (f) => ({ t: 'bi', n, f });
+    if (a && a.t === 'ns') { if (n in a.m) return a.m[n]; throw new Hiba(`Nincs ilyen: ${a.n}.${n}`, sor); }
     if (Array.isArray(a)) {
       if (n === 'append') return bi(([x]) => { if (a.length > 100000) throw new Hiba('Túl nagy lista.', sor); a.push(x); });
       if (n === 'pop') return bi(([i]) => { if (!a.length) throw new Hiba('Üres listából nem lehet kivenni.', sor); return i === undefined ? a.pop() : a.splice(this.hely(a, i, sor), 1)[0]; });
@@ -218,6 +235,16 @@ export class Gep {
   }
 }
 
+/** Mely nyelvi elemeket használja a program: [[elem, sor], …] – elem: ciklus | valtozo | operator | fuggveny | lista | szotar | import. */
+export function hasznalt(fa) {
+  const ki = [], lat = new Set(), jel = (e, sor) => { if (!lat.has(e)) { lat.add(e); ki.push([e, sor]); } };
+  const jar = n => { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) { n.forEach(jar); return; }
+    const t = n.t; if (t === 'while' || t === 'for' || t === 'break' || t === 'continue') jel('ciklus', n.sor); else if (t === 'ertek') jel('valtozo', n.sor); else if (t === 'bin' || t === 'and' || t === 'or' || t === 'not' || t === 'neg') jel('operator', n.sor);
+    else if (t === 'def' || t === 'return' || t === 'global') jel('fuggveny', n.sor); else if (t === 'lista' || t === 'index') jel('lista', n.sor); else if (t === 'szotar') jel('szotar', n.sor); else if (t === 'import') jel('import', n.sor);
+    for (const k in n) if (k !== 't' && k !== 'sor' && typeof n[k] === 'object') jar(n[k]); };
+  jar(fa); return ki;
+}
+
 /** A nyelv általános beépített függvényei (a kert függvényeit a vilag.js adja hozzá). */
 export function alapok(kiir, veletlen = Math.random) {
   const bi = (n, f) => ({ t: 'bi', n, f }), szam = (v, n, sor) => { if (typeof v !== 'number') throw new Hiba(`A(z) ${n}() számot vár.`, sor); return v; };
@@ -228,6 +255,6 @@ export function alapok(kiir, veletlen = Math.random) {
     min: bi('min', (a, sor) => { const l = a.length === 1 && Array.isArray(a[0]) ? a[0] : a; if (!l.length) throw new Hiba('A min() üres listát kapott.', sor); return l.reduce((x, y) => y < x ? y : x); }),
     max: bi('max', (a, sor) => { const l = a.length === 1 && Array.isArray(a[0]) ? a[0] : a; if (!l.length) throw new Hiba('A max() üres listát kapott.', sor); return l.reduce((x, y) => y > x ? y : x); }),
     abs: bi('abs', ([a], sor) => Math.abs(szam(a, 'abs', sor))), int: bi('int', ([a]) => typeof a === 'string' ? Math.trunc(Number(a)) || 0 : Math.trunc(+a || 0)), str: bi('str', ([a]) => szoveg(a)),
-    veletlen: bi('veletlen', () => veletlen())
+    veletlen: bi('veletlen', () => veletlen()), random: bi('random', () => veletlen()), quick_print: bi('quick_print', a => { kiir(a.map(x => szoveg(x)).join(' ')); })
   };
 }
