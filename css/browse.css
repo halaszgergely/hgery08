@@ -392,10 +392,16 @@ body.chatmode .anav span,body.chatmode .alogo span,body.chatmode .aoh,body.chatm
 body.chatmode .anav a,body.chatmode .anav button{justify-content:center;padding:.75rem 0}
 body.chatmode .alogo,body.chatmode .onu,body.chatmode .ame{justify-content:center;padding-left:0;padding-right:0}
 body.chatmode .anav .nbdg{position:absolute;right:4px;top:4px;min-width:16px;height:16px;line-height:16px;font-size:.6rem;padding:0 3px;border-radius:5px}
-/* alacsonyabb képernyőn tömörebb menü, hogy minden menüpont kiférjen (ha így sem, a menü görgethető) */
-@media (max-height:940px){.alogo{padding-bottom:.85rem}.anav{gap:.1rem}.anav a,.anav button{padding-block:.5rem;line-height:1.3}.aonline{margin-top:.8rem;padding-top:.7rem}}
-@media (max-height:800px){.alogo{padding-bottom:.55rem}.alogo img{width:34px;height:34px}.alogo span{font-size:1.35rem}.anav{gap:0}.anav a,.anav button{padding-block:.4rem;font-size:.93rem;line-height:1.25}.ame{padding:.45rem .6rem;margin-top:.3rem}}
-@media (max-height:680px){.anav a,.anav button{padding-block:.34rem}.aonline{display:none}}
+/* nagyon alacsony képernyőn kicsit tömörebb (különben a menü görgethető) */
+@media (max-height:700px){.alogo{padding-bottom:.7rem}.anav a,.anav button{padding-block:.5rem}.aonline{margin-top:.6rem;padding-top:.6rem}}
+.amore .amore-ny{margin-left:auto;width:16px;height:16px;transition:transform .2s;opacity:.6}
+.amore.nyitva .amore-ny{transform:rotate(180deg)}
+.anav-tov{display:flex;flex-direction:column;gap:.2rem;padding-left:.7rem;margin-left:.55rem;border-left:1px solid rgba(255,255,255,.07)}
+.anav-tov[hidden]{display:none}
+.anav-tov a{font-size:.93rem;padding-block:.55rem}
+@media (max-width:1180px) and (min-width:861px){.anav-tov{padding-left:0;margin-left:0;border-left:0}.amore .amore-ny{display:none}}
+body.chatmode .anav-tov{padding-left:0;margin-left:0;border-left:0}body.chatmode .amore .amore-ny{display:none}
+@media (max-width:860px){.anav-tov{padding-left:.7rem;margin-left:.55rem;border-left:1px solid rgba(255,255,255,.07)}.appnav .amore .amore-ny{display:revert}}
 /* mobil: kihúzható menü */
 .ascrim{display:none}
 @media (max-width:860px){
