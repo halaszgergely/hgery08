@@ -1,9 +1,9 @@
 /* HGWS GŐZSZIVATTYÚ-TELEP – indítás, főciklus, bemenet, kezelőfelület, mentés, ranglista.
    A fizika a sim.js-ben fut fix lépésközzel; gyorsításnál a lépések száma nő, nem a lépésköz. Háttérfülön a játék áll. */
-import { Sim } from './sim.js?v=202612051214';
-import { Rajz, HELY } from './rajz.js?v=202612051214';
-import { Hang } from './hang.js?v=202612051214';
-import { LEPES, K, FEJL, FEJL_K, KARB, KELL_SZOVEG, SZERZ, SZABAD, OKTATO, ESEM, hianyzik } from './adat.js?v=202612051214';
+import { Sim } from './sim.js?v=202612051411';
+import { Rajz, HELY } from './rajz.js?v=202612051411';
+import { Hang } from './hang.js?v=202612051411';
+import { LEPES, K, FEJL, FEJL_K, KARB, KELL_SZOVEG, SZERZ, SZABAD, OKTATO, ESEM, KUT, PERM, permAr, hianyzik } from './adat.js?v=202612051411';
 
 const KULCS = 'hgws-gozszivattyu-v1', GAME = 'gozszivattyu', TAU = Math.PI * 2;
 const $ = s => document.querySelector(s), cv = $('#c'), ui = $('#ui');
@@ -19,6 +19,7 @@ const PAR = {
   huzCel: [2, 8.5, 'Csúszósúly · tartott nyomás', v => `${hu(v, 1)} bar`, 0.25], huzRugo: [0, 1, 'Rugó · érzékenység', szaz, 0.05],
   tapSzint: [0.3, 0.85, 'Ellensúly · tartott vízszint', szaz, 0.05], tapKar: [0, 1, 'Kar hossza · érzékenység', szaz, 0.05],
   lefIdo: [2, 24, 'Óramű · ennyi óránként', v => `${hu(v)} óra`, 1], lefHossz: [2, 30, 'Lefúvatás hossza', v => `${hu(v)} perc`, 1],
+  lancSeb: [0, 1, 'Lánc sebessége', szaz, 0.05],
   olajCsepp: [0, 1, 'Cseppszám', v => `${hu(v * 60)} csepp/perc`, 0.05]
 };
 const tartam = h => h >= 24 ? `${Math.floor(h / 24)} nap ${Math.floor(h % 24)} óra` : h >= 1 ? `${Math.floor(h)} óra ${Math.floor(h % 1 * 60)} perc` : `${Math.max(1, Math.round(h * 60))} perc`;
@@ -51,7 +52,10 @@ const disz = new Sim({ szabad: true });
 function diszLep() { const s = disz.s; Object.assign(s, { t: 17.6, izzo: 150, nyers: 60, salak: 10, csapp: 0.5, T: 173, viz: 8500, goz: 0.5, torony: 240, eleg: 90, bunker: 2200, ken: 1 }); s.kop.tom = s.kop.csap = 0.1; s.penz = 1000; s.vege = null; disz.step(); s.hang.length = 0; s.naplo.length = 0; }
 
 /* ---------- mentés ---------- */
-function betolt() { let m = null; try { m = JSON.parse(localStorage.getItem(KULCS)); } catch (_) {} if (!m || m.v !== 1 || !m.kamp) m = { v: 1, kamp: { kesz: 0, penz: null, fejl: {} }, akt: null, legjobb: 0 }; return m; }
+function betolt() { let m = null; try { m = JSON.parse(localStorage.getItem(KULCS)); } catch (_) {} if (!m || m.v !== 1 || !m.kamp) m = { v: 1, kamp: { kesz: 0, penz: null, fejl: {} }, akt: null, legjobb: 0 }; m.meta ??= { tr: 0, ossz: 0, kut: {}, perm: {} }; return m; }
+/** A tervezőiroda állása (kutatás, állandó fejlesztések) a futó játékba is átkerül. */
+const metaMasol = () => ({ kut: { ...M.meta.kut }, perm: { ...M.meta.perm } });
+function metaFrissit() { if (sim) sim.s.meta = metaMasol(); try { localStorage.setItem(KULCS, JSON.stringify(M)); } catch (_) {} }
 function ment() { if (sim && jatek && !sim.s.vege) M.akt = { mod: jatek.mod, szerz: jatek.szerz, okt: jatek.okt, kuldve: jatek.kuldve, allapot: sim.ment() }; try { localStorage.setItem(KULCS, JSON.stringify(M)); } catch (_) {} }
 function pontKuld() {
   if (!sim || !jatek || jatek.mod !== 'szabad') return; const p = sim.pont(); if (p > M.legjobb) M.legjobb = p;
@@ -60,12 +64,13 @@ function pontKuld() {
 
 /* ---------- játék indítása ---------- */
 function ujJatek(mod, szerz = 0) {
-  if (mod === 'szabad') sim = new Sim({ szabad: true, mag: Date.now() & 0x7fffffff });
-  else { const k = M.kamp; k.proba = (k.proba | 0) + 1; sim = new Sim({ szerz, fejl: k.fejl, penz: k.penz ?? undefined, ism: szerz < k.kesz, mag: 20261204 + szerz * 977 + k.proba * 131 }); }
+  const toke = 150 * (M.meta.perm.toke | 0), meta = metaMasol();
+  if (mod === 'szabad') sim = new Sim({ szabad: true, mag: Date.now() & 0x7fffffff, penz: SZABAD.penz + toke, meta });
+  else { const k = M.kamp; k.proba = (k.proba | 0) + 1; sim = new Sim({ szerz, fejl: k.fejl, penz: k.penz ?? (SZERZ[szerz].penz ?? 400) + toke, ism: szerz < k.kesz, mag: 20261204 + szerz * 977 + k.proba * 131, meta }); }
   jatek = { mod, szerz, okt: mod === 'kamp' && SZERZ[szerz].oktato && szerz >= M.kamp.kesz ? 0 : -1, kuldve: 0 };
   uzLatott = 0; kezd(); ment();
 }
-function folytat() { const a = M.akt; if (!a) return; try { sim = new Sim({ allapot: a.allapot }); } catch (_) { M.akt = null; return menuNyit(); } jatek = { mod: a.mod, szerz: a.szerz | 0, okt: a.okt ?? -1, kuldve: a.kuldve || 0 }; uzLatott = sim.s.uzDb || 0; kezd(); }
+function folytat() { const a = M.akt; if (!a) return; try { sim = new Sim({ allapot: a.allapot }); sim.s.meta = metaMasol(); } catch (_) { M.akt = null; return menuNyit(); } jatek = { mod: a.mod, szerz: a.szerz | 0, okt: a.okt ?? -1, kuldve: a.kuldve || 0 }; uzLatott = sim.s.uzDb || 0; kezd(); }
 function kezd() { all = false; seb = 1; gyujto = 0; oktTart = 0; robban = 0; fogott = null; el.uzik.textContent = ''; el.menu.hidden = true; el.ablak.hidden = true; oktRajz(); lapEpit(); hud(); allapot(); }
 const megy = () => !!sim && !all && el.menu.hidden && el.ablak.hidden && !sim.s.vege && !document.hidden;
 function allapot() {
@@ -80,7 +85,16 @@ function sebesseg(n) { if (n === 0) all = !all; else { seb = n; all = false; } a
 const celSzoveg = c => [c.hiany != null && `Vízhiány legfeljebb ${c.hiany} perc`, c.eleg != null && `Elégedettség a végén legalább ${c.eleg}%`, c.szall != null && `Legalább ${hu(c.szall)} m³ leszállított víz`, c.vizsga && 'Hibátlan kazánvizsgálat'].filter(Boolean);
 function menuNyit(nezet = 'fo') {
   const k = M.kamp, fut = sim && jatek && !sim.s.vege; let h;
-  if (nezet === 'kamp') {
+  if (nezet === 'iroda') {
+    const mt = M.meta, nev = id => FEJL.find(x => x.id === id).n;
+    h = `<div class="doboz szeles"><div class="szem">Tervezőiroda</div><h2>${hu(mt.tr)} 📐 tervrajz</h2><h3 class="ih">Kutatás</h3>` +
+      KUT.map(d => { const kesz = mt.kut[d.id], hiany = (d.kell || []).filter(x => !mt.kut[x]), f = FEJL.find(x => x.id === d.id);
+        return `<div class="szerz ${kesz ? 'kesz' : hiany.length ? 'zart' : ''}"><span class="n">${kesz ? '✓' : d.sz}</span><div><b>${f.n}</b><small>${hiany.length ? `Előbb: ${hiany.map(nev).join(', ')}` : f.l}</small></div>${kesz ? '' : `<button ${hiany.length || mt.tr < d.ar ? 'disabled' : ''} data-m="kut" data-id="${d.id}">${d.ar} 📐</button>`}</div>`; }).join('') +
+      `<h3 class="ih">Állandó fejlesztések</h3>` +
+      PERM.map(d => { const lv = mt.perm[d.id] | 0, ar = permAr(d, lv), max = lv >= d.max;
+        return `<div class="szerz ${max ? 'kesz' : ''}"><span class="n">${lv}</span><div><b>${d.n} · ${lv}/${d.max}</b><small>${d.l}</small></div>${max ? '' : `<button ${mt.tr < ar ? 'disabled' : ''} data-m="perm" data-id="${d.id}">${ar} 📐</button>`}</div>`; }).join('') +
+      `<div class="gombok"><button data-m="fo">Vissza</button></div></div>`;
+  } else if (nezet === 'kamp') {
     h = `<div class="doboz szeles"><div class="szem">Kampány</div><h2>Szerződések</h2>${k.kesz ? `<div class="sor"><span>A telep kasszája</span><b class="arany-sz">${kor(k.penz ?? 0)}</b></div>` : ''}` +
       SZERZ.map((z, i) => `<div class="szerz ${i < k.kesz ? 'kesz' : i > k.kesz ? 'zart' : ''}"><span class="n">${i < k.kesz ? '✓' : i + 1}</span><div><b>${z.n} – ${z.varos}</b><small>${hu(z.lakos)} lakos · ${z.napok} nap · díj ${kor(i < k.kesz ? z.dij / 2 : z.dij)}</small></div><button ${i > k.kesz ? 'disabled' : ''} class="${i === k.kesz ? 'fo' : ''}" data-sz="${i}">${i < k.kesz ? 'Újra' : 'Indítás'}</button></div>`).join('') +
       `<div class="gombok"><button data-m="fo">Vissza</button></div></div>`;
@@ -90,6 +104,7 @@ function menuNyit(nezet = 'fo') {
       (fut ? `<button class="fo" data-m="vissza">Vissza a gépházba<small>${jatek.mod === 'szabad' ? 'Szabad játék' : `${jatek.szerz + 1}. szerződés`} · ${sim.s.nap}. nap ${orap(sim.s.ora)}</small></button>`
         : a ? `<button class="fo" data-m="folytat">Folytatás<small>${mi} · ${a.allapot.nap}. nap ${orap(a.allapot.ora)}</small></button>` : '') +
       `<button ${fut || a ? '' : 'class="fo"'} data-m="kamp">Kampány<small>${k.kesz} / ${SZERZ.length} szerződés</small></button>
+      <button data-m="iroda">Tervezőiroda<small>${hu(M.meta.tr)} 📐 tervrajz</small></button>
       <button data-m="szabad">Szabad játék<small>${M.legjobb ? `legjobb: ${hu(M.legjobb)} m³` : 'a város napról napra nő'}</small></button>
       <button data-m="hang">Hang<small>${hang.be ? 'be' : 'ki'}</small></button></div>
       <div class="billentyuk"><kbd>Szóköz</kbd> szünet <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> sebesség <kbd>M</kbd> hang <kbd>Esc</kbd> menü</div></div>`;
@@ -110,6 +125,8 @@ function vegeKezel() {
   jatek.lezarva = true; const v = sim.s.vege, s = sim.s, st = s.stat, szabad = jatek.mod === 'szabad', k = M.kamp;
   M.akt = null; pontKuld(); jatek.okt = -1; oktRajz();
   if (!szabad && v.siker) { k.penz = Math.round(s.penz); k.fejl = { ...s.fejl }; k.kesz = Math.max(k.kesz, jatek.szerz + 1); }
+  const tr = szabad ? Math.floor(st.szall / 400) + 2 * st.napok : (v.siker ? Math.round(sim.dij / 100) : 0) + Math.floor(st.szall / 800);   // tervrajzok a tervezőirodának
+  M.meta.tr += tr; M.meta.ossz += tr;
   try { localStorage.setItem(KULCS, JSON.stringify(M)); } catch (_) {}
   const cim = { robbanas: 'Kazánrobbanás', csod: 'Csőd', felbontas: 'Felbontott szerződés', kudarc: 'A szerződés nem teljesült', siker: 'Szerződés teljesítve' }[v.ok];
   const szoveg = { robbanas: 'A nyomás túllépte, amit a kazán kibír. A gépház romokban, a város víz nélkül maradt.', csod: `A telep adóssága meghaladta a ${-K.CSOD} koronát, a hitelezők lefoglalták a gépházat.`, felbontas: 'A város megelégelte a száraz csapokat, és felbontotta a szerződést.', kudarc: 'A határidő letelt, de nem minden feltétel teljesült.', siker: `${sim.sz.varos} elégedett. A szerződési díj: ${kor(sim.dij)}.` }[v.ok];
@@ -119,6 +136,7 @@ function vegeKezel() {
       : `<button class="fo" data-m="indit" data-mod="kamp" data-i="${jatek.szerz}">Újra</button>`;
   const h = `<div class="doboz"><div class="szem">${szabad ? 'Szabad játék' : `${jatek.szerz + 1}. szerződés · ${sim.sz.n}`}</div><h2>${szabad && v.ok !== 'robbanas' && v.ok !== 'csod' ? 'Vége a szabad játéknak' : cim}</h2><p>${szabad && v.ok === 'siker' ? '' : szoveg}${!szabad && v.siker && utolso ? ' Ezzel a kampány végére értél.' : ''}</p>
     ${szabad ? `<div class="stat"><span>Pontszám</span><b class="arany-sz">${hu(sim.pont())} m³</b><span>Legjobb</span><b>${hu(M.legjobb)} m³</b><span>Napok</span><b>${st.napok}</b><span>Vízhiány nélküli napok</span><b>${st.hibatlan}</b></div>` : sim.celok().map(c => `<div class="cel ${c.ok ? '' : 'nem'}"><i>${c.ok ? '✓' : '✗'}</i><span>${c.n}</span><b>${c.all}</b></div>`).join('')}
+    ${tr ? `<div class="sor"><span>Tervrajzok a tervezőirodának</span><b class="arany-sz">+${tr} 📐</b></div>` : ''}
     <div class="stat"><span>Leszállított víz</span><b>${hu(st.szall)} m³</b><span>Elégetett szén</span><b>${hu(st.szen / 1000, 1)} t</b><span>Bevétel</span><b>${kor(st.bev)}</b><span>Kiadás</span><b>${kor(st.kiad)}</b><span>Ebből bírság</span><b>${kor(st.birsag)}</b><span>Vízhiány</span><b>${hu(st.hiany)} perc</b><span>Kassza</span><b>${kor(s.penz)}</b></div>
     ${!szabad && !v.siker ? '<p class="kell">A telep a szerződés előtti állapotba kerül vissza.</p>' : ''}
     <div class="gombok">${gombok}<button data-m="fo">Menü</button></div></div>`;
@@ -155,7 +173,7 @@ const LAP = {
     ert: () => ({})
   },
   muhely: {
-    jel: () => { const s = sim.s; return [s.karb ? s.karb.id : '', s.rend.length, s.torott, Object.keys(s.fejl).join(), s.regAuto, s.tapAuto, s.futoBe, s.huzAuto, s.lefAuto, s.szenAuto, s.torAuto, sim.bunkerMax].join('|'); },
+    jel: () => { const s = sim.s; return [s.karb ? s.karb.id : '', s.rend.length, s.torott, Object.keys(s.fejl).join(), s.regAuto, s.tapAuto, s.futoBe, s.huzAuto, s.lefAuto, s.szenAuto, s.torAuto, s.lancBe, sim.bunkerMax].join('|'); },
     html() {
       const s = sim.s, f = s.fejl, k = s.karb, kd = k && KARB.find(x => x.id === k.id);
       const kop = (nev, kulcs, id) => { const d = KARB.find(x => x.id === id); return savSor(nev, kulcs, '', 'arany', `<button class="kis" data-a="karb:${id}" data-t="karb">${hu(sim.karbAr(d))} K</button>`); };
@@ -163,7 +181,7 @@ const LAP = {
       const kapcs = (nev, kulcs, be, ki) => `<div class="sor"><span>${nev}</span><button class="kis ${s[kulcs] ? 'on' : ''}" data-a="${kulcs}">${s[kulcs] ? be : ki}</button></div>`;
       return `<h3>Tűztér</h3>${savSor('Szén a rostélyon', 'agy', 'agy', 'arany')}${savSor('Salak', 'salak', '', 'baj')}<div class="sor"><span>Égés</span><b data-k="eges"></b></div>
         <h3>Szénbunker</h3>${savSor('Készlet', 'bunker', 'bunker', 'arany')}
-        <div class="gsor"><button class="kis" data-a="rendel:1000" data-t="r1">1 t · ${kor(1000 * K.SZEN_AR)}</button><button class="kis" data-a="rendel:3000" data-t="r3">3 t · ${kor(3000 * K.SZEN_AR)}</button>${sim.bunkerMax > 3000 ? `<button class="kis" data-a="rendel:10000" data-t="r10">10 t · ${kor(10000 * K.SZEN_AR)}</button>` : ''}</div>
+        <div class="gsor"><button class="kis" data-a="rendel:1000" data-t="r1">1 t · ${kor(1000 * sim.szenAr)}</button><button class="kis" data-a="rendel:3000" data-t="r3">3 t · ${kor(3000 * sim.szenAr)}</button>${sim.bunkerMax > 3000 ? `<button class="kis" data-a="rendel:10000" data-t="r10">10 t · ${kor(10000 * sim.szenAr)}</button>` : ''}</div>
         ${s.rend.map((r, i) => `<div class="sor"><span>Úton: ${hu(r.kg / 1000, 1)} t</span><b data-k="rend${i}"></b></div>`).join('')}
         <h3>Kazán</h3>${savSor('Kazánvíz sótartalma', 'iszap', '', 'baj')}${kop('Kazánkő', 'ko', 'kazanko')}
         <h3>Gép</h3>${kop('Tömítések kopása', 'tom', 'tomites')}${kop('Csapágyak kopása', 'csap', 'csapagy')}${kop('Dugattyú sérülése', 'dug', 'dugattyu')}${savSor('Kenés', 'ken', '', 'zold')}
@@ -176,6 +194,7 @@ const LAP = {
         ${f.tapauto ? `${kapcs('Úszós tápvíz-szabályozó', 'tapAuto', 'Bekapcsolva', 'Kiakasztva')}${par('tapSzint')}${par('tapKar')}${savSor('Úszó beragadása', 'uszo', '', 'baj')}` : ''}
         ${f.lefuvauto ? `${kapcs('Óraműves lefúvatás', 'lefAuto', 'Felhúzva', 'Leállítva')}${par('lefIdo')}${par('lefHossz')}<div class="sor"><span>Következő lefúvatás</span><b data-k="lefKov"></b></div>` : ''}
         ${f.cseppolajozo ? `<div class="sor"><span>Cseppolajozók</span></div>${par('olajCsepp')}` : ''}
+        ${f.lancrostely ? `${kapcs('Láncrostély', 'lancBe', 'Bekapcsolva', 'Kiakasztva')}${par('lancSeb')}` : ''}
         ${f.futo ? kapcs('Fűtősegéd', 'futoBe', 'Dolgozik', 'Pihen') : ''}
         ${f.szenauto ? kapcs('Szénszerződés', 'szenAuto', 'Él', 'Szünetel') : ''}
         ${f.regulator || f.tapauto || f.huzatauto ? kop('Szabályzók elállítódása', 'kal', 'kalib') : ''}
@@ -195,11 +214,11 @@ const LAP = {
     }
   },
   bolt: {
-    jel: () => Object.keys(sim.s.fejl).join(),
+    jel: () => Object.keys(sim.s.fejl).join() + '|' + Object.keys(sim.s.meta.kut).join(),
     html: () => `<div class="sor"><span>Kassza</span><b data-k="penz" class="arany-sz"></b></div>` + FEJL_K.map(([k, nev]) => `<h3>${nev}</h3>` + FEJL.filter(d => d.k === k).map(d => {
-      const f = sim.s.fejl, van = f[d.id], elotte = hianyzik(d, f).map(k => FEJL.find(x => x.id === k).n).join(', ');
+      const f = sim.s.fejl, van = f[d.id], elotte = [...hianyzik(d, f).map(k => FEJL.find(x => x.id === k).n), ...(sim.kutatva(d.id) ? [] : ['kutatás a tervezőirodában'])].join(', ');
       return `<div class="bolt ${van ? 'megvan' : ''}"><div class="f"><b>${d.n}</b>${van ? '<span class="kell">megvan</span>' : `<button class="kis" data-a="vasarol:${d.id}" data-t="v_${d.id}">${kor(d.ar)}</button>`}</div><p>${d.l}</p>${elotte ? `<p class="kell">Előbb: ${elotte}</p>` : ''}</div>`; }).join('')).join(''),
-    ert() { const s = sim.s, e = { penz: kor(s.penz) }; for (const d of FEJL) e['?v_' + d.id] = s.penz >= d.ar && !hianyzik(d, s.fejl).length; return e; }
+    ert() { const s = sim.s, e = { penz: kor(s.penz) }; for (const d of FEJL) e['?v_' + d.id] = s.penz >= d.ar && !hianyzik(d, s.fejl).length && sim.kutatva(d.id); return e; }
   }
 };
 function vaszon(q, rajzolo) { const c = $(q); if (!c) return; const w = c.clientWidth, h = c.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!w) return; if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); rajzolo(x, w, h); }
@@ -287,7 +306,9 @@ ui.addEventListener('click', e => {
   if (d.m) {
     if (d.m === 'vissza') return menuZar();
     if (d.m === 'folytat') return folytat();
-    if (d.m === 'kamp' || d.m === 'fo') return menuNyit(d.m);
+    if (d.m === 'kamp' || d.m === 'fo' || d.m === 'iroda') return menuNyit(d.m);
+    if (d.m === 'kut') { const k = KUT.find(x => x.id === d.id); if (k && !M.meta.kut[k.id] && M.meta.tr >= k.ar && (k.kell || []).every(x => M.meta.kut[x])) { M.meta.tr -= k.ar; M.meta.kut[k.id] = 1; metaFrissit(); hang.ut('jo'); } return menuNyit('iroda'); }
+    if (d.m === 'perm') { const p = PERM.find(x => x.id === d.id), lv = p ? M.meta.perm[p.id] | 0 : 0; if (p && lv < p.max && M.meta.tr >= permAr(p, lv)) { M.meta.tr -= permAr(p, lv); M.meta.perm[p.id] = lv + 1; metaFrissit(); hang.ut('jo'); } return menuNyit('iroda'); }
     if (d.m === 'szabad') return eligazitas('szabad');
     if (d.m === 'elig') return eligazitas(d.mod, +d.i || 0);
     if (d.m === 'indit') return ujJatek(d.mod, +d.i || 0);
@@ -298,7 +319,7 @@ ui.addEventListener('click', e => {
     if (mit === 'rendel') sim.rendel(+mivel); else if (mit === 'karb') sim.karbantart(mivel); else if (mit === 'megszakit') sim.megszakit(); else if (mit === 'vasarol') sim.vasarol(mivel);
     else if (mit === 'regAuto') { s.regAuto = !s.regAuto; for (const u of [s, ...sim.gk]) { u.reg = s.goz; u.regV = 0; } } else if (mit === 'reg') { s.regCel = clamp(Math.round(s.regCel) + +mivel, 30, 110); s.torAuto = false; }
     else if (mit === 'par') { const [k, ir] = mivel.split(':').length > 1 ? mivel.split(':') : [mivel, d.a.split(':')[2]], [a, b, , , l] = PAR[k]; s[k] = clamp(Math.round((s[k] + +ir * l) / l) * l, a, b); if (k === 'regCel') s.torAuto = false; }
-    else if (mit === 'futoBe') s.futoBe = !s.futoBe; else if (['tapAuto', 'huzAuto', 'lefAuto', 'szenAuto', 'torAuto'].includes(mit)) s[mit] = !s[mit];
+    else if (mit === 'futoBe') s.futoBe = !s.futoBe; else if (['tapAuto', 'huzAuto', 'lefAuto', 'szenAuto', 'torAuto', 'lancBe'].includes(mit)) s[mit] = !s[mit];
     else if (mit === 'oktKi') { jatek.okt = -1; oktRajz(); }
     hang.ut('katt'); hud(); lapFriss();
   }

@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- HGWS – Online eszközeink: Jelszógenerátor. Csak crypto.getRandomValues(), semmit nem ment el. Szólista: szavak.js -->
 <html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jelszógenerátor · HGWS</title>
-<link rel="stylesheet" href="../kozos.css?v=202612051214">
+<link rel="stylesheet" href="../kozos.css?v=202612051411">
 <style>
   .wrap{max-width:820px}
   .lab2{display:flex;justify-content:space-between;align-items:baseline}
@@ -56,8 +56,8 @@
 <p class="kis" style="text-align:center">Minden jelszó a böngésződben készül (crypto.getRandomValues), és semmi nem mentődik el.</p>
 </div>
 <script type="module">
-import { SZAVAK } from './szavak.js?v=202612051214';
-import { $, $$, masol, esc, ft } from '../kozos.js?v=202612051214';
+import { SZAVAK } from './szavak.js?v=202612051411';
+import { $, $$, masol, esc, ft } from '../kozos.js?v=202612051411';
 const KIS = 'abcdefghijklmnopqrstuvwxyz', NAGY = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', SZAM = '0123456789', SPEC = '!@#$%^&*()-_=+[]{};:,.<>/?~|', HASONLO = /[0Ool1I|]/g;
 let mod = 'jelszo';
 

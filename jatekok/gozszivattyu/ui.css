@@ -122,3 +122,4 @@ kbd{display:inline-block;padding:0 5px;margin:0 2px;border:1px solid var(--line2
 @media (max-width:860px){#fent{gap:6px;overflow-x:auto;scrollbar-width:none}#fent .cs .sav{display:none}#seb button,#lapok button,#fent>button{padding:5px 6px;min-width:26px;font-size:12px}#seb,#lapok{gap:2px}}
 @media (max-width:720px){#fent .penzcs{display:none}#fent{font-size:12px}#ido b{font-size:13px}}
 @media (orientation:portrait) and (max-width:620px){#fordit{display:flex}}
+.doboz h3.ih{margin:16px 0 4px;color:#7fbfee;font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase}
