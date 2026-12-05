@@ -8,7 +8,7 @@
        zart    – true: csak a béta-tesztelők (és az adminok) látják
        elol    – true: a lista elejére kerül
    Csak az alaptól eltérő mezők kerülnek a dokumentumba (mint a js/jatek-beall.js-nél). */
-import { ESZKOZOK } from '../eszkozok/lista.js?v=202612050918';
+import { ESZKOZOK } from '../eszkozok/lista.js?v=202612050924';
 
 export const MEZOK = ['lathato', 'statusz', 'zart', 'elol'];
 const ALAP = new Map(ESZKOZOK.map(e => [e.id, { lathato: e.unl ? 'unlisted' : 'lista', statusz: e.statusz || '', zart: !!e.zart, elol: !!e.elol }]));
