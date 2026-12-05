@@ -90,6 +90,13 @@ export const FEJL = [
   { id: 'compound', k: 'gep', kor: 2, kut: 10, n: 'Gőzköpenyes hengerek', ar: 2800, kell: ['henger', 'tulhevito'], l: 'Friss gőz fűti a hengerek falát, így kevesebb gőz csapódik le bennük: 15%-kal kevesebb gőz minden hengeren.' },
   { id: 'vizcsoves', k: 'gep', kor: 3, kut: 14, n: 'Vízcsöves kazán', ar: 4800, kell: ['tuzcsoves'], l: 'Ferde vízcsőköteg a tűz fölött: nagy fűtőfelület, 12 bar, gyors gőzfejlesztés, jobb hatásfok.' },
   { id: 'kazan3', k: 'gep', kor: 3, kut: 12, n: 'Háromszintes kazán', ar: 3800, kell: ['kazan2'], l: 'A kazán a harmadik szintre is lenyúlik: harmadik dob és tűztér, háromszoros gőz és szénfogyasztás.' },
+  { id: 'injektor', k: 'gep', kor: 0, kut: 3, n: 'Gőzinjektor', ar: 350, l: 'Giffard-féle injektor: a gőz maga nyomja be a tápvizet, és közben fel is melegíti. Kisebb nyomásesés tápláláskor.' },
+  { id: 'mechhuzat', k: 'gep', kor: 2, kut: 8, n: 'Mesterséges huzat', ar: 1600, l: 'Gőzturbinás ventilátor fújja a levegőt a rostély alá: 35%-kal több szén éghet el óránként.' },
+  { id: 'szivattyu2', k: 'gep', kor: 2, kut: 8, n: 'Kettős működésű nagyszivattyú', ar: 2000, l: 'Mindkét löketben szállít: fordulatonként 25%-kal több víz, de nehezebb is hajtani.' },
+  { id: 'gorgocsapagy', k: 'gep', kor: 3, kut: 10, n: 'Görgős csapágyak', ar: 1700, l: 'Acélgörgők a siklócsapágyak helyett: 40%-kal kisebb súrlódás, fele annyi csapágykopás.' },
+  { id: 'acelcso', k: 'gep', kor: 3, kut: 8, n: 'Bővebb acél nyomócső', ar: 2500, l: 'Új, sima falú nyomócső a toronyig: fele akkora a súrlódási veszteség, nagy szállításnál is könnyű a szivattyú.' },
+  { id: 'fustgaz', k: 'gep', kor: 4, kut: 12, n: 'Füstgázelemző', ar: 1500, l: 'Orsat-készülék és szén-dioxid-mérő: pontosan beállítható a levegő, 4%-kal jobb hatásfok.' },
+  { id: 'szenpor', k: 'gep', kor: 4, kut: 18, n: 'Szénportüzelés', ar: 5500, kell: ['mechhuzat'], l: 'Malom őrli porrá a szenet, levegővel fújva ég: gyors tűz, 3%-kal jobb hatásfok, 60%-kal kevesebb salak.' },
   { id: 'gep3', k: 'gep', kor: 4, kut: 18, n: 'Hármas expanzió', ar: 4200, kell: ['gep2', 'kondenzator'], l: 'Kisnyomású gép a legnagyobb hengerrel és saját szivattyúval. A maradék gőznyomásból csak kondenzátor vákuumára dolgozva nyer még munkát.' },
   { id: 'egyenaramu', k: 'gep', kor: 4, kut: 20, n: 'Egyenáramú gőzgép', ar: 5200, kell: ['corliss'], l: 'A gőz a henger közepén, a dugattyú által nyitott réseken távozik, így a henger vége mindig forró marad: 30%-kal kevesebb gőz.' },
   { id: 'nagynyomasu', k: 'gep', kor: 4, kut: 22, n: 'Nagynyomású kazán', ar: 6500, kell: ['vizcsoves'], l: 'Kovácsolt dob, hegesztett csövek: 15 bar és a legjobb hatásfok. Sokkal erősebb gép, de a lefújás is nagyobb tét.' },
@@ -99,6 +106,12 @@ export const FEJL = [
   { id: 'torony3', k: 'tar', kor: 1, n: 'Második víztorony', ar: 1900, kell: ['torony2'], l: 'A tárolt víz 1200 m³-re nő.' },
   { id: 'bunker2', k: 'tar', kor: 2, kut: 6, n: 'Szénudvar', ar: 900, kell: ['bunker'], l: '25 tonna szén fér el.' },
   { id: 'torony4', k: 'tar', kor: 3, kut: 10, n: 'Víztározó a dombon', ar: 3200, kell: ['torony3'], l: 'A tárolt víz 2000 m³-re nő.' },
+  { id: 'iparvagany', k: 'tar', kor: 2, kut: 8, n: 'Iparvágány', ar: 2200, kell: ['bunker'], l: 'Saját vágány a szénbunkerig: harmadannyi idő alatt jön a szén, és 10%-kal olcsóbb.' },
+  { id: 'torony5', k: 'tar', kor: 4, kut: 16, n: 'Vasbeton víztorony', ar: 5200, kell: ['torony4'], l: 'A tárolt víz 3500 m³-re nő.' },
+  // város
+  { id: 'ontozes', k: 'varos', kor: 1, kut: 5, n: 'Öntözővíz a kertészeteknek', ar: 800, l: 'Este 9 és reggel 5 között a kertészetek olcsóbban vesznek vizet, ha a torony harmadnál fölebb van: az éjszakai fölösleg is pénz.' },
+  { id: 'iroszerkezet', k: 'varos', kor: 2, kut: 5, n: 'Regisztráló írókészülék', ar: 600, l: 'Óraműves dobra rajzolja a nyomást, a toronyszintet és a fogyasztást: a Város lapon látszik az elmúlt nap.' },
+  { id: 'gyar', k: 'varos', kor: 2, kut: 10, n: 'Gyári vízszerződés', ar: 1500, kell: ['telefon'], l: 'A textilgyár is tőlünk vesz vizet: egész nap 18%-kal nagyobb fogyasztás, de a gyár 40%-kal többet fizet köbméterenként.' },
   // automatika
   { id: 'futo', k: 'auto', kor: 0, n: 'Fűtősegéd', ar: 300, napi: 25, l: 'Lapátol és rostélyt ráz helyetted. Napi bére 25 K.' },
   { id: 'tapauto', k: 'auto', kor: 0, n: 'Úszós tápvíz-szabályozó', ar: 450, l: 'Úszó és ellensúlyos kar nyitja a tápszelepet. Az ellensúly adja a tartott szintet, a kar hossza az érzékenységét. A sós víz és a kazánkő megragasztja az úszót.' },
@@ -144,7 +157,7 @@ export const PERM = [
   { id: 'i_henger', n: 'Indulókészlet: nagyobb henger', max: 1, ar: 16, fejl: 'henger', l: 'Minden új futás 56 cm-es hengerrel és nagyobb szivattyúval indul.' }
 ];
 export const permAr = (d, lv) => d.ar * (lv + 1) + Math.floor(d.ar * lv * lv / 2);
-export const FEJL_K = [['gep', 'Gépház'], ['tar', 'Tárolás'], ['auto', 'Automatika']];
+export const FEJL_K = [['gep', 'Gépház'], ['tar', 'Tárolás'], ['auto', 'Automatika'], ['varos', 'Város']];
 
 /* Karbantartás a műhelyben. `kell`: mikor végezhető (a munka áll, ha a feltétel nem teljesül). */
 export const KARB = [

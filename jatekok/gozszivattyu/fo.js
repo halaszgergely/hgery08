@@ -1,9 +1,9 @@
 /* HGWS GŐZSZIVATTYÚ-TELEP – indítás, főciklus, bemenet, kezelőfelület, mentés, ranglista.
    A fizika a sim.js-ben fut fix lépésközzel; gyorsításnál a lépések száma nő, nem a lépésköz. Háttérfülön a játék áll. */
-import { Sim } from './sim.js?v=202612051556';
-import { Rajz, HELY } from './rajz.js?v=202612051556';
-import { Hang } from './hang.js?v=202612051556';
-import { LEPES, K, FEJL, FEJL_K, KARB, KELL_SZOVEG, SZERZ, SZABAD, OKTATO, ESEM, KUT, PERM, KORSZAK, permAr, hianyzik } from './adat.js?v=202612051556';
+import { Sim } from './sim.js?v=202612051603';
+import { Rajz, HELY } from './rajz.js?v=202612051603';
+import { Hang } from './hang.js?v=202612051603';
+import { LEPES, K, FEJL, FEJL_K, KARB, KELL_SZOVEG, SZERZ, SZABAD, OKTATO, ESEM, KUT, PERM, KORSZAK, permAr, hianyzik } from './adat.js?v=202612051603';
 
 const KULCS = 'hgws-gozszivattyu-v1', GAME = 'gozszivattyu', TAU = Math.PI * 2;
 const $ = s => document.querySelector(s), cv = $('#c'), ui = $('#ui');
@@ -148,7 +148,7 @@ function vegeKezel() {
 const savSor = (nev, s, k, oszt = '', gomb = '') => `<div class="sor"><span>${nev}</span><div class="sav ${oszt}"><i data-s="${s}"></i></div>${k ? `<b data-k="${k}"></b>` : ''}${gomb}</div>`;
 const LAP = {
   varos: {
-    jel: () => [sim.s.fejl.telefon, sim.celok().map(c => +c.ok).join(''), sim.s.terv.filter(e => e.aktiv).map(e => e.id).join(), sim.s.beragadt].join('|'),
+    jel: () => [sim.s.fejl.telefon, sim.s.fejl.iroszerkezet, sim.s.fejl.ontozes, sim.celok().map(c => +c.ok).join(''), sim.s.terv.filter(e => e.aktiv).map(e => e.id).join(), sim.s.beragadt].join('|'),
     html() {
       const s = sim.s, szabad = jatek.mod === 'szabad', chip = [...s.terv.filter(e => e.aktiv).map(e => ESEM[e.id].n), ...(s.beragadt ? [ESEM.beragadt.n] : [])];
       return `<canvas id="vk" style="height:150px"></canvas>
@@ -156,17 +156,19 @@ const LAP = {
         ${savSor('Víztorony', 'tor', 'tor')}${savSor('Elégedettség', 'eleg', 'eleg', 'zold')}
         ${chip.length ? `<div>${chip.map(c => `<span class="chip">${c}</span>`).join('')}</div>` : ''}
         ${s.fejl.telefon ? '<h3>Várható fogyasztás</h3><canvas id="ek" style="height:64px"></canvas>' : ''}
+        ${s.fejl.iroszerkezet ? '<h3>Írókészülék · elmúlt 24 óra</h3><canvas id="ik" style="height:90px"></canvas><div class="jelm"><i style="background:#e8b656"></i>nyomás <i style="background:#5fb4e6"></i>torony <i style="background:#5ee08a"></i>szivattyú <i style="background:#c94f3d"></i>fogyasztás</div>' : ''}
+        ${s.fejl.ontozes ? '<div class="sor"><span>Öntözővíz most</span><b data-k="ontoz"></b></div>' : ''}
         <h3>${szabad ? 'Szabad játék' : `${jatek.szerz + 1}. szerződés · ${sim.sz.n}`}</h3>
         ${sim.celok().map((c, i) => `<div class="cel ${c.ok ? '' : 'nem'}"><i>${c.ok ? '✓' : '✗'}</i><span>${c.n}</span><b data-k="cel${i}"></b></div>`).join('')}
         ${szabad ? '<div class="sor"><span>Leszállított víz</span><b data-k="pont" class="arany-sz"></b></div><div class="sor"><span>Átlagos fogyasztás</span><b data-k="alap"></b></div>' : '<div class="sor"><span>Hátralévő idő</span><b data-k="hatra"></b></div>'}
         <h3>Mai nap</h3><div class="sor"><span>Leszállított víz</span><b data-k="nSzall"></b></div><div class="sor"><span>Elégetett szén</span><b data-k="nSzen"></b></div><div class="sor"><span>Eredmény</span><b data-k="nEr"></b></div><div class="sor"><span>Vízhiány</span><b data-k="nHiany"></b></div>`;
     },
     ert() {
-      const s = sim.s, m = sim.m, n = s.napSt, e = { igeny: `${hu(m.igeny)} m³/h`, q: `${hu(m.Q)} m³/h`, tor: `${hu(s.torony)} m³`, '%tor': m.toronyAr * 100, eleg: `${hu(s.eleg)}%`, '%eleg': s.eleg,
+      const s = sim.s, m = sim.m, n = s.napSt, e = { igeny: `${hu(m.igeny)} m³/h`, ontoz: `${hu(m.ontoz || 0)} m³/h`, q: `${hu(m.Q)} m³/h`, tor: `${hu(s.torony)} m³`, '%tor': m.toronyAr * 100, eleg: `${hu(s.eleg)}%`, '%eleg': s.eleg,
         pont: `${hu(sim.pont())} m³`, alap: `${hu(s.alap)} m³/h`, hatra: sim.sz.napok ? tartam(Math.max(0, sim.sz.napok * 24 - s.t)) : '', nSzall: `${hu(n.szall)} m³`, nSzen: `${hu(n.szen)} kg`, nEr: kor(s.penz - n.penz0), nHiany: `${hu(n.hiany)} perc` };
       sim.celok().forEach((c, i) => { e['cel' + i] = c.all; }); return e;
     },
-    utan() { vaszon('#vk', (c, w, h) => rajz.varos(c, w, h, sim)); if (sim.s.fejl.telefon) vaszon('#ek', (c, w, h) => rajz.elore(c, w, h, sim)); }
+    utan() { vaszon('#vk', (c, w, h) => rajz.varos(c, w, h, sim)); if (sim.s.fejl.telefon) vaszon('#ek', (c, w, h) => rajz.elore(c, w, h, sim)); if (sim.s.fejl.iroszerkezet) vaszon('#ik', (c, w, h) => rajz.iro(c, w, h, sim)); }
   },
   naplo: {
     jel: () => String(sim.s.uzDb || 0),
