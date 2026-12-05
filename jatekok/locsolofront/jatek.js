@@ -1,8 +1,8 @@
 // HGWS Locsolófront – a futó meccs: rajz, bevitel, felület. A szimuláció a szal.js workerben fut; a körök forrását (egyjátékos
 // időzítő vagy hálózat) a kliens.js adja: startGame({ …, send(cmd) }) után a feedTurns([[n, cmds], …]) hajtja előre a játékot.
-import { EPULET, EP, TPS, WIN_PCT } from './sim.js?v=202612050936';
-import { SZINEK, CSAPAT_SZIN, CSAPAT_NEV } from './terkepek.js?v=202612050936';
-import { T, LANG } from './nyelv.js?v=202612050936';
+import { EPULET, EP, TPS, WIN_PCT } from './sim.js?v=202612050950';
+import { SZINEK, CSAPAT_SZIN, CSAPAT_NEV } from './terkepek.js?v=202612050950';
+import { T, LANG } from './nyelv.js?v=202612050950';
 
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DEC = LANG === 'en' ? '.' : ',';
@@ -11,7 +11,7 @@ export const QUICK = ['Szövetség?', 'Segíts!', 'Köszi!', 'Támadjuk meg őt!
 const DIFF = ['könnyű', 'közepes', 'nehéz'];
 
 /* ---------- hang ---------- */
-import { Snd } from './hang.js?v=202612050936';
+import { Snd } from './hang.js?v=202612050950';
 export { Snd };
 
 /* ---------- állapot ---------- */
@@ -354,7 +354,7 @@ function info() {
     <div class="kv"><span>${T('Terület')}</span><b>${(p.tiles * 100 / landCount()).toFixed(2)}%</b></div>
     <div class="kv"><span>${T('Katona')}</span><b>${fmt(p.troops)}</b></div>
     <div class="kv"><span>${T('Támadó katona')}</span><b style="color:#ff6b5e">${fmt(atk)}</b></div>
-    <div class="goldbox">🪙 ${fmt(p.gold)}</div>
+    <div class="goldbox">💰 ${fmt(p.gold)}</div>
     <div class="grid">${EPULET.filter(e => !e.bomba).map(e => `<span title="${esc(T(e.n))}">${e.ikon} ${c[e.k] || 0}</span>`).join('')}</div>`;
 }
 function banner(t) { const b = $('#banner'); b.hidden = !t; b.textContent = t || ''; }
@@ -401,7 +401,7 @@ function openRad(x, y, c) {
   const epitheto = EPULET.some(e => (!e.bomba || G.cfg.bombs) && canBuildHere(e.k, c));
   // [szelet, szín, jel, engedélyezve, művelet]
   const S = [
-    ['bal', ally ? RSZ.arany : RSZ.epit, ally ? '🪙' : '🔨', ally ? me.gold > 0 : epitheto, ally ? () => send({ t: 'donate', o, g: 1, r: G.donG }) : () => openBuild(x, y, c)],
+    ['bal', ally ? RSZ.arany : RSZ.epit, ally ? '💰' : '🔨', ally ? me.gold > 0 : epitheto, ally ? () => send({ t: 'donate', o, g: 1, r: G.donG }) : () => openBuild(x, y, c)],
     ['fent', RSZ.info, 'ℹ️', true, () => openCtx(x, y, c)],
     ['jobb', RSZ.hajo, '🚢', fold && !sajat && !ally, () => send({ t: 'atk', c, r: G.ratio })],
     ['lent', ally ? RSZ.arul : RSZ.szov, ally ? '💔' : '🤝', !!p && !sajat && (ally ? !team : !me.req.includes(o)), ally ? () => arulas(o) : () => send({ t: 'ally', o })],
@@ -433,7 +433,7 @@ function openCtx(x, y, c) {
   if (p && o !== G.pid) {
     if (!ally) add(me.req.includes(o) ? '🤝 Szövetség kérve…' : '🤝 Szövetség kérése', () => send({ t: 'ally', o }), me.req.includes(o));
     if (ally && !team) add('💔 Szövetség felbontása', () => arulas(o));
-    if (ally) { add({ v: '🎁 Katona küldése ({0}%)', a: { 0: G.donT } }, () => send({ t: 'donate', o, r: G.donT })); add({ v: '🪙 Arany küldése ({0}%)', a: { 0: G.donG } }, () => send({ t: 'donate', o, g: 1, r: G.donG })); }
+    if (ally) { add({ v: '🎁 Katona küldése ({0}%)', a: { 0: G.donT } }, () => send({ t: 'donate', o, r: G.donT })); add({ v: '💰 Arany küldése ({0}%)', a: { 0: G.donG } }, () => send({ t: 'donate', o, g: 1, r: G.donG })); }
     if (!ally) add(me.mark === o ? '🎯 Jelölés törlése' : '🎯 Közös célpontnak jelölés', () => send({ t: 'mark', o: me.mark === o ? 0 : o }));
     add((me.emb || []).includes(o) ? '✅ Embargó feloldása' : '🚫 Embargó (nincs kereskedelem, hajóink elfogják)', () => send({ t: 'emb', o }));
     if (G.o.mp) { add('💬 Gyorsüzenet neki…', () => openQuick(o)); if (!p.bot) add(G.muted.has(o) ? '🔊 Némítás feloldása' : '🔇 Némítás', () => { if (G.muted.has(o)) G.muted.delete(o); else G.muted.add(o); });
