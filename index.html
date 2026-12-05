@@ -31,13 +31,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/base.css?v=202612050924">
-<link rel="stylesheet" href="css/app.css?v=202612050924">
-<link rel="stylesheet" href="css/browse.css?v=202612050924">
-<link rel="stylesheet" href="css/bo.css?v=202612050924">
-<link rel="stylesheet" href="css/icons.css?v=202612050924">
-<link rel="stylesheet" href="css/beallitasok.css?v=202612050924">
-<link rel="stylesheet" href="css/theme.css?v=202612050924">
+<link rel="stylesheet" href="css/base.css?v=202612050938">
+<link rel="stylesheet" href="css/app.css?v=202612050938">
+<link rel="stylesheet" href="css/browse.css?v=202612050938">
+<link rel="stylesheet" href="css/bo.css?v=202612050938">
+<link rel="stylesheet" href="css/icons.css?v=202612050938">
+<link rel="stylesheet" href="css/beallitasok.css?v=202612050938">
+<link rel="stylesheet" href="css/theme.css?v=202612050938">
 </head>
 <body>
 <div id="boot"><img src="img/logo.webp" alt="HGWS"></div>
@@ -53,14 +53,14 @@
       <a href="#/zene" data-nav="zene" title="Zene"><i class="ic ic-music"></i><span>Zene</span></a>
       <a href="#/arcade" data-nav="arcade" title="Arcade"><i class="ic ic-gamepad-2"></i><span>Arcade</span></a>
       <a href="#/eszkozok" data-nav="eszkozok" title="Online eszközeink"><i class="ic ic-wrench"></i><span>Online eszközeink</span></a>
-      <a href="#/unlisted" data-nav="unlisted" title="Unlisted – játékok, amikkel nem foglalkozunk"><i class="ic ic-hourglass"></i><span>Unlisted</span></a>
-      <a href="#/kapcsolat" data-nav="kapcsolat" title="Kapcsolat"><i class="ic ic-mail"></i><span>Kapcsolat</span></a>
-      <a href="#/otletek" data-nav="otletek" id="navIdeas" title="Ötletek" hidden><i class="ic ic-lightbulb"></i><span>Ötletek</span></a>
-      <a href="#/chat" data-nav="chat" title="Közösség"><i class="ic ic-users"></i><span>Közösség</span></a>
-      <a href="#/dm" data-nav="dm" title="Üzenetek"><i class="ic ic-message-circle"></i><span>Üzenetek</span><b class="nbdg" id="dmBadge" hidden></b></a>
-      <a href="#/lista" data-nav="lista" title="Saját lista"><i class="ic ic-plus"></i><span>Saját lista</span></a>
-      <a href="#/admin/tagok" data-nav="admin" id="navAdmin" title="Kezelés" hidden><i class="ic ic-shield"></i><span>Kezelés</span></a>
-      <button id="navSet" data-nav="beallitasok" title="Beállítások"><i class="ic ic-settings"></i><span>Beállítások</span></button>
+      <a href="#/chat" data-nav="chat" title="Közösség és üzenetek"><i class="ic ic-users"></i><span>Közösség</span><b class="nbdg" id="dmBadge" hidden></b></a>
+      <button class="amore" id="navTovabb" type="button" aria-expanded="false" title="Továbbiak"><i class="ic ic-ellipsis-vertical"></i><span>Továbbiak</span><i class="ic ic-chevron-down amore-ny"></i></button>
+      <div class="anav-tov" id="navTov" hidden>
+        <a href="#/unlisted" data-nav="unlisted" title="Unlisted – játékok, amikkel nem foglalkozunk"><i class="ic ic-hourglass"></i><span>Unlisted</span></a>
+        <a href="#/kapcsolat" data-nav="kapcsolat" title="Kapcsolat"><i class="ic ic-mail"></i><span>Kapcsolat</span></a>
+        <a href="#/otletek" data-nav="otletek" id="navIdeas" title="Ötletek" hidden><i class="ic ic-lightbulb"></i><span>Ötletek</span></a>
+        <a href="#/lista" data-nav="lista" title="Saját lista"><i class="ic ic-plus"></i><span>Saját lista</span></a>
+      </div>
     </nav>
     <div class="aonline" id="aonline"><button class="aoh" id="aoh" title="Online tagok – összecsukás">ONLINE <b id="onCount">0</b><i class="ic ic-chevron-down"></i></button><div id="onList"></div></div>
     <button class="ame" id="meMenu" title="Profil"></button>
@@ -127,6 +127,6 @@
 </div>
 
 <div id="toast"></div>
-<script type="module" src="js/app.js?v=202612050924"></script>
+<script type="module" src="js/app.js?v=202612050938"></script>
 </body>
 </html>
