@@ -2,7 +2,7 @@
 <!-- HGWS – Online eszközeink: Elektromos kalkulátor-csomag. Keresztmetszet, feszültségesés, motoráram, Ohm-törvény,
      ellenállás-színkód, soros/párhuzamos kapcsolás, LED-előtét, RC/LC. Minden a böngészőben számol, semmit nem küld el. -->
 <html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Elektromos kalkulátor · HGWS</title>
-<link rel="stylesheet" href="../kozos.css?v=202612051553">
+<link rel="stylesheet" href="../kozos.css?v=202612051556">
 <style>
   .wrap{max-width:900px}
   .tabs{position:sticky;top:0;z-index:5;padding:8px 0;background:var(--bg)}
@@ -136,7 +136,7 @@
 </div>
 
 <script type="module">
-import { $, $$, esc, tar } from '../kozos.js?v=202612051553';
+import { $, $$, esc, tar } from '../kozos.js?v=202612051556';
 
 const fmt = (n, d = 2) => !isFinite(n) ? '–' : Number(n).toLocaleString('hu-HU', { maximumFractionDigits: d });
 const v = id => parseFloat(String($('#' + id).value).replace(',', '.'));
