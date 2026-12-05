@@ -272,6 +272,12 @@ await t('kvíz (helyi mód): menü, szerkesztő, lobby', async () => {
   const l = await helyi('kviz'); ok(await l.p.locator('#lista .k').count() >= 2, 'nincs mintakvíz'); await l.p.click('#ujKviz'); ok(!(await l.p.isHidden('[data-v="szerk"]')), 'nincs szerkesztő');
   await l.p.click('[data-vissza]'); await l.p.click('.k:has-text("HGWS-alapok") [data-a="ind"]'); await l.p.waitForTimeout(300); ok(/^[A-Z0-9]{6}$/.test((await l.p.textContent('.kodnagy')).trim()), 'nincs kód'); await vege(l);
 });
+await t('kvíz: kész kvízek – szűrő, másolat, indítás', async () => {
+  const l = await helyi('kviz'); ok(await l.p.locator('#kesz .kk').count() >= 10, 'kevés kész kvíz');
+  await l.p.click('#keszSzuro [data-m="szav"]'); ok((await l.p.locator('#kesz .kk').count()) === (await l.p.locator('#kesz .kk:has-text("Szavazás")').count()), 'a szűrő nem szűr');
+  await l.p.click('#keszSzuro [data-m=""]'); await l.p.click('[data-kesz="foldrajz"] [data-a="masol"]'); ok(await l.p.inputValue('#szCim') === 'Magyarország földrajza', 'nem másolta át');
+  await l.p.click('[data-vissza]'); await l.p.click('[data-kesz="tortenelem"] [data-a="ind"]'); await l.p.waitForTimeout(300); ok(/^[A-Z0-9]{6}$/.test((await l.p.textContent('.kodnagy')).trim()), 'nem indult'); await vege(l);
+});
 await t('kvíz 390 px', async () => { const l = await helyi('kviz', { mobil: true }); await vege(l); });
 await t('közös nézés (helyi mód): menü', async () => { const l = await helyi('kozosnezes'); ok(!(await l.p.isHidden('[data-v="menu"]')), 'nincs menü'); await vege(l); });
 await t('közös nézés 390 px', async () => { const l = await helyi('kozosnezes', { mobil: true }); await vege(l); });

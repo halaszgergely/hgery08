@@ -5,10 +5,10 @@ import {
 	Vector2,
 	WebGLRenderTarget
 } from 'three';
-import { CopyShader } from '../shaders/CopyShader.js?v=202612051050';
-import { ShaderPass } from './ShaderPass.js?v=202612051050';
-import { MaskPass } from './MaskPass.js?v=202612051050';
-import { ClearMaskPass } from './MaskPass.js?v=202612051050';
+import { CopyShader } from '../shaders/CopyShader.js?v=202612051055';
+import { ShaderPass } from './ShaderPass.js?v=202612051055';
+import { MaskPass } from './MaskPass.js?v=202612051055';
+import { ClearMaskPass } from './MaskPass.js?v=202612051055';
 
 class EffectComposer {
 

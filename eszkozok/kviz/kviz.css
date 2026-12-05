@@ -6,6 +6,15 @@
 .lista .k b{flex:1;min-width:140px}
 .lista .k .jel{font-size:.7rem;font-weight:800;letter-spacing:.1em;padding:.15rem .5rem;border-radius:99px;background:rgba(58,167,255,.15);color:#8fd0ff}
 .lista .k .jel.szav{background:rgba(232,182,86,.15);color:var(--gold2)}
+.szuro{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.szuro button{padding:.3rem .8rem;font-size:.8rem;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:var(--soft)}
+.szuro button.on{background:rgba(58,167,255,.18);border-color:rgba(58,167,255,.4);color:#fff}
+.kesz{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:8px}
+.kesz .kk{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+.kesz .kk .ik{font-size:1.6rem;width:2.2rem;text-align:center}
+.kesz .kk>div{flex:1;min-width:0}.kesz .kk b{display:block}
+.kesz .kk button{white-space:nowrap}
+@media (max-width:480px){.kesz .kk button span{display:none}.kesz .kk button{padding:.4rem .7rem}}
 /* szerkesztő */
 .kerd{position:relative}
 .kerd-fej{display:flex;align-items:center;gap:8px;margin-bottom:8px}

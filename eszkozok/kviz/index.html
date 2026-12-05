@@ -3,8 +3,8 @@
      kivetíti a kérdéseket, a játékosok kóddal vagy QR-kóddal csatlakoznak a telefonjukról (bejelentkezés nélkül is).
      Firestore: kvizek/{kód} (+ valaszok/{uid}); a helyes válasz csak a felfedéskor kerül fel. Teszt: ?local=1 (localhost). -->
 <html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kvíz és szavazás · HGWS</title>
-<link rel="stylesheet" href="../kozos.css?v=202612051050">
-<link rel="stylesheet" href="kviz.css?v=202612051050">
+<link rel="stylesheet" href="../kozos.css?v=202612051055">
+<link rel="stylesheet" href="kviz.css?v=202612051055">
 </head><body>
 <div class="wrap" id="wrap">
   <!-- MENÜ -->
@@ -13,6 +13,11 @@
     <div class="card csatl">
       <h2>Csatlakozás</h2>
       <form class="row" id="kodForm"><input type="text" id="kodBe" placeholder="KÓD" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" class="kodbe"><button>Belépés</button></form>
+    </div>
+    <div class="card">
+      <h2>Kész kvízek</h2>
+      <div class="szuro" id="keszSzuro"><button class="on" data-m="">Mind</button><button data-m="kviz">Kvízek</button><button data-m="szav">Szavazások</button></div>
+      <div id="kesz" class="kesz"></div>
     </div>
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Saját kvízeim</h2><div class="row"><button class="ghost kicsi" id="ujSzav">+ Szavazás</button><button class="kicsi" id="ujKviz">+ Kvíz</button></div></div>
@@ -44,5 +49,5 @@
     <div id="jTart"></div>
   </section>
 </div>
-<script type="module" src="fo.js?v=202612051050"></script>
+<script type="module" src="fo.js?v=202612051055"></script>
 </body></html>
