@@ -1,11 +1,11 @@
 // HGWS – kezelőfelület: tagok és rangok, tagek, filmek, zenék, csatornák, jóváhagyások, rangok szerkesztése
-import { FB, db, $, $$, esc, ROLES, roleOf, PERMS, SYSTEM_ROLES, OWNER_UID, rolesSorted, notify, audit, avatar, toDate, timeLabel, isOnline, ytId, toast, errText, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason } from './core.js?v=202612051010';
-import { modal, confirmBox, compress, STAGES } from './ui.js?v=202612051010';
-import { githubRepo } from '../firebase-config.js?v=202612051010';
-import { JATEKOK, KATEGORIAK } from './arcade-manifest.js?v=202612051010';
-import * as JB from './jatek-beall.js?v=202612051010';
-import * as EB from './eszkoz-beall.js?v=202612051010';
-import { ESZKOZOK } from '../eszkozok/lista.js?v=202612051010';
+import { FB, db, $, $$, esc, ROLES, roleOf, PERMS, SYSTEM_ROLES, OWNER_UID, rolesSorted, notify, audit, avatar, toDate, timeLabel, isOnline, ytId, toast, errText, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason } from './core.js?v=202612051018';
+import { modal, confirmBox, compress, STAGES } from './ui.js?v=202612051018';
+import { githubRepo } from '../firebase-config.js?v=202612051018';
+import { JATEKOK, KATEGORIAK } from './arcade-manifest.js?v=202612051018';
+import * as JB from './jatek-beall.js?v=202612051018';
+import * as EB from './eszkoz-beall.js?v=202612051018';
+import { ESZKOZOK } from '../eszkozok/lista.js?v=202612051018';
 
 let C = null, current = null;
 /* e-mail címek: csak adminok és a tulaj olvashatják (emails/{uid}); a lista megnyitásakor egyszer töltjük be */
@@ -70,6 +70,7 @@ function tabs() {
 /* a profilmenü kezelési linkjei – csak amihez joga van */
 export function menuLinks() { startSubs(); return tabList().map(([k, l]) => `<a href="#/admin/${k}">${l}</a>`).join(''); }
 // van-e bármi a Kezelésben ennek a felhasználónak (pl. Zero rang nélkül is látja a Hydra AI menüt)
+export function pendingN() { return C ? pendingCount() : 0; }
 export function hasTabs() { return !!C && tabList().length > 0; }
 export function firstTab() { return tabList()[0]?.[0] || 'tagok'; }
 
@@ -77,7 +78,7 @@ export function firstTab() { return tabList()[0]?.[0] || 'tagok'; }
    Melyik játék hol látszik (Arcade / Unlisted / rejtett), kategória, ZeroSites-jelvény, csak béta, kártyajelvény, kiemelés.
    Az alapértékek az arcade-manifest.js-ben vannak; ide csak az eltérés kerül (js/jatek-beall.js). */
 const LATHATO = [['arcade', 'Arcade'], ['unlisted', 'Unlisted'], ['rejtett', 'Rejtett']];
-const JELVENY = [['', '–'], ['uj', 'Új'], ['online', 'Online'], ['beta', 'Béta'], ['closedbeta', 'Zárt béta'], ['demo', 'Demó']];
+const JELVENY = [['', '–'], ['uj', 'Új'], ['frissitve', 'Frissítve'], ['online', 'Online'], ['beta', 'Béta'], ['closedbeta', 'Zárt béta'], ['demo', 'Demó']];
 const KIEMELES = [[0, '–'], [1, 'Kicsi'], [2, 'Nagy']];
 const GP = { q: '', szuro: '', off: null };
 function gamesPage(v, again) {
@@ -116,7 +117,7 @@ function gamesPage(v, again) {
   v.querySelector('#gpSum').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; GP.szuro = GP.szuro === b.dataset.s ? '' : b.dataset.s; gamesDraw(); };
   const L = v.querySelector('#gpL');
   L.onchange = e => { const r = e.target.closest('[data-id]'); if (!r) return; const el = e.target, k = el.dataset.k; if (!k) return;
-    const val = el.type === 'checkbox' ? el.checked : k === 'kiemelt' ? +el.value : el.value; gameSave(r.dataset.id, { ...JB.ertek(r.dataset.id), [k]: val }); };
+    const val = el.type === 'checkbox' ? el.checked : k === 'kiemelt' ? +el.value : el.value; gameSave(r.dataset.id, jelvenyValt(JB, JB.ertek(r.dataset.id), k, val)); };
   L.onclick = e => { const b = e.target.closest('.gp-rs'); if (b) gameSave(b.closest('[data-id]').dataset.id, null); };
   gamesDraw();
 }
@@ -135,11 +136,15 @@ function gamesDraw() {
     <select data-k="kat" class="${x(d, 'kat')}" aria-label="Kategória">${opt(KATEGORIAK.map(k => [k.k, k.n]), v.kat)}</select>
     <label class="${x(d, 'zs')}"><input type="checkbox" data-k="zs"${v.zs ? ' checked' : ''}> ZeroSites</label>
     <label class="${x(d, 'zart')}"><input type="checkbox" data-k="zart"${v.zart ? ' checked' : ''}> Béta</label>
-    <select data-k="statusz" class="${x(d, 'statusz')}" aria-label="Jelvény">${opt(JELVENY, v.statusz)}</select>
+    <select data-k="statusz" class="${x(d, 'statusz')}" aria-label="Jelvény"${lejarCim(JB, v)}>${opt(JELVENY, v.statusz)}</select>
     <select data-k="kiemelt" class="${x(d, 'kiemelt')}" aria-label="Kiemelés">${opt(KIEMELES, v.kiemelt)}</select>
     <button type="button" class="gp-rs" title="Vissza az alapra" aria-label="Vissza az alapra"${Object.keys(d).length ? '' : ' hidden'}>↺</button></div>`).join('')
     : '<div class="estate"><i class="ic ic-gamepad-2"></i><b>Nincs ilyen játék</b></div>';
 }
+// az ideiglenes jelvény lejárta a select címében; (újra)választáskor mától számít a hét
+const ma = () => new Date().toLocaleDateString('sv-SE');
+function lejarCim(M, v) { const l = M.lejar(v.statusz, v.tol); return l ? ` title="Lekerül: ${new Date(l).toLocaleDateString('hu-HU')}"` : ''; }
+const jelvenyValt = (M, v, k, val) => k === 'statusz' && M.IDEIGLENES.has(val) ? { ...v, statusz: val, tol: ma() } : { ...v, [k]: val };
 async function gameSave(id, v) {
   const o = v ? JB.elteres(id, v) : {}, ref = FB.doc(db, 'meta', 'jatekok'), ures = !Object.keys(o).length;
   const elozo = JB.felulirasok(); JB.alkalmaz({ ...elozo, [id]: o });   // azonnal látszik, a figyelő úgyis megerősíti
@@ -154,7 +159,7 @@ async function gameSave(id, v) {
    Az Online eszközeink láthatósága (lista / Unlisted / rejtett), jelvénye, csak béta, előre sorolás (js/eszkoz-beall.js).
    A váz és a stílus a Játékok oldaléval közös (.gp-*). */
 const E_LATHATO = [['lista', 'Lista'], ['unlisted', 'Unlisted'], ['rejtett', 'Rejtett']];
-const E_JELVENY = [['', '–'], ['uj', 'Új'], ['beta', 'Béta'], ['hamarosan', 'Hamarosan']];
+const E_JELVENY = [['', '–'], ['uj', 'Új'], ['frissitve', 'Frissítve'], ['beta', 'Béta'], ['hamarosan', 'Hamarosan']];
 const TP = { q: '', szuro: '', off: null };
 function toolsPage(v, again) {
   if (!TP.off) TP.off = EB.figyel(() => { if (current === 'eszkozok' && C.S.route.view === 'admin') toolsDraw(); });
@@ -168,7 +173,7 @@ function toolsPage(v, again) {
   pg.querySelector('#tpQ').oninput = e => { TP.q = e.target.value; toolsDraw(); };
   pg.querySelector('#tpSum').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; TP.szuro = TP.szuro === b.dataset.s ? '' : b.dataset.s; toolsDraw(); };
   L.onchange = e => { const r = e.target.closest('[data-id]'); if (!r) return; const el = e.target, k = el.dataset.k; if (!k) return;
-    toolSave(r.dataset.id, { ...EB.ertek(r.dataset.id), [k]: el.type === 'checkbox' ? el.checked : el.value }); };
+    toolSave(r.dataset.id, jelvenyValt(EB, EB.ertek(r.dataset.id), k, el.type === 'checkbox' ? el.checked : el.value)); };
   L.onclick = e => { const b = e.target.closest('.gp-rs'); if (b) toolSave(b.closest('[data-id]').dataset.id, null); };
   toolsDraw();
 }
@@ -184,7 +189,7 @@ function toolsDraw() {
   L.innerHTML = l.length ? l.map(({ e, v, d }) => `<div class="gp-r tp${Object.keys(d).length ? ' mod' : ''}${v.lathato === 'rejtett' ? ' rejt' : ''}" data-id="${esc(e.id)}">
     <div class="gp-n"><i style="--c:${esc(e.szin || '#333')}"><span class="ic ic-${esc(e.ikon || 'wrench')}"></span></i><div style="min-width:0"><b>${esc(e.cim)}</b><small><a href="#/eszkozok/${esc(e.id)}" style="color:inherit">${esc(e.id)}</a></small></div></div>
     <select data-k="lathato" class="${x(d, 'lathato')}" aria-label="Hol látszik">${opt(E_LATHATO, v.lathato)}</select>
-    <select data-k="statusz" class="${x(d, 'statusz')}" aria-label="Jelvény">${opt(E_JELVENY, v.statusz)}</select>
+    <select data-k="statusz" class="${x(d, 'statusz')}" aria-label="Jelvény"${lejarCim(EB, v)}>${opt(E_JELVENY, v.statusz)}</select>
     <label class="${x(d, 'zart')}"><input type="checkbox" data-k="zart"${v.zart ? ' checked' : ''}> Béta</label>
     <label class="${x(d, 'elol')}"><input type="checkbox" data-k="elol"${v.elol ? ' checked' : ''}> Előre</label>
     <button type="button" class="gp-rs" title="Vissza az alapra" aria-label="Vissza az alapra"${Object.keys(d).length ? '' : ' hidden'}>↺</button></div>`).join('')
@@ -286,7 +291,7 @@ let mq = '';
 /* vendégfiókok: a jelenlétüket (guests) és a lefoglalt/moderátor által adott nevüket (guestnames) mutatja; innen át is nevezhetők */
 /* ---------- gyanús eredmények (időmanipuláció stb.): a játék nem engedte ranglistára, itt ellenőrizhetők ---------- */
 const SUS = { list: [], at: 0, fail: false, names: {} };
-async function loadSuspects() { FB.getDocs(FB.collection(db, 'lbflags')).then(f => { SUS.flags = f.docs.map(d => ({ id: d.id, ...d.data() })); if (current === 'gyanus' && SUS.v) suspectsPage(SUS.v, true); }).catch(() => {}); const [s, b] = await Promise.all([FB.getDocs(FB.query(FB.collection(db, 'suspects'), FB.orderBy('at', 'desc'), FB.limit(300))).catch(() => null), import('./browse.js?v=202612051010').catch(() => null)]);
+async function loadSuspects() { FB.getDocs(FB.collection(db, 'lbflags')).then(f => { SUS.flags = f.docs.map(d => ({ id: d.id, ...d.data() })); if (current === 'gyanus' && SUS.v) suspectsPage(SUS.v, true); }).catch(() => {}); const [s, b] = await Promise.all([FB.getDocs(FB.query(FB.collection(db, 'suspects'), FB.orderBy('at', 'desc'), FB.limit(300))).catch(() => null), import('./browse.js?v=202612051018').catch(() => null)]);
   SUS.fail = !s; SUS.list = s ? s.docs.map(d => ({ id: d.id, ...d.data() })) : []; if (b) for (const g of b.GAMES) SUS.names[g.id] = g; SUS.at = Date.now(); }
 const WHY = { ido: 'Időmanipuláció (lassítás/gyorsítás)' };
 function suspectsPage(v, again) {
@@ -1050,7 +1055,7 @@ async function statsPage(v) {
     const st = { nyitott: ['Nyitott', '#6cc6ff'], folyamatban: ['Folyamatban', '#ffa94d'], kesz: ['Kész', '#5ee08a'], elutasitva: ['Elutasítva', '#ff7a6e'] };
     $('#stIdea').innerHTML = s.size ? hbars(Object.entries(st).map(([k, [l, c]]) => [l, s.docs.filter(d => d.data().status === k).length, c]), ' db') : '<div class="estate"><i class="ic ic-lightbulb"></i><b>Még nincs beküldött ötlet</b></div>';
   }).catch(() => { $('#stIdea').innerHTML = '<p class="hint">Nem elérhető.</p>'; });
-  import('./browse.js?v=202612051010').then(({ GAMES }) => Promise.all(GAMES.map(g => FB.getDocs(lbScores(g.id)).then(s => [g.name, s.size]).catch(() => [g.name, 0]))))
+  import('./browse.js?v=202612051018').then(({ GAMES }) => Promise.all(GAMES.map(g => FB.getDocs(lbScores(g.id)).then(s => [g.name, s.size]).catch(() => [g.name, 0]))))
     .then(l => { $('#stArc').innerHTML = hbars(l, ' játékos'); });
   uptime();
 }

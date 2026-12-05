@@ -41,6 +41,15 @@ body:not(.chatmode){overflow-x:hidden}
 .umenu a,.umenu button{display:flex;align-items:center;gap:.7rem;width:100%;padding:.6rem .6rem;border-radius:9px;color:var(--ink);text-decoration:none;font-size:.92rem;text-align:left}
 .umenu a:hover,.umenu button:hover{background:rgba(255,255,255,.07)}
 .umenu hr{border:0;border-top:1px solid var(--line);margin:.35rem 0}
+.pop.upop{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.umenu .umg{border-top:1px solid var(--line);margin-top:.35rem;padding-top:.35rem}
+.umenu .umg summary{display:flex;align-items:center;gap:.7rem;padding:.6rem;border-radius:9px;cursor:pointer;list-style:none;font-size:.92rem;user-select:none}
+.umenu .umg summary::-webkit-details-marker{display:none}
+.umenu .umg summary:hover{background:rgba(255,255,255,.07)}
+.umenu .umg summary .cnt{background:#ff5a4d;color:#fff;border-radius:999px;padding:0 .45rem;font-size:.72rem;font-weight:800;line-height:1.5}
+.umenu .umc{margin-left:auto;transition:transform .15s;opacity:.6}
+.umenu .umg[open] .umc{transform:rotate(180deg)}
+.umenu .umg>a{padding-left:1.1rem;font-size:.9rem}
 @media (max-width:860px){.tlinks{display:none}.tchat{display:none}}
 
 /* mobil alsó menü */
