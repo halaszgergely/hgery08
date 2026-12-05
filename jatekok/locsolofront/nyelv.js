@@ -88,7 +88,7 @@ const EN = {
   // ---- eredmény
   'GYŐZELEM!': 'VICTORY!', 'VÉGE': 'GAME OVER', 'KIESTÉL': 'YOU WERE ELIMINATED', 'A VISSZAJÁTSZÁS VÉGE': 'END OF REPLAY', 'Új meccs': 'New match', 'Tovább nézem': 'Keep watching',
   '💾 Visszajátszás': '💾 Replay', 'A meccs visszajátszása fájlba': 'Save the replay of this match to a file',
-  'Győztes: {0} · Legnagyobb területed: {1}% · pontszám: {2}': 'Winner: {0} · Your peak land: {1}% · score: {2}', 'Legnagyobb területed: {0}% · pontszám: {1}': 'Your peak land: {0}% · score: {1}',
+  'Győztes: {0} · Legnagyobb területed: {1}% · pontszám: {2} (nehézség {3})': 'Winner: {0} · Your peak land: {1}% · score: {2} (difficulty {3})', 'Legnagyobb területed: {0}% · pontszám: {1} (nehézség {2})': 'Your peak land: {0}% · score: {1} (difficulty {2})', ',': '.',
   '{0} csapat': '{0} team', 'Kék csapat': 'Blue team', 'Piros csapat': 'Red team', 'Zöld csapat': 'Green team', 'Arany csapat': 'Gold team',
   // ---- súgó
   'SÚGÓ': 'HELP', 'Bezárás': 'Close', 'Kezdés:': 'Start:', 'kattints a térképre, oda kerül a bázisod.': 'click the map, your base goes there.',
