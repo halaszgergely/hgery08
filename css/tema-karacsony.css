@@ -176,6 +176,8 @@ html.tema-static #page.pgin::before{display:none}
 @keyframes tema-rezeg{0%,100%{transform:rotate(0)}20%{transform:rotate(-6deg)}45%{transform:rotate(5deg)}70%{transform:rotate(-3deg)}}
 body.hasplayer .tema-fa{bottom:96px}
 body.chatmode .tema-fa,body.hastabs .tema-fa{display:none}
+/* csak a listaoldalakon: eszköz, játék, lejátszó és Kezelés fölött nem takarhat ki semmit (pl. a Küldés gombot) */
+body:not(.hfabok) .tema-fa{display:none}
 /* játék közben semmi lebegő díszítés (hó, fa, hóember, dér, szán, tűzijáték stb.) */
 body.tabgame #tema-ho,body.tabgame #tema-ho2,body.tabgame [class^="tema-"]{display:none!important}
 
