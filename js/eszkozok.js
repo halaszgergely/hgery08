@@ -24,10 +24,13 @@ export function unlistedHtml(ctx = {}) {
   return l.length ? `<section class="eszunl"><h2><i class="ic ic-wrench"></i> Online eszközök</h2><div class="eszgrid">${l.map(kartya).join('')}</div></section>` : '';
 }
 
+// az Arcade-ba költözött eszközök régi címe oda visz
+const ATKOLTOZOTT = { tozsde: '#/arcade/tozsde' };
+
 export function render(id, ctx = {}) {
   const [eid, ...rest] = String(id || '').split('/'), sub = rest.join('/'); id = eid;   // #/eszkozok/<id>/<al-cím> → az eszköz a „#<al-cím>”-et kapja
   const e = id ? ESZKOZOK.find(x => x.id === id && x.statusz !== 'hamarosan' && !x.ujlap && !kulso(x)) : null;
-  if (id && !e) { location.replace('#/eszkozok'); return; }
+  if (id && !e) { location.replace(ATKOLTOZOTT[id] || '#/eszkozok'); return; }
   if (e && !nyithato(e, ctx)) {
     document.title = 'Online eszközeink · HGWS';
     $('#page').innerHTML = '<div class="full"><div><div class="big"><i class="ic ic-lock"></i></div><h2>Ez az eszköz most nem érhető el</h2><p><a href="#/eszkozok">Vissza az Online eszközeinkhez</a></p></div></div>';

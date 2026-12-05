@@ -26,7 +26,7 @@ async function lap(id, { mobil = false, elo } = {}) {
   await p.route(/open-meteo\.com/, r => r.fulfill({ json: idojarasMinta(r.request().url()) }));
   await p.route(/cdnjs\.cloudflare\.com\/.*html2canvas/, r => r.fulfill({ contentType: 'text/javascript', body: 'window.html2canvas=async el=>{const c=document.createElement("canvas");c.width=200;c.height=100;return c}' }));
   if (elo) await elo(p, ctx);
-  await p.goto(`${BASE}/eszkozok/${id}/index.html`); await p.waitForTimeout(500);
+  await p.goto(`${BASE}/${id === 'tozsde' ? 'jatekok' : 'eszkozok'}/${id}/index.html`); await p.waitForTimeout(500);
   return { p, ctx, hibak, kep: async nev => p.screenshot({ path: `${KEPEK}/${id}${nev ? '-' + nev : ''}${mobil ? '-390' : ''}.png`, fullPage: !['pixelvaszon'].includes(id) }) };
 }
 function idojarasMinta(url) {
@@ -38,7 +38,7 @@ function idojarasMinta(url) {
 }
 async function vege(l, nev) { await l.kep(); ok(!l.hibak.length, 'konzolhiba: ' + l.hibak.join(' | ')); await l.ctx.close(); }
 
-const ESZKOZOK = ['kalkulator', 'locsoljakma', 'konfigurator', 'tozsde', 'qrkod', 'jelszo', 'fejleszto', 'keptomorito', 'linkrovidito', 'elszamolo', 'ugyfelszolgalat', 'hibauzenet', 'pixelvaszon', 'villany', 'kodjatszoter', 'modellnezo', 'plc', 'utvonal', 'feliratozo', 'kviz', 'kozosnezes'];
+const ESZKOZOK = ['kalkulator', 'locsoljakma', 'konfigurator', 'qrkod', 'jelszo', 'fejleszto', 'keptomorito', 'linkrovidito', 'elszamolo', 'ugyfelszolgalat', 'hibauzenet', 'pixelvaszon', 'villany', 'kodjatszoter', 'modellnezo', 'plc', 'utvonal', 'feliratozo', 'kviz', 'kozosnezes'];
 
 await t('lista.js: minden új eszköz szerepel, és van mappája', async () => {
   const { ESZKOZOK: L } = await import(path.join(GYOKER, 'eszkozok/lista.js'));
