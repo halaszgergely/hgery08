@@ -1,6 +1,7 @@
 // HGWS Kvíz és szavazás – szerkesztő, házigazda-nézet (kivetítés) és játékos-nézet (telefon)
-import { $, $$, esc, toast, tar, letolt, masol } from '../kozos.js?v=202612051050';
-import { qrSvg } from '../fajlkuldo/qr.js?v=202612051050';
+import { $, $$, esc, toast, tar, letolt, masol } from '../kozos.js?v=202612051058';
+import { KESZ } from './kesz.js?v=202612051058';
+import { qrSvg } from '../fajlkuldo/qr.js?v=202612051058';
 
 const ALAK = ['▲', '◆', '●', '■', '★', '⬟'];
 const KODABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -13,7 +14,7 @@ const uid8 = () => Math.random().toString(36).slice(2, 10);
 /* ================= háttér: Firestore vagy helyi (teszt) ================= */
 let B = null;
 async function hatterFire() {
-  const core = await import('../../js/core.js?v=202612051050').catch(() => null);
+  const core = await import('../../js/core.js?v=202612051058').catch(() => null);
   if (!core || core.notConfigured || !core.auth) return null;
   const FB = core.FB; await core.auth.authStateReady();
   const u = core.auth.currentUser, tag = !!u && !u.isAnonymous;
@@ -22,7 +23,7 @@ async function hatterFire() {
   let db = u ? core.db : null, me = u ? { uid: u.uid, nev, tag } : null;
   // bejelentkezés nélkül külön, névtelen Firebase-példánnyal játszik – az oldal belépését nem érinti
   async function jatekosDb() {
-    if (db) return; const { firebaseConfig } = await import('../../firebase-config.js?v=202612051050');
+    if (db) return; const { firebaseConfig } = await import('../../firebase-config.js?v=202612051058');
     const app = FB.initializeApp(firebaseConfig, 'kviz'), a = FB.getAuth(app); await a.authStateReady();
     const uu = a.currentUser || (await FB.signInAnonymously(a)).user; db = FB.getFirestore(app); me = { uid: uu.uid, nev: '', tag: false };
   }
@@ -69,8 +70,21 @@ if (!Array.isArray(L)) L = [
   { id: uid8(), cim: 'Melyik játékkal játsszunk?', mod: 'szav', ido: 30, k: [{ q: 'Mi legyen ma este?', o: ['Kohóvár', 'Cable Horror', 'Derail Hungary', 'Water Blast'], h: -1, t: 30 }] }];
 const mentL = () => tar.set(LK, L);
 let torolIgeny = null;
+let keszMod = '';
+function keszRajz() {
+  $$('#keszSzuro [data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === keszMod));
+  $('#kesz').innerHTML = KESZ.filter(k => !keszMod || (keszMod === 'hgws' ? k.id.startsWith('hgws-') : k.mod === keszMod)).map(k => `<div class="kk" data-kesz="${k.id}"><span class="ik">${k.ikon}</span><div><b>${esc(k.cim)}</b><span class="kis">${k.mod === 'szav' ? 'Szavazás' : 'Kvíz'} · ${k.k.length} kérdés</span></div>
+    <button class="ghost kicsi" data-a="masol" title="Másolat a saját kvízeim közé, szerkeszthető">⧉<span> Saját</span></button><button class="kicsi" data-a="ind" title="Indítás"${B?.me?.tag ? '' : ' disabled'}>▶<span> Indítás</span></button></div>`).join('');
+}
+const keszMasolat = k => ({ ...JSON.parse(JSON.stringify(k)), id: uid8() });
+$('#keszSzuro').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { keszMod = b.dataset.m; keszRajz(); } };
+$('#kesz').onclick = e => {
+  const a = e.target.closest('[data-a]')?.dataset.a, k = KESZ.find(x => x.id === e.target.closest('[data-kesz]')?.dataset.kesz); if (!a || !k) return;
+  if (a === 'ind') indit(keszMasolat(k));
+  if (a === 'masol') { const m = keszMasolat(k); L.unshift(m); mentL(); szerk(m); toast('Bekerült a saját kvízeid közé'); }
+};
 function menu() {
-  view('menu'); history.replaceState(null, '', location.pathname + location.search);
+  view('menu'); keszRajz(); history.replaceState(null, '', location.pathname + location.search);
   $('#nemTag').hidden = !!B?.me?.tag;
   $('#lista').innerHTML = L.length ? L.map(k => `<div class="k" data-id="${k.id}"><span class="jel ${k.mod}">${k.mod === 'szav' ? 'SZAVAZÁS' : 'KVÍZ'}</span><b>${esc(k.cim || 'Névtelen')}</b><span class="kis">${k.k.length} kérdés</span>
     <button class="ghost kicsi" data-a="szerk">Szerkesztés</button><button class="ghost kicsi" data-a="dup" title="Másolat">⧉</button><button class="ghost kicsi" data-a="del" title="Törlés">✕</button><button class="kicsi" data-a="ind"${B?.me?.tag ? '' : ' disabled'}>▶ Indítás</button></div>`).join('') : '<p class="kis">Még nincs kvízed.</p>';
