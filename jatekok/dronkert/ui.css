@@ -1,0 +1,60 @@
+/* HGWS DRÓNKERT – kezelőfelület a HGWS oldal sötét arculatával (mélykék háttér, arany kiemelés). */
+:root{--bg:#04070e;--bg1:#070d1a;--bg2:#0a1324;--bg3:#0e1a30;--line:rgba(120,190,255,.14);--line2:rgba(120,190,255,.26);--gold1:#fff3c4;--gold2:#e8b656;--gold3:#a8702a;--ink:#ebe6da;--ink2:#c9c3b5;--muted:#8f8a7e;--water:#6cc6ff;--red:#ff5a4d;--green:#5ee08a;--lh:20px}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--ink);font:500 13px/1.4 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#ui{position:fixed;inset:0;display:grid;grid-template-columns:minmax(360px,44%) 1fr;grid-template-rows:46px 1fr 150px;grid-template-areas:"fent fent" "kod kert" "konzol oldal"}
+button{font:inherit;font-weight:600;color:var(--ink);background:rgba(255,255,255,.05);border:1px solid var(--line2);border-radius:10px;padding:6px 12px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.1)}button:disabled{opacity:.38;cursor:default}
+button.fo{background:linear-gradient(180deg,#f1c96c,#c8923a);border-color:#f6dc98;color:#1a1204}button.fo:hover{background:linear-gradient(180deg,#f8d684,#d49d43)}
+button.all{background:rgba(255,90,77,.16);border-color:rgba(255,90,77,.6);color:#ffc2b6}
+button.kis{padding:3px 9px;border-radius:8px;font-size:12px}button.on{border-color:var(--gold2);color:var(--gold1);background:rgba(232,182,86,.14)}
+b,.szam{font-variant-numeric:tabular-nums}
+#fent{grid-area:fent;display:flex;align-items:center;gap:10px;padding:0 10px;background:var(--bg1);border-bottom:1px solid var(--line);white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+#fent h1{font:700 15px/1 "Cinzel",Georgia,serif;letter-spacing:.08em;color:var(--gold1);display:flex;align-items:center;gap:7px}#fent h1 img{width:24px;height:24px}
+#keszlet{display:flex;gap:6px;margin-left:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-weight:700}
+.chip.keves{border-color:rgba(255,90,77,.5);color:#ffb4a6}
+#fent .jobb{margin-left:auto;display:flex;align-items:center;gap:8px}
+#ido{color:var(--ink2);font-weight:700}
+/* szerkesztő */
+#pKod{grid-area:kod;display:flex;min-height:0;background:#060b16;border-right:1px solid var(--line);position:relative;font:500 13px/var(--lh) ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,Consolas,monospace}
+#sorok{flex:0 0 40px;padding:10px 6px 10px 0;text-align:right;color:#4d5a70;overflow:hidden;user-select:none;white-space:pre;background:#050912}
+#kodter{position:relative;flex:1;min-width:0;overflow:hidden}
+#szines,#kod{position:absolute;inset:0;margin:0;padding:10px 12px;border:0;font:inherit;white-space:pre;tab-size:4;overflow:auto;letter-spacing:0}
+#szines{pointer-events:none;color:#d7dce6;overflow:hidden}
+#kod{background:none;color:transparent;caret-color:#fff;resize:none;outline:0;-webkit-text-fill-color:transparent}
+#kod::selection{background:rgba(108,198,255,.3)}
+#jelzo,#hibasor{position:absolute;left:0;right:0;height:var(--lh);pointer-events:none}
+#jelzo{background:rgba(232,182,86,.13);border-left:3px solid var(--gold2)}#hibasor{background:rgba(255,90,77,.2);border-left:3px solid var(--red)}
+.k{color:#ff8fb0}.s{color:#b8e986}.n{color:#f5c56b}.m{color:#5f6d84;font-style:italic}.f{color:#6cc6ff}.c{color:#e8b656}
+/* konzol */
+#pKonzol{grid-area:konzol;background:#050912;border-top:1px solid var(--line);border-right:1px solid var(--line);overflow-y:auto;padding:8px 12px;font:500 12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--ink2)}
+#pKonzol .hiba{color:#ff9d91}#pKonzol .jo{color:var(--green)}#pKonzol .arany{color:var(--gold1)}#pKonzol .halv{color:var(--muted)}
+/* kert */
+#pKert{grid-area:kert;position:relative;min-height:0;background:radial-gradient(120% 100% at 50% 0,#12233f,#070d1a 70%)}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+#uzi{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:9px 18px;border-radius:12px;border:1px solid var(--gold3);background:rgba(7,13,26,.94);color:var(--gold1);font-weight:700;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:92%}
+#uzi .gsor{display:flex;gap:8px;justify-content:center;margin-top:8px}
+/* oldalsó lapok */
+#pOldal{grid-area:oldal;display:flex;flex-direction:column;min-height:0;background:var(--bg1);border-top:1px solid var(--line)}
+#lapok{display:flex;gap:4px;padding:6px 10px 0}
+#lapok button{border-radius:9px 9px 0 0;border-bottom:0;padding:5px 12px}
+#lapok .mobil{display:none}
+#lapT{flex:1;overflow-y:auto;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;align-content:start;border-top:1px solid var(--line)}
+.kartya{padding:9px 11px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
+.kartya.kesz{opacity:.55}.kartya.zart{opacity:.4}
+.kartya .f{display:flex;align-items:center;gap:8px;margin-bottom:3px}.kartya .f b{flex:1;color:#fff}.kartya .f small{color:var(--gold2);font-weight:700}
+.kartya p{color:var(--muted);font-size:12px;line-height:1.35;margin-bottom:6px}
+.kartya .ar{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.kartya .ar .chip{font-size:12px;padding:2px 7px}
+.kartya code,.konyv code{font:600 12.5px ui-monospace,Menlo,Consolas,monospace;color:#6cc6ff}
+.konyv{padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03)}.konyv p{color:var(--ink2);font-size:12px;margin-top:2px}
+@media (min-width:821px){#ui{grid-template-rows:46px 1fr minmax(170px,34%)}}
+/* telefon: felül a kert, alatta lapok */
+@media (max-width:820px){
+  #ui{grid-template-columns:1fr;grid-template-rows:42px 38% 36px 1fr;grid-template-areas:"fent" "kert" "lapok" "also"}
+  #pOldal{display:contents}#lapok{grid-area:lapok;padding:4px 6px 0;background:var(--bg1);border-top:1px solid var(--line)}#lapok .mobil{display:block}
+  #pKod,#pKonzol,#lapT{grid-area:also;border-right:0}
+  body:not([data-lap=kod]) #pKod,body:not([data-lap=konzol]) #pKonzol,body[data-lap=kod] #lapT,body[data-lap=konzol] #lapT{display:none}
+  #fent h1 span{display:none}#fent{gap:6px;padding:0 6px}.chip{padding:2px 6px;font-size:12px}#lapok button{padding:5px 9px;font-size:12px}
+}
