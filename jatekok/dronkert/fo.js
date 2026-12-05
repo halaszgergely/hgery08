@@ -1,9 +1,9 @@
 /* HGWS DRÓNKERT – indítás, főciklus, kódszerkesztő, feloldások, kézikönyv, mentés, ranglista. */
-import { Gep, Hiba, hasznalt, szoveg } from './nyelv.js?v=202612050957';
-import { Vilag } from './vilag.js?v=202612050957';
-import { Rajz } from './rajz.js?v=202612050957';
-import { javaslatok } from './kieg.js?v=202612050957';
-import { TARGY, FOLD, KONYV, KEZDO, MERETEK, NYELVI, CELOK, OKTATO } from './adat.js?v=202612050957';
+import { Gep, Hiba, hasznalt, szoveg } from './nyelv.js?v=202612050959';
+import { Vilag } from './vilag.js?v=202612050959';
+import { Rajz } from './rajz.js?v=202612050959';
+import { javaslatok } from './kieg.js?v=202612050959';
+import { TARGY, FOLD, KONYV, KEZDO, MERETEK, NYELVI, CELOK, OKTATO } from './adat.js?v=202612050959';
 
 const KULCS = 'hgws-dronkert-v1', HANGK = 'hgws-dronkert-hang', GAME = 'dronkert', LH = 20;
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -22,6 +22,7 @@ const kod = $('#kod'), kodter = $('#kodter'), szines = $('#szines'), sorok = $('
 /* ---------- mentés ---------- */
 let M = null; try { M = JSON.parse(localStorage.getItem(KULCS)); } catch (_) {} if (!M || M.v !== 1) M = { v: 1, vilag: null };
 if (!M.fajlok) { M.fajlok = [{ n: 'main', kod: M.kod || KEZDO }]; M.akt = 0; delete M.kod; } if (M.okt == null) M.okt = M.vilag ? -1 : 0;
+let oktNez = M.okt; // a megnyitott lecke: vissza lehet lapozni, a haladás (M.okt) közben megmarad
 let vilag = new Vilag(M.vilag), gep = null, kuldve = 0, hibaSor = 0, szunet = false;
 const rajz = new Rajz($('#c'));
 function ment() { M.fajlok[M.akt].kod = kod.value; M.vilag = vilag.s; try { localStorage.setItem(KULCS, JSON.stringify(M)); } catch (_) {} }
@@ -118,16 +119,16 @@ let oldalLap = 'fold', lapJel = '';
 function lapValt(l) { document.body.dataset.lap = l; if (l === 'okt') document.querySelector('#lapok [data-lap=okt]').classList.remove('uj'); if (l !== 'kod' && l !== 'konzol') oldalLap = l; for (const b of document.querySelectorAll('#lapok button')) b.classList.toggle('on', b.dataset.lap === (matchMedia('(max-width:820px)').matches ? l : oldalLap)); lapJel = ''; lapRajz(); if (l === 'kod') szinez(); }
 function lapRajz() {
   const s = vilag.s, jel = oldalLap + JSON.stringify(s.f) + (oldalLap === 'fold' ? FOLD.map(f => +vilag.veheto(f.id)).join('') + FOLD.map(f => { const a = vilag.ar(f.id); return a ? Object.keys(a).map(t => +(s.k[t] >= a[t])).join('') : ''; }).join('|')
-    : oldalLap === 'cel' ? Object.keys(s.cel).length : oldalLap === 'okt' ? M.okt : oldalLap === 'valt' ? (gep ? gep.valtozok().map(([k, v]) => k + szoveg(v, true)).join('\n') + vilag.dronDb() : '-') : '');
+    : oldalLap === 'cel' ? Object.keys(s.cel).length : oldalLap === 'okt' ? oktNez + '/' + M.okt : oldalLap === 'valt' ? (gep ? gep.valtozok().map(([k, v]) => k + szoveg(v, true)).join('\n') + vilag.dronDb() : '-') : '');
   if (jel === lapJel) return; lapJel = jel; lapT.classList.toggle('egy', oldalLap === 'okt');
   if (oldalLap === 'fold') lapT.innerHTML = FOLD.map(f => { const sz = vilag.szint(f.id), a = vilag.ar(f.id), zart = f.kell && !vilag.szint(f.kell);
     return `<div class="kartya ${!a ? 'kesz' : zart ? 'zart' : ''}"><div class="f"><b>${f.n}</b>${f.szint.length > 1 ? `<small>${sz} / ${f.szint.length}</small>` : sz ? '<small>✓</small>' : ''}</div><p>${esc(f.l)}${f.id === 'bovites' ? ` Most: ${s.n}×${s.n}.` : ''}</p>` +
       (a ? `<div class="ar">${Object.keys(a).map(t => `<span class="chip ${s.k[t] >= a[t] ? '' : 'keves'}">${TARGY[t].i} ${hu(a[t])}</span>`).join('')}<button class="kis ${vilag.veheto(f.id) ? 'fo' : ''}" data-f="${f.id}" ${vilag.veheto(f.id) ? '' : 'disabled'}>${zart ? 'Előbb: ' + FOLD.find(x => x.id === f.kell).n : 'Feloldás'}</button></div>` : '') + `</div>`; }).join('');
   else if (oldalLap === 'cel') lapT.innerHTML = CELOK.map(([id, sz]) => `<div class="konyv ${s.cel[id] ? 'megvan' : ''}"><b>${s.cel[id] ? '🏅' : '○'} ${esc(sz)}</b></div>`).join('');
   else if (oldalLap === 'valt') lapT.innerHTML = gep ? (gep.valtozok().map(([k, v]) => `<div class="konyv"><code>${esc(k)}</code><p>${esc(szoveg(v, true)).slice(0, 300)}</p></div>`).join('') || '<div class="konyv"><p>A programnak még nincs változója.</p></div>') + `<div class="konyv"><code>drónok</code><p>${vilag.dronDb()} / ${vilag.maxDron()}</p></div>` : '<div class="konyv"><p>Itt látszanak a futó program változói. A ❚❚ megállítja, a ⏭ egy utasítást léptet.</p></div>';
-  else if (oldalLap === 'okt') { const i = M.okt, l = OKTATO[i];
+  else if (oldalLap === 'okt') { const i = oktNez, l = OKTATO[i];
     lapT.innerHTML = i < 0 || !l ? `<div class="kartya"><div class="f"><b>Az oktató ki van kapcsolva</b></div><div class="ar"><button class="kis" data-okt="0">Elölről</button></div></div>`
-      : `<div class="kartya okt"><div class="f"><b>${i + 1}. ${esc(l.c)}</b><small>${i + 1} / ${OKTATO.length}</small></div><p>${esc(l.sz)}</p>${l.kod ? `<pre>${esc(l.kod)}</pre>` : ''}<div class="ar">${l.kod ? '<button class="kis fo" data-okt="be">Beillesztés a szerkesztőbe</button>' : ''}${i > 0 ? '<button class="kis" data-okt="vissza">◀ Előző</button>' : ''}${i < OKTATO.length - 1 ? '<button class="kis" data-okt="tovabb">Következő ▶</button>' : ''}<button class="kis" data-okt="ki">Kikapcsolás</button></div></div>`; }
+      : `<div class="kartya okt"><div class="f"><b>${i + 1}. ${esc(l.c)}</b><small>${i < M.okt ? '✓ ' : ''}${i + 1} / ${OKTATO.length}</small></div><p>${esc(l.sz)}</p>${l.kod ? `<pre>${esc(l.kod)}</pre>` : ''}<div class="ar">${l.kod ? '<button class="kis fo" data-okt="be">Beillesztés a szerkesztőbe</button>' : ''}${i > 0 ? '<button class="kis" data-okt="vissza">◀ Előző</button>' : ''}${i < OKTATO.length - 1 ? '<button class="kis" data-okt="tovabb">Következő ▶</button>' : ''}<button class="kis" data-okt="ki">Kikapcsolás</button></div></div>`; }
   else lapT.innerHTML = KONYV.filter(k => !k[2] || vilag.szint(k[2])).map(k => `<div class="konyv"><code>${esc(k[0])}</code><p>${esc(k[1])}</p></div>`).join('');
 }
 function uzenet(html, gombok2) { uzi.innerHTML = html + (gombok2 ? `<div class="gsor">${gombok2.map(([n, o], i) => `<button class="kis ${o || ''}" data-u="${i}">${n}</button>`).join('')}</div>` : ''); uzi.hidden = false; uzi.onclick = e => { const b = e.target.closest('[data-u]'); if (!b) return; uzi.hidden = true; const f = gombok2[+b.dataset.u][2]; f && f(); }; }
@@ -140,9 +141,9 @@ $('#ui').addEventListener('click', e => {
   else if (e.target.dataset.torol) { if (!gep) { M.fajlok.splice(M.akt, 1); M.akt = 0; kod.value = M.fajlok[0].kod; fajlRajz(); szinez(); ment(); } }
   else if (b.dataset.fajl) fajlValt(+b.dataset.fajl);
   else if (b.dataset.ujfajl) { let k = 2; while (M.fajlok.some(f => f.n === 'fajl' + k)) k++; M.fajlok.push({ n: 'fajl' + k, kod: '' }); fajlValt(M.fajlok.length - 1); kod.focus(); }
-  else if (b.dataset.okt) { const o = b.dataset.okt; if (o === 'be') { if (gep) allj('■ Leállítva.'); kod.value = OKTATO[M.okt].kod; hibaSor = 0; szinez(); if (matchMedia('(max-width:820px)').matches) lapValt('kod'); } else M.okt = o === 'ki' ? -1 : o === 'tovabb' ? M.okt + 1 : o === 'vissza' ? M.okt - 1 : 0; lapJel = ''; lapRajz(); ment(); }
+  else if (b.dataset.okt) { const o = b.dataset.okt; if (o === 'be') { if (gep) allj('■ Leállítva.'); kod.value = OKTATO[oktNez].kod; hibaSor = 0; szinez(); if (matchMedia('(max-width:820px)').matches) lapValt('kod'); } else { oktNez = o === 'ki' ? -1 : o === 'tovabb' ? oktNez + 1 : o === 'vissza' ? oktNez - 1 : 0; if (o !== 'vissza' && (o !== 'tovabb' || oktNez > M.okt)) M.okt = oktNez; } lapJel = ''; lapRajz(); ment(); }
   else if (b.id === 'bHang') { hang.be = !hang.be; try { localStorage.setItem(HANGK, hang.be ? '1' : '0'); } catch (_) {} gombok(); }
-  else if (b.id === 'bUj') uzenet('Újrakezded a kertet? A készlet és a feloldások elvesznek, a kódod megmarad.', [['Újrakezdés', 'all', () => { allj(); vilag = new Vilag(null); kuldve = 0; M.okt = 0; konzol.textContent = ''; lapJel = ''; ment(); }], ['Mégse']]);
+  else if (b.id === 'bUj') uzenet('Újrakezded a kertet? A készlet és a feloldások elvesznek, a kódod megmarad.', [['Újrakezdés', 'all', () => { allj(); vilag = new Vilag(null); kuldve = 0; M.okt = oktNez = 0; konzol.textContent = ''; lapJel = ''; ment(); }], ['Mégse']]);
   else if (b.dataset.lap) lapValt(b.dataset.lap);
   else if (b.dataset.f) { const id = b.dataset.f; if (vilag.vesz(id)) { const f = FOLD.find(x => x.id === id); ir(`✓ Feloldva: ${f.n}${id === 'bovites' ? ` (${MERETEK[vilag.szint(id)]}×${MERETEK[vilag.szint(id)]})` : f.szint.length > 1 ? ' ' + vilag.szint(id) + '. szint' : ''}`, 'jo');
     if (id === 'arany') { ir(`🏆 Megvan az Arany Locsolófej! Idő: ${mp(vilag.s.kesz)}, pontszám: ${hu(vilag.pont())}.`, 'arany'); uzenet(`🏆 Megvan az Arany Locsolófej!<br>Idő: ${mp(vilag.s.kesz)} · ${hu(vilag.pont())} pont`, [['Rendben', 'fo']]); pontKuld(); }
@@ -158,7 +159,7 @@ function kepkocka(most) {
   for (const e of vilag.esem) { rajz.esemeny(e, vilag); hangEsem(e); } vilag.esem.length = 0;
   if (gep) sorJel();
   if ((hudIdo -= dt) <= 0) { hudIdo = 0.25; fent(); for (const c of vilag.celok()) { ir('🏅 Cél teljesítve: ' + c, 'arany'); hang.ut(784, .25, .05, 'triangle'); }
-    if (M.okt >= 0 && OKTATO[M.okt] && M.okt < OKTATO.length - 1 && OKTATO[M.okt].ok(vilag)) { M.okt++; ir('🎓 Új lecke: ' + OKTATO[M.okt].c, 'jo'); hang.ut(660, .2, .05, 'triangle'); if (oldalLap !== 'okt') document.querySelector('#lapok [data-lap=okt]').classList.add('uj'); lapJel = ''; }
+    if (M.okt >= 0 && OKTATO[M.okt] && M.okt < OKTATO.length - 1 && OKTATO[M.okt].ok(vilag)) { oktNez = ++M.okt; ir('🎓 Új lecke: ' + OKTATO[M.okt].c, 'jo'); hang.ut(660, .2, .05, 'triangle'); if (oldalLap !== 'okt') document.querySelector('#lapok [data-lap=okt]').classList.add('uj'); lapJel = ''; }
     lapRajz(); }
   rajz.rajzol(vilag, dt);
 }
