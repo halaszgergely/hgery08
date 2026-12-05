@@ -1,10 +1,10 @@
 /* HGWS GŐZSZIVATTYÚ-TELEP – a gépház rajza (canvas 2D): előre megrajzolt háttér, mozgó gépészet, műszerek, részecskék, fények.
    A jelenet logikai mérete 1760×900; a vászonhoz arányosan igazodik, a fal és a padló a széleken túl is folytatódik. */
-import { napszak } from './adat.js?v=202612051109';
+import { napszak } from './adat.js?v=202612051128';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { const a = Array.isArray(r) ? r : [r, r, r, r], [tl, tr, br, bl] = a.length === 4 ? a : [a[0], a[0], a[0], a[0]]; this.moveTo(x + tl, y); this.lineTo(x + w - tr, y); this.quadraticCurveTo(x + w, y, x + w, y + tr); this.lineTo(x + w, y + h - br); this.quadraticCurveTo(x + w, y + h, x + w - br, y + h); this.lineTo(x + bl, y + h); this.quadraticCurveTo(x, y + h, x, y + h - bl); this.lineTo(x, y + tl); this.quadraticCurveTo(x, y, x + tl, y); this.closePath(); };
 
-const SZ = 1760, MG = 830, PADLO = 668, TAU = Math.PI * 2;
+const SZ = 1760, MG = 830, PADLO = 668, TAU = Math.PI * 2, DX = 1080, DY = 520;     // a további gépsorok eltolása: egymás mellett (DX) vagy egymás alatt, alsó csarnokban (DY)
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const hu = (v, t = 0) => v.toLocaleString('hu-HU', { minimumFractionDigits: t, maximumFractionDigits: t });
 const veletlen = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -49,7 +49,7 @@ export class Rajz {
   constructor(cv) {
     this.cv = cv; this.c = cv.getContext('2d', { alpha: false });
     this.hatter = document.createElement('canvas'); this.feny = document.createElement('canvas');
-    this.resz = []; this.sima = {}; this.ido = 0; this.razas = 0; this.fejlJel = '';
+    this.resz = []; this.sima = {}; this.ido = 0; this.razas = 0; this.fejlJel = ''; this.gepN = 1; this.SZ = SZ; this.MGt = MG; this.alatt = false; this.faz = [];
     this.logo = new Image(); this.logo.onload = () => { this.kell = true; }; this.logo.src = '../../img/logo.webp';
     // puha folt a gőzhöz és a füsthöz
     const p = this.folt = document.createElement('canvas'); p.width = p.height = 64; const g = p.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
@@ -60,8 +60,11 @@ export class Rajz {
   meretez() {
     const cv = this.cv, w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight, dpr = Math.min(window.devicePixelRatio || 1, w * h > 1.6e6 ? 1.25 : 2);
     this.W = w; this.H = h; this.dpr = dpr; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    const sk = this.sk = Math.min(w / SZ, h / MG);
-    this.ox = (w - SZ * sk) / 2; this.oy = (h - MG * sk) * 0.8;
+    // több gépsornál az az elrendezés nyer, amelyik nagyobb képet ad: egymás mellett vagy egymás alatt
+    const N = this.gepN, skSor = Math.min(w / (SZ + DX * (N - 1)), h / MG), skAlatt = Math.min(w / SZ, h / (MG + DY * (N - 1)));
+    this.alatt = N > 1 && skAlatt > skSor; this.SZ = this.alatt ? SZ : SZ + DX * (N - 1); this.MGt = this.alatt ? MG + DY * (N - 1) : MG;
+    const sk = this.sk = Math.min(w / this.SZ, h / this.MGt);
+    this.ox = (w - this.SZ * sk) / 2; this.oy = (h - this.MGt * sk) * 0.8;
     this.hatter.width = cv.width; this.hatter.height = cv.height;
     this.feny.width = Math.max(2, Math.ceil(w / 5)); this.feny.height = Math.max(2, Math.ceil(h / 5));
     this.kell = true;
@@ -165,7 +168,8 @@ export class Rajz {
     for (const m of MUSZER) this.muszerLap(g, m);
 
     /* --- lámpák --- */
-    for (const x of [700, 1398]) { g.strokeStyle = '#0b0b0c'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, fent); g.lineTo(x, 34); g.stroke(); g.fillStyle = '#16211c'; g.beginPath(); g.moveTo(x - 34, 60); g.quadraticCurveTo(x - 26, 30, x, 28); g.quadraticCurveTo(x + 26, 30, x + 34, 60); g.closePath(); g.fill(); g.strokeStyle = '#2c4035'; g.lineWidth = 2; g.stroke(); }
+    for (const [x, ly] of this.lampak()) { g.save(); g.translate(0, ly); g.strokeStyle = '#0b0b0c'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, ly ? 26 : fent); g.lineTo(x, 34); g.stroke(); g.fillStyle = f.villany ? '#d9dcd6' : '#16211c'; g.beginPath(); g.moveTo(x - 34, 60); g.quadraticCurveTo(x - 26, 30, x, 28); g.quadraticCurveTo(x + 26, 30, x + 34, 60); g.closePath(); g.fill(); g.strokeStyle = f.villany ? '#7c8078' : '#2c4035'; g.lineWidth = 2; g.stroke(); g.restore(); }
+    if (f.villany) { this.vas(g, 1150, 620, 70, 48, 6, 1); this.cso(g, 1160, 606, 50, 14, 0, 'rez'); g.strokeStyle = '#1a1a1a'; g.lineWidth = 2; g.beginPath(); g.moveTo(1185, 606); g.bezierCurveTo(1185, 400, 1398, 200, 1398, 60); g.stroke(); this.tabla(g, 1185, 650, 'DINAMÓ', 8); }
 
     /* --- gőzvezeték a kazántól a gépig --- */
     this.cso(g, 492, 196, 26, 62, 1); this.cso(g, 492, 186, 322, 26, 0); this.cso(g, 788, 186, 26, 230, 1);
@@ -174,8 +178,25 @@ export class Rajz {
     this.vas(g, 772, 268, 58, 64, 8, 1);                                                     // a főgőzszelep háza
     this.tabla(g, 800, 352, 'FŐGŐZSZELEP');
 
+    const N = this.gepN;
+    if (N > 1 && this.alatt) {                                                              // alsó csarnok: födém, fal, gőzág lefelé
+      for (let i = 1; i < N; i++) {
+        const y0 = PADLO + DY * (i - 1);
+        this.tegla(g, bal, y0 + 60, jobb, PADLO + DY * i, ['#4d2b22', '#56312a', '#44251f', '#5c372b', '#4a2c26', '#3f221d'], '#1c1310', 66, 27, i * 13);
+        gr = g.createLinearGradient(0, y0 + 60, 0, y0 + 200); gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(bal, y0 + 60, jobb - bal, 140);
+        this.vas(g, bal, y0, jobb - bal, 60, 0); for (let x = Math.ceil(bal / 110) * 110; x < jobb; x += 110) this.szegecs(g, x, y0 + 30, 3.5);
+        g.fillStyle = '#14110f'; g.fillRect(bal, PADLO + DY * i, jobb - bal, 6);
+      }
+      this.cso(g, 648, 186, 18, 300 + DY * (N - 1) - 172, 1);
+      for (let i = 1; i < N; i++) { this.cso(g, 648, 300 + DY * i, 166, 14, 0); this.cso(g, 788, 300 + DY * i, 26, 116, 1); this.vas(g, 774, 334 + DY * i, 54, 46, 7, 1); }
+    } else if (N > 1) {                                                                     // gőzág jobbra, a további gépsorokhoz
+      this.cso(g, 800, 300, DX * (N - 1) + 14, 14, 0);
+      for (let i = 1; i < N; i++) { this.cso(g, 788 + DX * i, 300, 26, 116, 1); this.vas(g, 774 + DX * i, 334, 54, 46, 7, 1); }
+    }
     this.kazanRajz(g, f);
-    this.gepRajz(g, f);
+    this.gepRajz(g, f, 0, N === 1 || this.alatt);
+    for (let i = 1; i < N; i++) { const [hx, hy] = this.hely(i); g.save(); g.translate(hx, hy); this.gepRajz(g, f, hx, this.alatt || i === N - 1); this.tabla(g, 1290, 290, `${['I', 'II', 'III'][i]}. GÉPSOR`, 10); g.restore(); }
+    this.fejlRajz(g, f, fent);
 
     /* --- huzatszabályzó --- */
     this.vas(g, 98, 286, 44, 200, 5); g.fillStyle = '#07080a'; g.fillRect(116, 298, 8, 176);
@@ -184,6 +205,52 @@ export class Rajz {
     this.tabla(g, 120, 272, 'HUZAT');
     g.strokeStyle = '#0c0c0d'; g.lineWidth = 2; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(120, 286); g.lineTo(120, fent); g.stroke(); g.setLineDash([]);
     this.kell = false; this.fejlJel = JSON.stringify(f);
+  }
+
+  /** A mennyezeti lámpák helye: gépsoronként kettő. */
+  lampak() { const l = []; for (let i = 0; i < this.gepN; i++) { const [hx] = this.hely(i), y = this.alatt && i ? PADLO + DY * (i - 1) + 36 : 0; l.push([700 + hx, y], [1398 + hx, y]); } return l; }
+  /** Az i. gépsor eltolása a jelenetben. */
+  hely(i) { return this.alatt ? [0, DY * i] : [DX * i, 0]; }
+
+  /** A megvett fejlesztések látható szerkezetei a gépházban. */
+  fejlRajz(g, f, fent) {
+    if (f.telefon) {                                                                        // fali telefon
+      let gr = g.createLinearGradient(578, 0, 622, 0); gr.addColorStop(0, '#4a2e18'); gr.addColorStop(0.5, '#7a5230'); gr.addColorStop(1, '#3a2414'); g.fillStyle = gr; g.beginPath(); g.roundRect(578, 78, 44, 74, 4); g.fill(); g.strokeStyle = '#1e120a'; g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = '#c39a40'; for (const bx of [590, 610]) { g.beginPath(); g.arc(bx, 92, 7, 0, TAU); g.fill(); }
+      this.cso(g, 572, 104, 8, 26, 1, 'vas'); g.strokeStyle = '#111'; g.lineWidth = 2; g.beginPath(); g.moveTo(576, 130); g.quadraticCurveTo(566, 150, 586, 150); g.stroke();
+      g.fillStyle = '#1b1b1b'; g.beginPath(); g.roundRect(592, 116, 16, 22, 3); g.fill(); g.strokeStyle = '#0b0b0c'; g.lineWidth = 2; g.beginPath(); g.moveTo(600, 152); g.lineTo(600, fent); g.stroke();
+      this.tabla(g, 600, 166, 'TELEFON', 8);
+    }
+    if (f.szenauto) {                                                                       // a szénszerződés táblája
+      g.fillStyle = '#2a1c10'; g.fillRect(728, 84, 64, 58); g.strokeStyle = '#8a6a26'; g.lineWidth = 2; g.strokeRect(728, 84, 64, 58);
+      g.fillStyle = '#e9e0c8'; for (const [px, py, r] of [[734, 92, -0.06], [760, 96, 0.08], [744, 114, 0.03]]) { g.save(); g.translate(px + 12, py + 9); g.rotate(r); g.fillRect(-12, -9, 24, 18); g.fillStyle = '#7a705a'; for (let i = 0; i < 3; i++) g.fillRect(-9, -5 + i * 4, 18, 1.2); g.fillStyle = '#e9e0c8'; g.restore(); }
+      this.tabla(g, 760, 154, 'SZÉNSZERZŐDÉS', 8);
+    }
+    if (f.tapauto) {                                                                        // úszóház a vízszintüveg mellett
+      this.cso(g, 238, 356, 22, 80, 1, 'sarga'); this.cso(g, 256, 366, 8, 8, 0, 'vas'); this.cso(g, 256, 420, 8, 8, 0, 'vas'); this.cso(g, 234, 350, 30, 8, 0, 'vas'); this.cso(g, 234, 434, 30, 8, 0, 'vas');
+      g.strokeStyle = '#8a9099'; g.lineWidth = 3; g.beginPath(); g.moveTo(249, 350); g.lineTo(249, 336); g.lineTo(540, 336); g.lineTo(540, 400); g.stroke();
+    }
+    if (f.lefuvauto) {                                                                      // óraműves lefúvató
+      this.vas(g, 244, 552, 34, 34, 4, 1); g.fillStyle = '#efe6cf'; g.beginPath(); g.arc(261, 569, 11, 0, TAU); g.fill(); g.strokeStyle = '#1d1a14'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(261, 569); g.lineTo(261, 561); g.moveTo(261, 569); g.lineTo(267, 571); g.stroke();
+      g.strokeStyle = '#8a9099'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(244, 576); g.lineTo(228, 590); g.stroke();
+    }
+    if (f.huzatauto) {                                                                      // membrános nyomásszabályzó a huzaton
+      g.strokeStyle = '#b9673a'; g.lineWidth = 4; g.beginPath(); g.moveTo(178, 322); g.lineTo(210, 322); g.lineTo(210, 300); g.stroke();
+      let gr = g.createRadialGradient(160, 316, 3, 164, 322, 22); gr.addColorStop(0, '#f6e09a'); gr.addColorStop(0.6, '#c39a40'); gr.addColorStop(1, '#6b4e16'); g.fillStyle = gr; g.beginPath(); g.ellipse(164, 322, 20, 13, 0, 0, TAU); g.fill(); g.strokeStyle = '#3e2c0a'; g.lineWidth = 1.5; g.stroke();
+      g.strokeStyle = '#8a9099'; g.lineWidth = 3; g.beginPath(); g.moveTo(164, 335); g.lineTo(164, 360); g.lineTo(146, 380); g.stroke();
+    }
+    if (f.elomelegito) {                                                                    // bordás tápvíz-előmelegítő
+      this.vas(g, 548, 222, 90, 70, 5, 1); g.fillStyle = 'rgba(0,0,0,.45)'; for (let i = 0; i < 8; i++) g.fillRect(556 + i * 10, 230, 4, 54);
+      this.cso(g, 606, 292, 14, 113, 1); this.tabla(g, 593, 304, 'ELŐMELEGÍTŐ', 7);
+    }
+    if (f.tulhevito) {                                                                      // túlhevítő a gőzvezetéken
+      this.vas(g, 624, 166, 72, 52, 6, 1); g.strokeStyle = '#b3342a'; g.lineWidth = 4; g.beginPath(); for (let i = 0; i < 5; i++) { const xx = 634 + i * 13; g.moveTo(xx, 174); g.lineTo(xx, 210); } g.stroke(); this.tabla(g, 660, 156, 'TÚLHEVÍTŐ', 7);
+    }
+    if (f.toronyvez) for (let i = 0; i < this.gepN; i++) {                                  // jelzőhuzal a torony úszójától
+      const [hx, hy] = this.hely(i), x = 1046 + hx, teto = this.alatt && i ? PADLO + DY * (i - 1) + 60 : fent; g.save(); g.translate(0, hy);
+      this.vas(g, x - 16, 300, 32, 40, 4, 1); g.fillStyle = '#efe6cf'; g.fillRect(x - 10, 308, 20, 14); g.fillStyle = '#5fb4e6'; g.fillRect(x - 8, 314, 16, 6);
+      g.strokeStyle = '#0b0b0c'; g.lineWidth = 1.5; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, 300); g.lineTo(x, teto - hy); g.stroke(); g.setLineDash([]); g.strokeStyle = '#8a9099'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x - 16, 330); g.lineTo(1022 + hx, 380); g.stroke(); g.restore();
+    }
   }
 
   muszerLap(g, m) {
@@ -211,6 +278,10 @@ export class Rajz {
     let gr = g.createLinearGradient(0, 246, 0, teto + 8); gr.addColorStop(0, '#3b4047'); gr.addColorStop(1, '#17191d'); g.fillStyle = gr; g.beginPath(); g.ellipse(x, teto + 6, 200, 54, 0, Math.PI, TAU); g.fill();
     g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, teto + 6, 198, 52, 0, 1.15 * Math.PI, 1.85 * Math.PI); g.stroke();
     for (let i = 0; i < 13; i++) { const a = Math.PI * (1.1 + 0.8 * i / 12); this.szegecs(g, x + Math.cos(a) * 190, teto + 6 + Math.sin(a) * 46, 2.4); }
+    if (f.szigeteles) {                                                                     // szigetelés: világos burkolat pántokkal
+      gr = g.createLinearGradient(0, 246, 0, teto + 8); gr.addColorStop(0, '#d8d2c2'); gr.addColorStop(1, '#8a8474'); g.fillStyle = gr; g.beginPath(); g.ellipse(x, teto + 6, 196, 50, 0, Math.PI, TAU); g.fill();
+      g.strokeStyle = '#4a4a4a'; g.lineWidth = 4; for (let i = 1; i < 8; i++) { const xx = x - 196 + i * 49, hh = 50 * Math.sqrt(Math.max(0, 1 - ((xx - x) / 196) ** 2)); g.beginPath(); g.moveTo(xx, teto + 6); g.lineTo(xx, teto + 6 - hh); g.stroke(); }
+    }
     // gőzdóm
     this.cso(g, 474, 262, 62, 14, 0, 'vas'); gr = g.createLinearGradient(476, 0, 534, 0); gr.addColorStop(0, '#6b4e16'); gr.addColorStop(0.3, '#e8c873'); gr.addColorStop(0.55, '#c39a40'); gr.addColorStop(1, '#59400f'); g.fillStyle = gr; g.beginPath(); g.moveTo(478, 264); g.lineTo(478, 244); g.quadraticCurveTo(505, 214, 532, 244); g.lineTo(532, 264); g.closePath(); g.fill();
     // biztonsági szelep háza
@@ -229,7 +300,7 @@ export class Rajz {
     g.strokeStyle = '#0a0b0d'; g.lineWidth = 3; g.stroke(); g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r - 12, 0, TAU); g.stroke();
     for (let i = 0; i < 28; i++) { const a = i * TAU / 28; this.szegecs(g, x + Math.cos(a) * (r - 6), y + Math.sin(a) * (r - 6), 2.8); }
     // kazánszám-tábla és kis manométer
-    this.tabla(g, x, y - 132, f.kazan2 ? 'HGWS  I · II' : 'HGWS  I', 10);
+    this.tabla(g, x, y - 132, f.kazan3 ? 'HGWS  I · II · III' : f.kazan2 ? 'HGWS  I · II' : 'HGWS  I', 10);
     g.fillStyle = '#b58d36'; g.beginPath(); g.arc(x, y - 88, 30, 0, TAU); g.fill(); g.fillStyle = '#efe6cf'; g.beginPath(); g.arc(x, y - 88, 25, 0, TAU); g.fill();
     g.strokeStyle = '#b3342a'; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 88, 21, 0.75 * Math.PI + 9 / 14 * 1.5 * Math.PI, 2.25 * Math.PI); g.stroke();
     g.strokeStyle = '#1d1a14'; g.lineWidth = 1; for (let v = 0; v <= 14; v += 2) { const a = 0.75 * Math.PI + v / 14 * 1.5 * Math.PI; g.beginPath(); g.moveTo(x + Math.cos(a) * 23, y - 88 + Math.sin(a) * 23); g.lineTo(x + Math.cos(a) * 18, y - 88 + Math.sin(a) * 18); g.stroke(); }
@@ -252,7 +323,7 @@ export class Rajz {
     this.tabla(g, 606, 657, 'GYÚJTÓS', 8);
   }
 
-  gepRajz(g, f) {
+  gepRajz(g, f, dx = 0, utolso = true) {
     const y = GEP.y, nagy = !!f.henger, hm = nagy ? 82 : 68;                              // a henger fél magassága
     // lendkerékakna
     g.fillStyle = '#060606'; g.beginPath(); g.moveTo(1072, PADLO); g.lineTo(1508, PADLO); g.lineTo(1522, 716); g.lineTo(1058, 716); g.closePath(); g.fill();
@@ -292,7 +363,16 @@ export class Rajz {
     this.cso(g, 1680, 420, 26, y - sm - 420, 1, 'vas');
     gr = g.createLinearGradient(1648, 0, 1738, 0); gr.addColorStop(0, '#5c2c14'); gr.addColorStop(0.3, '#e09a6c'); gr.addColorStop(0.55, '#b9673a'); gr.addColorStop(1, '#4a2210'); g.fillStyle = gr; g.beginPath(); g.moveTo(1662, 424); g.bezierCurveTo(1632, 396, 1640, 318, 1693, 310); g.bezierCurveTo(1746, 318, 1754, 396, 1724, 424); g.closePath(); g.fill();   // légüst
     this.cso(g, 1656, 420, 74, 9, 0, 'sarga'); this.cso(g, 1672, 352, 42, 6, 0, 'sarga');
-    this.cso(g, 1730, 366, (this.W - this.ox) / this.sk - 1728, 24, 0, 'vas'); this.cso(g, 1744, 360, 10, 36, 1, 'vas'); this.tabla(g, 1670, y, 'SZIVATTYÚ', 10);
+    if (utolso) this.cso(g, 1730, 366, (this.W - this.ox) / this.sk - 1728 - dx, 24, 0, 'vas');
+    else { const fent = -this.oy / this.sk - 2; this.cso(g, 1730, 366, 40, 24, 0, 'vas'); this.cso(g, 1752, fent, 24, 390 - fent, 1, 'vas'); }
+    this.cso(g, 1744, 360, 10, 36, 1, 'vas'); this.tabla(g, 1670, y, 'SZIVATTYÚ', 10);
+    if (f.compound) {                                                                       // nagynyomású henger a tolattyúszekrényen
+      const hy = y - hm - 88; let g2 = g.createLinearGradient(0, hy, 0, hy + 42); g2.addColorStop(0, '#3a2414'); g2.addColorStop(0.45, '#8f6238'); g2.addColorStop(1, '#22150b'); g.fillStyle = g2; g.fillRect(752, hy, 96, 42);
+      for (const x of [770, 828]) this.cso(g, x, hy - 1, 7, 44, 1, 'sarga'); this.cso(g, 744, hy - 4, 10, 50, 1, 'vas'); this.cso(g, 846, hy - 4, 10, 50, 1, 'vas'); this.tabla(g, 800, hy - 12, 'KOMPAUND', 8);
+    }
+    if (f.cseppolajozo) for (const [cx, cy] of [[1000, y - 40], [1104, y - 40], [1450, y - 40], [GEP.fx - 30, y - 18], [890, y - hm - 52]]) {
+      this.cso(g, cx - 4, cy, 8, 6, 1, 'sarga'); g.fillStyle = 'rgba(200,230,240,.35)'; g.fillRect(cx - 6, cy - 16, 12, 16); g.fillStyle = 'rgba(214,150,40,.85)'; g.fillRect(cx - 5, cy - 9, 10, 8); g.fillStyle = '#c39a40'; g.fillRect(cx - 7, cy - 19, 14, 4);
+    }
   }
 
   /* ================= részecskék ================= */
@@ -312,6 +392,11 @@ export class Rajz {
       if (s.kop.tom > 0.2 && m.pa > 0.5 && r() < s.kop.tom * 0.5 * db) this.fust(908, GEP.y, 20 + r() * 40, -40 - r() * 60, 6, 'goz', 0.9);
       if (s.ajto > 0.3 && m.tuz > 0.03 && r() < 0.6 * db) this.fust(KZ.x - 43 + r() * 30 - 15, 540, r() * 120 - 60, -60 - r() * 140, 2, 'szikra', 0.5 + r() * 0.5);
       if (m.tuz > 0.5 && r() < 0.03 * db) this.fust(KZ.x + (r() < 0.5 ? -43 : 43), 520, r() * 30 - 15, -40 - r() * 40, 1.6, 'szikra', 0.6);
+      // a további gépsorok forgattyúja és gőzpöffenete
+      for (let i = 1; i < this.gepN; i++) {
+        const n = (m.nk || [])[i - 1] || 0, a0 = this.faz[i] || 0, a1 = a0 + n / 60 * TAU * dt; this.faz[i] = a1 % (2000 * TAU);
+        if (Math.floor(a1 / Math.PI) !== Math.floor(a0 / Math.PI) && m.nyit > 0.01) { const h = !!(Math.floor(a1 / Math.PI) & 1), ero = clamp(m.pa / 5, 0, 1); if (ero > 0.05) for (let k = 0; k < 2; k++) this.fust((h ? 872 : 728) + this.hely(i)[0], 596 + this.hely(i)[1], (h ? 40 : -40) * (0.5 + r()), 18 + r() * 20, 7 + 8 * ero, 'goz', 0.5 + 0.5 * ero); }
+      }
       // a mutatók csillapítása
       const cel = { mano: m.p, ho: m.T, ford: m.n, torony: m.toronyAr * 100 }, k = 1 - Math.exp(-dt / 0.12);
       for (const id in cel) this.sima[id] = (this.sima[id] ?? cel[id]) + (cel[id] - (this.sima[id] ?? cel[id])) * k;
@@ -326,6 +411,8 @@ export class Rajz {
   /* ================= képkocka ================= */
   /** ui: { fazis, mut, fogott, ertek, lapat, robban, van(id) } */
   rajzol(sim, ui = {}) {
+    const N = sim ? sim.gepDb : 1;
+    if (N !== this.gepN) { this.gepN = N; this.meretez(); }        // több gépsor: a kép kijjebb húzódik, hogy elférjenek
     const c = this.c, dpr = this.dpr, sk = this.sk * dpr;
     if (this.kell || (sim && JSON.stringify(sim.s.fejl) !== this.fejlJel)) this.hatterRajz(sim);
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
@@ -342,6 +429,8 @@ export class Rajz {
     // főgőzszelep kereke
     this.kerek(c, 800, 300, 44, (s ? s.goz : 0) * 9, 'piros', 6);
     if (s) this.gepMozgo(c, sim, s, m, fazis);
+    if (s) for (let i = 1; i < this.gepN; i++) { const [hx, hy] = this.hely(i); this.kerek(c, 801 + hx, 357 + hy, 24, s.goz * 9, 'piros', 6); c.save(); c.translate(hx, hy); this.gepMozgo(c, sim, s, { n: (m.nk || [])[i - 1] || 0 }, this.faz[i] || 0); c.restore(); }
+    if (s && s.fejl.futo) this.futo(c, s);
     if (m) this.mutatok(c, sim, s, m);
 
     // gőz, füst
@@ -351,17 +440,19 @@ export class Rajz {
     /* --- fények: a fénytérkép szorozza a képet --- */
     const f = this.feny.getContext('2d'), fw = this.feny.width, fh = this.feny.height, fs = fw / this.W * this.sk;
     f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-over';
-    f.fillStyle = `rgb(${Math.round(lerp(46, 250, nf))},${Math.round(lerp(50, 244, nf))},${Math.round(lerp(72, 232, nf))})`; f.fillRect(0, 0, fw, fh);
+    const vill = !!(s && s.fejl.villany), lx = this.lampak(), [ar, ag, ab] = vill ? [150, 146, 140] : [76, 76, 94];
+    f.fillStyle = `rgb(${Math.round(lerp(ar, 250, nf))},${Math.round(lerp(ag, 244, nf))},${Math.round(lerp(ab, 232, nf))})`; f.fillRect(0, 0, fw, fh);
     f.globalCompositeOperation = 'lighter'; f.setTransform(fs, 0, 0, fs, this.ox * fw / this.W, this.oy * fh / this.H);
     const lampa = (x, y, r, szin, ero) => { if (ero <= 0.01) return; const gr = f.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${szin},${ero})`); gr.addColorStop(0.45, `rgba(${szin},${ero * 0.45})`); gr.addColorStop(1, `rgba(${szin},0)`); f.fillStyle = gr; f.fillRect(x - r, y - r, r * 2, r * 2); };
     const este = 1 - nf;
-    lampa(700, 70, 640, '255,196,120', 0.85 * este); lampa(1398, 70, 640, '255,196,120', 0.85 * este);
+    const lsz = vill ? '255,246,228' : '255,200,128';
+    for (const [x, ly] of lx) { lampa(x, 70 + ly, vill ? 1000 : 860, lsz, este); lampa(x, 420 + ly, vill ? 620 : 520, lsz, (vill ? 0.6 : 0.42) * este); }
     lampa(1560, 170, 520, '190,205,235', 0.3 * este + 0.1);                                                          // az ablak derengése
     lampa(KZ.x, 560, 300 + 260 * tuz, '255,128,48', Math.min(1, (0.25 + (nyitva ? 0.75 : 0.3)) * tuz * lang * (0.6 + 0.6 * este)));
     c.globalCompositeOperation = 'multiply'; c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(this.feny, 0, 0, this.cv.width, this.cv.height);
     c.globalCompositeOperation = 'lighter'; c.setTransform(sk, 0, 0, sk, this.ox * dpr + rx, this.oy * dpr + ry);
     const izzas = (x, y, r, szin, ero) => { if (ero <= 0.01) return; const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${szin},${ero})`); gr.addColorStop(1, `rgba(${szin},0)`); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2); };
-    for (const x of [700, 1398]) { izzas(x, 62, 110, '255,210,140', 0.55 * este); izzas(x, 60, 22, '255,244,214', este); }
+    for (const [x, ly] of lx) { izzas(x, 62 + ly, vill ? 170 : 140, vill ? '255,248,230' : '255,210,140', (vill ? 0.8 : 0.65) * este); izzas(x, 60 + ly, vill ? 30 : 24, '255,250,230', este); }
     if (tuz > 0.01) { for (const dx of [-43, 43]) izzas(KZ.x + dx, 545, 60 + 50 * tuz, '255,140,50', (dx < 0 && nyitva ? 0.8 : 0.35) * tuz * lang); izzas(KZ.x, 628, 110, '255,90,30', 0.3 * tuz * lang); }
     for (const p of this.resz) if (p.tip === 'szikra') { c.fillStyle = `rgba(255,${150 + Math.round(90 * p.e / p.e0)},60,${p.e / p.e0})`; c.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2); }
     c.globalCompositeOperation = 'source-over';
@@ -382,8 +473,11 @@ export class Rajz {
     const hazak = [[1430, 34, 30], [1462, 40, 44], [1500, 30, 26], [1600, 46, 36], [1644, 50, 52]];
     for (const [hx, w, h] of hazak) { c.fillRect(hx, y1 - h, w, h); c.beginPath(); c.moveTo(hx - 3, y1 - h); c.lineTo(hx + w / 2, y1 - h - 16); c.lineTo(hx + w + 3, y1 - h); c.fill(); }
     if (nf < 0.45) { c.fillStyle = `rgba(255,205,120,${0.9 - nf})`; for (const [hx, w, h] of hazak) for (let i = 0; i < 2; i++) if (veletlen(hx + i + Math.floor(ora)) > 0.4) c.fillRect(hx + 7 + i * (w - 20), y1 - h + 9, 6, 8); }
-    c.fillStyle = sot; c.fillRect(1548, y1 - 96, 4, 96); c.fillRect(1578, y1 - 96, 4, 96); c.fillRect(1563, y1 - 96, 4, 96); c.beginPath(); c.roundRect(1536, y1 - 150, 58, 56, 5); c.fill(); c.beginPath(); c.moveTo(1532, y1 - 150); c.lineTo(1565, y1 - 170); c.lineTo(1598, y1 - 150); c.fill();
-    if (sim) { const a = clamp(sim.m.toronyAr, 0, 1); c.fillStyle = a < 0.12 ? '#c94f3d' : '#5fb4e6'; c.fillRect(1541, y1 - 99 - 46 * a, 48, 46 * a); c.strokeStyle = 'rgba(255,255,255,.25)'; c.lineWidth = 1; c.strokeRect(1541, y1 - 145, 48, 46); }
+    const f = sim ? sim.s.fejl : {};
+    if (f.torony3) { c.fillStyle = sot; for (const dx of [-10, 0, 10]) c.fillRect(1476 + dx - 1.5, y1 - 80, 3, 80); c.beginPath(); c.roundRect(1456, y1 - 120, 40, 42, 4); c.fill(); c.beginPath(); c.moveTo(1452, y1 - 120); c.lineTo(1476, y1 - 136); c.lineTo(1500, y1 - 120); c.fill(); }
+    if (f.torony4) { c.fillStyle = sot; c.beginPath(); c.moveTo(1612, y1); c.quadraticCurveTo(1650, y1 - 90, 1700, y1 - 70); c.lineTo(1700, y1); c.fill(); c.beginPath(); c.ellipse(1664, y1 - 74, 26, 10, -0.15, Math.PI, TAU); c.fill(); c.fillRect(1638, y1 - 76, 52, 10); }
+    c.fillStyle = sot; c.fillRect(1548, y1 - 96, 4, 96); c.fillRect(1578, y1 - 96, 4, 96); c.fillRect(1563, y1 - 96, 4, 96); const tb = f.torony2 ? 12 : 0; c.beginPath(); c.roundRect(1536 - tb, y1 - 150, 58 + 2 * tb, 56, 5); c.fill(); c.beginPath(); c.moveTo(1532 - tb, y1 - 150); c.lineTo(1565, y1 - 170 - tb); c.lineTo(1598 + tb, y1 - 150); c.fill();
+    if (sim) { const a = clamp(sim.m.toronyAr, 0, 1); c.fillStyle = a < 0.12 ? '#c94f3d' : '#5fb4e6'; c.fillRect(1541 - tb, y1 - 99 - 46 * a, 48 + 2 * tb, 46 * a); c.strokeStyle = 'rgba(255,255,255,.25)'; c.lineWidth = 1; c.strokeRect(1541 - tb, y1 - 145, 48 + 2 * tb, 46); }
     c.fillStyle = `rgba(190,215,255,${0.05 + 0.05 * nf})`; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + 110, y0); c.lineTo(x0 + 30, y1); c.lineTo(x0, y1); c.fill();
     c.restore();
     c.strokeStyle = '#121416'; c.lineWidth = 9; c.beginPath(); c.moveTo(x0, y1); c.lineTo(x0, y0 + 70); c.quadraticCurveTo(x0, y0, kx, y0); c.quadraticCurveTo(x1, y0, x1, y0 + 70); c.lineTo(x1, y1); c.closePath(); c.stroke();
@@ -392,13 +486,14 @@ export class Rajz {
   }
 
   szen(c, sim, s) {
-    const tele = s ? clamp(s.bunker / sim.bunkerMax, 0, 1) : 0.5, bal = Math.min(-this.ox / this.sk, 0) - 2, m = 70 * Math.sqrt(tele) + (tele > 0 ? 14 : 0);
+    const f = s ? s.fejl : {}, deszka = f.bunker2 ? 5 : f.bunker ? 4 : 3, mag = (deszka - 3) * 27;
+    const tele = s ? clamp(s.bunker / sim.bunkerMax, 0, 1) : 0.5, bal = Math.min(-this.ox / this.sk, 0) - 2, m = (70 + mag) * Math.sqrt(tele) + (tele > 0 ? 14 : 0);
     if (tele > 0) {
       c.fillStyle = '#0c0c0e'; c.beginPath(); c.moveTo(bal, PADLO); c.lineTo(bal, PADLO - m - 40); c.quadraticCurveTo(60, PADLO - m - 34, 150, PADLO - m * 0.5); c.lineTo(162, PADLO); c.closePath(); c.fill();
       for (let i = 0; i < 30; i++) { const x = bal + 6 + veletlen(i) * (150 - bal), y = PADLO - 6 - veletlen(i + 9) * (m + 26) * (1 - Math.max(0, x) / 260); if (y < PADLO - m - 36) continue; c.fillStyle = i % 3 ? '#1b1c20' : '#2a2c32'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 9, y - 5); c.lineTo(x + 15, y + 3); c.lineTo(x + 6, y + 8); c.closePath(); c.fill(); }
     }
-    for (let i = 0; i < 3; i++) { const y = PADLO - 30 - i * 27, gr = c.createLinearGradient(0, y, 0, y + 25); gr.addColorStop(0, '#5a4028'); gr.addColorStop(1, '#33230f'); c.fillStyle = gr; c.fillRect(bal, y, 156 - bal, 25); c.strokeStyle = '#1a1108'; c.lineWidth = 1.5; c.strokeRect(bal, y, 156 - bal, 25); }
-    this.vas(c, 150, PADLO - 92, 10, 92, 1);
+    for (let i = 0; i < deszka; i++) { const y = PADLO - 30 - i * 27, gr = c.createLinearGradient(0, y, 0, y + 25); gr.addColorStop(0, '#5a4028'); gr.addColorStop(1, '#33230f'); c.fillStyle = gr; c.fillRect(bal, y, 156 - bal, 25); c.strokeStyle = '#1a1108'; c.lineWidth = 1.5; c.strokeRect(bal, y, 156 - bal, 25); }
+    this.vas(c, 150, PADLO - 92 - mag, 10, 92 + mag, 1);
     // lapát: lapátolás közben a bunkertől az ajtóig lendül
     const u = s && s.ajto > 0 ? 1 - s.ajto / 0.9 : -1; c.save();
     if (u >= 0) { const v = Math.sin(Math.min(1, u * 1.25) * Math.PI), x = lerp(190, KZ.x - 100, v), y = lerp(640, 560, v) - 30 * Math.sin(v * Math.PI); c.translate(x, y); c.rotate(lerp(-0.5, 0.15, v)); }
@@ -450,6 +545,19 @@ export class Rajz {
     c.fillStyle = '#6a4a2c'; c.beginPath(); c.roundRect(280, 300 + hy, 12, 30, 5); c.fill(); c.strokeStyle = '#2a1a0c'; c.lineWidth = 1; c.stroke();
     // huzatszabályzó kar
     const hy2 = lerp(HELY.csapp.y0, HELY.csapp.y1, s.csapp); this.cso(c, 102, hy2 - 6, 60, 12, 0, 'acel'); c.fillStyle = '#a3261d'; c.beginPath(); c.arc(162, hy2, 12, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,.3)'; c.beginPath(); c.arc(158, hy2 - 4, 4, 0, TAU); c.fill();
+  }
+
+  /** A fűtősegéd a kazán jobb oldalán; ha dolgozik, a lapátolás ütemére hajol. */
+  futo(c, s) {
+    const x = 662, dolg = s.futoBe, hajl = dolg && s.ajto > 0 ? Math.sin((1 - s.ajto / 0.9) * Math.PI) * 0.35 : 0, lg = dolg ? 0 : Math.sin(this.ido * 1.3) * 0.02;
+    c.save(); c.translate(x, PADLO); c.fillStyle = '#1c2533';
+    c.fillRect(-13, -64, 10, 64); c.fillRect(3, -64, 10, 64); c.fillStyle = '#0d0d0f'; c.fillRect(-15, -6, 14, 6); c.fillRect(2, -6, 14, 6);
+    c.translate(0, -62); c.rotate(-hajl + lg);
+    c.fillStyle = '#2b3a52'; c.beginPath(); c.roundRect(-17, -62, 34, 64, 6); c.fill(); c.fillStyle = '#3d2a1a'; c.fillRect(-17, -10, 34, 6);
+    c.fillStyle = '#c99a78'; c.beginPath(); c.arc(0, -74, 11, 0, TAU); c.fill(); c.fillStyle = '#1a1a1d'; c.beginPath(); c.ellipse(0, -82, 13, 6, 0, Math.PI, TAU); c.fill(); c.fillRect(-15, -83, 22, 3);
+    c.strokeStyle = '#2b3a52'; c.lineWidth = 8; c.lineCap = 'round'; c.beginPath(); c.moveTo(-10, -52); c.lineTo(-24, -24); c.moveTo(10, -52); c.lineTo(2, -22); c.stroke();
+    if (!dolg) { c.strokeStyle = '#7a5a36'; c.lineWidth = 5; c.beginPath(); c.moveTo(-26, -20); c.lineTo(-20, 58); c.stroke(); c.fillStyle = '#4a5058'; c.beginPath(); c.moveTo(-28, 50); c.lineTo(-12, 50); c.lineTo(-14, 64); c.lineTo(-27, 64); c.closePath(); c.fill(); }
+    c.lineCap = 'butt'; c.restore();
   }
 
   mutato(c, x, y, r, a, v = 2.4) {
@@ -525,6 +633,7 @@ export class Rajz {
     for (const dx of [-16, 0, 16]) c.fillRect(tx + dx - 2, ty + th, 4, fold - ty - th); c.beginPath(); c.moveTo(tx - 18, fold - 30); c.lineTo(tx + 18, fold - 60); c.moveTo(tx + 18, fold - 30); c.lineTo(tx - 18, fold - 60); c.strokeStyle = sot(60, 66); c.lineWidth = 2; c.stroke();
     c.beginPath(); c.roundRect(tx - tw / 2, ty, tw, th, 5); c.fill(); c.beginPath(); c.moveTo(tx - tw / 2 - 3, ty); c.lineTo(tx, ty - 14); c.lineTo(tx + tw / 2 + 3, ty); c.fill();
     const a = clamp(m.toronyAr, 0, 1); c.fillStyle = a < 0.12 ? '#d2523f' : '#58aee2'; c.fillRect(tx - tw / 2 + 4, ty + th - 4 - (th - 8) * a, tw - 8, (th - 8) * a); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1; c.strokeRect(tx - tw / 2 + 4, ty + 4, tw - 8, th - 8);
+    if (s.fejl.torony3) { const x2 = w * 0.07; c.fillStyle = sot(60, 66); for (const dx of [-9, 0, 9]) c.fillRect(x2 + dx - 1.5, fold - 60, 3, 60); c.beginPath(); c.roundRect(x2 - 15, fold - 88, 30, 30, 4); c.fill(); }
     // házak: a lakosság szerint
     const db = clamp(Math.round(sim.sz.lakos * (s.alap / sim.sz.alap) / 700), 4, 18), x0 = w * 0.36, hely = (w - x0 - 6) / db, fogy = clamp(m.igeny / (s.alap * 2), 0, 1);
     for (let i = 0; i < db; i++) {
