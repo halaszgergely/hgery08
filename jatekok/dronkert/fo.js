@@ -1,8 +1,9 @@
 /* HGWS DRÓNKERT – indítás, főciklus, kódszerkesztő, feloldások, kézikönyv, mentés, ranglista. */
-import { Gep, Hiba, hasznalt, szoveg } from './nyelv.js?v=202612050950';
-import { Vilag } from './vilag.js?v=202612050950';
-import { Rajz } from './rajz.js?v=202612050950';
-import { TARGY, FOLD, KONYV, KEZDO, MERETEK, NYELVI, CELOK, OKTATO } from './adat.js?v=202612050950';
+import { Gep, Hiba, hasznalt, szoveg } from './nyelv.js?v=202612050957';
+import { Vilag } from './vilag.js?v=202612050957';
+import { Rajz } from './rajz.js?v=202612050957';
+import { javaslatok } from './kieg.js?v=202612050957';
+import { TARGY, FOLD, KONYV, KEZDO, MERETEK, NYELVI, CELOK, OKTATO } from './adat.js?v=202612050957';
 
 const KULCS = 'hgws-dronkert-v1', HANGK = 'hgws-dronkert-hang', GAME = 'dronkert', LH = 20;
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -12,11 +13,11 @@ const mp = t => `${Math.floor(t / 3600) ? Math.floor(t / 3600) + ':' : ''}${Stri
 $('#ui').innerHTML = `
 <div id="fent"><h1><img src="../../img/logo.webp" alt=""><span>DRÓNKERT</span></h1><div id="keszlet"></div>
   <div class="jobb"><span id="ido"></span><button id="bFut" class="fo">▶ Futtatás</button><button id="bSzun" aria-label="Szünet">❚❚</button><button id="bLep" aria-label="Egy lépés">⏭</button><button id="bUj" aria-label="Újrakezdés">↺</button><button id="bHang" aria-label="Hang">♪</button></div></div>
-<div id="pKod"><div id="fajlok"></div><div id="szerk"><div id="sorok"></div><div id="kodter"><div id="jelzo" hidden></div><div id="hibasor" hidden></div><pre id="szines"></pre><textarea id="kod" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div></div></div>
+<div id="pKod"><div id="fajlok"></div><div id="szerk"><div id="sorok"></div><div id="kodter"><div id="jelzo" hidden></div><div id="hibasor" hidden></div><pre id="szines"></pre><textarea id="kod" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea><div id="kieg" hidden></div></div></div></div>
 <div id="pKonzol"></div>
 <div id="pKert"><canvas id="c"></canvas><div id="uzi" hidden></div></div>
 <div id="pOldal"><div id="lapok"><button class="mobil" data-lap="kod">Kód</button><button class="mobil" data-lap="konzol">Konzol</button><button data-lap="okt">Oktató</button><button data-lap="fold">Feloldások</button><button data-lap="cel">Célok</button><button data-lap="valt">Változók</button><button data-lap="konyv">Kézikönyv</button></div><div id="lapT"></div></div>`;
-const kod = $('#kod'), szines = $('#szines'), sorok = $('#sorok'), jelzo = $('#jelzo'), hibasor = $('#hibasor'), konzol = $('#pKonzol'), lapT = $('#lapT'), uzi = $('#uzi');
+const kod = $('#kod'), kodter = $('#kodter'), szines = $('#szines'), sorok = $('#sorok'), jelzo = $('#jelzo'), hibasor = $('#hibasor'), konzol = $('#pKonzol'), lapT = $('#lapT'), uzi = $('#uzi');
 
 /* ---------- mentés ---------- */
 let M = null; try { M = JSON.parse(localStorage.getItem(KULCS)); } catch (_) {} if (!M || M.v !== 1) M = { v: 1, vilag: null };
@@ -41,15 +42,49 @@ function szinez() {
   const n = t.split('\n').length; if (sorok.dataset.n !== String(n)) { sorok.dataset.n = n; sorok.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); }
   gorget();
 }
-function gorget() { szines.scrollTop = kod.scrollTop; szines.scrollLeft = kod.scrollLeft; sorok.scrollTop = kod.scrollTop; sorJel(); }
+function gorget() { if (K) kiegRajz(); szines.scrollTop = kod.scrollTop; szines.scrollLeft = kod.scrollLeft; sorok.scrollTop = kod.scrollTop; sorJel(); }
 function sorJel() { const h = (el, sor) => { el.hidden = !sor; if (sor) el.style.top = 10 + (sor - 1) * LH - kod.scrollTop + 'px'; }; h(jelzo, gep ? gep.foSor : 0); h(hibasor, hibaSor); }
 /* programfájlok: lapok a szerkesztő fölött */
 function fajlRajz() { $('#fajlok').innerHTML = M.fajlok.map((f, i) => `<button class="kis ${i === M.akt ? 'on' : ''}" data-fajl="${i}">${esc(f.n)}${i && i === M.akt ? ' <span data-torol="1">✕</span>' : ''}</button>`).join('') + '<button class="kis" data-ujfajl="1" aria-label="Új fájl">+</button>'; }
 function fajlValt(i) { M.fajlok[M.akt].kod = kod.value; M.akt = i; kod.value = M.fajlok[i].kod; kod.scrollTop = 0; hibaSor = 0; fajlRajz(); szinez(); }
 kod.value = M.fajlok[M.akt].kod; kod.addEventListener('scroll', gorget);
-kod.addEventListener('input', () => { hibaSor = 0; szinez(); });
+kod.addEventListener('input', () => { hibaSor = 0; szinez(); kiegNyit(false); });
+/* kódkiegészítés: felugró lista a kurzornál (nyilak, Enter/Tab, Esc; Ctrl+Szóköz mindent mutat) */
+const kieg = $('#kieg'), PAR = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" }; let K = null, betuSz = 0;
+function kiegZar() { K = null; kieg.hidden = true; }
+function kiegNyit(mind) {
+  const r = kod.selectionStart === kod.selectionEnd ? javaslatok(kod.value, kod.selectionStart, { szint: id => vilag.szint(id), fajlok: M.fajlok.map((f, i) => i === M.akt ? { n: f.n, kod: kod.value } : f), akt: M.akt }, mind) : null;
+  if (!r) return kiegZar();
+  K = { ...r, i: 0 }; kiegRajz();
+}
+function kiegRajz() {
+  kieg.innerHTML = K.lista.map((j, i) => `<div class="${i === K.i ? 'on' : ''}" data-i="${i}"><i class="t${j.t}"></i><span>${[...j.c].map((c, x) => j.h.includes(x) ? `<b>${esc(c)}</b>` : esc(c)).join('')}</span>${j.d ? `<small>${esc(j.d)}</small>` : ''}</div>`).join('');
+  kieg.hidden = false;
+  if (!betuSz) { const s = document.createElement('span'); s.textContent = 'M'.repeat(20); s.style.cssText = 'position:absolute;visibility:hidden;white-space:pre'; kodter.append(s); betuSz = s.getBoundingClientRect().width / 20; s.remove(); }
+  const t = kod.value, sk = t.lastIndexOf('\n', K.tol - 1) + 1, sor = t.slice(0, K.tol).split('\n').length, y = 10 + sor * LH - kod.scrollTop, x = 12 + (K.tol - sk) * betuSz - kod.scrollLeft, h = kieg.offsetHeight;
+  kieg.style.left = Math.max(4, Math.min(x - 26, kodter.clientWidth - kieg.offsetWidth - 4)) + 'px';
+  kieg.style.top = (y + h > kodter.clientHeight - 4 && y - LH - h > 0 ? y - LH - h : y) + 'px';
+  const on = kieg.children[K.i]; if (on) kieg.scrollTop = Math.max(Math.min(kieg.scrollTop, on.offsetTop), on.offsetTop + on.offsetHeight - kieg.clientHeight);
+}
+function kiegBe(i) {
+  const j = K.lista[i], tol = K.tol; kiegZar(); kod.focus();
+  kod.setRangeText(j.be, tol, kod.selectionStart, 'end'); const k = tol + (j.kur == null ? j.be.length : j.kur); kod.setSelectionRange(k, k);
+  kod.dispatchEvent(new Event('input'));
+}
+kieg.addEventListener('pointerdown', e => { e.preventDefault(); const d = e.target.closest('[data-i]'); if (d) kiegBe(+d.dataset.i); });
+kod.addEventListener('blur', kiegZar); kod.addEventListener('pointerdown', kiegZar);
+kod.addEventListener('keyup', e => { if (K && ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) kiegZar(); });
 kod.addEventListener('keydown', e => {
   const a = kod.selectionStart, b = kod.selectionEnd, t = kod.value, be = s => { kod.setRangeText(s, a, b, 'end'); kod.dispatchEvent(new Event('input')); };
+  const kov = t[a] || '', modos = e.ctrlKey || e.metaKey || e.altKey;
+  if (K && !modos && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); K.i = (K.i + (e.key === 'ArrowDown' ? 1 : K.lista.length - 1)) % K.lista.length; kiegRajz(); return; }
+  if (K && !modos && !e.shiftKey && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); kiegBe(K.i); return; }
+  if (K && e.key === 'Escape') { e.preventDefault(); kiegZar(); return; }
+  if ((e.ctrlKey || e.metaKey) && (e.key === ' ' || e.code === 'Space')) { e.preventDefault(); kiegNyit(true); return; }
+  // zárójel- és idézőjelpár
+  if (!modos && a === b && (e.key === ')' || e.key === ']' || e.key === '}' || e.key === '"' || e.key === "'") && kov === e.key) { e.preventDefault(); kod.setSelectionRange(a + 1, a + 1); return; }
+  if (!modos && a === b && PAR[e.key] && (!kov || /[\s)\]}:,]/.test(kov)) && !(PAR[e.key] === e.key && /[\wÀ-ɏ"']/.test(t[a - 1] || ''))) { e.preventDefault(); kod.setRangeText(e.key + PAR[e.key], a, a, 'end'); kod.setSelectionRange(a + 1, a + 1); kod.dispatchEvent(new Event('input')); return; }
+  if (e.key === 'Backspace' && a === b && a && PAR[t[a - 1]] === kov && kov) { e.preventDefault(); kod.setRangeText('', a - 1, a + 1, 'end'); kod.dispatchEvent(new Event('input')); return; }
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); futValt(); }
   else if (e.key === 'Tab') { e.preventDefault(); be('    '); }
   else if (e.key === 'Enter') { e.preventDefault(); const sk = t.lastIndexOf('\n', a - 1) + 1, sor = t.slice(sk, a), beh = sor.match(/^ */)[0]; be('\n' + beh + (/:\s*(#.*)?$/.test(sor) ? '    ' : '')); }
