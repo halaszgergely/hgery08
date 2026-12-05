@@ -8,9 +8,9 @@
 //   fogadó → küldő   {t:'a', b}   (lemezre írt bájtok – folyamatjelző és ablakos visszafogás)
 //                    {t:'r', i, ok}   (fájlonkénti SHA-256 ellenőrzés)   ·   {t:'fin'}
 //   bármelyik        {t:'x'}   (megszakítás)
-import { Sha256 } from './sha256.js?v=202612051105';
-import { qrSvg } from './qr.js?v=202612051105';
-import { STUN, TURN } from './config.js?v=202612051105';
+import { Sha256 } from './sha256.js?v=202612051109';
+import { qrSvg } from './qr.js?v=202612051109';
+import { STUN, TURN } from './config.js?v=202612051109';
 
 const CHUNK = 64 * 1024, LOW = 1 << 20, HIGH = 4 << 20, WINDOW = 16 << 20, ACK_EVERY = 1 << 20;
 const TTL = 15 * 60e3, BLOB_LIMIT = 2 * 1024 ** 3, MAX_FILES = 100, CONNECT_MS = 25e3, PBKDF2_IT = 310000;
@@ -90,7 +90,7 @@ async function boot() {
   if (!TURN.length) for (const el of document.querySelectorAll('.ipopt')) el.classList.add('off');
   if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 8), name: Q.get('name') || 'Teszt' }; sig = localSig(); return route(); }
   let core = null;
-  try { core = await import('../../js/core.js?v=202612051105'); } catch (e) { console.warn(e); }
+  try { core = await import('../../js/core.js?v=202612051109'); } catch (e) { console.warn(e); }
   if (!core || core.notConfigured || !core.auth) { view('login'); return; }
   core.FB.onAuthStateChanged(core.auth, async u => {
     if (!u || u.isAnonymous) { me = null; if (!room) view('login'); return; }

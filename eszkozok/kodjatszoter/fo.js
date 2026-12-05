@@ -1,5 +1,5 @@
 // HGWS Kódjátszótér – szerkesztő, előnézet, konzol, projektek, megosztás
-import { $, $$, esc, toast, masol, tar, letolt } from '../kozos.js?v=202612051105';
+import { $, $$, esc, toast, masol, tar, letolt } from '../kozos.js?v=202612051109';
 
 /* ================= kiemelés ================= */
 const JS_KW = 'break case catch class const continue debugger default delete do else export extends finally for from function if import in instanceof let new of return static super switch this throw try typeof var void while with yield async await true false null undefined NaN Infinity';
