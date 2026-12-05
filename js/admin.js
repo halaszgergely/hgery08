@@ -1,11 +1,11 @@
 // HGWS – kezelőfelület: tagok és rangok, tagek, filmek, zenék, csatornák, jóváhagyások, rangok szerkesztése
-import { FB, db, $, $$, esc, ROLES, roleOf, PERMS, SYSTEM_ROLES, OWNER_UID, rolesSorted, notify, audit, avatar, toDate, timeLabel, isOnline, ytId, toast, errText, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason } from './core.js?v=202612051553';
-import { modal, confirmBox, compress, STAGES } from './ui.js?v=202612051553';
-import { githubRepo } from '../firebase-config.js?v=202612051553';
-import { JATEKOK, KATEGORIAK } from './arcade-manifest.js?v=202612051553';
-import * as JB from './jatek-beall.js?v=202612051553';
-import * as EB from './eszkoz-beall.js?v=202612051553';
-import { ESZKOZOK } from '../eszkozok/lista.js?v=202612051553';
+import { FB, db, $, $$, esc, ROLES, roleOf, PERMS, SYSTEM_ROLES, OWNER_UID, rolesSorted, notify, audit, avatar, toDate, timeLabel, isOnline, ytId, toast, errText, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason } from './core.js?v=202612051556';
+import { modal, confirmBox, compress, STAGES } from './ui.js?v=202612051556';
+import { githubRepo } from '../firebase-config.js?v=202612051556';
+import { JATEKOK, KATEGORIAK } from './arcade-manifest.js?v=202612051556';
+import * as JB from './jatek-beall.js?v=202612051556';
+import * as EB from './eszkoz-beall.js?v=202612051556';
+import { ESZKOZOK } from '../eszkozok/lista.js?v=202612051556';
 
 let C = null, current = null;
 /* e-mail címek: csak adminok és a tulaj olvashatják (emails/{uid}); a lista megnyitásakor egyszer töltjük be */
@@ -291,7 +291,7 @@ let mq = '';
 /* vendégfiókok: a jelenlétüket (guests) és a lefoglalt/moderátor által adott nevüket (guestnames) mutatja; innen át is nevezhetők */
 /* ---------- gyanús eredmények (időmanipuláció stb.): a játék nem engedte ranglistára, itt ellenőrizhetők ---------- */
 const SUS = { list: [], at: 0, fail: false, names: {} };
-async function loadSuspects() { FB.getDocs(FB.collection(db, 'lbflags')).then(f => { SUS.flags = f.docs.map(d => ({ id: d.id, ...d.data() })); if (current === 'gyanus' && SUS.v) suspectsPage(SUS.v, true); }).catch(() => {}); const [s, b] = await Promise.all([FB.getDocs(FB.query(FB.collection(db, 'suspects'), FB.orderBy('at', 'desc'), FB.limit(300))).catch(() => null), import('./browse.js?v=202612051553').catch(() => null)]);
+async function loadSuspects() { FB.getDocs(FB.collection(db, 'lbflags')).then(f => { SUS.flags = f.docs.map(d => ({ id: d.id, ...d.data() })); if (current === 'gyanus' && SUS.v) suspectsPage(SUS.v, true); }).catch(() => {}); const [s, b] = await Promise.all([FB.getDocs(FB.query(FB.collection(db, 'suspects'), FB.orderBy('at', 'desc'), FB.limit(300))).catch(() => null), import('./browse.js?v=202612051556').catch(() => null)]);
   SUS.fail = !s; SUS.list = s ? s.docs.map(d => ({ id: d.id, ...d.data() })) : []; if (b) for (const g of b.GAMES) SUS.names[g.id] = g; SUS.at = Date.now(); }
 const WHY = { ido: 'Időmanipuláció (lassítás/gyorsítás)' };
 function suspectsPage(v, again) {
@@ -1055,7 +1055,7 @@ async function statsPage(v) {
     const st = { nyitott: ['Nyitott', '#6cc6ff'], folyamatban: ['Folyamatban', '#ffa94d'], kesz: ['Kész', '#5ee08a'], elutasitva: ['Elutasítva', '#ff7a6e'] };
     $('#stIdea').innerHTML = s.size ? hbars(Object.entries(st).map(([k, [l, c]]) => [l, s.docs.filter(d => d.data().status === k).length, c]), ' db') : '<div class="estate"><i class="ic ic-lightbulb"></i><b>Még nincs beküldött ötlet</b></div>';
   }).catch(() => { $('#stIdea').innerHTML = '<p class="hint">Nem elérhető.</p>'; });
-  import('./browse.js?v=202612051553').then(({ GAMES }) => Promise.all(GAMES.map(g => FB.getDocs(lbScores(g.id)).then(s => [g.name, s.size]).catch(() => [g.name, 0]))))
+  import('./browse.js?v=202612051556').then(({ GAMES }) => Promise.all(GAMES.map(g => FB.getDocs(lbScores(g.id)).then(s => [g.name, s.size]).catch(() => [g.name, 0]))))
     .then(l => { $('#stArc').innerHTML = hbars(l, ' játékos'); });
   uptime();
 }

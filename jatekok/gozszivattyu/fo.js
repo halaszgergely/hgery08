@@ -1,9 +1,9 @@
 /* HGWS GŐZSZIVATTYÚ-TELEP – indítás, főciklus, bemenet, kezelőfelület, mentés, ranglista.
    A fizika a sim.js-ben fut fix lépésközzel; gyorsításnál a lépések száma nő, nem a lépésköz. Háttérfülön a játék áll. */
-import { Sim } from './sim.js?v=202612051553';
-import { Rajz, HELY } from './rajz.js?v=202612051553';
-import { Hang } from './hang.js?v=202612051553';
-import { LEPES, K, FEJL, FEJL_K, KARB, KELL_SZOVEG, SZERZ, SZABAD, OKTATO, ESEM, KUT, PERM, KORSZAK, permAr, hianyzik } from './adat.js?v=202612051553';
+import { Sim } from './sim.js?v=202612051556';
+import { Rajz, HELY } from './rajz.js?v=202612051556';
+import { Hang } from './hang.js?v=202612051556';
+import { LEPES, K, FEJL, FEJL_K, KARB, KELL_SZOVEG, SZERZ, SZABAD, OKTATO, ESEM, KUT, PERM, KORSZAK, permAr, hianyzik } from './adat.js?v=202612051556';
 
 const KULCS = 'hgws-gozszivattyu-v1', GAME = 'gozszivattyu', TAU = Math.PI * 2;
 const $ = s => document.querySelector(s), cv = $('#c'), ui = $('#ui');
@@ -126,8 +126,8 @@ function vegeKezel() {
   jatek.lezarva = true; const v = sim.s.vege, s = sim.s, st = s.stat, szabad = jatek.mod === 'szabad', k = M.kamp;
   M.akt = null; pontKuld(); jatek.okt = -1; oktRajz();
   if (!szabad && v.siker) { k.penz = Math.round(s.penz); k.fejl = { ...s.fejl }; k.kesz = Math.max(k.kesz, jatek.szerz + 1); }
-  const tr = szabad ? Math.floor(st.szall / 2500) + Math.floor(st.napok / 2) + 2 * s.kor : (v.siker ? Math.round(sim.dij / 300) : 0) + Math.floor(st.szall / 5000);   // tervrajzok a tervezőirodának
-  M.meta.tr += tr; M.meta.ossz += tr;
+  trJovair(); const tr0 = s.trAdott | 0, ped = !szabad && v.siker ? Math.round(sim.dij / 300) : 0; jovair(ped);   // a menet közben jóváírtakhoz a szerződés díja
+  const tr = tr0 + ped;
   try { localStorage.setItem(KULCS, JSON.stringify(M)); } catch (_) {}
   const cim = { robbanas: 'Kazánrobbanás', csod: 'Csőd', felbontas: 'Felbontott szerződés', kudarc: 'A szerződés nem teljesült', siker: 'Szerződés teljesítve' }[v.ok];
   const szoveg = { robbanas: 'A nyomás túllépte, amit a kazán kibír. A gépház romokban, a város víz nélkül maradt.', csod: `A telep adóssága meghaladta a ${-K.CSOD} koronát, a hitelezők lefoglalták a gépházat.`, felbontas: 'A város megelégelte a száraz csapokat, és felbontotta a szerződést.', kudarc: 'A határidő letelt, de nem minden feltétel teljesült.', siker: `${sim.sz.varos} elégedett. A szerződési díj: ${kor(sim.dij)}.` }[v.ok];
@@ -241,7 +241,15 @@ function lapFriss() {
 const keskeny = () => matchMedia('(max-width:1040px),(max-height:560px)').matches;
 function lapValt(l) { const ny = el.oldal.classList.contains('nyitva'); if (keskeny()) el.oldal.classList.toggle('nyitva', !(ny && l === lap)); lap = l; lapEpit(); }
 
+/** Tervrajzok menet közben: a leszállított víz, a napok és az elért korszakok után azonnal jóváírva. */
+function trJar(s) { const st = s.stat; return sim.sz.novekedes ? Math.floor(st.szall / 2500) + Math.floor(st.napok / 2) + 2 * s.kor : Math.floor(st.szall / 5000); }
+function jovair(n) { if (n > 0) { M.meta.tr += n; M.meta.ossz += n; try { localStorage.setItem(KULCS, JSON.stringify(M)); } catch (_) {} } }
+function trJovair() {
+  if (!sim || jatek.mod === 'disz') return; const s = sim.s, t = trJar(s), d = t - (s.trAdott | 0);
+  if (d > 0) { s.trAdott = t; jovair(d); toast(`+${d} 📐 tervrajz a tervezőirodának`); }
+}
 function hud() {
+  trJovair();
   if (!sim) return; const s = sim.s, m = sim.m, t = (e, v) => { if (e.textContent !== v) e.textContent = v; };
   t(el.nap, `${s.nap}. nap`); t(el.ora, `${orap(s.ora)} · ${sim.ev}`); t(el.penz, kor(s.penz)); el.penz.style.color = s.penz < 0 ? 'var(--red)' : '';
   t(el.ny, `${hu(m.p, 1)} bar`); el.ny.style.color = m.p > sim.kt.szelep + 0.2 ? 'var(--red)' : ''; t(el.ford, `${hu(m.n)}/perc`); el.ford.style.color = m.n > K.N_MAX ? 'var(--red)' : '';
