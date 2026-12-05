@@ -41,7 +41,6 @@ export const ESZKOZOK = [
   { id: 'elszamolo', cim: 'Közös kiadás-elszámoló', rovid: 'Ki fizetett, ki tartozik? Csoportok, kiadások, egyenlegek és a lehető legkevesebb utalás – linkkel megosztható.', ikon: 'users', szin: '#5ee0c8', statusz: 'uj' },
   { id: 'linkrovidito', cim: 'Linkrövidítő', rovid: 'Rövid hgery08.hu/x/… linkek saját kóddal, QR-kóddal és kattintás-statisztikával.', ikon: 'link', szin: '#6cc6ff', statusz: 'beta' },
   { id: 'pixelvaszon', cim: 'Pixelvászon', rovid: 'Közös vászon, ahová bárki letehet egy pixelt fél percenként – és mindenki élőben látja.', ikon: 'palette', szin: '#e45cff', statusz: 'beta' },
-  { id: 'tozsde', cim: 'HGWS Tőzsde', rovid: 'Locsolófej Zrt., Kapibara Holding, Cable Horror Datacenter… Kereskedj kitalált részvényekkel 1 000 000 HGWS-dollárból.', ikon: 'chart-column', szin: '#25d366', statusz: 'uj' },
   { id: 'konfigurator', cim: 'Locsolófej-konfigurátor', rovid: 'Állítsd össze álmaid locsolófejét: tömör arany, RGB, turbó mód, AI-vezérlés. Lízing is van. (Paródia.)', ikon: 'sparkles', szin: '#ffd35a', statusz: 'uj' },
   { id: 'ugyfelszolgalat', cim: 'HGWS Ügyfélszolgálat', rovid: 'Hívja ügyfélszolgálatunkat! Ön a 3. a sorban. Hívása fontos számunkra.', ikon: 'headphones', szin: '#ff7a6e', statusz: 'uj' },
   { id: 'hibauzenet', cim: 'Hibaüzenet-generátor', rovid: 'Windows XP, 7, 10 és 11 stílusú hibaablakok, PNG letöltéssel és trollmóddal.', ikon: 'triangle-alert', szin: '#ffb000', statusz: 'uj' },
