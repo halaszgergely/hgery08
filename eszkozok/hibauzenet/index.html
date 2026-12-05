@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- HGWS – Online eszközeink: Hibaüzenet-generátor – Windows-stílusú hibaablakok CSS-sel, PNG letöltés (html2canvas, cdnjs), trollmód -->
 <html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hibaüzenet-generátor · HGWS</title>
-<link rel="stylesheet" href="../kozos.css?v=202612051603">
+<link rel="stylesheet" href="../kozos.css?v=202612060023">
 <style>
   .wrap{max-width:1100px}
   .ket{display:grid;grid-template-columns:340px minmax(0,1fr);gap:14px;align-items:start}
@@ -90,7 +90,7 @@
 </div>
 </div>
 <script type="module">
-import { $, $$, toast, esc, letolt } from '../kozos.js?v=202612051603';
+import { $, $$, toast, esc, letolt } from '../kozos.js?v=202612060023';
 const IKON = {
   hiba: '<svg viewBox="0 0 32 32" width="32" height="32"><defs><radialGradient id="ih" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff9a8a"/><stop offset=".55" stop-color="#e2231a"/><stop offset="1" stop-color="#9c0f08"/></radialGradient></defs><circle cx="16" cy="16" r="14.5" fill="url(#ih)" stroke="#7a0c06"/><path d="M10.5 10.5l11 11M21.5 10.5l-11 11" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>',
   figyelem: '<svg viewBox="0 0 32 32" width="32" height="32"><defs><linearGradient id="iw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#f2b200"/></linearGradient></defs><path d="M16 2.5L30.5 28.5H1.5z" fill="url(#iw)" stroke="#a37400" stroke-linejoin="round"/><rect x="14.4" y="10" width="3.2" height="10.5" rx="1.4" fill="#1a1a1a"/><circle cx="16" cy="24.2" r="1.9" fill="#1a1a1a"/></svg>',

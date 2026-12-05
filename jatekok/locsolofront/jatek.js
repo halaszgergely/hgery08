@@ -1,8 +1,8 @@
 // HGWS Locsolófront – a futó meccs: rajz, bevitel, felület. A szimuláció a szal.js workerben fut; a körök forrását (egyjátékos
 // időzítő vagy hálózat) a kliens.js adja: startGame({ …, send(cmd) }) után a feedTurns([[n, cmds], …]) hajtja előre a játékot.
-import { EPULET, EP, TPS, WIN_PCT } from './sim.js?v=202612051603';
-import { SZINEK, CSAPAT_SZIN, CSAPAT_NEV } from './terkepek.js?v=202612051603';
-import { T, LANG } from './nyelv.js?v=202612051603';
+import { EPULET, EP, TPS, WIN_PCT } from './sim.js?v=202612060023';
+import { SZINEK, CSAPAT_SZIN, CSAPAT_NEV } from './terkepek.js?v=202612060023';
+import { T, LANG } from './nyelv.js?v=202612060023';
 
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DEC = LANG === 'en' ? '.' : ',';
@@ -11,7 +11,7 @@ export const QUICK = ['Szövetség?', 'Segíts!', 'Köszi!', 'Támadjuk meg őt!
 const DIFF = ['könnyű', 'közepes', 'nehéz'];
 
 /* ---------- hang ---------- */
-import { Snd } from './hang.js?v=202612051603';
+import { Snd } from './hang.js?v=202612060023';
 export { Snd };
 
 /* ---------- állapot ---------- */
@@ -67,7 +67,7 @@ export function startGame(o) {
   // nézet: az egész térkép a képernyőn
   G.s = Math.min(CW / W, (CH - 40) / H) * .96; G.ox = (W - CW / G.s) / 2; G.oy = (H - CH / G.s) / 2;
   // a worker
-  G.wk = new Worker(new URL('./szal.js' + (new URL(import.meta.url).searchParams.get('v') || ''), import.meta.url), { type: 'module' });
+  G.wk = new Worker(new URL('./szal.js' + ((v => v ? '?v=' + v : '')(new URL(import.meta.url).searchParams.get('v'))), import.meta.url), { type: 'module' });
   G.wk.onmessage = e => onWorker(e.data);
   G.wk.onerror = e => { console.error('szimuláció', e); toast(T('Hiba a szimulációban – frissítsd az oldalt.')); };
   const terCopy = map.ter.slice(); G.wk.postMessage({ t: 'init', w: W, h: H, ter: terCopy.buffer, cfg }, [terCopy.buffer]);
@@ -111,7 +111,7 @@ function onWorker(m) {
 function col(id) { let c = G.cols[id - 1]; if (!c) { const p = G.pl[id - 1]; c = G.cols[id - 1] = p && p.tribe ? tribeCol(id - 1) : pasztell(hex(SZINEK[(id - 1) % SZINEK.length])); } return c; }
 /* zászlók: egy képben (zaszlo.png, 48×36-os kockák), a kódok sorrendje a zaszlo.json-ban */
 const FLAG = { img: null, map: null };
-(async () => { try { const v = new URL(import.meta.url).searchParams.get('v') || ''; const j = await (await fetch(new URL('./zaszlo.json' + v, import.meta.url))).json(); const im = new Image(); im.src = new URL('./zaszlo.png' + v, import.meta.url).href; await im.decode();
+(async () => { try { const v = (x => x ? '?v=' + x : '')(new URL(import.meta.url).searchParams.get('v')); const j = await (await fetch(new URL('./zaszlo.json' + v, import.meta.url))).json(); const im = new Image(); im.src = new URL('./zaszlo.png' + v, import.meta.url).href; await im.decode();
   FLAG.map = new Map(j.k.map((k, i) => [k, i])); FLAG.j = j; FLAG.img = im; FLAG.url = im.src; } catch (_) {} })();
 function flagHtml(code) { if (!code || !FLAG.map || !FLAG.map.has(code)) return ''; const i = FLAG.map.get(code), j = FLAG.j, sc = 20 / j.w;
   return `<i class="flag" style="background-image:url(${FLAG.url});background-size:${j.cols * j.w * sc}px auto;background-position:-${(i % j.cols) * j.w * sc}px -${Math.floor(i / j.cols) * j.h * sc}px"></i>`; }
