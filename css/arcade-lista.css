@@ -89,16 +89,7 @@
 .al-flag>span{min-width:5.5em}.al-lbc .al-cheat{font-size:.62rem;padding:0 .25rem}
 .al-ah.al-unl p{color:var(--mut,#9aa3b2);font-size:.95rem;margin:0}
 
-/* toplista: játékonként az első hely, oldalra görgethető sáv */
-.rowh .al-lbt{margin-left:.6rem}.rowh .al-more,.al-lbc .al-more{margin-left:auto;color:var(--water);font-size:.85rem;font-weight:700;text-decoration:none;white-space:nowrap}.rowh .al-more:hover,.al-lbc .al-more:hover{text-decoration:underline}
-.al-topg{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,auto);grid-auto-columns:minmax(230px,250px);gap:.5rem;overflow-x:auto;padding:.5rem var(--pad) 1rem;scrollbar-width:thin;scroll-snap-type:x proximity;scroll-padding:0 var(--pad)}
-.al-topg .al-none{grid-row:1 / -1;padding:.5rem 0}
-.al-top1{display:flex;align-items:center;gap:.6rem;padding:.45rem .7rem;border-radius:11px;background:rgba(255,255,255,.035);border:1px solid rgba(140,180,230,.12);color:inherit;text-decoration:none;min-width:0;scroll-snap-align:start;transition:border-color .2s,background .2s}
-.al-top1:hover{border-color:rgba(232,182,86,.45);background:rgba(232,182,86,.07)}
-.al-top1 i{font-style:normal;font-size:1.35rem;flex:none;width:1.8rem;text-align:center}
-.al-top1 span{display:flex;flex-direction:column;min-width:0;flex:1}.al-top1 small{font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:#7f8ea6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.al-top1 b{font-size:.86rem;color:#f2ecdf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}.al-top1.al-me b{color:var(--water)}
-.al-top1 em{font-style:normal;font-size:.78rem;font-weight:700;color:#ffd98a;white-space:nowrap;flex:none}
+.rowh .al-more,.al-lbc .al-more{margin-left:auto;color:var(--water);font-size:.85rem;font-weight:700;text-decoration:none;white-space:nowrap}.al-lbc .al-more:hover{text-decoration:underline}
 /* vissza-link a játék és a ranglista lapján */
 .al-back{display:inline-block;margin:0 var(--pad) .8rem;color:#9fb0c8;text-decoration:none;font-weight:700;font-size:.9rem}.al-back:hover{color:var(--water)}
 /* a játék lapja */
@@ -132,9 +123,8 @@
 @media (max-width:860px){
 .al-gph,.al-gpc{grid-template-columns:1fr}.al-gpc{margin-top:1.1rem}.al-gph{gap:1rem}
 .al-lbw{grid-template-columns:1fr}.al-lbn{display:none}.al-lbs{display:block;width:100%}.al-lbp .al-lbc{min-height:0}
-.al-topg{grid-template-rows:repeat(2,auto);grid-auto-columns:min(78vw,250px)}
 .al-hbig{min-height:200px}.al-hbig p{-webkit-line-clamp:2}.al-hbig .al-hb{padding:1rem}
 }
-@media (max-width:640px){.al-hside{display:none}.ahero{margin-bottom:.9rem!important}.rowh .al-lbt{margin-left:0}.al-tops .rowh{flex-wrap:wrap}}
+@media (max-width:640px){.al-hside{display:none}.ahero{margin-bottom:.9rem!important}}
 .rowh a.al-more{opacity:1;transform:none}.al-hbig,.al-hbig:hover{text-decoration:none;color:inherit}
 @media (max-width:860px){.al-gpi .al-gpd,.al-gpi .al-src{order:2}.al-gpi .al-hbtn{order:1}}

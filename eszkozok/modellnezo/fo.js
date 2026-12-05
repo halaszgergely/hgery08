@@ -1,8 +1,8 @@
 // HGWS 3D-modellnéző és -konverter
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js?v=202612051058';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js?v=202612051058';
-import { $, $$, esc, toast, tar, letolt, ft } from '../kozos.js?v=202612051058';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js?v=202612051100';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js?v=202612051100';
+import { $, $$, esc, toast, tar, letolt, ft } from '../kozos.js?v=202612051100';
 
 /* ================= jelenet ================= */
 const nezo = $('#nezo');
@@ -64,24 +64,24 @@ async function betolt(fajlok) {
   try {
     const url = urlek.get(fo.name.toLowerCase()), e = ext(fo.name); let obj, anim = [];
     if (e === 'glb' || e === 'gltf') {
-      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js?v=202612051058');
-      const { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js?v=202612051058');
-      const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js?v=202612051058');
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js?v=202612051100');
+      const { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js?v=202612051100');
+      const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js?v=202612051100');
       const l = new GLTFLoader(manager), d = new DRACOLoader(); d.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/'); l.setDRACOLoader(d); l.setMeshoptDecoder(MeshoptDecoder);
       const g = await l.loadAsync(url); obj = g.scene; anim = g.animations || [];
-    } else if (e === 'fbx') { const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js?v=202612051058'); obj = await new FBXLoader(manager).loadAsync(url); anim = obj.animations || []; }
+    } else if (e === 'fbx') { const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js?v=202612051100'); obj = await new FBXLoader(manager).loadAsync(url); anim = obj.animations || []; }
     else if (e === 'obj') {
-      const { OBJLoader } = await import('three/addons/loaders/OBJLoader.js?v=202612051058'), l = new OBJLoader(manager), mtl = fajlok.find(f => ext(f.name) === 'mtl');
-      if (mtl) { const { MTLLoader } = await import('three/addons/loaders/MTLLoader.js?v=202612051058'); const m = await new MTLLoader(manager).loadAsync(urlek.get(mtl.name.toLowerCase())); m.preload(); l.setMaterials(m); }
+      const { OBJLoader } = await import('three/addons/loaders/OBJLoader.js?v=202612051100'), l = new OBJLoader(manager), mtl = fajlok.find(f => ext(f.name) === 'mtl');
+      if (mtl) { const { MTLLoader } = await import('three/addons/loaders/MTLLoader.js?v=202612051100'); const m = await new MTLLoader(manager).loadAsync(urlek.get(mtl.name.toLowerCase())); m.preload(); l.setMaterials(m); }
       obj = await l.loadAsync(url);
     } else if (e === 'stl' || e === 'ply') {
-      const { STLLoader } = e === 'stl' ? await import('three/addons/loaders/STLLoader.js?v=202612051058') : {}, { PLYLoader } = e === 'ply' ? await import('three/addons/loaders/PLYLoader.js?v=202612051058') : {};
+      const { STLLoader } = e === 'stl' ? await import('three/addons/loaders/STLLoader.js?v=202612051100') : {}, { PLYLoader } = e === 'ply' ? await import('three/addons/loaders/PLYLoader.js?v=202612051100') : {};
       const geo = await (e === 'stl' ? new STLLoader(manager) : new PLYLoader(manager)).loadAsync(url); if (!geo.attributes.normal) geo.computeVertexNormals();
       const szin = !!geo.attributes.color;
       obj = geo.index || geo.attributes.normal ? new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: szin ? 0xffffff : 0xb8c4d6, vertexColors: szin, roughness: 0.55, metalness: 0.1, flatShading: e === 'stl' }))
         : new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.01, vertexColors: szin }));
       obj.name = fo.name.replace(/\.\w+$/, '');
-    } else if (e === '3mf') { const { ThreeMFLoader } = await import('three/addons/loaders/3MFLoader.js?v=202612051058'); obj = await new ThreeMFLoader(manager).loadAsync(url); }
+    } else if (e === '3mf') { const { ThreeMFLoader } = await import('three/addons/loaders/3MFLoader.js?v=202612051100'); obj = await new ThreeMFLoader(manager).loadAsync(url); }
     beallit(obj, anim, fo.name);
   } catch (err) { console.error(err); toast('Nem sikerült megnyitni: ' + (err?.message || err)); }
   finally { $('#tolt').hidden = true; setTimeout(() => urlek.forEach(u => URL.revokeObjectURL(u)), 30000); }
@@ -238,12 +238,12 @@ $$('[data-x]').forEach(b => b.onclick = async () => {
   const mod = $('#anyag').value; if (mod !== 'eredeti') { $('#anyag').value = 'eredeti'; anyagMod(); }
   b.disabled = true;
   try {
-    if (x === 'glb' || x === 'gltf') { const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js?v=202612051058');
+    if (x === 'glb' || x === 'gltf') { const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js?v=202612051100');
       const r = await new GLTFExporter().parseAsync(tarto, { binary: x === 'glb', animations: klipek, onlyVisible: true });
       letolt(new Blob([x === 'glb' ? r : JSON.stringify(r)], { type: x === 'glb' ? 'model/gltf-binary' : 'model/gltf+json' }), fajlnev(x)); }
-    if (x === 'obj') { const { OBJExporter } = await import('three/addons/exporters/OBJExporter.js?v=202612051058'); letolt(new Blob([new OBJExporter().parse(tarto)], { type: 'text/plain' }), fajlnev('obj')); }
-    if (x === 'stl') { const { STLExporter } = await import('three/addons/exporters/STLExporter.js?v=202612051058'); letolt(new Blob([new STLExporter().parse(tarto, { binary: true })], { type: 'model/stl' }), fajlnev('stl')); }
-    if (x === 'ply') { const { PLYExporter } = await import('three/addons/exporters/PLYExporter.js?v=202612051058'); const r = await new Promise(ok => new PLYExporter().parse(tarto, ok, { binary: true })); letolt(new Blob([r]), fajlnev('ply')); }
+    if (x === 'obj') { const { OBJExporter } = await import('three/addons/exporters/OBJExporter.js?v=202612051100'); letolt(new Blob([new OBJExporter().parse(tarto)], { type: 'text/plain' }), fajlnev('obj')); }
+    if (x === 'stl') { const { STLExporter } = await import('three/addons/exporters/STLExporter.js?v=202612051100'); letolt(new Blob([new STLExporter().parse(tarto, { binary: true })], { type: 'model/stl' }), fajlnev('stl')); }
+    if (x === 'ply') { const { PLYExporter } = await import('three/addons/exporters/PLYExporter.js?v=202612051100'); const r = await new Promise(ok => new PLYExporter().parse(tarto, ok, { binary: true })); letolt(new Blob([r]), fajlnev('ply')); }
     toast('Exportálva: ' + fajlnev(x));
   } catch (err) { console.error(err); toast('Az exportálás nem sikerült: ' + (err?.message || err)); }
   finally { b.disabled = false; if (mod !== 'eredeti') { $('#anyag').value = mod; anyagMod(); } }
