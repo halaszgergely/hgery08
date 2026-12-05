@@ -1,17 +1,17 @@
 // HGWS – Netflix-stílusú filmes felület: kezdőlap, filmtár, saját lista, keresés, részletek, lejátszó
-import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612051027';
-import { stageHtml, confirmBox, modal } from './ui.js?v=202612051027';
-import * as Player from './player.js?v=202612051027';
-import * as Party from './party.js?v=202612051027';
-import * as Premier from './premier.js?v=202612051027';
-import * as VP from './vplayer.js?v=202612051027';
-import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612051027';
-import * as Promo from './promo.js?v=202612051027';
-import * as ArcL from './arcade-lista.js?v=202612051027';
-import { JATEKOK } from './arcade-manifest.js?v=202612051027';
-import * as JB from './jatek-beall.js?v=202612051027';
-import * as Tabs from './tabs.js?v=202612051027';
-import { unlistedHtml as eszkozUnl } from './eszkozok.js?v=202612051027';
+import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612051050';
+import { stageHtml, confirmBox, modal } from './ui.js?v=202612051050';
+import * as Player from './player.js?v=202612051050';
+import * as Party from './party.js?v=202612051050';
+import * as Premier from './premier.js?v=202612051050';
+import * as VP from './vplayer.js?v=202612051050';
+import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612051050';
+import * as Promo from './promo.js?v=202612051050';
+import * as ArcL from './arcade-lista.js?v=202612051050';
+import { JATEKOK } from './arcade-manifest.js?v=202612051050';
+import * as JB from './jatek-beall.js?v=202612051050';
+import * as Tabs from './tabs.js?v=202612051050';
+import { unlistedHtml as eszkozUnl } from './eszkozok.js?v=202612051050';
 
 let C = null;
 export function init(ctx) { C = ctx; Promo.setup({ videos: () => C.S.videos, open: id => detail(id) }); }
@@ -360,8 +360,14 @@ addEventListener('hashchange', nowSync); addEventListener('hgws-tabs', nowSync);
 const arcCtx = { best, active: () => activeNow(), who: id => C.isMod() ? (WHO[id] || []) : [], num: bigNum, beta: () => betaOk(), fmt: (id, v) => { const g = GAMES.find(x => x.id === id); return g && g.fmt ? g.fmt(v) : null; }, playsNow: () => PLAYS, plays: () => loadPlays(),
   profile: (uid, nick) => lbProfile(uid, nick),
   mod: () => C.isMod(), flag: (game, uid, on) => setFlag(game, uid, on),
-  boards: async week => { const wk = weekKey(); return Promise.all(GAMES.filter(g => !UNL.includes(g.id) && !JB.rejtett(g.id)).map(async g => ({ id: g.id, name: g.name, icon: g.icon, rows: (await topOf(week ? g.id + '_' + wk : g.id, 10)).map(r => ({ uid: r.uid, nick: r.nick || '', name: lbName(r.uid, r.nick), wins: r.wins, me: r.uid === C.uid(), flag: r.flag, game: g.id, score: g.fmt ? g.fmt(r.score) : bigNum(r.score) + (g.unit ? ' ' + g.unit : '') })) }))); },
-  top: async id => { const g = GAMES.find(x => x.id === id); return (await topOf(id, 10)).map(r => ({ name: lbName(r.uid, r.nick), me: r.uid === C.uid(), flag: r.flag, uid: r.uid, game: id, score: g && g.fmt ? g.fmt(r.score) : bigNum(r.score) + (g && g.unit ? ' ' + g.unit : '') })); } };
+  boards: async (week, n = 10) => { const wk = weekKey(); return Promise.all(GAMES.filter(g => !UNL.includes(g.id) && !JB.rejtett(g.id)).map(async g => ({ id: g.id, name: g.name, icon: g.icon, rows: (await topOf(week ? g.id + '_' + wk : g.id, n)).map(r => lbRow(g, r)) }))); },
+  top: async (id, week) => { const g = GAMES.find(x => x.id === id); return (await topOf(week ? id + '_' + weekKey() : id, 10)).map(r => lbRow(g, r, id)); },
+  // a saját helyezés, ha nincs a top 10-ben: hányan vannak előtte (legfeljebb 200-ig számol)
+  rank: async (id, week) => { const u = C.uid(), g = GAMES.find(x => x.id === id); if (!u || !g) return null; const lb = week ? id + '_' + weekKey() : id;
+    try { const s = await FB.getDoc(FB.doc(db, 'leaderboards', lb, 'scores', u)); if (!s.exists()) return null; const raw = +s.data().best || 0; if (!raw) return null;
+      const q = await FB.getDocs(FB.query(lbCol(lb), FB.where('best', '>', raw), FB.limit(200))); return { place: q.size + 1, more: q.size >= 200, score: lbFmt(g, lbDec(s.data().best)) }; } catch (_) { return null; } } };
+const lbFmt = (g, v) => g && g.fmt ? g.fmt(v) : bigNum(v) + (g && g.unit ? ' ' + g.unit : '');
+const lbRow = (g, r, id) => ({ uid: r.uid, nick: r.nick || '', name: lbName(r.uid, r.nick), wins: r.wins, me: r.uid === C.uid(), flag: r.flag, game: g ? g.id : id, score: lbFmt(g, r.score) });
 function arcadeRow() { return ArcL.homeRow(arcCtx); }
 /* ha a tagek vagy a saját fiók megváltozik, a zárt béta jogosultságot újraküldjük az Arcade-nak */
 export function tagsChanged() { Tabs.frames().forEach(f => sendBoards(f.contentWindow)); }
@@ -399,7 +405,7 @@ export function arcade(id) {
   document.title = 'Arcade · HGWS';
   let [gid, rid] = String(id || '').split('.'); if (gid === 'aszalybeta') gid = 'aszaly';   // az új Aszálytúlélő a régi azonosítóval fut (rekordok, ranglista)
   const g = [...GAMES, ...extras()].find(x => x.id === gid);
-  if (!g) { playing(''); ArcL.render($('#page'), arcCtx); const ps = Promo.stripHtml(); if (ps) { ($('#page .arcl') || $('#page')).insertAdjacentHTML('afterbegin', `<div class="pstripw arc">${ps}</div>`); Promo.wire(); } awardChampions(); return; } // játék nélkül: az új listaoldal
+  if (!g) { playing(''); ArcL.render($('#page'), arcCtx); const ps = /[?&](j|lb)(=|&|$)/.test(location.hash) ? '' : Promo.stripHtml(); if (ps) { ($('#page .arcl') || $('#page')).insertAdjacentHTML('afterbegin', `<div class="pstripw arc">${ps}</div>`); Promo.wire(); } awardChampions(); return; } // játék nélkül: az új listaoldal
   if (JB.rejtett(g.id) && !C.isAdmin()) { playing(''); $('#page').innerHTML = '<div class="full"><div><div class="big"><i class="ic ic-lock"></i></div><h2>Ez a játék most nem érhető el</h2><p><a href="#/arcade">Vissza az Arcade-ba</a></p></div></div>'; return; }
   ArcL.played(g.id); playing(g.id);
   $('#page').innerHTML = ''; // a játék a fül saját iframe-jében fut (másik fülre váltva is életben marad)
