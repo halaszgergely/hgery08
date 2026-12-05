@@ -1,6 +1,6 @@
 /* HGWS GŐZSZIVATTYÚ-TELEP – a gépház rajza (canvas 2D): előre megrajzolt háttér, mozgó gépészet, műszerek, részecskék, fények.
    A jelenet logikai mérete 1760×900; a vászonhoz arányosan igazodik, a fal és a padló a széleken túl is folytatódik. */
-import { napszak } from './adat.js?v=202612051411';
+import { napszak, KAZAN_T, GEP_T } from './adat.js?v=202612051421';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { const a = Array.isArray(r) ? r : [r, r, r, r], [tl, tr, br, bl] = a.length === 4 ? a : [a[0], a[0], a[0], a[0]]; this.moveTo(x + tl, y); this.lineTo(x + w - tr, y); this.quadraticCurveTo(x + w, y, x + w, y + tr); this.lineTo(x + w, y + h - br); this.quadraticCurveTo(x + w, y + h, x + w - br, y + h); this.lineTo(x + bl, y + h); this.quadraticCurveTo(x, y + h, x, y + h - bl); this.lineTo(x, y + tl); this.quadraticCurveTo(x, y, x + tl, y); this.closePath(); };
 
@@ -173,7 +173,9 @@ export class Rajz {
     g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1; for (let y = 74; y < 250; y += 17) { g.beginPath(); g.moveTo(852, y + veletlen(y) * 3); g.lineTo(1360, y + veletlen(y + 5) * 3); g.stroke(); }
     g.strokeStyle = '#8a6a26'; g.lineWidth = 2; g.beginPath(); g.roundRect(852, 60, 508, 188, 4); g.stroke();
     for (const [x, y] of [[860, 68], [1352, 68], [860, 240], [1352, 240]]) this.szegecs(g, x, y, 3);
-    for (const m of MUSZER) this.muszerLap(g, m);
+    const kt = sim ? sim.kt : KAZAN_T[0], mx = kt.szelep >= 12 ? 20 : 14;                // a manométer skálája a kazán típusához igazodik
+    this.MU = MUSZER.map(q => q.id === 'mano' ? { ...q, max: mx, nagy: mx > 14 ? 4 : 2, kis: mx > 14 ? 1 : 0.5, piros: [kt.szelep, mx] } : q);
+    for (const m of this.MU) this.muszerLap(g, m);
 
     /* --- lámpák --- */
     for (const [x, ly] of this.lampak()) { g.save(); g.translate(0, ly); g.strokeStyle = '#0b0b0c'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, ly ? 26 : fent); g.lineTo(x, 34); g.stroke(); g.fillStyle = f.villany ? '#d9dcd6' : '#16211c'; g.beginPath(); g.moveTo(x - 34, 60); g.quadraticCurveTo(x - 26, 30, x, 28); g.quadraticCurveTo(x + 26, 30, x + 34, 60); g.closePath(); g.fill(); g.strokeStyle = f.villany ? '#7c8078' : '#2c4035'; g.lineWidth = 2; g.stroke(); g.restore(); }
@@ -325,6 +327,11 @@ export class Rajz {
     g.strokeStyle = '#0a0b0d'; g.lineWidth = 3; g.stroke(); g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r - 12, 0, TAU); g.stroke();
     for (let i = 0; i < 28; i++) { const a = i * TAU / 28; this.szegecs(g, x + Math.cos(a) * (r - 6), y + Math.sin(a) * (r - 6), 2.8); }
     // kazánszám-tábla és kis manométer
+    const kt = [...KAZAN_T].reverse().find(t => !t.id || f[t.id]);
+    if (f.tuzcsoves && !f.vizcsoves) { g.fillStyle = '#0d0e11'; for (let i = -3; i <= 3; i++) for (let j = 0; j < 2; j++) { g.beginPath(); g.arc(x + i * 26 + j * 13, y - 30 + j * 16, 5, 0, TAU); g.fill(); } }      // füstcsövek végei
+    if (f.vizcsoves) { g.strokeStyle = '#6b7078'; g.lineWidth = 5; for (let i = -4; i <= 4; i++) { g.beginPath(); g.moveTo(x + i * 22 - 30, y - 50); g.lineTo(x + i * 22 + 30, y - 10); g.stroke(); } }   // ferde vízcsőköteg
+    if (f.nagynyomasu) { g.strokeStyle = '#8a9099'; g.lineWidth = 6; g.beginPath(); g.arc(x, y, r - 22, 0, TAU); g.stroke(); }
+    this.tabla(g, x, y - 52, kt.n.toUpperCase(), 8);
     this.tabla(g, x, y - 132, f.kazan3 ? 'HGWS  I · II · III' : f.kazan2 ? 'HGWS  I · II' : 'HGWS  I', 10);
     g.fillStyle = '#b58d36'; g.beginPath(); g.arc(x, y - 88, 30, 0, TAU); g.fill(); g.fillStyle = '#efe6cf'; g.beginPath(); g.arc(x, y - 88, 25, 0, TAU); g.fill();
     g.strokeStyle = '#b3342a'; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 88, 21, 0.75 * Math.PI + 9 / 14 * 1.5 * Math.PI, 2.25 * Math.PI); g.stroke();
@@ -407,6 +414,10 @@ export class Rajz {
     if (utolso) this.cso(g, 1730, 366, (this.W - this.ox) / this.sk - 1728 - dx, 24, 0, 'vas');
     else { const fent = -this.oy / this.sk - 2; this.cso(g, 1730, 366, 40, 24, 0, 'vas'); this.cso(g, 1752, fent, 24, 390 - fent, 1, 'vas'); }
     this.cso(g, 1744, 360, 10, 36, 1, 'vas'); this.tabla(g, 1670, y, 'SZIVATTYÚ', 10);
+    const gt = [...GEP_T].reverse().find(t => !t.id || f[t.id]);
+    if (f.corliss && !f.egyenaramu) { g.fillStyle = '#5a6068'; g.beginPath(); g.arc(800, y - hm - 25, 14, 0, TAU); g.fill(); g.strokeStyle = '#c9ced4'; g.lineWidth = 3; for (const a of [0.6, 2.2, 3.8, 5.4]) { g.beginPath(); g.moveTo(800, y - hm - 25); g.lineTo(800 + Math.cos(a) * 34, y - hm - 25 + Math.sin(a) * 12); g.stroke(); } }   // Corliss csuklós tárcsája
+    if (f.egyenaramu) { this.cso(g, 784, y - hm - 4, 32, hm * 2 + 8, 1, 'rez'); g.fillStyle = '#0c0d0f'; for (let k = 0; k < 6; k++) g.fillRect(788 + (k % 2) * 14, y - 30 + Math.floor(k / 2) * 22, 8, 12); }   // a henger közepén a kiömlő rések gyűrűje
+    if (gt.id) this.tabla(g, 800, y + hm - 30, gt.n.toUpperCase(), 7);
     if (f.compound) {                                                                       // gőzköpeny: rézburkolat a henger körül, gőzcsonkkal
       g.strokeStyle = '#b9673a'; g.lineWidth = 5; g.strokeRect(714, y - hm + 2, 172, hm * 2 - 4); this.cso(g, 712, y - hm - 20, 10, 24, 1, 'rez'); this.tabla(g, 800, y + hm - 12, 'GŐZKÖPENY', 7);
     }
@@ -650,7 +661,7 @@ export class Rajz {
   mutatok(c, sim, s, m) {
     const ert = { mano: `${hu(m.p, 1)} bar`, ho: `${hu(Math.round(m.T))} °C`, ford: `${hu(Math.round(m.n))}/perc`, torony: `${hu(Math.round(s.torony))} m³` };
     c.font = '600 13px ui-monospace,Menlo,Consolas,monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (const q of MUSZER) {
+    for (const q of this.MU || MUSZER) {
       const v = this.sima[q.id] ?? 0, rez = q.id === 'mano' && m.n > 5 ? Math.sin(this.ido * m.n / 60 * TAU * 2) * 0.006 : 0;
       this.mutato(c, q.x, MY, MR - 9, 0.75 * Math.PI + (clamp(v / q.max, -0.02, 1.04) + rez) * 1.5 * Math.PI);
       c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 3; c.beginPath(); c.arc(q.x, MY, MR - 4, 1.15 * Math.PI, 1.55 * Math.PI); c.stroke();

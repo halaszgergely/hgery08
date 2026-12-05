@@ -1,12 +1,12 @@
 /* MÉLYNYOMÁS – a kép összeállítása: világ, hajó, víz, részecskék, fénytérkép (szorzás), izzások (összeadás), utómunka. */
-import { LOVEG_HELY, FENYSZORO, LENY } from './adat.js?v=202612051411';
-import { LOVEG_IV } from './sim.js?v=202612051411';
-import { HX0, HY0, HW, HH, epitKulso, epitBelso, rajzGep, rajzNyilasok, rajzLoveg, rajzCsavar, testUt, lampak, rr, folt as foltS, kup as kupS, rajzRakomany } from './rajz-hajo.js?v=202612051411';
-import { CS, Vilag, rajzAllomas, rajzAllomasFeny, allomasFenyek, rajzRoncs, rajzLada, rajzLeny, rajzLenyFeny, rajzKint } from './rajz-vilag.js?v=202612051411';
-import { rajzEmber, rajzTargy, fejHely, Test } from './rajz-ember.js?v=202612051411';
-import { Latas } from './latas.js?v=202612051411';
-import { TS } from './szint.js?v=202612051411';
-import { Utomunka } from './utomunka.js?v=202612051411';
+import { LOVEG_HELY, FENYSZORO, LENY } from './adat.js?v=202612051421';
+import { LOVEG_IV } from './sim.js?v=202612051421';
+import { HX0, HY0, HW, HH, epitKulso, epitBelso, rajzGep, rajzNyilasok, rajzLoveg, rajzCsavar, testUt, lampak, rr, folt as foltS, kup as kupS, rajzRakomany } from './rajz-hajo.js?v=202612051421';
+import { CS, Vilag, rajzAllomas, rajzAllomasFeny, allomasFenyek, rajzRoncs, rajzLada, rajzLeny, rajzLenyFeny, rajzKint } from './rajz-vilag.js?v=202612051421';
+import { rajzEmber, rajzTargy, fejHely, Test } from './rajz-ember.js?v=202612051421';
+import { Latas } from './latas.js?v=202612051421';
+import { TS } from './szint.js?v=202612051421';
+import { Utomunka } from './utomunka.js?v=202612051421';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = Math.random, LS = 3, MS = 2;   // MS: a sziklaemlék felbontása (képpont/m)   // a fénytérkép harmad felbontású
 
