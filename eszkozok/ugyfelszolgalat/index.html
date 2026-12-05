@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- HGWS – Online eszközeink: HGWS „Ügyfélszolgálat” – sosem ér a sor végére. Várakozó zene: Web Audio API (saját dallam). -->
 <html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HGWS Ügyfélszolgálat · HGWS</title>
-<link rel="stylesheet" href="../kozos.css?v=202612050959">
+<link rel="stylesheet" href="../kozos.css?v=202612051008">
 <style>
   body{background:radial-gradient(ellipse at 50% 0,#14213b,#080d18 65%)}
   .wrap{max-width:420px}
@@ -42,7 +42,7 @@ A hívás díja: 1 db locsolófej / perc.</div>
 <div class="pazarolt"><span class="lab">Elpazarolt idő összesen</span><div class="big" id="ossz">0 mp</div><div class="rang" id="rang"></div></div>
 </div>
 <script type="module">
-import { $, tar } from '../kozos.js?v=202612050959';
+import { $, tar } from '../kozos.js?v=202612051008';
 const BETUK = { 2: 'ABC', 3: 'DEF', 4: 'GHI', 5: 'JKL', 6: 'MNO', 7: 'PQRS', 8: 'TUV', 9: 'WXYZ', 0: '+' };
 $('#gombok').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '*', 0, '#'].map(k => `<button data-k="${k}">${k}<small>${BETUK[k] || '&nbsp;'}</small></button>`).join('');
 
