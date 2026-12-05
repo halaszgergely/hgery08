@@ -2,14 +2,17 @@
 //   GET  /pixel-api/ws                    WebSocket (élő vászon)
 //   GET  /pixel-api/info                  { w, h, paletta, cooldown } – a felület ezzel nézi meg, él-e a szerver
 //   /pixel-api/admin/…                    admin (Authorization: Bearer <ADMIN_JELSZO>):
-//      GET  pixel?x=&y=                    ki tette le (anonim azonosító + IP-hash) és mikor
+//      GET  pixel?x=&y=                    ki tette le (fiók: név + uid) és mikor
 //      POST torol { x, y, w, h }           terület törlése (fehérre)
 //      GET  mentesek                       időzített mentések listája
 //      POST visszaallit { id }             vászon visszaállítása egy mentésre
 //      POST mentes                         azonnali mentés
-//      GET  tiltasok · POST tilt { k, ok } · POST felold { k }   – letiltott IP-k (hash)
-// WebSocket-üzenetek – kliens → szerver: { t:'p', x, y, c } · { t:'admin', jelszo } (admin: azonnali lerakás) · { t:'admin', ki:true }
-//   szerver → kliens: { t:'init', w, h, paletta, cooldown, kov } majd a vászon bináris üzenetként (w*h bájt, palettaindexek)
+//      GET  tiltasok · POST tilt { k, nev, ok } · POST felold { k }   – letiltott fiókok (k = 'u:<uid>')
+// Pixelt csak bejelentkezett, megerősített e-mailes HGWS-fiók rakhat le (Firebase ID-token, a szerver ellenőrzi az aláírást);
+// vendég és bejelentkezés nélküli látogató csak nézheti a vásznat. A tiltás és a várakozás is fiókra szól, nem IP-re.
+// WebSocket-üzenetek – kliens → szerver: { t:'auth', token, nev } · { t:'p', x, y, c } · { t:'admin', jelszo } (admin: azonnali lerakás) · { t:'admin', ki:true }
+//   szerver → kliens: { t:'init', w, h, paletta, cooldown } majd a vászon bináris üzenetként (w*h bájt, palettaindexek)
+//                     { t:'auth', ok, vendeg?, kov, tiltott, m? } – a bejelentkezés eredménye
 //                     { t:'p', x, y, c } · { t:'r', x, y, w, h } + bináris (terület) · { t:'n', n } online · { t:'cd', kov } · { t:'hiba', m } · { t:'admin', ok }
 // Felület: eszkozok/pixelvaszon/ · telepítés: README.md
 import { DurableObject } from 'cloudflare:workers';
@@ -29,6 +32,27 @@ export default {
   }
 };
 
+// ---- Firebase ID-token ellenőrzése (RS256, a Google nyilvános kulcsaival) ----
+let KULCSOK = null, KULCS_T = 0;
+async function kulcsok(friss) {
+  if (KULCSOK && !friss && Date.now() - KULCS_T < 3600e3) return KULCSOK;
+  const r = await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'); KULCSOK = (await r.json()).keys || []; KULCS_T = Date.now(); return KULCSOK;
+}
+const b64u = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+async function tokenEllenoriz(tok, projekt) {
+  try {
+    const [h, p, sig] = String(tok || '').split('.'); if (!sig) return null;
+    const fej = JSON.parse(new TextDecoder().decode(b64u(h))), adat = JSON.parse(new TextDecoder().decode(b64u(p)));
+    if (fej.alg !== 'RS256') return null;
+    let jwk = (await kulcsok()).find(k => k.kid === fej.kid); if (!jwk) jwk = (await kulcsok(true)).find(k => k.kid === fej.kid); if (!jwk) return null;
+    const kulcs = await crypto.subtle.importKey('jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', kulcs, b64u(sig), new TextEncoder().encode(h + '.' + p)))) return null;
+    const most = Date.now() / 1000;
+    if (adat.aud !== projekt || adat.iss !== 'https://securetoken.google.com/' + projekt || !adat.sub || adat.exp < most - 30 || adat.iat > most + 300) return null;
+    return adat;
+  } catch { return null; }
+}
+
 async function hash(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].slice(0, 10).map(x => x.toString(16).padStart(2, '0')).join(''); }
 async function egyenlo(a, b) { const [x, y] = await Promise.all([a, b].map(s => crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s)))));
   const p = new Uint8Array(x), q = new Uint8Array(y); let d = 0; for (let i = 0; i < p.length; i++) d |= p[i] ^ q[i]; return d === 0; }
@@ -47,6 +71,7 @@ export class Vaszon extends DurableObject {
       this.sql.exec(`CREATE TABLE IF NOT EXISTS pixel (i INTEGER PRIMARY KEY, c INTEGER NOT NULL, k TEXT, a TEXT, t INTEGER);
         CREATE TABLE IF NOT EXISTS varakozas (k TEXT PRIMARY KEY, t INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS tiltas (k TEXT PRIMARY KEY, ok TEXT, t INTEGER);
+        CREATE TABLE IF NOT EXISTS fiok (k TEXT PRIMARY KEY, nev TEXT, t INTEGER);
         CREATE TABLE IF NOT EXISTS mentes (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, w INTEGER, h INTEGER, adat BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS allapot (k TEXT PRIMARY KEY, v TEXT);`);
       // ha a vászon mérete megváltozott (wrangler.toml), a régi kép a bal felső sarokban marad
@@ -59,6 +84,9 @@ export class Vaszon extends DurableObject {
       this.sql.exec("INSERT INTO allapot (k, v) VALUES ('meret', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", most);
       this.v = new Uint8Array(this.W * this.H);
       for (const r of this.sql.exec('SELECT i, c FROM pixel')) if (r.i < this.v.length) this.v[r.i] = r.c;
+      try { this.sql.exec('ALTER TABLE tiltas ADD COLUMN nev TEXT'); } catch {}
+      // a régi, IP-alapú tiltások és várakozások megszűnnek: mostantól csak fiókra szól a tiltás
+      this.sql.exec("DELETE FROM tiltas WHERE k NOT LIKE 'u:%'"); this.sql.exec("DELETE FROM varakozas WHERE k NOT LIKE 'u:%' AND k NOT LIKE 'admin:%'");
       this.tiltott = new Set([...this.sql.exec('SELECT k FROM tiltas')].map(r => r.k));
       if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + this.MENTES_PERC * 60000);
     });
@@ -66,21 +94,19 @@ export class Vaszon extends DurableObject {
 
   async fetch(req) {
     const u = new URL(req.url), p = u.pathname.slice('/pixel-api/'.length);
-    const ip = req.headers.get('cf-connecting-ip') || '0.0.0.0', k = await hash((this.env.SO || '') + ip);
+    const ip = req.headers.get('cf-connecting-ip') || '0.0.0.0', ipk = await hash((this.env.SO || '') + ip);   // csak a jelszópróbálkozások korlátozásához
     if (p === 'ws') {
       if (req.headers.get('upgrade') !== 'websocket') return json({ hiba: 'WebSocket kell' }, 426);
       const pair = new WebSocketPair(), [kliens, szerver] = Object.values(pair);
-      const anon = (u.searchParams.get('id') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || 'anon';
       this.ctx.acceptWebSocket(szerver);
-      szerver.serializeAttachment({ k, anon });
-      const kov = this.kovetkezo(k);
-      szerver.send(JSON.stringify({ t: 'init', w: this.W, h: this.H, paletta: PALETTA, cooldown: this.CD / 1000, kov, tiltott: this.tiltott.has(k) }));
+      szerver.serializeAttachment({ ipk });
+      szerver.send(JSON.stringify({ t: 'init', w: this.W, h: this.H, paletta: PALETTA, cooldown: this.CD / 1000 }));
       szerver.send(this.v);
       this.online();
       return new Response(null, { status: 101, webSocket: kliens });
     }
     if (p === 'info') return json({ w: this.W, h: this.H, paletta: PALETTA, cooldown: this.CD / 1000, online: this.ctx.getWebSockets().length });
-    if (p.startsWith('admin/')) return this.admin(req, p.slice(6), k);
+    if (p.startsWith('admin/')) return this.admin(req, p.slice(6), ipk);
     return json({ hiba: 'Nincs ilyen végpont' }, 404);
   }
 
@@ -93,19 +119,29 @@ export class Vaszon extends DurableObject {
     const most = Date.now(), r = this.uzenetek.get(ws) || [most, 0];
     if (most - r[0] > 10000) { r[0] = most; r[1] = 0; } r[1]++; this.uzenetek.set(ws, r);
     if (r[1] > ((ws.deserializeAttachment() || {}).admin ? 100 : this.MAX_UZENET)) { try { ws.close(1008, 'Túl sok üzenet'); } catch {} return; }
-    if (typeof msg !== 'string' || msg.length > 400) return;
+    if (typeof msg !== 'string' || msg.length > 5000 || (msg.length > 400 && !msg.startsWith('{"t":"auth"'))) return;   // a bejelentkező üzenet (ID-token) hosszabb
     let m; try { m = JSON.parse(msg); } catch { return; }
-    const att = ws.deserializeAttachment() || {}, { k, anon } = att;
-    if (!k) return;
+    const att = ws.deserializeAttachment() || {}, k = att.k;
+    if (m.t === 'auth') {   // bejelentkezés: csak megerősített e-mailes, nem vendég fiók rakhat le pixelt
+      const a = await tokenEllenoriz(m.token, this.env.FIREBASE_PROJEKT || 'hgws-7629e');
+      if (!a) { ws.serializeAttachment({ ipk: att.ipk, admin: att.admin }); return ws.send(JSON.stringify({ t: 'auth', ok: false, m: 'Nem sikerült azonosítani a fiókodat – töltsd újra az oldalt' })); }
+      const vendeg = a.firebase?.sign_in_provider === 'anonymous' || !a.email_verified;
+      if (vendeg) { ws.serializeAttachment({ ipk: att.ipk, admin: att.admin }); return ws.send(JSON.stringify({ t: 'auth', ok: false, vendeg: true })); }
+      const kk = 'u:' + a.sub, nev = String(m.nev || a.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) || 'Névtelen';
+      ws.serializeAttachment({ ...att, k: kk, nev });
+      this.sql.exec('INSERT INTO fiok (k, nev, t) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET nev = excluded.nev, t = excluded.t', kk, nev, Date.now());
+      return ws.send(JSON.stringify({ t: 'auth', ok: true, kov: this.kovetkezo(kk), tiltott: this.tiltott.has(kk) }));
+    }
     if (m.t === 'admin') {   // admin-belépés ezen a kapcsolaton: nincs várakozás
       if (m.ki) { ws.serializeAttachment({ ...att, admin: false }); return ws.send(JSON.stringify({ t: 'admin', ok: false })); }
       const ok = !!this.env.ADMIN_JELSZO && await egyenlo(String(m.jelszo || ''), this.env.ADMIN_JELSZO);
-      if (!ok && this.rosszJelszo(k)) return ws.send(JSON.stringify({ t: 'admin', ok: false, m: 'Túl sok próbálkozás – várj 10 percet' }));
+      if (!ok && this.rosszJelszo(att.ipk)) return ws.send(JSON.stringify({ t: 'admin', ok: false, m: 'Túl sok próbálkozás – várj 10 percet' }));
       ws.serializeAttachment({ ...att, admin: ok });
       return ws.send(JSON.stringify({ t: 'admin', ok }));
     }
     if (m.t !== 'p') return;
     const admin = !!att.admin;
+    if (!k && !admin) return ws.send(JSON.stringify({ t: 'belep' }));
     if (!admin && this.tiltott.has(k)) return ws.send(JSON.stringify({ t: 'hiba', m: 'Le vagy tiltva a vászonról.' }));
     const x = m.x | 0, y = m.y | 0, c = m.c | 0;
     if (x < 0 || y < 0 || x >= this.W || y >= this.H || c < 0 || c >= PALETTA.length || !Number.isInteger(m.x) || !Number.isInteger(m.y)) return;
@@ -117,7 +153,7 @@ export class Vaszon extends DurableObject {
     const i = y * this.W + x;
     if (this.v[i] !== c) {
       this.v[i] = c;
-      this.sql.exec('INSERT INTO pixel (i, c, k, a, t) VALUES (?, ?, ?, ?, ?) ON CONFLICT(i) DO UPDATE SET c = excluded.c, k = excluded.k, a = excluded.a, t = excluded.t', i, c, k, anon, most);
+      this.sql.exec('INSERT INTO pixel (i, c, k, a, t) VALUES (?, ?, ?, ?, ?) ON CONFLICT(i) DO UPDATE SET c = excluded.c, k = excluded.k, a = excluded.a, t = excluded.t', i, c, k || 'admin', k ? att.nev : 'Admin', most);
       this.sql.exec("INSERT INTO allapot (k, v) VALUES ('valtozott', '1') ON CONFLICT(k) DO UPDATE SET v = '1'");
       this.mind(JSON.stringify({ t: 'p', x, y, c }));
     }
@@ -155,16 +191,16 @@ export class Vaszon extends DurableObject {
     return false;
   }
 
-  async admin(req, ut, k) {
+  async admin(req, ut, ipk) {
     if (!this.env.ADMIN_JELSZO) return json({ hiba: 'Az admin jelszó nincs beállítva (wrangler secret put ADMIN_JELSZO)' }, 503);
     const tok = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     if (!(await egyenlo(tok, this.env.ADMIN_JELSZO))) {
-      if (this.rosszJelszo(k)) return json({ hiba: 'Túl sok próbálkozás – várj 10 percet' }, 429);
+      if (this.rosszJelszo(ipk)) return json({ hiba: 'Túl sok próbálkozás – várj 10 percet' }, 429);
       return json({ hiba: 'Hibás jelszó' }, 401);
     }
     const u = new URL(req.url), body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     if (ut === 'pixel') { const x = +u.searchParams.get('x'), y = +u.searchParams.get('y'); const r = [...this.sql.exec('SELECT c, k, a, t FROM pixel WHERE i = ?', y * this.W + x)][0];
-      return json(r ? { ...r, tiltott: this.tiltott.has(r.k) } : { c: this.v[y * this.W + x] || 0 }); }
+      return json(r ? { ...r, fiok: /^u:/.test(r.k || ''), tiltott: this.tiltott.has(r.k) } : { c: this.v[y * this.W + x] || 0 }); }
     if (ut === 'torol' && req.method === 'POST') {
       const x = Math.max(0, body.x | 0), y = Math.max(0, body.y | 0), w = Math.min(this.W - x, body.w | 0), h = Math.min(this.H - y, body.h | 0);
       if (w <= 0 || h <= 0) return json({ hiba: 'Üres terület' }, 400);
@@ -182,9 +218,10 @@ export class Vaszon extends DurableObject {
       for (let i = 0; i < this.v.length; i++) if (this.v[i]) this.sql.exec('INSERT INTO pixel (i, c) VALUES (?, ?)', i, this.v[i]);
       this.terulet(0, 0, this.W, this.H); return json({ ok: true });
     }
-    if (ut === 'tiltasok') return json({ tiltasok: [...this.sql.exec('SELECT k, ok, t FROM tiltas ORDER BY t DESC')] });
-    if (ut === 'tilt' && req.method === 'POST') { const kk = String(body.k || '').slice(0, 40); if (!kk) return json({ hiba: 'Hiányzó azonosító' }, 400);
-      this.sql.exec('INSERT INTO tiltas (k, ok, t) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET ok = excluded.ok', kk, String(body.ok || '').slice(0, 200), Date.now()); this.tiltott.add(kk);
+    if (ut === 'tiltasok') return json({ tiltasok: [...this.sql.exec('SELECT t1.k, t1.ok, t1.t, COALESCE(t1.nev, f.nev) AS nev FROM tiltas t1 LEFT JOIN fiok f ON f.k = t1.k ORDER BY t1.t DESC')] });
+    if (ut === 'tilt' && req.method === 'POST') { const kk = String(body.k || '').slice(0, 80); if (!/^u:[\w-]{6,}$/.test(kk)) return json({ hiba: 'Csak fiókot lehet letiltani' }, 400);
+      const nev = String(body.nev || [...this.sql.exec('SELECT nev FROM fiok WHERE k = ?', kk)][0]?.nev || '').slice(0, 40);
+      this.sql.exec('INSERT INTO tiltas (k, ok, t, nev) VALUES (?, ?, ?, ?) ON CONFLICT(k) DO UPDATE SET ok = excluded.ok, nev = excluded.nev', kk, String(body.ok || '').slice(0, 200), Date.now(), nev); this.tiltott.add(kk);
       for (const ws of this.ctx.getWebSockets()) if ((ws.deserializeAttachment() || {}).k === kk) try { ws.send(JSON.stringify({ t: 'hiba', m: 'Le vagy tiltva a vászonról.' })); } catch {}
       return json({ ok: true }); }
     if (ut === 'felold' && req.method === 'POST') { this.sql.exec('DELETE FROM tiltas WHERE k = ?', String(body.k || '')); this.tiltott.delete(String(body.k || '')); return json({ ok: true }); }

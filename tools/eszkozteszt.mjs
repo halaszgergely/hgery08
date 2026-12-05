@@ -195,12 +195,16 @@ await t('hibaüzenet: stílusok, trollmód, PNG', async () => {
 });
 await t('hibaüzenet 390 px', async () => { const l = await lap('hibauzenet', { mobil: true }); await vege(l); });
 
-const pixelWs = async (p, allapotok) => {
+// a pixelvászon a js/core.js-ből kéri le a belépett fiókot: itt egy kamu bejelentkezés (tag vagy vendég)
+const pixelFiok = (p, tip = 'tag') => p.route(/\/js\/core\.js/, r => r.fulfill({ contentType: 'text/javascript', body: `const u = ${tip === 'nincs' ? 'null' : `{ uid: 'teszt-uid', isAnonymous: ${tip === 'vendeg'}, emailVerified: ${tip === 'tag'}, displayName: 'Teszt Elek', getIdToken: async () => '${tip}' }`};
+  export const auth = { currentUser: u, authStateReady: async () => {} }; export const db = {}; export const FB = { doc: () => ({}), getDoc: async () => ({ data: () => ({ name: 'Teszt Elek' }) }) };` }));
+const pixelWs = async (p, allapotok, tip = 'tag') => {
+  await pixelFiok(p, tip);
   await p.routeWebSocket(/pixel-api\/ws/, ws => {
     const W = 64, H = 64, v = new Uint8Array(W * H); for (let i = 0; i < v.length; i++) v[i] = (i % 64 < 32) ^ (Math.floor(i / 64) < 32) ? 18 : 10;
     ws.send(JSON.stringify({ t: 'init', w: W, h: H, paletta: ['#ffffff', '#e4e4e4', '#a0a0a0', '#5c5c5c', '#222222', '#000000', '#6d001a', '#be0039', '#ff4500', '#ffa800', '#ffd635', '#fff8b8', '#00a368', '#00cc78', '#7eed56', '#00756f', '#009eaa', '#00ccc0', '#2450a4', '#3690ea', '#51e9f4', '#493ac1', '#6a5cff', '#94b3ff', '#811e9f', '#b44ac0', '#e4abff', '#de107f', '#ff3881', '#ff99aa', '#6d482f', '#9c6926'], cooldown: 30, kov: 0 }));
     ws.send(Buffer.from(v)); ws.send(JSON.stringify({ t: 'n', n: 7 }));
-    ws.onMessage(m => { const x = JSON.parse(m); allapotok.push(x); ws.send(JSON.stringify({ t: 'p', x: x.x, y: x.y, c: x.c })); ws.send(JSON.stringify({ t: 'cd', kov: 30000 })); });
+    ws.onMessage(m => { const x = JSON.parse(m); if (x.t === 'auth') return ws.send(JSON.stringify({ t: 'auth', ok: x.token === 'tag', vendeg: x.token === 'vendeg', kov: 0, tiltott: false })); if (x.t !== 'p') return; allapotok.push(x); ws.send(JSON.stringify({ t: 'p', x: x.x, y: x.y, c: x.c })); ws.send(JSON.stringify({ t: 'cd', kov: 30000 })); });
   });
 };
 await t('pixelvászon: betölt, pixel lerakás, cooldown', async () => {
@@ -211,6 +215,12 @@ await t('pixelvászon: betölt, pixel lerakás, cooldown', async () => {
   ok(kuldott.length === 1 && kuldott[0].c === 7, 'nem küldte el: ' + JSON.stringify(kuldott)); ok(/mp/.test(await l.p.textContent('#cd')), 'nincs cooldown');
   await l.p.mouse.click(r.x + r.width / 2 + 30, r.y + r.height / 2); ok(kuldott.length === 1, 'cooldown alatt is küldött');
   await l.p.mouse.wheel(0, -600); await l.p.waitForTimeout(100); await l.kep(); await vege(l);
+});
+await t('pixelvászon: vendég csak nézheti', async () => {
+  const kuldott = []; const l = await lap('pixelvaszon', { elo: p => pixelWs(p, kuldott, 'vendeg') });
+  await l.p.waitForFunction(() => /Csak nézés/.test(document.querySelector('#cd').textContent));
+  const r = await l.p.locator('#ter').boundingBox(); await l.p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); await l.p.waitForTimeout(200);
+  ok(!kuldott.length, 'vendégként is küldött'); await vege(l);
 });
 await t('pixelvászon: telepítetlen szerver → üzenet', async () => {
   const l = await lap('pixelvaszon', { elo: p => p.routeWebSocket(/pixel-api\/ws/, ws => ws.close()) }); await l.p.waitForSelector('#allapot:not([hidden])', { timeout: 8000 }); await l.ctx.close();

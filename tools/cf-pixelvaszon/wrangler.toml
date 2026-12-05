@@ -20,8 +20,9 @@ new_sqlite_classes = ["Vaszon"]
 [vars]
 SZELES = "256"        # a vászon mérete pixelben (legfeljebb 1024 × 1024)
 MAGAS = "256"
-COOLDOWN_MP = "30"    # 0 = azonnal rakható · az admin (belépve) mindig azonnal rak – ennyi másodpercenként tehet le egy pixelt egy látogató (IP-cím alapján)
+COOLDOWN_MP = "30"    # 0 = azonnal rakható · az admin (belépve) mindig azonnal rak – ennyi másodpercenként tehet le egy pixelt egy bejelentkezett fiók
 MENTES_PERC = "10"    # ilyen gyakran készül mentés (snapshot), ha változott a vászon
 # titkok (NEM ide írandók, hanem: wrangler secret put …):
 #   ADMIN_JELSZO – az admin eszközök jelszava
-#   SO           – tetszőleges hosszú véletlen szöveg az IP-címek hash-eléséhez
+#   SO           – tetszőleges hosszú véletlen szöveg (a hibás admin-jelszavas próbálkozások IP-szerinti korlátozásához)
+# FIREBASE_PROJEKT (nem kötelező) – a Firebase-projekt azonosítója az ID-token ellenőrzéséhez, alapból hgws-7629e

@@ -14,12 +14,13 @@ A kapcsolatok **hibernálhatók**: ha épp senki nem rak le pixelt, az objektum 
 ## Működés röviden
 
 - **Vászon**: alapból 256 × 256, 32 színes paletta (`SZELES`, `MAGAS` a `wrangler.toml`-ban, legfeljebb 1024 × 1024).
-- **Cooldown**: egy pixel / 30 másodperc / látogató – **a szerver ellenőrzi**, az IP-cím (sózott hash-e) alapján. Az IP-cím maga sehol nincs tárolva.
+- **Ki rakhat le pixelt**: csak bejelentkezett, megerősített e-mail-címes HGWS-fiók. A vendég és a bejelentkezés nélküli látogató csak nézheti a vásznat. A felület a Firebase ID-tokent küldi el, a szerver a Google nyilvános kulcsaival ellenőrzi.
+- **Cooldown**: egy pixel / 30 másodperc / **fiók** – a szerver ellenőrzi. Közös hálózaton (iskola, Logiscool) mindenkinek saját várakozása van.
   Aki az Admin panelen belépett, annál nincs várakozás (a vászon a WebSocketen is azonosítja magát a jelszóval).
 - **Élő frissítés**: minden lerakott pixel azonnal megy mindenkinek; a fejlécben az online nézők száma.
 - **Időzített mentés**: 10 percenként (ha változott a vászon), a legutóbbi 144 mentés (= 1 nap) marad meg.
-- **Moderálás**: kapcsolatonként legfeljebb 20 üzenet / 10 mp (felette a szerver bontja), tiltólista IP-hash szerint.
-- **Admin** (a felületen az **Admin** gomb, jelszóval): „Ki tette le?” egy pixelre koppintva (+ letiltás), terület törlése téglalappal,
+- **Moderálás**: kapcsolatonként legfeljebb 20 üzenet / 10 mp (felette a szerver bontja), tiltólista **fiók** szerint (az IP-címet senki nem tiltja, így egy közös hálózaton nem bűnhődik más).
+- **Admin** (a felületen az **Admin** gomb, jelszóval): „Ki tette le?” egy pixelre koppintva (a lerakó neve + fiók letiltása), terület törlése téglalappal,
   mentések listája és visszaállítás (előtte a mostani állapot is mentésre kerül), tiltások feloldása.
 
 ## Állapot
@@ -46,7 +47,7 @@ Kell hozzá Node.js. Minden parancs ebben a mappában (`tools/cf-pixelvaszon`) f
    ```
 
    - `ADMIN_JELSZO`: ezzel lépsz be a Pixelvászon **Admin** paneljén.
-   - `SO`: bármilyen hosszú véletlen szöveg – ezzel lesz az IP-címekből hash.
+   - `SO`: bármilyen hosszú véletlen szöveg – ezzel lesz az IP-címekből hash (már csak a hibás admin-jelszavas próbálkozások korlátozásához).
 
 3. **Feltöltés**
 
