@@ -1,9 +1,9 @@
 /* HGWS DRÓNKERT – indítás, főciklus, kódszerkesztő, feloldások, kézikönyv, mentés, ranglista. */
-import { Gep, Hiba, hasznalt, szoveg } from './nyelv.js?v=202612050959';
-import { Vilag } from './vilag.js?v=202612050959';
-import { Rajz } from './rajz.js?v=202612050959';
-import { javaslatok } from './kieg.js?v=202612050959';
-import { TARGY, FOLD, KONYV, KEZDO, MERETEK, NYELVI, CELOK, OKTATO } from './adat.js?v=202612050959';
+import { Gep, Hiba, hasznalt, szoveg } from './nyelv.js?v=202612051008';
+import { Vilag } from './vilag.js?v=202612051008';
+import { Rajz } from './rajz.js?v=202612051008';
+import { javaslatok } from './kieg.js?v=202612051008';
+import { TARGY, FOLD, KONYV, KEZDO, MERETEK, NYELVI, CELOK, OKTATO } from './adat.js?v=202612051008';
 
 const KULCS = 'hgws-dronkert-v1', HANGK = 'hgws-dronkert-hang', GAME = 'dronkert', LH = 20;
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -75,8 +75,28 @@ function kiegBe(i) {
 kieg.addEventListener('pointerdown', e => { e.preventDefault(); const d = e.target.closest('[data-i]'); if (d) kiegBe(+d.dataset.i); });
 kod.addEventListener('blur', kiegZar); kod.addEventListener('pointerdown', kiegZar);
 kod.addEventListener('keyup', e => { if (K && ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) kiegZar(); });
+/* megjegyzés: Ctrl+K, C megjegyzésbe teszi a kijelölt sorokat, Ctrl+K, U kiveszi; Ctrl+/ váltja */
+let akkord = 0;
+function megjegyzes(mod) {
+  const t = kod.value, a = kod.selectionStart, b = kod.selectionEnd, tol = t.lastIndexOf('\n', a - 1) + 1, veg = b > a && t[b - 1] === '\n' ? b - 1 : b;
+  let ig = t.indexOf('\n', veg); if (ig < 0) ig = t.length;
+  const sorok = t.slice(tol, ig).split('\n'), elok = sorok.filter(s => s.trim()); if (!elok.length) return;
+  if (mod === 'valt') mod = elok.every(s => /^\s*#/.test(s)) ? 'ki' : 'be';
+  const beh = Math.min(...elok.map(s => s.match(/^ */)[0].length));
+  const uj = sorok.map(s => !s.trim() ? s : mod === 'be' ? s.slice(0, beh) + '# ' + s.slice(beh) : s.replace(/^(\s*)# ?/, '$1')).join('\n');
+  kiegZar(); kod.setRangeText(uj, tol, ig, 'select');
+  if (a === b) { const k = Math.max(tol, a + uj.length - (ig - tol)); kod.setSelectionRange(k, k); }
+  kod.dispatchEvent(new Event('input')); kiegZar();
+}
 kod.addEventListener('keydown', e => {
   const a = kod.selectionStart, b = kod.selectionEnd, t = kod.value, be = s => { kod.setRangeText(s, a, b, 'end'); kod.dispatchEvent(new Event('input')); };
+  if (e.ctrlKey || e.metaKey) {
+    const k = e.key.toLowerCase(), volt = akkord && Date.now() - akkord < 3000;
+    if (k === 'k' && !e.shiftKey && !e.altKey) { e.preventDefault(); akkord = Date.now(); return; }
+    if (volt && (k === 'c' || k === 'u')) { e.preventDefault(); akkord = 0; megjegyzes(k === 'c' ? 'be' : 'ki'); return; }
+    if (e.key === '/' || e.code === 'Slash') { e.preventDefault(); akkord = 0; megjegyzes('valt'); return; }
+  }
+  if (e.key !== 'Control' && e.key !== 'Meta') akkord = 0;
   const kov = t[a] || '', modos = e.ctrlKey || e.metaKey || e.altKey;
   if (K && !modos && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); K.i = (K.i + (e.key === 'ArrowDown' ? 1 : K.lista.length - 1)) % K.lista.length; kiegRajz(); return; }
   if (K && !modos && !e.shiftKey && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); kiegBe(K.i); return; }
