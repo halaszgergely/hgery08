@@ -1,6 +1,6 @@
 /* HGWS Arcade – listaoldal: kiemeltek, szűrők, kategóriasorok, részletező panel.
    Az adatok a js/arcade-manifest.js-ből jönnek; a ranglistát és a játékszámokat csak olvassa (a ctx függvényein át). */
-import { JATEKOK, KATEGORIAK, UJ_NAPOK } from './arcade-manifest.js?v=202612051058';
+import { JATEKOK, KATEGORIAK, UJ_NAPOK } from './arcade-manifest.js?v=202612051100';
 
 const V = new URL(import.meta.url).search, RK = 'hgws_arc_recent';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -73,25 +73,19 @@ export function render(page, ctx, unl) {
   const sorted = l => { const r = S.rend; return l.slice().sort(r === 'az' ? (a, b) => a.cim.localeCompare(b.cim, 'hu') : r === 'nepszeru' ? (a, b) => (plays[b.id] || 0) - (plays[a.id] || 0) : (a, b) => String(b.hozzaadva).localeCompare(String(a.hozzaadva)) || (b.kiemelt || 0) - (a.kiemelt || 0)); };
   const rowH = (t, l, keep) => l.length ? `<section class="row"><div class="rowh"><h2>${esc(t)}</h2></div><div class="arow">${(keep ? l : favFirst(l)).map(g => card(g, ctx)).join('')}</div></section>` : '';
   const gridH = (t, l) => `<section class="row"><div class="rowh"><h2>${esc(t)}</h2><span class="al-cnt">${l.length} játék</span></div>${l.length ? `<div class="agridx">${l.map(g => card(g, ctx)).join('')}</div>` : '<p class="al-none">Nincs a szűrésnek megfelelő játék.</p>'}</section>`;
-  const topH = () => `<section class="row al-tops"><div class="rowh"><h2>🏆 Toplista</h2>${tabsH(S.w)}<a href="${lbOf('', S.w)}" class="al-more">Teljes ranglista ›</a></div><div class="al-topg"><p class="al-none">Betöltés…</p></div></section>`;
   function draw() { page.querySelectorAll('.fchips button').forEach(b => b.classList.toggle('on', b.dataset.k === S.kat)); const gs = all();
     const szur = !!(S.kat || S.q || S.rend); page.querySelector('.ahero')?.toggleAttribute('hidden', szur);
     if (unl) { body.innerHTML = gridH('Minden játék', favFirst(sorted(gs))); showNow(); return; }
     const q = fold(S.q), l = favFirst(sorted(gs.filter(g => (!S.kat || g.kat === S.kat) && (!q || fold(g.cim).includes(q) || (g.cimkek || []).some(c => fold(c).includes(q)) || fold(KN[g.kat]?.n).includes(q)))));
     if (szur) { body.innerHTML = gridH(S.kat ? KN[S.kat].t : S.q ? 'Találatok' : 'Minden játék', l); showNow(); return; }
     const rec = recent().map(id => gs.find(g => g.id === id)).filter(Boolean), nw = gs.filter(isNew).sort((a, b) => String(b.hozzaadva).localeCompare(String(a.hozzaadva))).slice(0, 10), fv = favs().map(id => gs.find(g => g.id === id)).filter(Boolean);
-    body.innerHTML = rowH('★ Kedvencek', fv) + rowH('Legutóbb játszott', rec, 1) + rowH('Újdonságok', nw) + topH() + gridH('Minden játék', l); showNow(); loadTops(); }
-  // toplista: játékonként az első helyezett, oldalra görgethető sávban
-  let topN = 0; function loadTops() { const g = root.querySelector('.al-topg'); if (!g) return; const n = ++topN;
-    ctx.boards(S.w, 1).then(bs => { if (n !== topN || !document.contains(g)) return; const l = bs.filter(b => b.rows.length);
-      g.innerHTML = l.length ? l.map(b => { const r = b.rows[0]; return `<a class="al-top1${r.me ? ' al-me' : ''}" href="${lbOf(b.id, S.w)}"><i>${esc(b.icon || '')}</i><span><small>${esc(b.name)}</small><b>🥇 ${esc(r.name)}</b></span><em>${esc(r.score)}</em></a>`; }).join('') : `<p class="al-none">${S.w ? 'Ezen a héten még senki nem játszott.' : 'Még senki – légy te az első!'}</p>`; })
-      .catch(() => { if (n === topN) g.innerHTML = '<p class="al-none">A ranglista most nem érhető el.</p>'; }); }
+    body.innerHTML = rowH('★ Kedvencek', fv) + rowH('Legutóbb játszott', rec, 1) + rowH('Újdonságok', nw) + KATEGORIAK.map(k => rowH(k.t, gs.filter(g => g.kat === k.k))).join(''); showNow(); }
   // éppen játszók: a főoldal adja (percenként frissítjük, amíg a lista látszik)
   let act = {}; function showNow() { document.querySelectorAll('[data-now]').forEach(e => { const n = act[e.dataset.now] || 0, w = n && ctx.who ? ctx.who(e.dataset.now) : []; e.hidden = !n; e.textContent = n ? '● ' + n + ' játszik' : ''; if (w.length) e.title = w.join(', '); else e.removeAttribute('title'); }); }
   const loadNow = () => { if (!ctx.active) return; ctx.active().then(a => { act = a || {}; showNow(); }).catch(() => {}); }; const nowT = setInterval(() => { if (!document.contains(root)) return clearInterval(nowT); if (!document.hidden) loadNow(); }, 120e3);
   draw(); loadNow();
   ctx.plays().then(p => { if (!document.contains(root)) return; plays = p || plays; if (S.rend === 'nepszeru') draw(); }).catch(() => {});
-  root.addEventListener('click', e => { if (favClick(e, draw)) return; const lt = e.target.closest('.al-lbt button'); if (lt) { S.w = lt.dataset.w === '1'; root.querySelectorAll('.al-lbt button').forEach(b => b.classList.toggle('on', b === lt)); const m = root.querySelector('.al-more'); if (m) m.href = lbOf('', S.w); loadTops(); return; }
+  root.addEventListener('click', e => { if (favClick(e, draw)) return;
     const ch = e.target.closest('.fchips button'); if (ch) { S.kat = ch.dataset.k; writeQ(S, true); draw(); } });
   page.querySelector('.fq')?.addEventListener('input', e => { S.q = e.target.value.trim(); writeQ(S, false); draw(); });
   sel?.addEventListener('change', () => { S.rend = sel.value; writeQ(S, true); draw(); });
