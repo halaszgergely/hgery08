@@ -19,7 +19,7 @@ b,.szam{font-variant-numeric:tabular-nums}
 #ido{color:var(--ink2);font-weight:700}
 /* szerkesztő */
 #pKod{grid-area:kod;display:flex;flex-direction:column;min-height:0;background:#060b16;border-right:1px solid var(--line);position:relative;font:500 13px/var(--lh) ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,Consolas,monospace}
-#fajlok{display:flex;gap:4px;padding:5px 8px;background:#050912;border-bottom:1px solid var(--line);font-family:Inter,system-ui,sans-serif;overflow-x:auto;flex:0 0 auto}#fajlok span{margin-left:4px;color:var(--red)}
+#fajlok{display:flex;gap:4px;padding:5px 8px;background:#050912;border-bottom:1px solid var(--line);font-family:Inter,system-ui,sans-serif;overflow-x:auto;flex:0 0 auto}#fajlok span{margin-left:4px;color:var(--red)}#bForm{margin-left:auto}
 #szerk{display:flex;flex:1;min-height:0}
 #sorok{flex:0 0 40px;padding:10px 6px 10px 0;text-align:right;color:#4d5a70;overflow:hidden;user-select:none;white-space:pre;background:#050912}
 #kodter{position:relative;flex:1;min-width:0;overflow:hidden}

@@ -1,9 +1,10 @@
 /* HGWS DRÓNKERT – indítás, főciklus, kódszerkesztő, feloldások, kézikönyv, mentés, ranglista. */
-import { Gep, Hiba, hasznalt, szoveg } from './nyelv.js?v=202612051008';
-import { Vilag } from './vilag.js?v=202612051008';
-import { Rajz } from './rajz.js?v=202612051008';
-import { javaslatok } from './kieg.js?v=202612051008';
-import { TARGY, FOLD, KONYV, KEZDO, MERETEK, NYELVI, CELOK, OKTATO } from './adat.js?v=202612051008';
+import { Gep, Hiba, hasznalt, szoveg } from './nyelv.js?v=202612051010';
+import { Vilag } from './vilag.js?v=202612051010';
+import { Rajz } from './rajz.js?v=202612051010';
+import { javaslatok } from './kieg.js?v=202612051010';
+import { formaz, kurzorUtan } from './formaz.js?v=202612051010';
+import { TARGY, FOLD, KONYV, KEZDO, MERETEK, NYELVI, CELOK, OKTATO } from './adat.js?v=202612051010';
 
 const KULCS = 'hgws-dronkert-v1', HANGK = 'hgws-dronkert-hang', GAME = 'dronkert', LH = 20;
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -46,7 +47,7 @@ function szinez() {
 function gorget() { if (K) kiegRajz(); szines.scrollTop = kod.scrollTop; szines.scrollLeft = kod.scrollLeft; sorok.scrollTop = kod.scrollTop; sorJel(); }
 function sorJel() { const h = (el, sor) => { el.hidden = !sor; if (sor) el.style.top = 10 + (sor - 1) * LH - kod.scrollTop + 'px'; }; h(jelzo, gep ? gep.foSor : 0); h(hibasor, hibaSor); }
 /* programfájlok: lapok a szerkesztő fölött */
-function fajlRajz() { $('#fajlok').innerHTML = M.fajlok.map((f, i) => `<button class="kis ${i === M.akt ? 'on' : ''}" data-fajl="${i}">${esc(f.n)}${i && i === M.akt ? ' <span data-torol="1">✕</span>' : ''}</button>`).join('') + '<button class="kis" data-ujfajl="1" aria-label="Új fájl">+</button>'; }
+function fajlRajz() { $('#fajlok').innerHTML = M.fajlok.map((f, i) => `<button class="kis ${i === M.akt ? 'on' : ''}" data-fajl="${i}">${esc(f.n)}${i && i === M.akt ? ' <span data-torol="1">✕</span>' : ''}</button>`).join('') + '<button class="kis" data-ujfajl="1" aria-label="Új fájl">+</button><button class="kis" data-formaz="1" id="bForm">Formázás</button>'; }
 function fajlValt(i) { M.fajlok[M.akt].kod = kod.value; M.akt = i; kod.value = M.fajlok[i].kod; kod.scrollTop = 0; hibaSor = 0; fajlRajz(); szinez(); }
 kod.value = M.fajlok[M.akt].kod; kod.addEventListener('scroll', gorget);
 kod.addEventListener('input', () => { hibaSor = 0; szinez(); kiegNyit(false); });
@@ -75,6 +76,14 @@ function kiegBe(i) {
 kieg.addEventListener('pointerdown', e => { e.preventDefault(); const d = e.target.closest('[data-i]'); if (d) kiegBe(+d.dataset.i); });
 kod.addEventListener('blur', kiegZar); kod.addEventListener('pointerdown', kiegZar);
 kod.addEventListener('keyup', e => { if (K && ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) kiegZar(); });
+/* kódformázás: gomb, Shift+Alt+F, és minden futtatás előtt magától */
+function formazas() {
+  const regi = kod.value, uj = formaz(regi); if (uj === regi) return;
+  const k = kurzorUtan(regi, uj, kod.selectionStart); kiegZar();
+  if (document.activeElement === kod) { kod.select(); if (!document.execCommand('insertText', false, uj)) kod.value = uj; } else kod.value = uj;
+  if (kod.value !== uj) kod.value = uj;
+  kod.setSelectionRange(k, k); hibaSor = 0; szinez(); kiegZar();
+}
 /* megjegyzés: Ctrl+K, C megjegyzésbe teszi a kijelölt sorokat, Ctrl+K, U kiveszi; Ctrl+/ váltja */
 let akkord = 0;
 function megjegyzes(mod) {
@@ -90,6 +99,7 @@ function megjegyzes(mod) {
 }
 kod.addEventListener('keydown', e => {
   const a = kod.selectionStart, b = kod.selectionEnd, t = kod.value, be = s => { kod.setRangeText(s, a, b, 'end'); kod.dispatchEvent(new Event('input')); };
+  if (e.shiftKey && e.altKey && e.code === 'KeyF') { e.preventDefault(); formazas(); return; }
   if (e.ctrlKey || e.metaKey) {
     const k = e.key.toLowerCase(), volt = akkord && Date.now() - akkord < 3000;
     if (k === 'k' && !e.shiftKey && !e.altKey) { e.preventDefault(); akkord = Date.now(); return; }
@@ -117,7 +127,7 @@ function ir(s, o = '') { const d = document.createElement('div'); d.className = 
 
 /* ---------- futtatás ---------- */
 function indit() {
-  hibaSor = 0; szunet = false; vilag.dronTorles(); M.fajlok[M.akt].kod = kod.value;
+  formazas(); hibaSor = 0; szunet = false; vilag.dronTorles(); M.fajlok[M.akt].kod = kod.value;
   try { gep = new Gep(kod.value, vilag.beepitett(s => ir(s), () => gep), null, { fajl: n => { const f = M.fajlok.find(x => x.n === n); return f ? f.kod : null; }, szalVege: id => vilag.dronVege(id) });
     for (const [e, sor] of hasznalt(gep.fa)) if (!vilag.szint(e === 'import' ? 'fuggveny' : e)) throw new Hiba(`Ehhez előbb fel kell oldani ${NYELVI[e]} (Feloldások lap).`, sor);
     ir('▶ A program elindult.', 'halv'); } catch (e) { gep = null; hiba(e); }
@@ -160,6 +170,7 @@ $('#ui').addEventListener('click', e => {
   else if (b.id === 'bLep') lepes();
   else if (e.target.dataset.torol) { if (!gep) { M.fajlok.splice(M.akt, 1); M.akt = 0; kod.value = M.fajlok[0].kod; fajlRajz(); szinez(); ment(); } }
   else if (b.dataset.fajl) fajlValt(+b.dataset.fajl);
+  else if (b.dataset.formaz) formazas();
   else if (b.dataset.ujfajl) { let k = 2; while (M.fajlok.some(f => f.n === 'fajl' + k)) k++; M.fajlok.push({ n: 'fajl' + k, kod: '' }); fajlValt(M.fajlok.length - 1); kod.focus(); }
   else if (b.dataset.okt) { const o = b.dataset.okt; if (o === 'be') { if (gep) allj('■ Leállítva.'); kod.value = OKTATO[oktNez].kod; hibaSor = 0; szinez(); if (matchMedia('(max-width:820px)').matches) lapValt('kod'); } else { oktNez = o === 'ki' ? -1 : o === 'tovabb' ? oktNez + 1 : o === 'vissza' ? oktNez - 1 : 0; if (o !== 'vissza' && (o !== 'tovabb' || oktNez > M.okt)) M.okt = oktNez; } lapJel = ''; lapRajz(); ment(); }
   else if (b.id === 'bHang') { hang.be = !hang.be; try { localStorage.setItem(HANGK, hang.be ? '1' : '0'); } catch (_) {} gombok(); }

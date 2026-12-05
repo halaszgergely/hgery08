@@ -3,6 +3,7 @@
 import { Gep, alapok, Hiba } from '../jatekok/dronkert/nyelv.js';
 import { Vilag } from '../jatekok/dronkert/vilag.js';
 import { OKTATO, FOLD } from '../jatekok/dronkert/adat.js';
+import { formaz } from '../jatekok/dronkert/formaz.js';
 import { javaslatok, FUGGVENY, KULCSSZO, ALLANDO } from '../jatekok/dronkert/kieg.js';
 let rossz = 0;
 const ures = () => ({ sz: 1, p: null, g: 0, w: 0, e: 0, sz2: 0, tr: 0 }), kert = n => { const w = new Vilag(); w.s.n = n; w.s.m = Array.from({ length: n * n }, ures); for (const f of FOLD) if (f.id !== 'arany') w.s.f[f.id] = 1; return w; };
@@ -70,6 +71,16 @@ OKTATO.forEach((l, i) => { if (!l.kod) return;
   for (const n in FUGGVENY) { if (!w[n]) { rossz++; console.log('✗ kiegészítés: nincs ilyen függvény: ' + n); } for (const k of [].concat(FUGGVENY[n][1] || [])) if (!ids.has(k)) { rossz++; console.log('✗ kiegészítés: rossz feloldás: ' + n); } }
   for (const o of [KULCSSZO, ALLANDO]) for (const n in o) if (o[n] && !ids.has(o[n])) { rossz++; console.log('✗ kiegészítés: rossz feloldás: ' + n); }
   console.log(`✓ kódkiegészítés – ${jo}/${esetek.length} eset`);
+}
+
+/* kódformázó */
+{
+  const esetek = [['x=5\ny = -x+ 3*( 2 -1)\n', 'x = 5\ny = -x + 3 * (2 - 1)\n'], ['d={ "a":1,\'b\' :[ -1,2]}', 'd = {"a": 1, \'b\': [-1, 2]}\n'],
+    ['def  f( a,b ):\n  #m\n  if a>=b and not(a==b) :\n      return a**2//3   #v\n  else:\n\treturn l[ 0 ]', 'def f(a, b):\n    # m\n    if a >= b and not (a == b):\n        return a ** 2 // 3  # v\n    else:\n        return l[0]\n'],
+    ['\n\nwhile True :\n  harvest( )\n\n\n\n  move(North)\n\n\n', 'while True:\n    harvest()\n\n    move(North)\n'], ['x = (1\n', 'x = (1\n'], ['if x:\n      a()\n   b()\n', 'if x:\n      a()\n   b()\n'], ['print("a  b",x ,- y)', 'print("a  b", x, -y)\n']];
+  let jo = 0; for (const [be, ki] of esetek) { const k = formaz(be); if (k === ki && formaz(k) === k) jo++; else { rossz++; console.log(`✗ formázó: ${JSON.stringify(be)} → ${JSON.stringify(k)}`); } }
+  for (const l of OKTATO) if (l.kod && formaz(l.kod) !== l.kod) { rossz++; console.log('✗ formázó: az oktató példája nem formázott: ' + l.c); }
+  console.log(`✓ kódformázó – ${jo}/${esetek.length} eset`);
 }
 
 console.log(rossz ? rossz + ' hiba' : '✓ minden rendben'); process.exit(rossz ? 1 : 0);

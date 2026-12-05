@@ -1,5 +1,5 @@
 /* HGWS DRÓNKERT – kódkiegészítés: mit ajánl a szerkesztő a kurzornál. Csak szöveggel dolgozik, a felületet a fo.js rajzolja. */
-import { NOVENY, TARGY, FOLD } from './adat.js?v=202612051008';
+import { NOVENY, TARGY, FOLD } from './adat.js?v=202612051010';
 
 /* beépített függvények: [paraméterek, melyik feloldás kell hozzá (tömbnél bármelyik)] */
 export const FUGGVENY = {
