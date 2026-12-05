@@ -37,7 +37,7 @@
   // ipari rakodók: mit fogadnak (be) és mit adnak fel (ki)
   const IND = { acel: { n: 'Acélmű', i: '🔥', be: ['szen', 'vaserc', 'ocskavas'], ki: ['acel'] }, cement: { n: 'Cementgyár', i: '🏗️', be: ['szen', 'kavics'], ki: ['cement'] }, finomito: { n: 'Olajfinomító', i: '🛢️', be: ['nyersolaj'], ki: ['uzemanyag'] },
     vegyi: { n: 'Vegyi üzem', i: '⚗️', be: ['nyersolaj', 'uzemanyag'], ki: ['vegyszer'] }, eromu: { n: 'Erőmű', i: '⚡', be: ['szen', 'fa'], ki: [] }, banya: { n: 'Bánya', i: '⛏️', be: [], ki: ['kavics'] }, auto: { n: 'Autógyár', i: '🚗', be: ['acel', 'aru'], ki: ['auto'] },
-    fa: { n: 'Fafeldolgozó', i: '🪵', be: ['fa'], ki: ['aru'] }, malom: { n: 'Élelmiszeripar', i: '🌾', be: ['gabona'], ki: ['aru', 'gabona'] }, hulladek: { n: 'Hulladéktelep', i: '♻️', be: [], ki: ['ocskavas'] },
+    fa: { n: 'Fafeldolgozó', i: '🌲', be: ['fa'], ki: ['aru'] }, malom: { n: 'Élelmiszeripar', i: '🌾', be: ['gabona'], ki: ['aru', 'gabona'] }, hulladek: { n: 'Hulladéktelep', i: '♻️', be: [], ki: ['ocskavas'] },
     logisz: { n: 'Logisztikai központ', i: '📦', be: ['kontener', 'aru'], ki: ['kontener', 'aru'] }, tegla: { n: 'Téglagyár', i: '🧱', be: ['szen'], ki: ['aru'] }, gyar: { n: 'Üzem', i: '🏭', be: ['aru'], ki: ['aru'] } };
   const WAGONS = { eas: { n: 'Eas nyitott kocsi', c: 6e5 }, roos: { n: 'Roos rakoncás kocsi', c: 5e5 }, hbbins: { n: 'Hbbins fedett kocsi', c: 7e5 }, uagps: { n: 'Uagps silókocsi', c: 8e5 }, sgns: { n: 'Sgns konténerszállító', c: 6.5e5 }, shimmns: { n: 'Shimmns tekercsszállító', c: 8.5e5 }, laaers: { n: 'Laaers autószállító', c: 9.5e5 }, zacns: { n: 'Zacns tartálykocsi', c: 9e5, haz: 1 } };
   const DEPOT_C = 2e6, RENT_DEP = 2e4, RENT_H = 1200, NETV = 4;
@@ -597,7 +597,7 @@
   function toggle3D(on) { if (on === undefined) on = !(V3 && V3.on); if (!on) { if (V3) V3.stop(); setM3(0); $('#c3').hidden = true; $('#b3d').classList.remove('on'); return; }
     if (!window.Taj || !Taj.ready) return toast('A táj még töltődik.', 1); cam.follow = 1; $('#b3d').classList.add('on');
     if (V3) { $('#c3').hidden = false; V3.start(); setM3(1); return; } if (v3load) return; v3load = 1; toast('3D nézet betöltése…');
-    import('./harom.js?v=202612050936').then(m => { V3 = m; $('#c3').hidden = false; m.init($('#c3'), window.V3API); m.start(); setM3(1); }).catch(e => { console.error(e); v3load = 0; $('#b3d').classList.remove('on'); toast('A 3D nézet nem indult el.', 1); }); }
+    import('./harom.js?v=202612050950').then(m => { V3 = m; $('#c3').hidden = false; m.init($('#c3'), window.V3API); m.start(); setM3(1); }).catch(e => { console.error(e); v3load = 0; $('#b3d').classList.remove('on'); toast('A 3D nézet nem indult el.', 1); }); }
   $('#b3d').onclick = () => toggle3D();
   window.__vt = () => ({ toggle3D, get V3() { return V3; }, NPC, agentsTick, botAgent, agPt, showBots, S, E, ST, TT, CARGO, aligned, onTT, fixRear, NX, NY, ADJ, dijkstra, exits, outDir, routeTo, succ, step, ui, move, plan, nextSwitch, flip, board, take, couple, uncouple, nearSt, front, along, cam });
 })();

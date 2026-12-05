@@ -64,7 +64,7 @@ const EN = {
   'Online pontszám: {0} → {1} ({2})': 'Online rating: {0} → {1} ({2})',
   // ---- kontextusmenü
   '🏗️ Építés itt…': '🏗️ Build here…', '⚔️ Támadás ({0}%)': '⚔️ Attack ({0}%)', '🤝 Szövetség kérve…': '🤝 Alliance requested…', '🤝 Szövetség kérése': '🤝 Request alliance',
-  '💔 Szövetség felbontása': '💔 Break alliance', '🎁 Katona küldése ({0}%)': '🎁 Send troops ({0}%)', '🪙 Arany küldése ({0}%)': '🪙 Send gold ({0}%)',
+  '💔 Szövetség felbontása': '💔 Break alliance', '🎁 Katona küldése ({0}%)': '🎁 Send troops ({0}%)', '💰 Arany küldése ({0}%)': '💰 Send gold ({0}%)',
   '🎯 Jelölés törlése': '🎯 Clear target', '🎯 Közös célpontnak jelölés': '🎯 Mark as shared target', '✅ Embargó feloldása': '✅ Lift embargo', '🚫 Embargó (nincs kereskedelem, hajóink elfogják)': '🚫 Embargo (no trade, our ships capture theirs)',
   '💬 Gyorsüzenet neki…': '💬 Quick message to them…', '🔇 Némítás': '🔇 Mute', '🔊 Némítás feloldása': '🔊 Unmute', '🚩 Jelentés a moderátoroknak…': '🚩 Report to moderators…',
   '{0} Jel a szövetségeseknek: {1}': '{0} Signal to allies: {1}', 'Ide támadj!': 'Attack here!', 'Ide védj!': 'Defend here!', 'Figyelem!': 'Watch out!', 'Hajók!': 'Ships!',

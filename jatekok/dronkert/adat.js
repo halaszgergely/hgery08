@@ -2,8 +2,8 @@
 
 /* tárgyak: a: angol név a programban (Items.Hay) */
 export const TARGY = {
-  Szena: { n: 'Széna', i: '🌾', a: 'Hay' }, Fa: { n: 'Fa', i: '🪵', a: 'Wood' }, Repa: { n: 'Répa', i: '🥕', a: 'Carrot' }, Tok: { n: 'Tök', i: '🎃', a: 'Pumpkin' },
-  Energia: { n: 'Energia', i: '⚡', a: 'Power' }, Kaktusz: { n: 'Kaktusz', i: '🌵', a: 'Cactus' }, Fura: { n: 'Fura anyag', i: '🧪', a: 'Weird_Substance' }, Arany: { n: 'Arany', i: '🪙', a: 'Gold' },
+  Szena: { n: 'Széna', i: '🌾', a: 'Hay' }, Fa: { n: 'Fa', i: '🌳', a: 'Wood' }, Repa: { n: 'Répa', i: '🥕', a: 'Carrot' }, Tok: { n: 'Tök', i: '🎃', a: 'Pumpkin' },
+  Energia: { n: 'Energia', i: '⚡', a: 'Power' }, Kaktusz: { n: 'Kaktusz', i: '🌵', a: 'Cactus' }, Fura: { n: 'Fura anyag', i: '🧪', a: 'Weird_Substance' }, Arany: { n: 'Arany', i: '💰', a: 'Gold' },
   Viz: { n: 'Víz', i: '💧', a: 'Water' }, Tragya: { n: 'Trágya', i: '💩', a: 'Fertilizer' }
 };
 /* növények: a: angol név (Entities.Carrot); ido: érési idő mp-ben víz nélkül; szant: szántott föld kell; ar: az ültetés költsége; ad: [tárgy, darab] */
