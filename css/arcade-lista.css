@@ -128,3 +128,10 @@
 @media (max-width:640px){.al-hside{display:none}.ahero{margin-bottom:.9rem!important}}
 .rowh a.al-more{opacity:1;transform:none}.al-hbig,.al-hbig:hover{text-decoration:none;color:inherit}
 @media (max-width:860px){.al-gpi .al-gpd,.al-gpi .al-src{order:2}.al-gpi .al-hbtn{order:1}}
+
+/* alsó ranglista: játékválasztó gombsor + egy játék top 10-e */
+.al-also{margin-top:1.6rem}.al-also .rowh{align-items:center;flex-wrap:wrap}.al-also .rowh .al-lbt{margin-left:.4rem}
+.al-lbch{display:flex;gap:.4rem;overflow-x:auto;padding:.2rem var(--pad) .7rem;scrollbar-width:thin;scroll-behavior:smooth}
+.al-lbch button{flex:none;display:inline-flex;align-items:center;gap:.4rem;border:1px solid rgba(140,180,230,.2);background:rgba(255,255,255,.04);color:#cfd8e6;border-radius:999px;padding:.38rem .8rem;font:600 .82rem var(--body,inherit);cursor:pointer;white-space:nowrap}
+.al-lbch button i{font-style:normal}.al-lbch button:hover{border-color:rgba(108,198,255,.45)}.al-lbch button.on{background:rgba(108,198,255,.16);border-color:var(--water);color:#fff}
+.al-also>.al-box{margin:0 var(--pad);max-width:720px}.al-also .al-lbc h3{font-family:var(--head);font-size:1.15rem;letter-spacing:0;text-transform:none;color:#f2ecdf}

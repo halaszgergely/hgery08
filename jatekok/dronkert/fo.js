@@ -1,10 +1,10 @@
 /* HGWS DRÓNKERT – indítás, főciklus, kódszerkesztő, feloldások, kézikönyv, mentés, ranglista. */
-import { Gep, Hiba, hasznalt, szoveg } from './nyelv.js?v=202612051100';
-import { Vilag } from './vilag.js?v=202612051100';
-import { Rajz } from './rajz.js?v=202612051100';
-import { javaslatok } from './kieg.js?v=202612051100';
-import { formaz, kurzorUtan } from './formaz.js?v=202612051100';
-import { TARGY, FOLD, KONYV, KEZDO, MERETEK, NYELVI, CELOK, OKTATO } from './adat.js?v=202612051100';
+import { Gep, Hiba, hasznalt, szoveg } from './nyelv.js?v=202612051105';
+import { Vilag } from './vilag.js?v=202612051105';
+import { Rajz } from './rajz.js?v=202612051105';
+import { javaslatok } from './kieg.js?v=202612051105';
+import { formaz, kurzorUtan } from './formaz.js?v=202612051105';
+import { TARGY, FOLD, KONYV, KEZDO, MERETEK, NYELVI, CELOK, OKTATO } from './adat.js?v=202612051105';
 
 const KULCS = 'hgws-dronkert-v1', HANGK = 'hgws-dronkert-hang', GAME = 'dronkert', LH = 20;
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));

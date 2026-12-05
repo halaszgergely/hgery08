@@ -1,6 +1,6 @@
 /* HGWS Arcade – listaoldal: kiemeltek, szűrők, kategóriasorok, részletező panel.
    Az adatok a js/arcade-manifest.js-ből jönnek; a ranglistát és a játékszámokat csak olvassa (a ctx függvényein át). */
-import { JATEKOK, KATEGORIAK, UJ_NAPOK } from './arcade-manifest.js?v=202612051100';
+import { JATEKOK, KATEGORIAK, UJ_NAPOK } from './arcade-manifest.js?v=202612051105';
 
 const V = new URL(import.meta.url).search, RK = 'hgws_arc_recent';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -68,7 +68,9 @@ export function render(page, ctx, unl) {
       <div class="al-hside">${side.map(g => card(g, ctx, 'al-mini')).join('')}</div></section>` : ''}
     ${unl ? '' : `<div class="fbar"><div class="fchips"><button data-k="">Összes</button>${KATEGORIAK.filter(k => all().some(g => g.kat === k.k)).map(k => `<button data-k="${k.k}">${esc(k.n)}</button>`).join('')}</div>
       <input type="search" class="fq" placeholder="Keresés cím vagy címke szerint" value="${esc(S.q)}" autocomplete="off"><select class="fs"><option value="">Újak elöl</option><option value="az">A–Z</option><option value="nepszeru">Legtöbbet játszott</option></select></div>`}
-    <div class="abody"></div>${unl ? '' : `<footer class="afoot">${SPON}</footer>`}</div></div>`; const root = page.firstElementChild;
+    <div class="abody"></div>${unl ? '' : `<section class="row al-also"><div class="rowh"><h2>🏆 Ranglista</h2>${tabsH(false)}<a class="al-more" href="${lbOf('')}">Mind ›</a></div>
+      <div class="al-lbch">${lbGames(ctx).map(g => `<button data-lg="${esc(g.id)}"><i>${esc(g.ikon)}</i>${esc(g.cim)}</button>`).join('')}</div>
+      <div class="al-box al-lbc"><div class="al-bh"><h3></h3><a class="al-pl al-gol" href="#">Megnézem ▸</a></div><ol></ol><p class="al-mine al-me" hidden></p></div></section><footer class="afoot">${SPON}</footer>`}</div></div>`; const root = page.firstElementChild;
   const body = page.querySelector('.abody'), sel = page.querySelector('.fs'); if (sel) sel.value = S.rend === 'uj' ? '' : S.rend;
   const sorted = l => { const r = S.rend; return l.slice().sort(r === 'az' ? (a, b) => a.cim.localeCompare(b.cim, 'hu') : r === 'nepszeru' ? (a, b) => (plays[b.id] || 0) - (plays[a.id] || 0) : (a, b) => String(b.hozzaadva).localeCompare(String(a.hozzaadva)) || (b.kiemelt || 0) - (a.kiemelt || 0)); };
   const rowH = (t, l, keep) => l.length ? `<section class="row"><div class="rowh"><h2>${esc(t)}</h2></div><div class="arow">${(keep ? l : favFirst(l)).map(g => card(g, ctx)).join('')}</div></section>` : '';
@@ -84,6 +86,14 @@ export function render(page, ctx, unl) {
   let act = {}; function showNow() { document.querySelectorAll('[data-now]').forEach(e => { const n = act[e.dataset.now] || 0, w = n && ctx.who ? ctx.who(e.dataset.now) : []; e.hidden = !n; e.textContent = n ? '● ' + n + ' játszik' : ''; if (w.length) e.title = w.join(', '); else e.removeAttribute('title'); }); }
   const loadNow = () => { if (!ctx.active) return; ctx.active().then(a => { act = a || {}; showNow(); }).catch(() => {}); }; const nowT = setInterval(() => { if (!document.contains(root)) return clearInterval(nowT); if (!document.hidden) loadNow(); }, 120e3);
   draw(); loadNow();
+  // alsó ranglista: egyszerre egy játék top 10-e; alapból a legutóbb játszott ranglistás játék
+  const als = root.querySelector('.al-also'), lgs = lbGames(ctx); let ag = lgs.find(g => recent().includes(g.id)) || lgs[0], aw = false;
+  for (const id of recent()) { const x = lgs.find(g => g.id === id); if (x) { ag = x; break; } }
+  const alsoSet = () => { if (!als || !ag) return; const box = als.querySelector('.al-lbc'); als.querySelectorAll('[data-lg]').forEach(b => b.classList.toggle('on', b.dataset.lg === ag.id));
+    box.querySelector('h3').textContent = ag.ikon + ' ' + ag.cim; box.querySelector('.al-gol').href = pageOf(ag); als.querySelector('.al-more').href = lbOf(ag.id, aw); loadBoard(box, ag.id, aw, ctx); };
+  if (als && !ag) als.remove(); else if (als) { alsoSet(); const on = als.querySelector('[data-lg].on'); if (on) on.parentNode.scrollLeft = on.offsetLeft - 40;
+    als.addEventListener('click', e => { if (lbClick(e, ctx, alsoSet)) return; const b = e.target.closest('[data-lg]'); if (b) { ag = lgs.find(g => g.id === b.dataset.lg) || ag; alsoSet(); return; }
+      const lt = e.target.closest('.al-lbt button'); if (lt) { aw = lt.dataset.w === '1'; als.querySelectorAll('.al-lbt button').forEach(x => x.classList.toggle('on', x === lt)); alsoSet(); } }); }
   ctx.plays().then(p => { if (!document.contains(root)) return; plays = p || plays; if (S.rend === 'nepszeru') draw(); }).catch(() => {});
   root.addEventListener('click', e => { if (favClick(e, draw)) return;
     const ch = e.target.closest('.fchips button'); if (ch) { S.kat = ch.dataset.k; writeQ(S, true); draw(); } });
@@ -117,8 +127,9 @@ function gamePage(page, ctx, id) {
 }
 
 /* ranglista-lap: bal oldalt a játékok, jobbra a kiválasztott top 10-e; telefonon legördülő választó */
+const lbGames = ctx => visible(ctx).filter(g => g.ranglista).sort((a, b) => a.cim.localeCompare(b.cim, 'hu'));
 function lbPage(page, ctx, S) {
-  const gs = visible(ctx).filter(g => g.ranglista).sort((a, b) => a.cim.localeCompare(b.cim, 'hu')); let g = gs.find(x => x.id === S.lb) || gs[0], w = S.w;
+  const gs = lbGames(ctx); let g = gs.find(x => x.id === S.lb) || gs[0], w = S.w;
   document.title = 'Ranglista · Arcade · HGWS';
   page.innerHTML = `<div class="arclw"><div class="arcl al-lbp"><a class="al-back" href="#/arcade">‹ Arcade</a><header class="al-ah"><h1>🏆 Ranglista</h1>${tabsH(w)}</header>
     <div class="al-lbw"><nav class="al-lbn">${gs.map(x => `<button data-lg="${esc(x.id)}" style="--c:${esc(x.szin)}"><i>${esc(x.ikon)}</i><span>${esc(x.cim)}</span></button>`).join('')}</nav>

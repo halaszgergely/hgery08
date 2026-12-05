@@ -1,6 +1,6 @@
 // HGWS Közös nézés – szinkron lejátszás (YouTube / videólink), élő közvetítés saját fájlból (WebRTC), csevegés
-import { $, $$, esc, toast, tar, masol } from '../kozos.js?v=202612051100';
-import { STUN, TURN } from '../fajlkuldo/config.js?v=202612051100';
+import { $, $$, esc, toast, tar, masol } from '../kozos.js?v=202612051105';
+import { STUN, TURN } from '../fajlkuldo/config.js?v=202612051105';
 
 const KODABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', SZINEK = ['#e8b656', '#6cc6ff', '#5ee08a', '#ff7a6e', '#c79bff', '#ffa94d', '#4dd6c7', '#ff8fc7'];
 const Q = new URLSearchParams(location.search), LOCAL = Q.has('local') && ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -14,7 +14,7 @@ const ICE = { iceServers: [...STUN, ...TURN] };
 /* ================= háttér ================= */
 let B = null;
 async function hatterFire() {
-  const core = await import('../../js/core.js?v=202612051100').catch(() => null);
+  const core = await import('../../js/core.js?v=202612051105').catch(() => null);
   if (!core || core.notConfigured || !core.auth) return null;
   const FB = core.FB; await core.auth.authStateReady();
   const u = core.auth.currentUser; let nev = '';
@@ -23,7 +23,7 @@ async function hatterFire() {
   const ref = k => FB.doc(db, 'nezes', k);
   return {
     get me() { return me; }, badName: core.badName, ts: () => FB.serverTimestamp(),
-    async jatekosDb() { if (db) return; const { firebaseConfig } = await import('../../firebase-config.js?v=202612051100'); const app = FB.initializeApp(firebaseConfig, 'nezes'), a = FB.getAuth(app); await a.authStateReady();
+    async jatekosDb() { if (db) return; const { firebaseConfig } = await import('../../firebase-config.js?v=202612051105'); const app = FB.initializeApp(firebaseConfig, 'nezes'), a = FB.getAuth(app); await a.authStateReady();
       const uu = a.currentUser || (await FB.signInAnonymously(a)).user; db = FB.getFirestore(app); me = { uid: uu.uid, nev: '', tag: false }; },
     async letrehoz(k, d) { const s = await FB.getDoc(ref(k)).catch(() => null); if (s?.exists()) throw new Error('foglalt'); await FB.setDoc(ref(k), d); },
     figyel: (k, cb) => FB.onSnapshot(ref(k), s => cb(s.exists() ? s.data() : null), () => cb(null)),
