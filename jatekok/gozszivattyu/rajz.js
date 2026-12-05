@@ -1,6 +1,6 @@
 /* HGWS GŐZSZIVATTYÚ-TELEP – a gépház rajza (canvas 2D): előre megrajzolt háttér, mozgó gépészet, műszerek, részecskék, fények.
    A jelenet logikai mérete 1760×900; a vászonhoz arányosan igazodik, a fal és a padló a széleken túl is folytatódik. */
-import { napszak } from './adat.js?v=202612051128';
+import { napszak } from './adat.js?v=202612051142';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { const a = Array.isArray(r) ? r : [r, r, r, r], [tl, tr, br, bl] = a.length === 4 ? a : [a[0], a[0], a[0], a[0]]; this.moveTo(x + tl, y); this.lineTo(x + w - tr, y); this.quadraticCurveTo(x + w, y, x + w, y + tr); this.lineTo(x + w, y + h - br); this.quadraticCurveTo(x + w, y + h, x + w - br, y + h); this.lineTo(x + bl, y + h); this.quadraticCurveTo(x, y + h, x, y + h - bl); this.lineTo(x, y + tl); this.quadraticCurveTo(x, y, x + tl, y); this.closePath(); };
 
@@ -31,8 +31,15 @@ export const HELY = {
   szelep: { x: 385, y: 252, w: 62, h: 34, tip: 'katt', n: 'BIZTONSÁGI SZELEP' },
   sip: { x: 286, y: 318, w: 26, h: 34, tip: 'tart', n: 'GŐZSÍP' },
   olaj: { x: 985, y: 626, w: 32, h: 34, tip: 'katt', n: 'OLAJOZÓ' },
-  reg: { x: 968, y: 372, w: 60, h: 76, tip: 'huz', n: 'REGULÁTOR' }
+  reg: { x: 968, y: 372, w: 60, h: 76, tip: 'huz', n: 'REGULÁTOR · RUGÓ' },
+  regFek: { x: 1004, y: 482, w: 14, h: 20, tip: 'huz', n: 'OLAJFÉK' },
+  regErz: { x: 876, y: 368, w: 24, h: 24, tip: 'huz', n: 'CSÚSZÓSÚLY' },
+  tapSzint: { x: 214, y: 396, w: 22, h: 14, tip: 'huz', n: 'ÚSZÓ ELLENSÚLYA' },
+  huzCel: { x: 200, y: 352, w: 32, h: 12, tip: 'huz', n: 'NYOMÁSSÚLY' }
 };
+const FOKNEV = ['NAGYNYOMÁS', 'KÖZÉPNYOMÁS', 'KISNYOMÁS'];
+/** A henger fél magassága: a későbbi expanziós fokozatok hengere nagyobb. */
+const hmOf = (f, fok = 0) => (f.henger ? 82 : 68) + [0, 12, 24][fok];
 const MUTATO = { mano: [MUSZER[0].x, MY, 62], ford: [MUSZER[2].x, MY, 62], torony: [MUSZER[3].x, MY, 62] };
 
 /** A nappali fény erőssége 0..1 az óra szerint. */
@@ -187,15 +194,14 @@ export class Rajz {
         this.vas(g, bal, y0, jobb - bal, 60, 0); for (let x = Math.ceil(bal / 110) * 110; x < jobb; x += 110) this.szegecs(g, x, y0 + 30, 3.5);
         g.fillStyle = '#14110f'; g.fillRect(bal, PADLO + DY * i, jobb - bal, 6);
       }
-      this.cso(g, 648, 186, 18, 300 + DY * (N - 1) - 172, 1);
-      for (let i = 1; i < N; i++) { this.cso(g, 648, 300 + DY * i, 166, 14, 0); this.cso(g, 788, 300 + DY * i, 26, 116, 1); this.vas(g, 774, 334 + DY * i, 54, 46, 7, 1); }
-    } else if (N > 1) {                                                                     // gőzág jobbra, a további gépsorokhoz
-      this.cso(g, 800, 300, DX * (N - 1) + 14, 14, 0);
-      for (let i = 1; i < N; i++) { this.cso(g, 788 + DX * i, 300, 26, 116, 1); this.vas(g, 774 + DX * i, 334, 54, 46, 7, 1); }
+      for (let i = 1; i < N; i++) { const oy = DY * i; this.cso(g, 760, 598 + DY * (i - 1), 22, 300 + oy - 598 - DY * (i - 1) + 14, 1, 'vas'); this.cso(g, 760, 300 + oy, 54, 14, 0, 'vas'); this.atomlo(g, 0, oy); }
+    } else if (N > 1) {                                                                     // átömlő: az előző gép tolattyúszekrényétől a következőéig
+      for (let i = 1; i < N; i++) { const ox = DX * i, x0 = 840 + DX * (i - 1); this.cso(g, x0, 300, 16, GEP.y - hmOf(f, i - 1) - 46 - 300 + 4, 1, 'vas'); this.cso(g, x0, 294, ox + 800 - x0, 14, 0, 'vas'); this.atomlo(g, ox, 0); }
     }
     this.kazanRajz(g, f);
-    this.gepRajz(g, f, 0, N === 1 || this.alatt);
-    for (let i = 1; i < N; i++) { const [hx, hy] = this.hely(i); g.save(); g.translate(hx, hy); this.gepRajz(g, f, hx, this.alatt || i === N - 1); this.tabla(g, 1290, 290, `${['I', 'II', 'III'][i]}. GÉPSOR`, 10); g.restore(); }
+    this.gepRajz(g, f, 0, N === 1 || this.alatt, 0, N);
+    if (N > 1) this.tabla(g, 1290, 290, FOKNEV[0], 10);
+    for (let i = 1; i < N; i++) { const [hx, hy] = this.hely(i); g.save(); g.translate(hx, hy); this.gepRajz(g, f, hx, this.alatt || i === N - 1, i, N); this.tabla(g, 1290, 290, FOKNEV[i], 10); g.restore(); }
     this.fejlRajz(g, f, fent);
 
     /* --- huzatszabályzó --- */
@@ -209,6 +215,15 @@ export class Rajz {
 
   /** A mennyezeti lámpák helye: gépsoronként kettő. */
   lampak() { const l = []; for (let i = 0; i < this.gepN; i++) { const [hx] = this.hely(i), y = this.alatt && i ? PADLO + DY * (i - 1) + 36 : 0; l.push([700 + hx, y], [1398 + hx, y]); } return l; }
+  /** Átömlő tartály (a gőz a következő fokozatba) az eltolt gépsor tolattyúszekrénye fölött. */
+  atomlo(g, ox, oy) {
+    const x = 801 + ox, y = 300 + oy; let gr = g.createLinearGradient(x - 26, 0, x + 26, 0); gr.addColorStop(0, '#22252a'); gr.addColorStop(0.35, '#5a6068'); gr.addColorStop(1, '#16181c');
+    g.fillStyle = gr; g.beginPath(); g.roundRect(x - 26, y - 6, 52, 110, 18); g.fill(); g.strokeStyle = '#0b0c0e'; g.lineWidth = 2; g.stroke();
+    for (const yy of [y + 6, y + 92]) for (const xx of [x - 18, x + 18]) this.szegecs(g, xx, yy, 2.4);
+    g.fillStyle = '#b58d36'; g.beginPath(); g.arc(x, y + 44, 19, 0, TAU); g.fill(); g.fillStyle = '#efe6cf'; g.beginPath(); g.arc(x, y + 44, 15, 0, TAU); g.fill();
+    g.strokeStyle = '#b3342a'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y + 44, 12, 0.75 * Math.PI + 4.5 / 6 * 1.5 * Math.PI, 2.25 * Math.PI); g.stroke();
+    this.tabla(g, x, y + 116, 'ÁTÖMLŐ', 7);
+  }
   /** Az i. gépsor eltolása a jelenetben. */
   hely(i) { return this.alatt ? [0, DY * i] : [DX * i, 0]; }
 
@@ -246,7 +261,7 @@ export class Rajz {
     if (f.tulhevito) {                                                                      // túlhevítő a gőzvezetéken
       this.vas(g, 624, 166, 72, 52, 6, 1); g.strokeStyle = '#b3342a'; g.lineWidth = 4; g.beginPath(); for (let i = 0; i < 5; i++) { const xx = 634 + i * 13; g.moveTo(xx, 174); g.lineTo(xx, 210); } g.stroke(); this.tabla(g, 660, 156, 'TÚLHEVÍTŐ', 7);
     }
-    if (f.toronyvez) for (let i = 0; i < this.gepN; i++) {                                  // jelzőhuzal a torony úszójától
+    if (f.toronyvez) for (let i = 0; i < 1; i++) {                                  // jelzőhuzal a torony úszójától
       const [hx, hy] = this.hely(i), x = 1046 + hx, teto = this.alatt && i ? PADLO + DY * (i - 1) + 60 : fent; g.save(); g.translate(0, hy);
       this.vas(g, x - 16, 300, 32, 40, 4, 1); g.fillStyle = '#efe6cf'; g.fillRect(x - 10, 308, 20, 14); g.fillStyle = '#5fb4e6'; g.fillRect(x - 8, 314, 16, 6);
       g.strokeStyle = '#0b0b0c'; g.lineWidth = 1.5; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, 300); g.lineTo(x, teto - hy); g.stroke(); g.setLineDash([]); g.strokeStyle = '#8a9099'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x - 16, 330); g.lineTo(1022 + hx, 380); g.stroke(); g.restore();
@@ -323,8 +338,8 @@ export class Rajz {
     this.tabla(g, 606, 657, 'GYÚJTÓS', 8);
   }
 
-  gepRajz(g, f, dx = 0, utolso = true) {
-    const y = GEP.y, nagy = !!f.henger, hm = nagy ? 82 : 68;                              // a henger fél magassága
+  gepRajz(g, f, dx = 0, utolso = true, fok = 0, N = 1) {
+    const y = GEP.y, nagy = !!f.henger, hm = hmOf(f, fok);                                  // a henger fél magassága
     // lendkerékakna
     g.fillStyle = '#060606'; g.beginPath(); g.moveTo(1072, PADLO); g.lineTo(1508, PADLO); g.lineTo(1522, 716); g.lineTo(1058, 716); g.closePath(); g.fill();
     g.strokeStyle = '#3a342e'; g.lineWidth = 3; g.beginPath(); g.moveTo(1058, 716); g.lineTo(1522, 716); g.stroke();
@@ -346,11 +361,11 @@ export class Rajz {
     this.vas(g, 868, y - hm - 34, 16, 18, 3, 1);
     // kipufogó (vagy kondenzátor)
     this.cso(g, 760, y + hm, 22, 598 - y - hm, 1, 'vas');
-    if (f.kondenzator) { this.cso(g, 716, 608, 150, 44, 0, 'sarga'); this.cso(g, 708, 604, 10, 52, 1, 'vas'); this.cso(g, 864, 604, 10, 52, 1, 'vas'); this.tabla(g, 791, 630, 'KONDENZÁTOR', 9); }
+    if (f.kondenzator && fok === N - 1) { this.cso(g, 716, 608, 150, 44, 0, 'sarga'); this.cso(g, 708, 604, 10, 52, 1, 'vas'); this.cso(g, 864, 604, 10, 52, 1, 'vas'); this.tabla(g, 791, 630, 'KONDENZÁTOR', 9); }
     // keresztfej-vezetékek
     this.cso(g, 930, y - 30, 190, 10, 0, 'acel'); this.cso(g, 930, y + 20, 190, 10, 0, 'acel'); this.vas(g, 924, y - 34, 14, 68, 2, 1); this.vas(g, 1112, y - 34, 14, 68, 2, 1); this.vas(g, 1010, y + 30, 26, 598 - y - 30, 3);
     // regulátor állványa
-    this.vas(g, 942, 452, 40, 16, 3, 1); this.vas(g, 950, 466, 24, y - 30 - 466, 2); this.tabla(g, 962, 482, f.regulator ? 'AUTOMATA' : 'REGULÁTOR', 8);
+    if (!fok) { this.vas(g, 942, 452, 40, 16, 3, 1); this.vas(g, 950, 466, 24, y - 30 - 466, 2); this.tabla(g, 962, 482, f.regulator ? 'AUTOMATA' : 'REGULÁTOR', 8); }
     // olajozó polca
     this.tabla(g, 985, 662, 'OLAJ', 8);
     // szivattyú: vezetékek, henger, légüst, csövek
@@ -366,9 +381,8 @@ export class Rajz {
     if (utolso) this.cso(g, 1730, 366, (this.W - this.ox) / this.sk - 1728 - dx, 24, 0, 'vas');
     else { const fent = -this.oy / this.sk - 2; this.cso(g, 1730, 366, 40, 24, 0, 'vas'); this.cso(g, 1752, fent, 24, 390 - fent, 1, 'vas'); }
     this.cso(g, 1744, 360, 10, 36, 1, 'vas'); this.tabla(g, 1670, y, 'SZIVATTYÚ', 10);
-    if (f.compound) {                                                                       // nagynyomású henger a tolattyúszekrényen
-      const hy = y - hm - 88; let g2 = g.createLinearGradient(0, hy, 0, hy + 42); g2.addColorStop(0, '#3a2414'); g2.addColorStop(0.45, '#8f6238'); g2.addColorStop(1, '#22150b'); g.fillStyle = g2; g.fillRect(752, hy, 96, 42);
-      for (const x of [770, 828]) this.cso(g, x, hy - 1, 7, 44, 1, 'sarga'); this.cso(g, 744, hy - 4, 10, 50, 1, 'vas'); this.cso(g, 846, hy - 4, 10, 50, 1, 'vas'); this.tabla(g, 800, hy - 12, 'KOMPAUND', 8);
+    if (f.compound) {                                                                       // gőzköpeny: rézburkolat a henger körül, gőzcsonkkal
+      g.strokeStyle = '#b9673a'; g.lineWidth = 5; g.strokeRect(714, y - hm + 2, 172, hm * 2 - 4); this.cso(g, 712, y - hm - 20, 10, 24, 1, 'rez'); this.tabla(g, 800, y + hm - 12, 'GŐZKÖPENY', 7);
     }
     if (f.cseppolajozo) for (const [cx, cy] of [[1000, y - 40], [1104, y - 40], [1450, y - 40], [GEP.fx - 30, y - 18], [890, y - hm - 52]]) {
       this.cso(g, cx - 4, cy, 8, 6, 1, 'sarga'); g.fillStyle = 'rgba(200,230,240,.35)'; g.fillRect(cx - 6, cy - 16, 12, 16); g.fillStyle = 'rgba(214,150,40,.85)'; g.fillRect(cx - 5, cy - 9, 10, 8); g.fillStyle = '#c39a40'; g.fillRect(cx - 7, cy - 19, 14, 4);
@@ -429,7 +443,8 @@ export class Rajz {
     // főgőzszelep kereke
     this.kerek(c, 800, 300, 44, (s ? s.goz : 0) * 9, 'piros', 6);
     if (s) this.gepMozgo(c, sim, s, m, fazis);
-    if (s) for (let i = 1; i < this.gepN; i++) { const [hx, hy] = this.hely(i); this.kerek(c, 801 + hx, 357 + hy, 24, s.goz * 9, 'piros', 6); c.save(); c.translate(hx, hy); this.gepMozgo(c, sim, s, { n: (m.nk || [])[i - 1] || 0 }, this.faz[i] || 0); c.restore(); }
+    if (s) for (let i = 1; i < this.gepN; i++) { const [hx, hy] = this.hely(i); this.mutato(c, 801 + hx, 344 + hy, 13, 0.75 * Math.PI + clamp(((m.rec || [])[i - 1] || 0) / 6, -0.02, 1.03) * 1.5 * Math.PI, 1.4); c.save(); c.translate(hx, hy); this.gepMozgo(c, sim, s, { n: (m.nk || [])[i - 1] || 0 }, this.faz[i] || 0, i); c.restore(); }
+    if (s) this.szabalyzok(c, s, m);
     if (s && s.fejl.futo) this.futo(c, s);
     if (m) this.mutatok(c, sim, s, m);
 
@@ -547,6 +562,25 @@ export class Rajz {
     const hy2 = lerp(HELY.csapp.y0, HELY.csapp.y1, s.csapp); this.cso(c, 102, hy2 - 6, 60, 12, 0, 'acel'); c.fillStyle = '#a3261d'; c.beginPath(); c.arc(162, hy2, 12, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,.3)'; c.beginPath(); c.arc(158, hy2 - 4, 4, 0, TAU); c.fill();
   }
 
+  /** A szabályzók mozgó, állítható részei. */
+  szabalyzok(c, s, m) {
+    const f = s.fejl, t = this.ido, sulyR = (x, y, w = 12, h = 12) => { const gr = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0); gr.addColorStop(0, '#6b4e16'); gr.addColorStop(0.4, '#f3dc92'); gr.addColorStop(1, '#7c5c1c'); c.fillStyle = gr; c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, 2); c.fill(); c.strokeStyle = '#3e2c0a'; c.lineWidth = 1; c.stroke(); };
+    if (f.tapauto) {                                                                         // úszó ellensúlyos karja
+      const wx = lerp(232, 196, (s.tapSzint - 0.3) / 0.55), dy = clamp((s.tapUszo - 0.58) * 40, -10, 10);
+      c.strokeStyle = '#8a9099'; c.lineWidth = 3; c.beginPath(); c.moveTo(249, 396 - dy); c.lineTo(192, 396 + dy * 0.6); c.stroke(); sulyR(wx, 396 + dy * 0.6 * (249 - wx) / 57, 12, 14);
+    }
+    if (f.huzatauto) {                                                                       // a membrán emelőkarja csúszósúllyal
+      const wx = lerp(172, 228, (s.huzCel - 2) / 6.5), dl = clamp((s.huzMem - s.huzCel) * 3, -6, 6);
+      c.strokeStyle = '#8a9099'; c.lineWidth = 3; c.beginPath(); c.moveTo(164, 352); c.lineTo(234, 352 - dl); c.stroke(); sulyR(wx, 352 - dl * (wx - 164) / 70, 14, 12);
+    }
+    if (f.lefuvauto) {                                                                       // óramű mutatója: mennyi van a következő lefúvatásig
+      const k = s.lefKov ? clamp(1 - (s.lefKov - s.kezdOra - s.t) / s.lefIdo, 0, 1) : 0; this.mutato(c, 261, 569, 9, -Math.PI / 2 + k * TAU, 1.2);
+    }
+    if (f.cseppolajozo && m.n > 1) for (const [cx, cy] of [[1000, GEP.y - 40], [1104, GEP.y - 40], [1450, GEP.y - 40]]) {   // csöpögés a cseppszám szerint
+      const h = (t * (0.5 + 3 * s.olajCsepp) + cx * 0.01) % 1; c.fillStyle = 'rgba(214,150,40,.9)'; c.fillRect(cx - 1, cy - 2 + h * 8, 2, 3);
+    }
+  }
+
   /** A fűtősegéd a kazán jobb oldalán; ha dolgozik, a lapátolás ütemére hajol. */
   futo(c, s) {
     const x = 662, dolg = s.futoBe, hajl = dolg && s.ajto > 0 ? Math.sin((1 - s.ajto / 0.9) * Math.PI) * 0.35 : 0, lg = dolg ? 0 : Math.sin(this.ido * 1.3) * 0.02;
@@ -578,10 +612,11 @@ export class Rajz {
     }
   }
 
-  gepMozgo(c, sim, s, m, fazis) {
+  gepMozgo(c, sim, s, m, fazis, fok = 0) {
     const y = GEP.y, fx = GEP.fx, R = GEP.fr, k = GEP.kar, co = Math.cos(fazis), si = Math.sin(fazis);
     const px = fx + k * co, py = y + k * si;                                                     // forgattyúcsap
     const kfx = px - Math.sqrt(GEP.hajto ** 2 - (k * si) ** 2), szx = px + Math.sqrt(GEP.szRud ** 2 - (k * si) ** 2);
+    if (!fok) {
     // regulátor: a röpsúlyok a fordulattal emelkednek
     const rx = 962, ry0 = 316, phi = 0.3 + 0.75 * clamp(m.n / 120, 0, 1), kar = 62, forg = fazis * 3;
     this.cso(c, rx - 4, 300, 8, 152, 1, 'acel'); c.fillStyle = '#c39a40'; c.beginPath(); c.arc(rx, 300, 7, 0, TAU); c.fill();
@@ -589,6 +624,13 @@ export class Rajz {
     for (const e of [1, -1]) { const d = Math.cos(forg) * e, bx = rx + Math.sin(phi) * kar * d, by = ry0 + Math.cos(phi) * kar; c.strokeStyle = '#8a9099'; c.lineWidth = 4; c.beginPath(); c.moveTo(rx, ry0); c.lineTo(bx, by); c.stroke(); c.lineWidth = 2.5; c.beginPath(); c.moveTo(bx, by); c.lineTo(rx + 6 * d, hy); c.stroke();
       const gr = c.createRadialGradient(bx - 4, by - 5, 1, bx, by, 14); gr.addColorStop(0, '#f6e09a'); gr.addColorStop(0.6, '#c39a40'); gr.addColorStop(1, '#6b4e16'); c.fillStyle = gr; c.beginPath(); c.arc(bx, by, 13, 0, TAU); c.fill(); }
     if (s.fejl.regulator) { c.strokeStyle = '#8a9099'; c.lineWidth = 3; c.beginPath(); c.moveTo(rx - 10, hy); c.lineTo(848, hy - 20); c.lineTo(830, 306); c.stroke(); const cy = lerp(430, 330, clamp((s.regCel - 30) / 80, 0, 1)); c.fillStyle = s.regAuto ? '#e8b656' : '#6b7078'; c.beginPath(); c.moveTo(1004, cy); c.lineTo(1018, cy - 7); c.lineTo(1018, cy + 7); c.closePath(); c.fill(); c.strokeStyle = '#3a3f46'; c.lineWidth = 2; c.beginPath(); c.moveTo(1022, 330); c.lineTo(1022, 430); c.stroke(); }
+    if (s.fejl.regulator) {                                                                  // csúszósúly a karon, olajfék a hüvely alatt
+      const t = 0.12 + 0.4 * (1 - s.regErz), wx = lerp(848, rx - 10, t), wy = lerp(hy - 20, hy, t);
+      const gr = c.createLinearGradient(wx - 8, 0, wx + 8, 0); gr.addColorStop(0, '#6b4e16'); gr.addColorStop(0.4, '#f3dc92'); gr.addColorStop(1, '#7c5c1c'); c.fillStyle = gr; c.beginPath(); c.roundRect(wx - 8, wy - 9, 16, 18, 3); c.fill();
+      this.vas(c, 995, 466, 18, 34, 3, 1); c.strokeStyle = '#8a9099'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(rx + 10, hy); c.lineTo(1004, hy); c.lineTo(1004, 466 - 4 + (hy - 370) * 0.15); c.stroke();
+      c.save(); c.translate(1004, 503); c.rotate(s.regFek * 5); c.fillStyle = '#a3261d'; c.fillRect(-7, -2, 14, 4); c.restore();
+    }
+    }
     // lendkerék (az akna a talp alatt eltakarja)
     c.save(); c.beginPath(); c.rect(fx - R - 20, y - R - 20, R * 2 + 40, 716 - (y - R - 20)); c.clip();
     c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(fx + 6, y + 8, R + 3, 0, TAU); c.arc(fx + 6, y + 8, R - 34, 0, TAU, true); c.fill();
@@ -601,7 +643,7 @@ export class Rajz {
     c.restore();
     c.fillStyle = '#2a2e34'; c.beginPath(); c.arc(fx, y, 34, 0, TAU); c.fill(); c.strokeStyle = '#0b0c0e'; c.lineWidth = 2; c.stroke();
     // excenterrúd a tolattyúhoz
-    const ex = fx + 18 * Math.cos(fazis + 1.9), ey = y + 18 * Math.sin(fazis + 1.9), tx = 884 + 10 * Math.cos(fazis + 1.9), ty = y - (s.fejl.henger ? 82 : 68) - 25;
+    const ex = fx + 18 * Math.cos(fazis + 1.9), ey = y + 18 * Math.sin(fazis + 1.9), tx = 884 + 10 * Math.cos(fazis + 1.9), ty = y - hmOf(s.fejl, fok) - 25;
     c.strokeStyle = '#70767e'; c.lineWidth = 5; c.beginPath(); c.moveTo(ex, ey); c.lineTo(tx + 60, ty); c.lineTo(tx, ty); c.stroke();
     // dugattyúrúd, keresztfej, hajtórúd
     this.cso(c, 912, y - 5, kfx - 912, 10, 0, 'acel'); this.cso(c, szx, y - 5, 1586 - szx + 4, 10, 0, 'acel');

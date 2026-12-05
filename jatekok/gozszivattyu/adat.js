@@ -82,10 +82,10 @@ export const FEJL = [
   { id: 'kondenzator', k: 'gep', n: 'Kondenzátor', ar: 1500, l: 'A fáradt gőz vákuumba távozik: ugyanahhoz a munkához jóval kevesebb gőz kell.' },
   { id: 'henger', k: 'gep', n: 'Nagyobb henger és szivattyú', ar: 1600, l: '56 cm-es henger, a szivattyú fordulatonként másfélszer annyit szállít.' },
   { id: 'kazan2', k: 'gep', n: 'Második kazán', ar: 2400, l: 'Kétszer akkora rostély és víztér: kétszer annyi gőz, de a szén is kétszer úgy fogy.' },
-  { id: 'gep2', k: 'gep', n: 'Második gépsor', ar: 2600, l: 'Egy újabb gőzgép a saját szivattyújával, ugyanarról a főgőzszelepről. Kétszer annyi víz, kétszer annyi gőz.' },
-  { id: 'compound', k: 'gep', n: 'Kompaund hengerek', ar: 2800, kell: 'henger', l: 'A gőz két hengerben tágul egymás után: erősebb löket, 15%-kal kevesebb gőz minden gépsoron.' },
+  { id: 'gep2', k: 'gep', n: 'Kettős expanzió', ar: 2600, l: 'Középnyomású gép nagyobb hengerrel és saját szivattyúval. Az első gép fáradt gőze egy átömlőn át ebbe megy tovább: ugyanabból a gőzből több víz.' },
+  { id: 'compound', k: 'gep', n: 'Gőzköpenyes hengerek', ar: 2800, kell: 'henger', l: 'Friss gőz fűti a hengerek falát, így kevesebb gőz csapódik le bennük: 15%-kal kevesebb gőz minden hengeren.' },
   { id: 'kazan3', k: 'gep', n: 'Harmadik kazán', ar: 3800, kell: 'kazan2', l: 'Még egy kazán a sorban: háromszoros gőz és szénfogyasztás.' },
-  { id: 'gep3', k: 'gep', n: 'Harmadik gépsor', ar: 4200, kell: 'gep2', l: 'A harmadik gőzgép és szivattyú. Három kazán kell, hogy bírja gőzzel.' },
+  { id: 'gep3', k: 'gep', n: 'Hármas expanzió', ar: 4200, kell: ['gep2', 'kondenzator'], l: 'Kisnyomású gép a legnagyobb hengerrel és saját szivattyúval. A maradék gőznyomásból csak kondenzátor vákuumára dolgozva nyer még munkát.' },
   // tárolás
   { id: 'bunker', k: 'tar', n: 'Nagyobb szénbunker', ar: 400, l: '3 tonna helyett 10 tonna szén fér el.' },
   { id: 'bunker2', k: 'tar', n: 'Szénudvar', ar: 900, kell: 'bunker', l: '25 tonna szén fér el.' },
@@ -96,18 +96,21 @@ export const FEJL = [
   { id: 'telefon', k: 'auto', n: 'Telefonvonal a városházára', ar: 350, l: 'Előre szól a csúcsokról és az eseményekről, a város oldalán látszik a következő órák várható fogyasztása.' },
   { id: 'futo', k: 'auto', n: 'Fűtősegéd', ar: 300, napi: 25, l: 'Lapátol és rostélyt ráz helyetted. Napi bére 25 K.' },
   { id: 'szenauto', k: 'auto', n: 'Állandó szénszerződés', ar: 320, kell: 'telefon', l: 'Ha a bunker és az úton lévő szén együtt harmad alá fogy, magától rendel. Kapcsolható.' },
-  { id: 'cseppolajozo', k: 'auto', n: 'Cseppolajozók', ar: 380, napi: 6, l: 'Üvegkupakos olajozók minden csapágyon: a gép magától kenődik. Napi olaj 6 K.' },
-  { id: 'lefuvauto', k: 'auto', n: 'Időzített lefúvatás', ar: 420, l: 'Ha a kazánvíz túl sós, magától lefúvat, amíg a vízszint engedi. Kapcsolható.' },
-  { id: 'tapauto', k: 'auto', n: 'Úszós tápvíz-szabályozó', ar: 450, l: 'Magától tartja a kazán vízszintjét. Kapcsolható.' },
-  { id: 'regulator', k: 'auto', n: 'Automata regulátor', ar: 600, l: 'A röpsúlyos regulátor tartja a beállított fordulatot. A főgőzszelep ilyenkor a felső határ.' },
+  { id: 'cseppolajozo', k: 'auto', n: 'Cseppolajozók', ar: 380, l: 'Üvegkupakos olajozók minden csapágyon. A cseppszámot állítani kell: kevés olajjal szárazon fut a gép, sokkal drága.' },
+  { id: 'lefuvauto', k: 'auto', n: 'Óraműves lefúvatás', ar: 420, l: 'Rugós óramű nyitja a lefúvatót a beállított óránként, a beállított ideig. Nem nézi a vízszintet.' },
+  { id: 'tapauto', k: 'auto', n: 'Úszós tápvíz-szabályozó', ar: 450, l: 'Úszó és ellensúlyos kar nyitja a tápszelepet. Az ellensúly adja a tartott szintet, a kar hossza az érzékenységét. A sós víz és a kazánkő megragasztja az úszót.' },
+  { id: 'regulator', k: 'auto', n: 'Röpsúlyos regulátor', ar: 600, l: 'A rugó adja a tartott fordulatot, a csúszósúly az érzékenységét, az olajfék a csillapítást. Rosszul beállítva leng.' },
   { id: 'villany', k: 'auto', n: 'Villanyvilágítás', ar: 700, l: 'Dinamó és ívlámpák: éjjel is szinte nappali fény a gépházban.' },
-  { id: 'toronyvez', k: 'auto', n: 'Toronyszint-vezérlés', ar: 1200, kell: 'regulator', l: 'Úszó a toronyban és jelzővezeték: a regulátor a fogyasztás és a toronyszint szerint állítja a fordulatot. Kapcsolható.' },
-  { id: 'huzatauto', k: 'auto', n: 'Nyomásszabályzó', ar: 1300, l: 'Membrános szabályzó a huzaton: tartja a beállított kazánnyomást. Kapcsolható.' }
+  { id: 'toronyvez', k: 'auto', n: 'Toronyszint-vezérlés', ar: 1200, kell: 'regulator', l: 'Úszó a toronyban és jelzőhuzal a regulátor rugójához: a fordulatot a fogyasztás és a toronyszint szerint állítja.' },
+  { id: 'huzatauto', k: 'auto', n: 'Membrános nyomásszabályzó', ar: 1300, l: 'A kazánnyomás egy membránt nyom, az a huzatot. A csúszósúly adja a tartott nyomást, a rugó az érzékenységét. Túl érzékenyre állítva leng.' }
 ];
+/** Az előfeltételek közül azok, amik még hiányoznak. */
+export const hianyzik = (d, f) => [].concat(d.kell || []).filter(k => !f[k]);
 export const FEJL_K = [['gep', 'Gépház'], ['tar', 'Tárolás'], ['auto', 'Automatika']];
 
 /* Karbantartás a műhelyben. `kell`: mikor végezhető (a munka áll, ha a feltétel nem teljesül). */
 export const KARB = [
+  { id: 'kalib', n: 'Szabályzók beszabályozása', ar: 60, ora: 0.5, kell: 'lassu', mit: 'kal' },
   { id: 'tomites', n: 'Tömítések cseréje', ar: 70, ora: 0.6, kell: 'all', mit: 'tom' },
   { id: 'csapagy', n: 'Csapágyak cseréje', ar: 160, ora: 1.0, kell: 'all', mit: 'csap' },
   { id: 'dugattyu', n: 'Dugattyú és henger javítása', ar: 280, ora: 1.5, kell: 'all', mit: 'dug' },

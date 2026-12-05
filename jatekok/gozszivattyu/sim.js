@@ -1,7 +1,7 @@
 /* HGWS GŐZSZIVATTYÚ-TELEP – szimuláció: tűztér, kazán, gőzgép, szivattyú, víztorony, város, kopás, gazdaság.
    DOM nélkül, node-ban is fut. Fix lépésköz (LEPES valós másodperc), minden véletlen a mentett magból jön:
    azonos kezdőállapotra és azonos bemenetre azonos a lefutás. A teljes állapot (this.s) sima JSON. */
-import { LEPES, ORA_MP, K, gorbe, FEJL, KARB, ESEM, SZERZ, SZABAD } from './adat.js?v=202612051128';
+import { LEPES, ORA_MP, K, gorbe, FEJL, KARB, ESEM, SZERZ, SZABAD, hianyzik } from './adat.js?v=202612051142';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const DH = LEPES / ORA_MP;                  // egy lépés játékórában
@@ -18,7 +18,7 @@ const f0 = v => Math.round(v).toLocaleString('hu-HU');
 export class Sim {
   /** o: { szerz: index a SZERZ-ben | szabad: true, fejl: {id: 1}, penz, mag } vagy { allapot: mentett állapot } */
   constructor(o = {}) {
-    if (o.allapot) { this.s = o.allapot; this.sz = this.s.szId === 'szabad' ? SZABAD : SZERZ.find(x => x.id === this.s.szId) || SZERZ[0]; this.s.hang = []; this.s.huzCel ??= 7.5; }
+    if (o.allapot) { this.s = o.allapot; this.sz = this.s.szId === 'szabad' ? SZABAD : SZERZ.find(x => x.id === this.s.szId) || SZERZ[0]; this.s.hang = []; }
     else {
       const sz = this.sz = o.szabad ? SZABAD : SZERZ[o.szerz | 0], f = { ...(o.fejl || {}) }, db = 1 + !!f.kazan2 + !!f.kazan3;
       const kozep = (K.VIZ_MIN + 0.55 * (K.VIZ_MAX - K.VIZ_MIN)) * db, tMax = f.torony4 ? 2000 : f.torony3 ? 1200 : f.torony2 ? 750 : 400;
@@ -45,8 +45,16 @@ export class Sim {
       this.s.napSt.penz0 = this.s.penz;
       this.uzen(`${sz.n} – ${sz.varos}. ${sz.kezd === 'parazs' ? 'A tűz lefojtva parázslik, a kazánban maradt némi nyomás.' : 'A kazán hideg, a rostély üres.'}`, 'info');
     }
+    Sim.beallit(this.s);
     this.m = {};
     this.meres();
+  }
+
+  /** A szabályzók gyári beállítása (a régi mentésekbe is bekerül). */
+  static beallit(s) {
+    const a = { huzCel: 7.5, regFek: 0.39, regErz: 0.71, tapSzint: 0.58, tapKar: 0.2, huzRugo: 0.25, lefIdo: 8, lefHossz: 6, olajCsepp: 0.35, torCel: 0.8, torErz: 0.4, tapUszo: 0.58, huzMem: 0, lefKov: 0, lefVeg: 0 };
+    for (const k in a) s[k] ??= a[k];
+    s.kal ??= { reg: 0, tap: 0, huz: 0 }; s.rec ??= [];
   }
 
   /* ---------- származtatott adatok ---------- */
@@ -57,7 +65,7 @@ export class Sim {
   get toronyMax() { const f = this.s.fejl; return f.torony4 ? 2000 : f.torony3 ? 1200 : f.torony2 ? 750 : 400; }
   get bunkerMax() { const f = this.s.fejl; return f.bunker2 ? 25000 : f.bunker ? 10000 : 3000; }
   /** A műhelymunka ára: a gépalkatrészek minden gépsoron cserélődnek. */
-  karbAr(d) { return d.mit === 'ko' ? d.ar : d.ar * this.gepDb; }
+  karbAr(d) { return d.mit === 'ko' || d.mit === 'kal' ? d.ar : d.ar * this.gepDb; }
   get D() { return this.s.fejl.henger ? K.D_NAGY : K.D; }
   get szivV() { return this.s.fejl.henger ? K.SZIV_V_NAGY : K.SZIV_V; }
   get abs() { return this.s.kezdOra + this.s.t; }           // órák az első nap éjfélétől
@@ -114,7 +122,7 @@ export class Sim {
     this.uzen(`Megrendelve ${f1(kg / 1000)} t szén, érkezés ${f0(K.SZALL_ORA + keses)} óra múlva.`, 'info'); return true;
   }
   vasarol(id) {
-    const s = this.s, d = FEJL.find(x => x.id === id); if (!d || s.vege || s.fejl[id] || d.kell && !s.fejl[d.kell] || s.penz < d.ar) return false;
+    const s = this.s, d = FEJL.find(x => x.id === id); if (!d || s.vege || s.fejl[id] || hianyzik(d, s.fejl).length || s.penz < d.ar) return false;
     const db0 = this.db; this.fizet(d.ar); s.fejl[id] = 1; s.hang.push('penz');
     if (id === 'kazan2' || id === 'kazan3') { const k = this.db / db0; s.viz *= k; s.nyers *= k; s.izzo *= k; s.salak *= k; s.hoTuz *= k; }   // az új kazánt felfűtve adják át
     if (id === 'gep2' || id === 'gep3') this.gk;
@@ -154,7 +162,7 @@ export class Sim {
   }
 
   ujNap(nap) {
-    const s = this.s, n = s.napSt, ber = K.BER + FEJL.reduce((a, d) => a + (s.fejl[d.id] && d.napi || 0), 0);
+    const s = this.s, n = s.napSt, ber = Math.round(K.BER + FEJL.reduce((a, d) => a + (s.fejl[d.id] && d.napi || 0), 0) + (s.fejl.cseppolajozo ? 4 + 30 * s.olajCsepp * this.gepDb : 0));
     this.fizet(ber); s.stat.napok++; if (n.hiany < 0.5) s.stat.hibatlan++;
     this.uzen(`Vége a(z) ${s.nap}. napnak: ${f0(n.szall)} m³ víz, ${f1(n.szen / 1000)} t szén, eredmény ${f0(s.penz - n.penz0)} K (bérek: ${ber} K).`, n.hiany < 0.5 ? 'jo' : 'info');
     s.nap = nap; s.napSt = { szall: 0, szen: 0, hiany: 0, penz0: s.penz }; s.ujNap = true;
@@ -201,16 +209,25 @@ export class Sim {
       else if (s.nyers + s.izzo < (110 + 110 * s.csapp) * db) this.lapat(true);
       else if (s.salak > 0.5 * K.SALAK_MAX * db) this.raz(true);
     }
-    if (s.fejl.tapauto && s.tapAuto) s.tap += (clamp((0.58 - this.m.szint) * 5, 0, 1) - s.tap) * Math.min(1, LEPES * 2.5);
     const f = s.fejl, m = this.m;
-    if (f.huzatauto && s.huzAuto && s.zar <= 0) {                 // membrános nyomásszabályzó a huzaton
-      const cel = m.p > K.SZELEP - 0.25 ? 0 : clamp(0.45 + (s.huzCel - m.p) * 0.9, 0, 1);
-      s.csapp += (cel - s.csapp) * Math.min(1, LEPES * 1.5);
+    if (f.tapauto) {                                              // úszó: a kazánkő és a sós víz megragasztja, csak nagyobb eltérésre mozdul
+      const holt = 0.012 + 0.22 * s.kazanko + 0.012 * s.iszap;
+      if (m.szint - s.tapUszo > holt) s.tapUszo = m.szint - holt; else if (s.tapUszo - m.szint > holt) s.tapUszo = m.szint + holt;
+      if (s.tapAuto) s.tap += (clamp((s.tapSzint + s.kal.tap - s.tapUszo) * (2 + 18 * s.tapKar), 0, 1) - s.tap) * Math.min(1, LEPES * 2.5);
     }
-    if (f.lefuvauto && s.lefAuto) {
-      if (!s.lefuv && s.iszap > 2.2 && m.szint > 0.45) s.lefuv = true;
-      else if (s.lefuv && (s.iszap < 0.7 || m.szint < 0.32)) s.lefuv = false;
+    if (f.huzatauto) {                                            // membrán: késve követi a nyomást, a rugó adja az erősítést
+      s.huzMem += (m.p - s.huzMem) * Math.min(1, LEPES * 0.5);
+      if (s.huzAuto && s.zar <= 0) {
+        const cel = s.huzMem > K.SZELEP - 0.25 ? 0 : clamp(0.45 + (s.huzCel + s.kal.huz - s.huzMem) * (0.2 + 2.8 * s.huzRugo), 0, 1);
+        s.csapp += (cel - s.csapp) * Math.min(1, LEPES * 1.5);
+      }
     }
+    if (f.lefuvauto && s.lefAuto) {                               // óramű: a vízszintet nem nézi
+      const abs = this.abs; if (!s.lefKov || s.lefKov > abs + s.lefIdo) s.lefKov = abs + s.lefIdo;
+      if (abs >= s.lefKov) { s.lefKov += s.lefIdo; s.lefVeg = abs + s.lefHossz / 60; s.lefuv = true; s.hang.push('katt'); }
+      else if (s.lefVeg && abs >= s.lefVeg) { s.lefVeg = 0; s.lefuv = false; s.hang.push('katt'); }
+    }
+    if (m.nMax > 1) for (const k of ['reg', 'tap', 'huz']) if (f[{ reg: 'regulator', tap: 'tapauto', huz: 'huzatauto' }[k]]) s.kal[k] = clamp(s.kal[k] + (this.rnd() - 0.5) * Math.sqrt(DH) * 0.035, -0.25, 0.25);   // a rázkódó gépházban a szabályzók elállítódnak
     if (f.szenauto && s.szenAuto && ((s.szenIdo = (s.szenIdo || 0) - DH) <= 0)) {
       s.szenIdo = 0.5; const uton = s.rend.reduce((a, r) => a + r.kg, 0), max = this.bunkerMax;
       if (s.bunker + uton < max / 3) this.rendel(Math.max(1000, Math.floor((0.85 * max - s.bunker - uton) / 1000) * 1000), true);
@@ -276,48 +293,67 @@ export class Sim {
   }
   vetseg(e, mi) { const s = this.s; e.vetseg = e.vetseg || {}; if (e.vetseg[mi]) return; e.vetseg[mi] = 1; s.stat.vizsgaBuk = true; s.stat.birsag += ESEM.vizsga.birsag; this.fizet(ESEM.vizsga.birsag); this.uzen(`A kazánfelügyelő megbírságolt (${ESEM.vizsga.birsag} K): ${mi}.`, 'baj'); }
 
+  /** Fokozatos expanzió: a gépsorok hengerfelülete és az átömlők térfogata. */
+  static FOK = [1, 2.4, 5.5];
+  static ATOMLO = 12;        // m³
+
   gep() {
-    const s = this.s, m = this.m, f = s.fejl, D = this.D, V = this.szivV, A = Math.PI * D * D / 4;
+    const s = this.s, m = this.m, f = s.fejl, D = this.D, V = this.szivV, A0 = Math.PI * D * D / 4;
     const p = Math.max(0, psat(s.T) - ATM), gepek = [s, ...this.gk], N = gepek.length, tom = 1 - 0.45 * s.kop.tom;
-    if (f.toronyvez && s.torAuto && f.regulator && s.regAuto) {      // toronyszint-vezérlés: a fordulat a fogyasztást és a hiányzó vizet követi
-      const ar = s.torony / this.toronyMax, Qcel = ar > 0.97 ? 0 : (m.igeny ?? s.alap) * clamp(1 + 3 * (0.8 - ar), 0, 3.5);
+    if (f.toronyvez && s.torAuto && f.regulator && s.regAuto) {      // toronyszint-vezérlés: úszó a toronyban, huzal a regulátor rugójához
+      const ar = s.torony / this.toronyMax, Qcel = ar > 0.98 ? 0 : (m.igeny ?? s.alap) * clamp(1 + (1 + 8 * s.torErz) * (s.torCel - ar), 0, 3.5);
       s.regCel += (clamp(Qcel / (V * 60 * 0.95 * tom * N), 20, 100) - s.regCel) * Math.min(1, LEPES * 0.4);
     }
+    while (s.rec.length < N - 1) s.rec.push(0.607 * Sim.ATOMLO);                       // átömlő: légköri nyomásról indul
     const Qe = gepek.reduce((a, u) => a + V * u.om * RPM * 60 * 0.95 * tom, 0);
     const H = K.H_KUT + K.H_TORONY + K.H_SZINT * s.torony / this.toronyMax + K.H_SURL * (Qe / (500 * Math.sqrt(N))) ** 2;
     const Msz = 1000 * 9.81 * H * V / (2 * Math.PI) / K.ETA_MECH;
     const Ms0 = K.M_SURL * (1 + 3 * s.kop.csap + (s.ken < 0.15 ? 1.5 : 0));
-    const veszt = K.GOZVESZT * (f.tulhevito ? 0.84 : 1) * (f.compound ? 0.85 : 1), diag = K.DIAGRAM * (f.compound ? 1.06 : 1);
-    let Q = 0, kW = 0, g = 0, nMax = 0; const nk = [];
+    const veszt = K.GOZVESZT * (f.tulhevito ? 0.84 : 1) * (f.compound ? 0.85 : 1);
+    const vak = pa => f.kondenzator ? K.VAKUUM * Math.min(1, pa / 1.5) : 0;
+    const recP = M => Math.max(0.15, Math.pow(M / Sim.ATOMLO / 0.6, 1 / 0.94));          // abszolút nyomás az átömlőben
+    let Q = 0, kW = 0, nMax = 0; const nk = [], g = [], pin = [];
     gepek.forEach((u, i) => {
-      const n = u.om * RPM, nn = n / K.N_NEVL; let nyit = s.goz;
-      if (f.regulator && s.regAuto) {                       // röpsúlyos regulátor: arányos szabályozó, gyengén csillapított hüvellyel
-        const cel = clamp(0.5 - (n - s.regCel) / s.regCel / 0.1, 0, 1);
-        u.regV = (u.regV || 0) + (25 * (cel - (u.reg || 0)) - 7 * (u.regV || 0)) * LEPES; u.reg = (u.reg || 0) + u.regV * LEPES;
-        if (u.reg < 0) { u.reg = 0; u.regV = 0; } else if (u.reg > 1) { u.reg = 1; u.regV = 0; }
-        nyit = Math.min(s.goz, u.reg);
+      const n = u.om * RPM, nn = n / K.N_NEVL, A = A0 * Sim.FOK[i], utolso = i === N - 1; let nyit = s.goz, Pin, mep;
+      if (i === 0) {
+        if (f.regulator && s.regAuto) {                     // röpsúlyos regulátor: rugó (alapjel), csúszósúly (érzékenység), olajfék (csillapítás)
+          const nc = s.regCel * (1 + s.kal.reg), cel = clamp(0.5 - (n - nc) / nc / (0.25 - 0.23 * s.regErz), 0, 1);
+          u.regV = (u.regV || 0) + (25 * (cel - (u.reg || 0)) - (0.6 + 15 * s.regFek) * (u.regV || 0)) * LEPES; u.reg = (u.reg || 0) + u.regV * LEPES;
+          if (u.reg < 0) { u.reg = 0; u.regV = 0; } else if (u.reg > 1) { u.reg = 1; u.regV = 0; }
+          nyit = Math.min(s.goz, u.reg); s.kop.tom = Math.min(1, s.kop.tom + Math.abs(u.regV) * LEPES * 2e-5);   // a lengő regulátor rángatja a szelepet
+        }
+        if (s.torott) nyit = 0;
+        const se = Math.pow(nyit, 2.4), pa = se > 0 ? p * se / (se + 0.15 * nn + 1e-3) : 0;   // fojtás a szelepen: nagyobb fordulatnál kisebb a beömlő nyomás
+        Pin = pa + ATM; m.pa = pa; m.nyit = nyit;
+        mep = N === 1 ? pa * K.DIAGRAM * (1 - 0.5 * s.kop.dug) + vak(pa) - K.ELLENNY                       // egyetlen gép: a régi indikátordiagram
+          : (Pin * 0.7 * (1 - 0.5 * s.kop.dug) - recP(s.rec[0]));
+      } else {
+        Pin = s.torott ? 0 : recP(s.rec[i - 1]);
+        mep = Pin * 0.7 * (1 - 0.5 * s.kop.dug) - (utolso ? ATM + K.ELLENNY - vak(Pin - ATM + 1) : recP(s.rec[i]));
       }
-      if (s.torott) nyit = 0;
-      const se = Math.pow(nyit, 2.4), pa = se > 0 ? p * se / (se + 0.15 * nn + 1e-3) : 0;    // fojtás a szelepen: nagyobb fordulatnál kisebb a beömlő nyomás
-      const mep = pa * diag * (1 - 0.5 * s.kop.dug) + (f.kondenzator ? K.VAKUUM * Math.min(1, pa / 1.5) : 0) - K.ELLENNY;   // bar
       const Mg = mep * 1e5 * A * K.L / Math.PI;                                              // N·m (kettős működésű henger)
-      const Ms = Ms0 + K.M_SURLV * nn;
-      if (u.om > 0.02) { u.om += (Mg - Msz - Ms) / K.J * LEPES; if (u.om < 0.02) u.om = 0; }
+      const Ms = Ms0 * Math.sqrt(Sim.FOK[i]) + K.M_SURLV * nn;
+      if (u.om > 0.02) { u.om += (Mg - Msz - Ms) / (K.J * Math.sqrt(Sim.FOK[i])) * LEPES; if (u.om < 0.02) u.om = 0; }
       else u.om = Mg > Msz + Ms * 1.4 ? 0.03 : 0;                                            // tapadás: csak elég nyomatékkal indul
       const n2 = u.om * RPM;
-      u.g = n2 > 0.5 ? rhoGoz(pa + ATM) * A * K.L * 2 * K.TOLTES * veszt * n2 * 60 : 0;      // kg/h
+      u.g = n2 > 0.5 && Pin > 0.2 ? rhoGoz(Pin) * A * K.L * 2 * K.TOLTES * veszt * n2 * 60 : 0;   // kg/h
       if (n2 > K.N_VESZ) {                                                                   // túlpörgés
         const k = 0.008 * (1 + (n2 - K.N_VESZ) / 10) * LEPES / N; s.kop.csap = Math.min(1, s.kop.csap + k); s.kop.dug = Math.min(1, s.kop.dug + k * 0.5);
-        this.figy('tulporog', N > 1 ? `Túlpörgés a(z) ${i + 1}. gépen! Szétrázza magát – zárd a gőzszelepet!` : 'Túlpörgés! A gép szétrázza magát – zárd a gőzszelepet!', 'baj', 0.3);
+        this.figy('tulporog', N > 1 ? `Túlpörgés a(z) ${['nagy', 'közép', 'kis'][i]}nyomású gépen! Zárd a gőzszelepet!` : 'Túlpörgés! A gép szétrázza magát – zárd a gőzszelepet!', 'baj', 0.3);
       }
-      Q += V * n2 * 60 * 0.95 * tom; kW += Mg * u.om / 1000; g += u.g; nMax = Math.max(nMax, n2);
-      if (i) nk.push(n2); else { m.pa = pa; m.nyit = nyit; }
+      Q += V * n2 * 60 * 0.95 * tom; kW += Mg * u.om / 1000; nMax = Math.max(nMax, n2); g.push(u.g); pin.push(Pin);
+      if (i) nk.push(n2);
     });
-    s.gGep = g;
+    // átömlők: az előző gép fáradt gőze be, a következő gép fogyasztása ki; túlnyomásnál lefúj
+    for (let i = 0; i < N - 1; i++) {
+      s.rec[i] = Math.max(0.1, s.rec[i] + (g[i] - g[i + 1]) * DH);
+      const P = recP(s.rec[i]); if (P > 5.5) { s.rec[i] = 0.6 * Math.pow(5.5, 0.94) * Sim.ATOMLO; this.figy('atomlo' + i, 'Lefújt az átömlő biztonsági szelepe: a következő gép nem bírja elnyelni a gőzt.', 'info', 3); }
+    }
+    s.gGep = g[0];
     const allj = () => { for (const u of gepek) u.om = 0; };
     if (!s.torott && s.kop.csap >= 1) { s.torott = 'csap'; allj(); s.hang.push('tores'); this.uzen(N > 1 ? 'Besült egy főcsapágy! A gépek állnak, amíg a műhelyben ki nem cserélteted.' : 'Besült a főcsapágy! A gép áll, amíg a műhelyben ki nem cserélteted.', 'baj'); }
     if (!s.torott && s.kop.dug >= 1) { s.torott = 'dug'; allj(); s.hang.push('tores'); this.uzen(N > 1 ? 'Kitört egy hengerfedél! A gépek állnak, amíg a műhelyben meg nem javíttatod.' : 'Kitört a hengerfedél! A gép áll, amíg a műhelyben meg nem javíttatod.', 'baj'); }
-    m.p = p; m.Q = Q; m.H = H; m.kW = kW; m.vizKW = 9.81 * H * Q / 3600; m.nMax = nMax; m.nk = nk;
+    m.p = p; m.Q = Q; m.H = H; m.kW = kW; m.vizKW = 9.81 * H * Q / 3600; m.nMax = nMax; m.nk = nk; m.rec = s.rec.slice(0, N - 1).map(M => recP(M) - ATM);
   }
 
   varos() {
@@ -343,7 +379,7 @@ export class Sim {
 
   kopas() {
     const s = this.s, k = s.karb, ns = [s.om * RPM, ...this.gk.map(u => u.om * RPM)], n = Math.max(...ns);
-    if (s.fejl.cseppolajozo) s.ken = Math.min(1, s.ken + DH / 6);
+    if (s.fejl.cseppolajozo && n > 1) s.ken = Math.min(1, s.ken + DH * s.olajCsepp / 4);
     if (n > 1) {
       const ford = ns.reduce((a, b) => a + b, 0) / ns.length * 60 * DH;               // a kopás a gépsorok átlagos fordulatával nő; a javítás minden gépsorra szól
       s.kop.tom = Math.min(1, s.kop.tom + ford * 6e-7 * (1 + this.m.p / 9));
@@ -356,10 +392,11 @@ export class Sim {
     if (s.bunker < 300 && !s.rend.length) this.figy('fogySzen', 'Fogytán a szén a bunkerben.', 'baj', 3);
     if (s.salak > 0.75 * K.SALAK_MAX * this.db) this.figy('salak', 'A rostély salakos, a tűz fullad.', 'info', 2);
     if (k) {                                                // műhelymunka: csak akkor halad, ha a feltétele teljesül
-      const d = KARB.find(x => x.id === k.id), ok = n < 2 && (d.kell !== 'hideg' || this.m.p < 1);
+      const d = KARB.find(x => x.id === k.id), ok = d.kell === 'lassu' ? n <= 40 : n < 2 && (d.kell !== 'hideg' || this.m.p < 1);
       k.all = !ok;
       if (ok && (k.hatra -= DH) <= 0) {
-        if (d.mit === 'ko') { s.kazanko = 0; s.iszap = 0.2; } else { s.kop[d.mit] = 0; if (d.mit === 'csap') s.ken = 1; if (s.torott === d.mit) s.torott = ''; }
+        if (d.mit === 'kal') s.kal = { reg: 0, tap: 0, huz: 0 };
+        else if (d.mit === 'ko') { s.kazanko = 0; s.iszap = 0.2; } else { s.kop[d.mit] = 0; if (d.mit === 'csap') s.ken = 1; if (s.torott === d.mit) s.torott = ''; }
         s.karb = null; this.uzen(`Kész: ${d.n.toLowerCase()}.`, 'jo');
       }
     }

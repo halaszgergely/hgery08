@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- HGWS – Online eszközeink: Képtömörítő / átméretező – szerver nélkül. Kódolás külön szálon: munkas.js · ZIP: saját, tömörítés nélküli (a képek már tömörítettek) -->
 <html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Képtömörítő · HGWS</title>
-<link rel="stylesheet" href="../kozos.css?v=202612051128">
+<link rel="stylesheet" href="../kozos.css?v=202612051142">
 <style>
   .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;padding:28px 12px;border:2px dashed rgba(232,182,86,.45);border-radius:16px;text-align:center;cursor:pointer;color:var(--soft)}
   .drop.on{background:rgba(232,182,86,.08);border-color:var(--gold)}
@@ -46,7 +46,7 @@
 </div>
 </div>
 <script type="module">
-import { $, $$, toast, letolt, esc, ft } from '../kozos.js?v=202612051128';
+import { $, $$, toast, letolt, esc, ft } from '../kozos.js?v=202612051142';
 const KIT = { 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/png': 'png' };
 const kepek = [];   // { id, file, url, blob, kurl, w, h, ow, oh, allapot }
 let sor = Promise.resolve(), idN = 0, verzio = 0;
