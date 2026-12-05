@@ -2,7 +2,7 @@
    repülő szán rénszarvasokkal · karácsonyfa a sarokban · kikukucskáló hóember · hold és sarki fény a hero-ban ·
    havas logó · sapka a csengőn · kattintásra hópelyhek · szilveszteri visszaszámláló és tűzijáték.
    Minden a közös szabályokat követi: lassú, nem takar tartalmat, lejátszás / játék / mozgáscsökkentés alatt nem indul. */
-import { t, lang } from './i18n.js?v=202612051421';
+import { t, lang } from './i18n.js?v=202612051553';
 
 let ctx = null;            // { paused(), anim(), puff(x, y, n), burst(n) } – a tema-karacsony.js adja
 const timers = [], unhook = [];

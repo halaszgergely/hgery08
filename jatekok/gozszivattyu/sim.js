@@ -1,7 +1,7 @@
 /* HGWS GŐZSZIVATTYÚ-TELEP – szimuláció: tűztér, kazán, gőzgép, szivattyú, víztorony, város, kopás, gazdaság.
    DOM nélkül, node-ban is fut. Fix lépésköz (LEPES valós másodperc), minden véletlen a mentett magból jön:
    azonos kezdőállapotra és azonos bemenetre azonos a lefutás. A teljes állapot (this.s) sima JSON. */
-import { LEPES, ORA_MP, K, gorbe, FEJL, KARB, ESEM, SZERZ, SZABAD, KUT, KAZAN_T, GEP_T, KORSZAK, KOR_NAP, hianyzik } from './adat.js?v=202612051421';
+import { LEPES, ORA_MP, K, gorbe, FEJL, KARB, ESEM, SZERZ, SZABAD, KUT, KAZAN_T, GEP_T, KORSZAK, KOR_NAP, hianyzik } from './adat.js?v=202612051553';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const DH = LEPES / ORA_MP;                  // egy lépés játékórában
@@ -27,7 +27,7 @@ export class Sim {
         szId: sz.id, ism: !!o.ism, mag: (o.mag ?? 20261204) | 0, t: 0, kezdOra: sz.kezdOra, nap: 1, ora: sz.kezdOra, alap: sz.alap,
         penz: o.penz ?? sz.penz ?? 400, fejl: f,
         // kezelőszervek
-        csapp: 0, tap: 0, goz: 0, lefuv: false, sip: false, regAuto: !!f.regulator, regCel: 70, tapAuto: !!f.tapauto, futoBe: !!f.futo, huzAuto: !!f.huzatauto, huzCel: 7.5, lefAuto: !!f.lefuvauto, szenAuto: !!f.szenauto, torAuto: !!f.toronyvez,
+        csapp: 0, tap: 0, goz: 0, lefuv: false, sip: false, regAuto: !!f.regulator, regNy: 6.5, tapAuto: !!f.tapauto, futoBe: !!f.futo, huzAuto: !!f.huzatauto, huzCel: 7.5, lefAuto: !!f.lefuvauto, szenAuto: !!f.szenauto, torAuto: !!f.toronyvez,
         // tűztér
         nyers: kezd[1] * db, izzo: kezd[2] * db, salak: kezd[2] ? 12 * db : 0, hoTuz: kezd[2] ? 25 * db : 0, ajto: 0, razIdo: 0, futoIdo: 0,
         // kazán
@@ -52,7 +52,7 @@ export class Sim {
 
   /** A szabályzók gyári beállítása (a régi mentésekbe is bekerül). */
   static beallit(s) {
-    const a = { huzCel: 7.5, regFek: 0.39, regErz: 0.71, tapSzint: 0.58, tapKar: 0.2, huzRugo: 0.25, lefIdo: 8, lefHossz: 6, olajCsepp: 0.35, torCel: 0.8, torErz: 0.4, tapUszo: 0.58, huzMem: 0, lefKov: 0, lefVeg: 0 };
+    const a = { regNy: 6.5, regMem: 0, huzCel: 7.5, regFek: 0.39, regErz: 0.71, tapSzint: 0.58, tapKar: 0.2, huzRugo: 0.25, lefIdo: 8, lefHossz: 6, olajCsepp: 0.35, torCel: 0.8, torErz: 0.4, tapUszo: 0.58, huzMem: 0, lefKov: 0, lefVeg: 0 };
     for (const k in a) s[k] ??= a[k];
     s.kal ??= { reg: 0, tap: 0, huz: 0 }; s.rec ??= []; s.meta ??= { kut: {}, perm: {} }; s.lancSeb ??= 0.5; s.lancBe ??= !!s.fejl.lancrostely;
   }
@@ -324,10 +324,9 @@ export class Sim {
   gep() {
     const s = this.s, m = this.m, f = s.fejl, D = this.D, V = this.szivV, A0 = Math.PI * D * D / 4;
     const p = Math.max(0, psat(s.T) - ATM), gepek = [s, ...this.gk], N = gepek.length, tom = 1 - 0.45 * s.kop.tom;
-    if (f.toronyvez && s.torAuto && f.regulator && s.regAuto) {      // toronyszint-vezérlés: úszó a toronyban, huzal a regulátor rugójához
-      const ar = s.torony / this.toronyMax, Qcel = ar > 0.98 ? 0 : (m.igeny ?? s.alap) * clamp(1 + (1 + 8 * s.torErz) * (s.torCel - ar), 0, 3.5);
-      s.regCel += (clamp(Qcel / (V * 60 * 0.95 * tom * N), 20, 100) - s.regCel) * Math.min(1, LEPES * 0.4);
-    }
+    let plafon = 1;                                                   // toronyszint-vezérlés: ha a torony a tartott szint fölé telik, az úszó huzalja visszafogja a regulátort
+    if (f.toronyvez && s.torAuto && f.regulator && s.regAuto) plafon = clamp(1 - (s.torony / this.toronyMax - s.torCel) * (3 + 15 * s.torErz), 0, 1);
+    s.regMem += (p - s.regMem) * Math.min(1, LEPES * 0.8);            // a regulátor impulzuscsöve késve követi a kazánnyomást
     while (s.rec.length < N - 1) s.rec.push(0.607 * Sim.ATOMLO);                       // átömlő: légköri nyomásról indul
     const Qe = gepek.reduce((a, u) => a + V * u.om * RPM * 60 * 0.95 * tom, 0);
     const H = K.H_KUT + K.H_TORONY + K.H_SZINT * s.torony / this.toronyMax + K.H_SURL * (Qe / (500 * Math.sqrt(N))) ** 2;
@@ -340,8 +339,9 @@ export class Sim {
     gepek.forEach((u, i) => {
       const n = u.om * RPM, nn = n / K.N_NEVL, A = A0 * Sim.FOK[i], utolso = i === N - 1; let nyit = s.goz, Pin, mep, tolt = 1;
       if (i === 0) {
-        if (f.regulator && s.regAuto) {                     // röpsúlyos regulátor: rugó (alapjel), csúszósúly (érzékenység), olajfék (csillapítás)
-          const nc = s.regCel * (1 + s.kal.reg), cel = clamp(0.5 - (n - nc) / nc / (0.25 - 0.23 * s.regErz), 0, 1);
+        if (f.regulator && s.regAuto) {                     // regulátor: annyi gőzt enged a gépre, amennyit a kazán a tartott nyomáson ki tud adni
+          let cel = clamp(0.5 + (s.regMem - (s.regNy + 4 * s.kal.reg)) * (0.4 + 4 * s.regErz), 0, 1);   // rugó: tartott nyomás; csúszósúly: érzékenység
+          cel = Math.min(cel, plafon, clamp(1 - (n - 92) / 10, 0, 1));                             // a röpsúlyok csak túlpörgésnél szólnak bele
           u.regV = (u.regV || 0) + (25 * (cel - (u.reg || 0)) - (0.6 + 15 * s.regFek) * (u.regV || 0)) * LEPES; u.reg = (u.reg || 0) + u.regV * LEPES;
           if (u.reg < 0) { u.reg = 0; u.regV = 0; } else if (u.reg > 1) { u.reg = 1; u.regV = 0; }
           if (corl) tolt = u.reg; else nyit = Math.min(s.goz, u.reg);    // Corliss: a regulátor a töltést rövidíti, nem fojt

@@ -1,6 +1,6 @@
 /* HGWS GŐZSZIVATTYÚ-TELEP – a gépház rajza (canvas 2D): előre megrajzolt háttér, mozgó gépészet, műszerek, részecskék, fények.
    A jelenet logikai mérete 1760×900; a vászonhoz arányosan igazodik, a fal és a padló a széleken túl is folytatódik. */
-import { napszak, KAZAN_T, GEP_T } from './adat.js?v=202612051421';
+import { napszak, KAZAN_T, GEP_T } from './adat.js?v=202612051553';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { const a = Array.isArray(r) ? r : [r, r, r, r], [tl, tr, br, bl] = a.length === 4 ? a : [a[0], a[0], a[0], a[0]]; this.moveTo(x + tl, y); this.lineTo(x + w - tr, y); this.quadraticCurveTo(x + w, y, x + w, y + tr); this.lineTo(x + w, y + h - br); this.quadraticCurveTo(x + w, y + h, x + w - br, y + h); this.lineTo(x + bl, y + h); this.quadraticCurveTo(x, y + h, x, y + h - bl); this.lineTo(x, y + tl); this.quadraticCurveTo(x, y, x + tl, y); this.closePath(); };
 
@@ -681,7 +681,7 @@ export class Rajz {
     const hy = ry0 + 2 * kar * Math.cos(phi) * 0.62; this.cso(c, rx - 10, hy - 6, 20, 12, 1, 'sarga');
     for (const e of [1, -1]) { const d = Math.cos(forg) * e, bx = rx + Math.sin(phi) * kar * d, by = ry0 + Math.cos(phi) * kar; c.strokeStyle = '#8a9099'; c.lineWidth = 4; c.beginPath(); c.moveTo(rx, ry0); c.lineTo(bx, by); c.stroke(); c.lineWidth = 2.5; c.beginPath(); c.moveTo(bx, by); c.lineTo(rx + 6 * d, hy); c.stroke();
       const gr = c.createRadialGradient(bx - 4, by - 5, 1, bx, by, 14); gr.addColorStop(0, '#f6e09a'); gr.addColorStop(0.6, '#c39a40'); gr.addColorStop(1, '#6b4e16'); c.fillStyle = gr; c.beginPath(); c.arc(bx, by, 13, 0, TAU); c.fill(); }
-    if (s.fejl.regulator) { c.strokeStyle = '#8a9099'; c.lineWidth = 3; c.beginPath(); c.moveTo(rx - 10, hy); c.lineTo(848, hy - 20); c.lineTo(830, 306); c.stroke(); const cy = lerp(430, 330, clamp((s.regCel - 30) / 80, 0, 1)); c.fillStyle = s.regAuto ? '#e8b656' : '#6b7078'; c.beginPath(); c.moveTo(1004, cy); c.lineTo(1018, cy - 7); c.lineTo(1018, cy + 7); c.closePath(); c.fill(); c.strokeStyle = '#3a3f46'; c.lineWidth = 2; c.beginPath(); c.moveTo(1022, 330); c.lineTo(1022, 430); c.stroke(); }
+    if (s.fejl.regulator) { c.strokeStyle = '#8a9099'; c.lineWidth = 3; c.beginPath(); c.moveTo(rx - 10, hy); c.lineTo(848, hy - 20); c.lineTo(830, 306); c.stroke(); const cy = lerp(430, 330, clamp((s.regNy - 1) / 13, 0, 1)); c.fillStyle = s.regAuto ? '#e8b656' : '#6b7078'; c.beginPath(); c.moveTo(1004, cy); c.lineTo(1018, cy - 7); c.lineTo(1018, cy + 7); c.closePath(); c.fill(); c.strokeStyle = '#3a3f46'; c.lineWidth = 2; c.beginPath(); c.moveTo(1022, 330); c.lineTo(1022, 430); c.stroke(); }
     if (s.fejl.regulator) {                                                                  // csúszósúly a karon, olajfék a hüvely alatt
       const t = 0.12 + 0.4 * (1 - s.regErz), wx = lerp(848, rx - 10, t), wy = lerp(hy - 20, hy, t);
       const gr = c.createLinearGradient(wx - 8, 0, wx + 8, 0); gr.addColorStop(0, '#6b4e16'); gr.addColorStop(0.4, '#f3dc92'); gr.addColorStop(1, '#7c5c1c'); c.fillStyle = gr; c.beginPath(); c.roundRect(wx - 8, wy - 9, 16, 18, 3); c.fill();
