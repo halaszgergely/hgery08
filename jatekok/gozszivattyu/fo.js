@@ -1,9 +1,9 @@
 /* HGWS GŐZSZIVATTYÚ-TELEP – indítás, főciklus, bemenet, kezelőfelület, mentés, ranglista.
    A fizika a sim.js-ben fut fix lépésközzel; gyorsításnál a lépések száma nő, nem a lépésköz. Háttérfülön a játék áll. */
-import { Sim } from './sim.js?v=202612051411';
-import { Rajz, HELY } from './rajz.js?v=202612051411';
-import { Hang } from './hang.js?v=202612051411';
-import { LEPES, K, FEJL, FEJL_K, KARB, KELL_SZOVEG, SZERZ, SZABAD, OKTATO, ESEM, KUT, PERM, permAr, hianyzik } from './adat.js?v=202612051411';
+import { Sim } from './sim.js?v=202612051421';
+import { Rajz, HELY } from './rajz.js?v=202612051421';
+import { Hang } from './hang.js?v=202612051421';
+import { LEPES, K, FEJL, FEJL_K, KARB, KELL_SZOVEG, SZERZ, SZABAD, OKTATO, ESEM, KUT, PERM, KORSZAK, permAr, hianyzik } from './adat.js?v=202612051421';
 
 const KULCS = 'hgws-gozszivattyu-v1', GAME = 'gozszivattyu', TAU = Math.PI * 2;
 const $ = s => document.querySelector(s), cv = $('#c'), ui = $('#ui');
@@ -16,7 +16,7 @@ const szaz = v => `${hu(v * 100)}%`;
 const PAR = {
   regCel: [30, 110, 'Rugó · tartott fordulat', v => `${hu(v)}/perc`, 5], regErz: [0, 1, 'Csúszósúly · érzékenység', szaz, 0.05], regFek: [0, 1, 'Olajfék · csillapítás', szaz, 0.05],
   torCel: [0.3, 0.95, 'Úszó · tartott toronyszint', szaz, 0.05], torErz: [0, 1, 'Huzal áttétele', szaz, 0.05],
-  huzCel: [2, 8.5, 'Csúszósúly · tartott nyomás', v => `${hu(v, 1)} bar`, 0.25], huzRugo: [0, 1, 'Rugó · érzékenység', szaz, 0.05],
+  huzCel: [2, 14, 'Csúszósúly · tartott nyomás', v => `${hu(v, 1)} bar`, 0.25], huzRugo: [0, 1, 'Rugó · érzékenység', szaz, 0.05],
   tapSzint: [0.3, 0.85, 'Ellensúly · tartott vízszint', szaz, 0.05], tapKar: [0, 1, 'Kar hossza · érzékenység', szaz, 0.05],
   lefIdo: [2, 24, 'Óramű · ennyi óránként', v => `${hu(v)} óra`, 1], lefHossz: [2, 30, 'Lefúvatás hossza', v => `${hu(v)} perc`, 1],
   lancSeb: [0, 1, 'Lánc sebessége', szaz, 0.05],
@@ -64,9 +64,10 @@ function pontKuld() {
 
 /* ---------- játék indítása ---------- */
 function ujJatek(mod, szerz = 0) {
-  const toke = 150 * (M.meta.perm.toke | 0), meta = metaMasol();
-  if (mod === 'szabad') sim = new Sim({ szabad: true, mag: Date.now() & 0x7fffffff, penz: SZABAD.penz + toke, meta });
-  else { const k = M.kamp; k.proba = (k.proba | 0) + 1; sim = new Sim({ szerz, fejl: k.fejl, penz: k.penz ?? (SZERZ[szerz].penz ?? 400) + toke, ism: szerz < k.kesz, mag: 20261204 + szerz * 977 + k.proba * 131, meta }); }
+  const toke = 150 * (M.meta.perm.toke | 0), meta = metaMasol(), keszlet = {};
+  for (const p of PERM) if (p.fejl && M.meta.perm[p.id]) keszlet[p.fejl] = 1;          // indulókészlet: minden futás ezekkel indul
+  if (mod === 'szabad') sim = new Sim({ szabad: true, mag: Date.now() & 0x7fffffff, penz: SZABAD.penz + toke, meta, fejl: keszlet });
+  else { const k = M.kamp; k.proba = (k.proba | 0) + 1; sim = new Sim({ szerz, fejl: { ...keszlet, ...k.fejl }, penz: k.penz ?? (SZERZ[szerz].penz ?? 400) + toke, ism: szerz < k.kesz, mag: 20261204 + szerz * 977 + k.proba * 131, meta }); }
   jatek = { mod, szerz, okt: mod === 'kamp' && SZERZ[szerz].oktato && szerz >= M.kamp.kesz ? 0 : -1, kuldve: 0 };
   uzLatott = 0; kezd(); ment();
 }
@@ -88,8 +89,8 @@ function menuNyit(nezet = 'fo') {
   if (nezet === 'iroda') {
     const mt = M.meta, nev = id => FEJL.find(x => x.id === id).n;
     h = `<div class="doboz szeles"><div class="szem">Tervezőiroda</div><h2>${hu(mt.tr)} 📐 tervrajz</h2><h3 class="ih">Kutatás</h3>` +
-      KUT.map(d => { const kesz = mt.kut[d.id], hiany = (d.kell || []).filter(x => !mt.kut[x]), f = FEJL.find(x => x.id === d.id);
-        return `<div class="szerz ${kesz ? 'kesz' : hiany.length ? 'zart' : ''}"><span class="n">${kesz ? '✓' : d.sz}</span><div><b>${f.n}</b><small>${hiany.length ? `Előbb: ${hiany.map(nev).join(', ')}` : f.l}</small></div>${kesz ? '' : `<button ${hiany.length || mt.tr < d.ar ? 'disabled' : ''} data-m="kut" data-id="${d.id}">${d.ar} 📐</button>`}</div>`; }).join('') +
+      KUT.map((d, i) => { const kesz = mt.kut[d.id], hiany = (d.kell || []).filter(x => !mt.kut[x]), f = FEJL.find(x => x.id === d.id);
+        return (i && KUT[i - 1].kor === d.kor ? '' : `<div class="kor">${KORSZAK[d.kor]}</div>`) + `<div class="szerz ${kesz ? 'kesz' : hiany.length ? 'zart' : ''}"><span class="n">${kesz ? '✓' : f.kor + 1}</span><div><b>${f.n}</b><small>${hiany.length ? `Előbb: ${hiany.map(nev).join(', ')}` : f.l}</small></div>${kesz ? '' : `<button ${hiany.length || mt.tr < d.ar ? 'disabled' : ''} data-m="kut" data-id="${d.id}">${d.ar} 📐</button>`}</div>`; }).join('') +
       `<h3 class="ih">Állandó fejlesztések</h3>` +
       PERM.map(d => { const lv = mt.perm[d.id] | 0, ar = permAr(d, lv), max = lv >= d.max;
         return `<div class="szerz ${max ? 'kesz' : ''}"><span class="n">${lv}</span><div><b>${d.n} · ${lv}/${d.max}</b><small>${d.l}</small></div>${max ? '' : `<button ${mt.tr < ar ? 'disabled' : ''} data-m="perm" data-id="${d.id}">${ar} 📐</button>`}</div>`; }).join('') +
@@ -125,7 +126,7 @@ function vegeKezel() {
   jatek.lezarva = true; const v = sim.s.vege, s = sim.s, st = s.stat, szabad = jatek.mod === 'szabad', k = M.kamp;
   M.akt = null; pontKuld(); jatek.okt = -1; oktRajz();
   if (!szabad && v.siker) { k.penz = Math.round(s.penz); k.fejl = { ...s.fejl }; k.kesz = Math.max(k.kesz, jatek.szerz + 1); }
-  const tr = szabad ? Math.floor(st.szall / 400) + 2 * st.napok : (v.siker ? Math.round(sim.dij / 100) : 0) + Math.floor(st.szall / 800);   // tervrajzok a tervezőirodának
+  const tr = szabad ? Math.floor(st.szall / 2500) + Math.floor(st.napok / 2) + 2 * s.kor : (v.siker ? Math.round(sim.dij / 300) : 0) + Math.floor(st.szall / 5000);   // tervrajzok a tervezőirodának
   M.meta.tr += tr; M.meta.ossz += tr;
   try { localStorage.setItem(KULCS, JSON.stringify(M)); } catch (_) {}
   const cim = { robbanas: 'Kazánrobbanás', csod: 'Csőd', felbontas: 'Felbontott szerződés', kudarc: 'A szerződés nem teljesült', siker: 'Szerződés teljesítve' }[v.ok];
@@ -214,11 +215,11 @@ const LAP = {
     }
   },
   bolt: {
-    jel: () => Object.keys(sim.s.fejl).join() + '|' + Object.keys(sim.s.meta.kut).join(),
+    jel: () => Object.keys(sim.s.fejl).join() + '|' + Object.keys(sim.s.meta.kut).join() + '|' + sim.s.kor,
     html: () => `<div class="sor"><span>Kassza</span><b data-k="penz" class="arany-sz"></b></div>` + FEJL_K.map(([k, nev]) => `<h3>${nev}</h3>` + FEJL.filter(d => d.k === k).map(d => {
-      const f = sim.s.fejl, van = f[d.id], elotte = [...hianyzik(d, f).map(k => FEJL.find(x => x.id === k).n), ...(sim.kutatva(d.id) ? [] : ['kutatás a tervezőirodában'])].join(', ');
+      const f = sim.s.fejl, van = f[d.id], elotte = [...hianyzik(d, f).map(k => FEJL.find(x => x.id === k).n), ...(sim.kutatva(d.id) ? [] : ['kutatás a tervezőirodában']), ...((d.kor | 0) > sim.s.kor ? [`az ${KORSZAK[d.kor]}`] : [])].join(', ');
       return `<div class="bolt ${van ? 'megvan' : ''}"><div class="f"><b>${d.n}</b>${van ? '<span class="kell">megvan</span>' : `<button class="kis" data-a="vasarol:${d.id}" data-t="v_${d.id}">${kor(d.ar)}</button>`}</div><p>${d.l}</p>${elotte ? `<p class="kell">Előbb: ${elotte}</p>` : ''}</div>`; }).join('')).join(''),
-    ert() { const s = sim.s, e = { penz: kor(s.penz) }; for (const d of FEJL) e['?v_' + d.id] = s.penz >= d.ar && !hianyzik(d, s.fejl).length && sim.kutatva(d.id); return e; }
+    ert() { const s = sim.s, e = { penz: kor(s.penz) }; for (const d of FEJL) e['?v_' + d.id] = s.penz >= d.ar && !hianyzik(d, s.fejl).length && sim.elerheto(d.id); return e; }
   }
 };
 function vaszon(q, rajzolo) { const c = $(q); if (!c) return; const w = c.clientWidth, h = c.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!w) return; if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); rajzolo(x, w, h); }
@@ -242,8 +243,8 @@ function lapValt(l) { const ny = el.oldal.classList.contains('nyitva'); if (kesk
 
 function hud() {
   if (!sim) return; const s = sim.s, m = sim.m, t = (e, v) => { if (e.textContent !== v) e.textContent = v; };
-  t(el.nap, `${s.nap}. nap`); t(el.ora, orap(s.ora)); t(el.penz, kor(s.penz)); el.penz.style.color = s.penz < 0 ? 'var(--red)' : '';
-  t(el.ny, `${hu(m.p, 1)} bar`); el.ny.style.color = m.p > 9.2 ? 'var(--red)' : ''; t(el.ford, `${hu(m.n)}/perc`); el.ford.style.color = m.n > K.N_MAX ? 'var(--red)' : '';
+  t(el.nap, `${s.nap}. nap`); t(el.ora, `${orap(s.ora)} · ${sim.ev}`); t(el.penz, kor(s.penz)); el.penz.style.color = s.penz < 0 ? 'var(--red)' : '';
+  t(el.ny, `${hu(m.p, 1)} bar`); el.ny.style.color = m.p > sim.kt.szelep + 0.2 ? 'var(--red)' : ''; t(el.ford, `${hu(m.n)}/perc`); el.ford.style.color = m.n > K.N_MAX ? 'var(--red)' : '';
   el.tor.style.width = clamp(m.toronyAr * 100, 0, 100) + '%'; el.tor.parentNode.classList.toggle('baj', m.toronyAr < 0.12); t(el.torSz, `${hu(m.toronyAr * 100)}%`);
   el.elg.style.width = s.eleg + '%'; el.elg.parentNode.classList.toggle('baj', s.eleg < 40);
 }
