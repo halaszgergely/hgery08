@@ -1,6 +1,6 @@
 /* HGWS GŐZSZIVATTYÚ-TELEP – a gépház rajza (canvas 2D): előre megrajzolt háttér, mozgó gépészet, műszerek, részecskék, fények.
    A jelenet logikai mérete 1760×900; a vászonhoz arányosan igazodik, a fal és a padló a széleken túl is folytatódik. */
-import { napszak } from './adat.js?v=202612051214';
+import { napszak } from './adat.js?v=202612051411';
 
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { const a = Array.isArray(r) ? r : [r, r, r, r], [tl, tr, br, bl] = a.length === 4 ? a : [a[0], a[0], a[0], a[0]]; this.moveTo(x + tl, y); this.lineTo(x + w - tr, y); this.quadraticCurveTo(x + w, y, x + w, y + tr); this.lineTo(x + w, y + h - br); this.quadraticCurveTo(x + w, y + h, x + w - br, y + h); this.lineTo(x + bl, y + h); this.quadraticCurveTo(x, y + h, x, y + h - bl); this.lineTo(x, y + tl); this.quadraticCurveTo(x, y, x + tl, y); this.closePath(); };
 
@@ -230,6 +230,15 @@ export class Rajz {
 
   /** A megvett fejlesztések látható szerkezetei a gépházban. */
   fejlRajz(g, f, fent) {
+    if (f.vizlagyito) {                                                                     // mésztejes vízlágyító tartály a falon
+      let gr = g.createLinearGradient(24, 0, 92, 0); gr.addColorStop(0, '#5a6068'); gr.addColorStop(0.35, '#c9ced4'); gr.addColorStop(1, '#3c4046'); g.fillStyle = gr; g.beginPath(); g.roundRect(24, 120, 68, 130, 20); g.fill(); g.strokeStyle = '#16181c'; g.lineWidth = 2; g.stroke();
+      for (const yy of [140, 230]) this.cso(g, 20, yy, 76, 8, 0, 'vas'); g.fillStyle = 'rgba(235,235,225,.85)'; g.fillRect(52, 160, 12, 60); g.fillStyle = '#0c0d0f'; g.fillRect(55, 163, 6, 54);
+      this.cso(g, 52, 250, 12, 86, 1, 'vas'); this.cso(g, 52, 330, 210, 10, 0, 'vas'); this.tabla(g, 58, 108, 'VÍZLÁGYÍTÓ', 8);
+    }
+    if (f.lancrostely) {                                                                    // láncrostély garata a tűztér előtt, hajtás a gép felől
+      this.vas(g, 300, 470, 210, 18, 3, 1); g.fillStyle = '#16181c'; g.beginPath(); g.moveTo(308, 470); g.lineTo(330, 430); g.lineTo(480, 430); g.lineTo(502, 470); g.closePath(); g.fill(); g.strokeStyle = '#3c4046'; g.lineWidth = 2; g.stroke();
+      g.strokeStyle = '#2c3036'; g.lineWidth = 3; g.beginPath(); g.moveTo(502, 479); g.lineTo(640, 479); g.lineTo(700, 560); g.stroke(); this.tabla(g, 405, 422, 'LÁNCROSTÉLY', 8);
+    }
     if (f.telefon) {                                                                        // fali telefon
       let gr = g.createLinearGradient(578, 0, 622, 0); gr.addColorStop(0, '#4a2e18'); gr.addColorStop(0.5, '#7a5230'); gr.addColorStop(1, '#3a2414'); g.fillStyle = gr; g.beginPath(); g.roundRect(578, 78, 44, 74, 4); g.fill(); g.strokeStyle = '#1e120a'; g.lineWidth = 1.5; g.stroke();
       g.fillStyle = '#c39a40'; for (const bx of [590, 610]) { g.beginPath(); g.arc(bx, 92, 7, 0, TAU); g.fill(); }
@@ -613,6 +622,7 @@ export class Rajz {
     if (f.lefuvauto) {                                                                       // óramű mutatója: mennyi van a következő lefúvatásig
       const k = s.lefKov ? clamp(1 - (s.lefKov - s.kezdOra - s.t) / s.lefIdo, 0, 1) : 0; this.mutato(c, 261, 569, 9, -Math.PI / 2 + k * TAU, 1.2);
     }
+    if (f.lancrostely) { const v = s.lancBe ? clamp(m.nMax / 40, 0, 1) * s.lancSeb : 0, o = (t * 40 * v) % 14; c.fillStyle = '#4a5058'; for (let x = 302 + o; x < 508; x += 14) c.fillRect(x, 474, 8, 10); if (s.bunker > 0 && v > 0) { c.fillStyle = '#101013'; c.fillRect(334, 444, 142, 22); } }
     if (f.cseppolajozo && m.n > 1) for (const [cx, cy] of [[1000, GEP.y - 40], [1104, GEP.y - 40], [1450, GEP.y - 40]]) {   // csöpögés a cseppszám szerint
       const h = (t * (0.5 + 3 * s.olajCsepp) + cx * 0.01) % 1; c.fillStyle = 'rgba(214,150,40,.9)'; c.fillRect(cx - 1, cy - 2 + h * 8, 2, 3);
     }

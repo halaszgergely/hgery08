@@ -1,7 +1,7 @@
 // HGWS Kvíz és szavazás – szerkesztő, házigazda-nézet (kivetítés) és játékos-nézet (telefon)
-import { $, $$, esc, toast, tar, letolt, masol } from '../kozos.js?v=202612051214';
-import { KESZ } from './kesz.js?v=202612051214';
-import { qrSvg } from '../fajlkuldo/qr.js?v=202612051214';
+import { $, $$, esc, toast, tar, letolt, masol } from '../kozos.js?v=202612051411';
+import { KESZ } from './kesz.js?v=202612051411';
+import { qrSvg } from '../fajlkuldo/qr.js?v=202612051411';
 
 const ALAK = ['▲', '◆', '●', '■', '★', '⬟'];
 const KODABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -14,7 +14,7 @@ const uid8 = () => Math.random().toString(36).slice(2, 10);
 /* ================= háttér: Firestore vagy helyi (teszt) ================= */
 let B = null;
 async function hatterFire() {
-  const core = await import('../../js/core.js?v=202612051214').catch(() => null);
+  const core = await import('../../js/core.js?v=202612051411').catch(() => null);
   if (!core || core.notConfigured || !core.auth) return null;
   const FB = core.FB; await core.auth.authStateReady();
   const u = core.auth.currentUser, tag = !!u && !u.isAnonymous;
@@ -23,7 +23,7 @@ async function hatterFire() {
   let db = u ? core.db : null, me = u ? { uid: u.uid, nev, tag } : null;
   // bejelentkezés nélkül külön, névtelen Firebase-példánnyal játszik – az oldal belépését nem érinti
   async function jatekosDb() {
-    if (db) return; const { firebaseConfig } = await import('../../firebase-config.js?v=202612051214');
+    if (db) return; const { firebaseConfig } = await import('../../firebase-config.js?v=202612051411');
     const app = FB.initializeApp(firebaseConfig, 'kviz'), a = FB.getAuth(app); await a.authStateReady();
     const uu = a.currentUser || (await FB.signInAnonymously(a)).user; db = FB.getFirestore(app); me = { uid: uu.uid, nev: '', tag: false };
   }

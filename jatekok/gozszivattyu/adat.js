@@ -77,6 +77,7 @@ export const napszak = o => o < 4.5 ? 'Éjszaka' : o < 6 ? 'Hajnal' : o < 9 ? 'R
 export const FEJL = [
   // gépház: több gőz, több víz
   { id: 'szigeteles', k: 'gep', n: 'Kazánszigetelés', ar: 500, l: 'Feleannyi hő szökik a gépházba.' },
+  { id: 'vizlagyito', k: 'gep', n: 'Vízlágyító', ar: 1100, l: 'Mésztejes tartály a tápvíz útjában: a kazánvíz sótartalma és a kazánkő feleannyira se nő.' },
   { id: 'elomelegito', k: 'gep', n: 'Tápvíz-előmelegítő', ar: 900, l: 'A füstgáz 70 °C-ra melegíti a tápvizet: kevesebb szén, kisebb nyomásesés tápláláskor.' },
   { id: 'tulhevito', k: 'gep', n: 'Gőztúlhevítő', ar: 1400, l: 'A száraz, túlhevített gőz nem csapódik le a hengerben: ugyanahhoz a munkához 16%-kal kevesebb gőz kell.' },
   { id: 'kondenzator', k: 'gep', n: 'Kondenzátor', ar: 1500, l: 'A fáradt gőz vákuumba távozik: ugyanahhoz a munkához jóval kevesebb gőz kell.' },
@@ -98,6 +99,7 @@ export const FEJL = [
   { id: 'szenauto', k: 'auto', n: 'Állandó szénszerződés', ar: 320, kell: 'telefon', l: 'Ha a bunker és az úton lévő szén együtt harmad alá fogy, magától rendel. Kapcsolható.' },
   { id: 'cseppolajozo', k: 'auto', n: 'Cseppolajozók', ar: 380, l: 'Üvegkupakos olajozók minden csapágyon. A cseppszámot állítani kell: kevés olajjal szárazon fut a gép, sokkal drága.' },
   { id: 'lefuvauto', k: 'auto', n: 'Óraműves lefúvatás', ar: 420, l: 'Rugós óramű nyitja a lefúvatót a beállított óránként, a beállított ideig. Nem nézi a vízszintet.' },
+  { id: 'lancrostely', k: 'auto', n: 'Láncrostély', ar: 1800, l: 'A gép hajtja: garatból lassan a tűzbe húzza a szenet, a végén leveti a salakot. A lánc sebességét be kell állítani, és csak járó gépnél mozog.' },
   { id: 'tapauto', k: 'auto', n: 'Úszós tápvíz-szabályozó', ar: 450, l: 'Úszó és ellensúlyos kar nyitja a tápszelepet. Az ellensúly adja a tartott szintet, a kar hossza az érzékenységét. A sós víz és a kazánkő megragasztja az úszót.' },
   { id: 'regulator', k: 'auto', n: 'Röpsúlyos regulátor', ar: 600, l: 'A rugó adja a tartott fordulatot, a csúszósúly az érzékenységét, az olajfék a csillapítást. Rosszul beállítva leng.' },
   { id: 'villany', k: 'auto', n: 'Villanyvilágítás', ar: 700, l: 'Dinamó és ívlámpák: éjjel is szinte nappali fény a gépházban.' },
@@ -106,6 +108,25 @@ export const FEJL = [
 ];
 /** Az előfeltételek közül azok, amik még hiányoznak. */
 export const hianyzik = (d, f) => [].concat(d.kell || []).filter(k => !f[k]);
+/* Tervezőiroda: a futások között gyűjtött tervrajzokból. A kutatás csak a boltba hozza be a fejlesztést, megvenni ugyanúgy kell.
+   `kell`: előbb kikutatandó csomópontok. A csomópont azonosítója a bolt fejlesztéséé. */
+export const KUT = [
+  { id: 'cseppolajozo', ar: 4, sz: 1 }, { id: 'szenauto', ar: 4, sz: 1 }, { id: 'villany', ar: 5, sz: 1 }, { id: 'lefuvauto', ar: 6, sz: 1 }, { id: 'bunker2', ar: 6, sz: 1 },
+  { id: 'tulhevito', ar: 10, sz: 2 }, { id: 'huzatauto', ar: 12, sz: 2, kell: ['lefuvauto'] }, { id: 'toronyvez', ar: 12, sz: 2, kell: ['villany'] }, { id: 'torony4', ar: 14, sz: 2, kell: ['bunker2'] }, { id: 'vizlagyito', ar: 12, sz: 2, kell: ['lefuvauto'] },
+  { id: 'compound', ar: 18, sz: 3, kell: ['tulhevito'] }, { id: 'gep2', ar: 22, sz: 3, kell: ['tulhevito'] }, { id: 'lancrostely', ar: 22, sz: 3, kell: ['szenauto', 'huzatauto'] }, { id: 'kazan3', ar: 26, sz: 3, kell: ['vizlagyito'] },
+  { id: 'gep3', ar: 40, sz: 4, kell: ['gep2', 'compound'] }
+];
+/* Állandó fejlesztések: szintenként egyre drágábbak, minden futásra érvényesek. */
+export const PERM = [
+  { id: 'toke', n: 'Kezdőtőke', max: 5, ar: 3, l: '+150 K induló pénz (szabad játék és az első szerződés)' },
+  { id: 'szenar', n: 'Vasúti kedvezmény', max: 5, ar: 4, l: '−6% szénár' },
+  { id: 'tomites', n: 'Grafitos tömítőzsinór', max: 4, ar: 4, l: '−10% tömítéskopás' },
+  { id: 'csapagy', n: 'Fehérfém csapágyak', max: 4, ar: 4, l: '−10% csapágykopás' },
+  { id: 'rostely', n: 'Jobb rostélyrudak', max: 3, ar: 5, l: '−10% salak' },
+  { id: 'varoshaza', n: 'Jó viszony a városházával', max: 4, ar: 5, l: '−10% bírság, lassabban fogy az elégedettség' },
+  { id: 'szerelo', n: 'Gyakorlott szerelők', max: 3, ar: 6, l: '−15% műhelyidő' }
+];
+export const permAr = (d, lv) => d.ar * (lv + 1) + Math.floor(d.ar * lv * lv / 2);
 export const FEJL_K = [['gep', 'Gépház'], ['tar', 'Tárolás'], ['auto', 'Automatika']];
 
 /* Karbantartás a műhelyben. `kell`: mikor végezhető (a munka áll, ha a feltétel nem teljesül). */

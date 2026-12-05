@@ -1,7 +1,7 @@
 /* HGWS GŐZSZIVATTYÚ-TELEP – szimuláció: tűztér, kazán, gőzgép, szivattyú, víztorony, város, kopás, gazdaság.
    DOM nélkül, node-ban is fut. Fix lépésköz (LEPES valós másodperc), minden véletlen a mentett magból jön:
    azonos kezdőállapotra és azonos bemenetre azonos a lefutás. A teljes állapot (this.s) sima JSON. */
-import { LEPES, ORA_MP, K, gorbe, FEJL, KARB, ESEM, SZERZ, SZABAD, hianyzik } from './adat.js?v=202612051214';
+import { LEPES, ORA_MP, K, gorbe, FEJL, KARB, ESEM, SZERZ, SZABAD, KUT, hianyzik } from './adat.js?v=202612051411';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const DH = LEPES / ORA_MP;                  // egy lépés játékórában
@@ -40,7 +40,7 @@ export class Sim {
         bunker: 1800, rend: [], kop: { tom: 0.08, csap: 0.05, dug: 0 }, ken: 0.8, karb: null,
         terv: (sz.esem || []).map(e => ({ id: e.id, kezd: (e.nap - 1) * 24 + e.ora, hossz: e.hossz ?? ESEM[e.id].hossz })),
         stat: { szall: 0, szen: 0, bev: 0, kiad: 0, birsag: 0, hiany: 0, tul: 0, razas: 0, olaj: 0, napok: 0, hibatlan: 0, vizsgaBuk: false },
-        napSt: { szall: 0, szen: 0, hiany: 0, penz0: 0 }, fig: {}, naplo: [], vege: null, hang: [], ujNap: false
+        napSt: { szall: 0, szen: 0, hiany: 0, penz0: 0 }, fig: {}, naplo: [], meta: { kut: { ...(o.meta?.kut || {}) }, perm: { ...(o.meta?.perm || {}) } }, vege: null, hang: [], ujNap: false
       };
       this.s.napSt.penz0 = this.s.penz;
       this.uzen(`${sz.n} – ${sz.varos}. ${sz.kezd === 'parazs' ? 'A tűz lefojtva parázslik, a kazánban maradt némi nyomás.' : 'A kazán hideg, a rostély üres.'}`, 'info');
@@ -54,8 +54,14 @@ export class Sim {
   static beallit(s) {
     const a = { huzCel: 7.5, regFek: 0.39, regErz: 0.71, tapSzint: 0.58, tapKar: 0.2, huzRugo: 0.25, lefIdo: 8, lefHossz: 6, olajCsepp: 0.35, torCel: 0.8, torErz: 0.4, tapUszo: 0.58, huzMem: 0, lefKov: 0, lefVeg: 0 };
     for (const k in a) s[k] ??= a[k];
-    s.kal ??= { reg: 0, tap: 0, huz: 0 }; s.rec ??= [];
+    s.kal ??= { reg: 0, tap: 0, huz: 0 }; s.rec ??= []; s.meta ??= { kut: {}, perm: {} }; s.lancSeb ??= 0.5; s.lancBe ??= !!s.fejl.lancrostely;
   }
+
+  /** Állandó fejlesztés szintje. */
+  pl(id) { return (this.s.meta.perm || {})[id] | 0; }
+  /** Ki van-e kutatva (ami nincs a kutatási fán, az mindig elérhető). */
+  kutatva(id) { return !KUT.some(k => k.id === id) || !!(this.s.meta.kut || {})[id]; }
+  get szenAr() { return K.SZEN_AR * (1 - 0.06 * this.pl('szenar')); }
 
   /* ---------- származtatott adatok ---------- */
   get db() { const f = this.s.fejl; return 1 + !!f.kazan2 + !!f.kazan3; }
@@ -116,13 +122,13 @@ export class Sim {
   rendel(kg, auto = false) {
     const s = this.s, uton = s.rend.reduce((a, r) => a + r.kg, 0); if (s.vege) return false;
     if (s.bunker + uton + kg > this.bunkerMax + 1) { this.figy('bunkerTele', 'Ennyi szén nem fér a bunkerbe.', 'info', 0.2); return false; }
-    const ar = kg * K.SZEN_AR; if (s.penz - ar < K.CSOD * 0.5 || auto && s.penz - ar < 0) { this.figy('nincsPenz', auto ? 'A szénszerződésre nincs pénz, nem rendeltünk.' : 'Erre nincs pénz.', 'info', auto ? 4 : 0.2); return false; }
+    const ar = kg * this.szenAr; if (s.penz - ar < K.CSOD * 0.5 || auto && s.penz - ar < 0) { this.figy('nincsPenz', auto ? 'A szénszerződésre nincs pénz, nem rendeltünk.' : 'Erre nincs pénz.', 'info', auto ? 4 : 0.2); return false; }
     const keses = this.aktiv('szenkeses') ? ESEM.szenkeses.keses : 0;
     this.fizet(ar); s.rend.push({ kg, erk: s.t + K.SZALL_ORA + keses });
     this.uzen(`Megrendelve ${f1(kg / 1000)} t szén, érkezés ${f0(K.SZALL_ORA + keses)} óra múlva.`, 'info'); return true;
   }
   vasarol(id) {
-    const s = this.s, d = FEJL.find(x => x.id === id); if (!d || s.vege || s.fejl[id] || hianyzik(d, s.fejl).length || s.penz < d.ar) return false;
+    const s = this.s, d = FEJL.find(x => x.id === id); if (!d || s.vege || s.fejl[id] || hianyzik(d, s.fejl).length || !this.kutatva(id) || s.penz < d.ar) return false;
     const db0 = this.db; this.fizet(d.ar); s.fejl[id] = 1; s.hang.push('penz');
     if (id === 'kazan2' || id === 'kazan3') { const k = this.db / db0; s.viz *= k; s.nyers *= k; s.izzo *= k; s.salak *= k; s.hoTuz *= k; }   // az új kazánt felfűtve adják át
     if (id === 'gep2' || id === 'gep3') this.gk;
@@ -130,6 +136,7 @@ export class Sim {
     if (id === 'lefuvauto') s.lefAuto = true;
     if (id === 'szenauto') s.szenAuto = true;
     if (id === 'toronyvez') s.torAuto = true;
+    if (id === 'lancrostely') s.lancBe = true;
     if (id === 'regulator') { s.regAuto = true; for (const u of [s, ...this.gk]) { u.reg = s.goz; u.regV = 0; } }
     if (id === 'tapauto') s.tapAuto = true;
     if (id === 'futo') s.futoBe = true;
@@ -138,7 +145,7 @@ export class Sim {
   karbantart(id) {
     const s = this.s, d = KARB.find(x => x.id === id); if (!d || s.vege) return false;
     if (s.karb) { this.figy('vanMunka', 'Már folyik egy munka a műhelyben.', 'info', 0.2); return false; }
-    const ar = this.karbAr(d); this.fizet(ar); s.karb = { id, hatra: d.ora, ossz: d.ora, all: false, ar }; s.hang.push('penz'); return true;
+    const ar = this.karbAr(d); this.fizet(ar); const ora = d.ora * (1 - 0.15 * this.pl('szerelo')); s.karb = { id, hatra: ora, ossz: ora, all: false, ar }; s.hang.push('penz'); return true;
   }
   megszakit() { const s = this.s, k = s.karb; if (!k) return; const d = KARB.find(x => x.id === k.id), v = (k.ar ?? d.ar) * k.hatra / k.ossz; s.penz += v; s.stat.kiad -= v; s.karb = null; }
 
@@ -210,6 +217,10 @@ export class Sim {
       else if (s.salak > 0.5 * K.SALAK_MAX * db) this.raz(true);
     }
     const f = s.fejl, m = this.m;
+    if (f.lancrostely && s.lancBe && s.zar <= 0 && s.bunker > 0) {   // láncrostély: a gép hajtja, a sebességét a játékos állítja
+      const hajt = clamp((m.nMax ?? 0) / 40, 0, 1), kg = Math.min(s.bunker, K.EGES_MAX * db * 1.3 * s.lancSeb * hajt * DH, Math.max(0, this.rostMax - s.nyers - s.izzo));
+      s.nyers += kg; s.bunker -= kg; s.salak *= 1 - DH * 2.5 * s.lancSeb * hajt;
+    }
     if (f.tapauto) {                                              // úszó: a kazánkő és a sós víz megragasztja, csak nagyobb eltérésre mozdul
       const holt = 0.012 + 0.22 * s.kazanko + 0.012 * s.iszap;
       if (m.szint - s.tapUszo > holt) s.tapUszo = m.szint - holt; else if (s.tapUszo - m.szint > holt) s.tapUszo = m.szint + holt;
@@ -243,7 +254,7 @@ export class Sim {
     let eges = K.EGES_MAX * db * lev * vastag * fed * salakF;                            // kg/h
     if (eges * DH > s.izzo) eges = s.izzo / DH;
     const gyul = Math.min(s.nyers / DH, s.nyers * K.GYUL * (0.2 + 0.8 * lev) * clamp(s.izzo / (30 * db), 0, 1) * salakF);
-    s.izzo += (gyul - eges) * DH; s.nyers -= gyul * DH; s.salak += eges * K.HAMU * DH;
+    s.izzo += (gyul - eges) * DH; s.nyers -= gyul * DH; s.salak += eges * K.HAMU * (1 - 0.1 * this.pl('rostely')) * DH;
     if (s.izzo < 0.3 && s.izzo > 0) { s.izzo = 0; this.figy('kialudt', 'A tűz kialudt.', 'baj', 0.5); }
     const eta = K.ETA * (1 - 0.35 * s.kazanko) * (1 - 0.12 * lev * (1 - fed)) * (s.fejl.elomelegito ? 1.06 : 1) * (s.ajto > 0 ? 0.85 : 1);
     s.hoTuz += (eges * K.FUTOERTEK / 3.6 * eta - s.hoTuz) * Math.min(1, DH / K.TUZ_TAU);  // kW, a falazat késleltetésével
@@ -272,8 +283,9 @@ export class Sim {
     s.T = Math.max(K.T_KORNY - 5, s.T + (s.hoTuz * 3600 - goz * hfg - tap * K.CP * (s.T - Ttap) - UA * (s.T - K.T_KORNY) * 3600) * DH / C);
     s.viz = Math.max(400 * db, s.viz + (tap - goz - lef) * DH);
     // iszap és kazánkő: a bepárolt víz sói; a lefúvatás hígít
-    s.iszap = clamp(s.iszap + goz * DH / (12000 * db) - s.iszap * lef * DH / s.viz * 6, 0, 6);
-    s.kazanko = Math.min(1, s.kazanko + goz * DH * 1.2e-6 / db * (0.2 + s.iszap));
+    const lagy = f.vizlagyito ? 0.4 : 1;
+    s.iszap = clamp(s.iszap + goz * DH / (12000 * db) * lagy - s.iszap * lef * DH / s.viz * 6, 0, 6);
+    s.kazanko = Math.min(1, s.kazanko + goz * DH * 1.2e-6 / db * (0.2 + s.iszap) * lagy);
     const szint = (s.viz / db - K.VIZ_MIN) / (K.VIZ_MAX - K.VIZ_MIN);
     // kevés víz égő tűz mellett: a tűzcső kiég
     if (szint < 0.03 && s.hoTuz > 80 * db && s.zar <= 0) {
@@ -367,8 +379,8 @@ export class Sim {
     const bev = ki * this.sz.ar; s.penz += bev; s.stat.bev += bev; s.stat.szall += ki; s.napSt.szall += ki;
     const hiany = igeny * DH - ki, ar = s.torony / max;
     if (hiany > igeny * DH * 0.02) {
-      const b = hiany * K.BIRSAG; s.penz -= b; s.stat.birsag += b; s.stat.kiad += b; s.stat.hiany += DH * 60; s.napSt.hiany += DH * 60;
-      s.eleg -= DH * (10 + 20 * hiany / (igeny * DH));
+      const vh = this.pl('varoshaza'), b = hiany * K.BIRSAG * (1 - 0.1 * vh); s.penz -= b; s.stat.birsag += b; s.stat.kiad += b; s.stat.hiany += DH * 60; s.napSt.hiany += DH * 60;
+      s.eleg -= DH * (10 + 20 * hiany / (igeny * DH)) * (1 - 0.08 * vh);
       this.figy('toronyUres', 'Kiürült a víztorony – a város víz nélkül maradt! Minden hiányzó köbméter bírságba kerül.', 'baj', 2);
     } else if (ar < 0.1) { s.eleg -= DH * 3; this.figy('keves', 'A víztorony szintje 10% alatt van, a városban gyenge a nyomás.', 'baj', 2); }
     else s.eleg += DH * (ar > 0.3 ? 4 : 1.5);
@@ -382,8 +394,8 @@ export class Sim {
     if (s.fejl.cseppolajozo && n > 1) s.ken = Math.min(1, s.ken + DH * s.olajCsepp / 4);
     if (n > 1) {
       const ford = ns.reduce((a, b) => a + b, 0) / ns.length * 60 * DH;               // a kopás a gépsorok átlagos fordulatával nő; a javítás minden gépsorra szól
-      s.kop.tom = Math.min(1, s.kop.tom + ford * 6e-7 * (1 + this.m.p / 9));
-      s.kop.csap = Math.min(1, s.kop.csap + ford * 4e-7 * (s.ken < 0.15 ? 5 : 1) * (n > K.N_MAX ? 4 : 1));
+      s.kop.tom = Math.min(1, s.kop.tom + ford * 6e-7 * (1 + this.m.p / 9) * (1 - 0.1 * this.pl('tomites')));
+      s.kop.csap = Math.min(1, s.kop.csap + ford * 4e-7 * (s.ken < 0.15 ? 5 : 1) * (n > K.N_MAX ? 4 : 1) * (1 - 0.1 * this.pl('csapagy')));
       s.ken = Math.max(0, s.ken - DH / 14);
       if (s.ken < 0.15) this.figy('szaraz', 'A csapágyak szárazon futnak – olajozz!', 'baj', 2);
       if (s.kop.tom > 0.6) this.figy('tom', 'A tömítések erősen szivárognak, cseréltesd ki őket.', 'info', 6);
