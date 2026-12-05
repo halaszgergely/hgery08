@@ -866,7 +866,10 @@ a.eszk:hover{transform:translateY(-4px);border-color:var(--c)}
 
 /* ---------- Hydra AI gombjai (menüpont, felső sáv, lebegő gomb) ---------- */
 .anav .nhydra i{color:#5fd8ff;filter:drop-shadow(0 0 6px rgba(95,216,255,.6))}
-.anav .nhydra .nnew{margin-left:auto;font-size:.62rem;font-weight:800;letter-spacing:.06em;padding:.1rem .4rem;border-radius:6px;background:linear-gradient(135deg,#3aa7ff,#1565c0);color:#fff}
+.anav .npixel i{color:#e45cff;filter:drop-shadow(0 0 6px rgba(228,92,255,.55))}
+.anav .nnew[hidden]{display:none!important}
+.anav .npixel .nnew{background:linear-gradient(135deg,#e45cff,#8a2be2)}
+.anav .nnew{margin-left:auto;font-size:.62rem;font-weight:800;letter-spacing:.06em;padding:.1rem .4rem;border-radius:6px;background:linear-gradient(135deg,#3aa7ff,#1565c0);color:#fff}
 .thydra{display:inline-flex;align-items:center;gap:.5rem;height:46px;padding:0 1.1rem;border-radius:999px;text-decoration:none;color:#fff;font-weight:600;white-space:nowrap;
   background:linear-gradient(135deg,rgba(58,167,255,.9),rgba(21,101,192,.9));border:1px solid rgba(140,215,255,.45);box-shadow:0 4px 18px rgba(58,167,255,.35);transition:transform .15s,box-shadow .2s}
 .thydra:hover{transform:translateY(-1px);box-shadow:0 6px 26px rgba(58,167,255,.55)}
