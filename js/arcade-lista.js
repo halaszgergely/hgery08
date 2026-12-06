@@ -1,6 +1,6 @@
 /* HGWS Arcade – listaoldal: kiemeltek, szűrők, kategóriasorok, részletező panel.
    Az adatok a js/arcade-manifest.js-ből jönnek; a ranglistát és a játékszámokat csak olvassa (a ctx függvényein át). */
-import { JATEKOK, KATEGORIAK, UJ_NAPOK } from './arcade-manifest.js?v=202612060023';
+import { JATEKOK, KATEGORIAK, UJ_NAPOK } from './arcade-manifest.js?v=202612061408';
 
 const V = new URL(import.meta.url).search, RK = 'hgws_arc_recent';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -70,7 +70,8 @@ export function render(page, ctx, unl) {
       <input type="search" class="fq" placeholder="Keresés cím vagy címke szerint" value="${esc(S.q)}" autocomplete="off"><select class="fs"><option value="">Újak elöl</option><option value="az">A–Z</option><option value="nepszeru">Legtöbbet játszott</option></select></div>`}
     <div class="abody"></div>${unl ? '' : `<section class="row al-also"><div class="rowh"><h2>🏆 Ranglista</h2>${tabsH(false)}<a class="al-more" href="${lbOf('')}">Mind ›</a></div>
       <div class="al-lbch">${lbGames(ctx).map(g => `<button data-lg="${esc(g.id)}"><i>${esc(g.ikon)}</i>${esc(g.cim)}</button>`).join('')}</div>
-      <div class="al-box al-lbc"><div class="al-bh"><h3></h3><a class="al-pl al-gol" href="#">Megnézem ▸</a></div><ol></ol><p class="al-mine al-me" hidden></p></div></section><footer class="afoot">${SPON}</footer>`}</div></div>`; const root = page.firstElementChild;
+      <div class="al-box al-lbc"><div class="al-bh"><h3></h3><a class="al-pl al-gol" href="#">Megnézem ▸</a></div><ol></ol><p class="al-mine al-me" hidden></p></div></section>
+      <section class="row al-lb"><div class="rowh"><h2>Minden játék</h2>${tabsH(false)}</div><div class="al-lbg"><p class="al-none">Betöltés…</p></div></section><footer class="afoot">${SPON}</footer>`}</div></div>`; const root = page.firstElementChild;
   const body = page.querySelector('.abody'), sel = page.querySelector('.fs'); if (sel) sel.value = S.rend === 'uj' ? '' : S.rend;
   const sorted = l => { const r = S.rend; return l.slice().sort(r === 'az' ? (a, b) => a.cim.localeCompare(b.cim, 'hu') : r === 'nepszeru' ? (a, b) => (plays[b.id] || 0) - (plays[a.id] || 0) : (a, b) => String(b.hozzaadva).localeCompare(String(a.hozzaadva)) || (b.kiemelt || 0) - (a.kiemelt || 0)); };
   const rowH = (t, l, keep) => l.length ? `<section class="row"><div class="rowh"><h2>${esc(t)}</h2></div><div class="arow">${(keep ? l : favFirst(l)).map(g => card(g, ctx)).join('')}</div></section>` : '';
@@ -87,6 +88,15 @@ export function render(page, ctx, unl) {
   const loadNow = () => { if (!ctx.active) return; ctx.active().then(a => { act = a || {}; showNow(); }).catch(() => {}); }; const nowT = setInterval(() => { if (!document.contains(root)) return clearInterval(nowT); if (!document.hidden) loadNow(); }, 120e3);
   draw(); loadNow();
   // alsó ranglista: egyszerre egy játék top 10-e; alapból a legutóbb játszott ranglistás játék
+  // a régi ranglista-fal az alsó választó alatt: minden játék top 10-e egyszerre
+  const fal = root.querySelector('.al-lb');
+  if (fal) { let fw = false, fn = 0; const g = fal.querySelector('.al-lbg');
+    const tolt = () => { const n = ++fn; g.innerHTML = '<p class="al-none">Betöltés…</p>';
+      Promise.resolve(ctx.boards(fw)).then(bs => { if (n !== fn || !document.contains(g)) return;
+        g.innerHTML = bs.map(b => `<div class="al-lbc"><h4><a href="${lbOf(b.id, fw)}">${esc(b.icon || '')} ${esc(b.name)}</a></h4><ol>${lbRows(b.rows, ctx)}</ol></div>`).join(''); })
+        .catch(() => { if (n === fn) g.innerHTML = '<p class="al-none">A ranglista most nem érhető el.</p>'; }); };
+    tolt(); fal.addEventListener('click', e => { if (lbClick(e, ctx, tolt)) return; const lt = e.target.closest('.al-lbt button');
+      if (lt) { fw = lt.dataset.w === '1'; fal.querySelectorAll('.al-lbt button').forEach(x => x.classList.toggle('on', x === lt)); tolt(); } }); }
   const als = root.querySelector('.al-also'), lgs = lbGames(ctx); let ag = lgs.find(g => recent().includes(g.id)) || lgs[0], aw = false;
   for (const id of recent()) { const x = lgs.find(g => g.id === id); if (x) { ag = x; break; } }
   const alsoSet = () => { if (!als || !ag) return; const box = als.querySelector('.al-lbc'); als.querySelectorAll('[data-lg]').forEach(b => b.classList.toggle('on', b.dataset.lg === ag.id));
