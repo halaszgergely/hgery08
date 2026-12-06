@@ -1,5 +1,5 @@
 /* HGWS DRÓNKERT – a kert rajza (canvas 2D): mezők, növények, a locsolódrón, lebegő feliratok, vízpermet. */
-import { TARGY } from './adat.js?v=202612060023';
+import { TARGY } from './adat.js?v=202612061408';
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const vel = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
