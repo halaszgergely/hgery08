@@ -1,0 +1,63 @@
+<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="robots" content="noindex,nofollow">
+<title>Orbitharc · HGWS Arcade</title>
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#03040a;color:#e9eef6;font:600 13px/1.35 system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.b{border:1px solid rgba(150,170,220,.25);background:rgba(18,24,42,.9);border-radius:11px;padding:8px 14px}.b:hover{border-color:rgba(120,190,255,.6)}.b:disabled{opacity:.45;cursor:default}
+.b.go{background:linear-gradient(180deg,#5fb4ff,#2f7fd0);border-color:#7cc4ff;color:#03121f;font-weight:800}.b.sm{padding:5px 10px;font-size:12px}.b.on{border-color:#e8b656;background:rgba(232,182,86,.18)}
+#hud{position:fixed;left:10px;top:10px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#kred{padding:7px 12px;border-radius:12px;background:rgba(8,12,24,.82);border:1px solid rgba(140,180,230,.2);font-size:15px;font-weight:800;color:#ffe29a;width:max-content}
+#lista{padding:6px 10px;border-radius:12px;background:rgba(8,12,24,.75);border:1px solid rgba(140,180,230,.14);font-size:12px;min-width:170px}
+#lista div{display:flex;align-items:center;gap:6px;padding:2px 0}#lista i{width:9px;height:9px;border-radius:50%;flex:none}#lista span{flex:1}#lista em{font-style:normal;color:#9aa8bd}#lista .ki{opacity:.4;text-decoration:line-through}
+#jobb{position:fixed;right:10px;top:10px;display:flex;gap:6px}
+#also{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px;justify-content:safe center;overflow-x:auto;background:linear-gradient(180deg,rgba(3,4,10,0),rgba(3,4,10,.9) 40%)}
+.e{flex:0 0 auto;min-width:72px;padding:6px 8px;border-radius:11px;border:1px solid rgba(150,170,220,.22);background:rgba(18,24,42,.92);text-align:center;font-size:11px}
+.e b{display:block;font-size:20px;line-height:1.2}.e small{display:block;color:#ffe29a;font-weight:800}.e.no{opacity:.45}.e:hover{border-color:rgba(120,190,255,.6)}
+#info{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:rgba(8,12,24,.88);border:1px solid rgba(140,180,230,.2);font-size:12px;white-space:nowrap;pointer-events:none;display:none}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(10,16,28,.95);border:1px solid rgba(140,180,230,.25);opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+.lap{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(10,16,40,.75),rgba(2,3,8,.95));z-index:5;padding:14px}
+.lap.on{display:flex}.doboz{width:min(460px,100%);max-height:100%;overflow:auto;padding:22px;border-radius:18px;background:rgba(10,14,28,.96);border:1px solid rgba(140,180,230,.2);display:flex;flex-direction:column;gap:10px}
+.doboz h1{font:800 30px Georgia,serif;letter-spacing:.04em;color:#ffe29a;text-align:center}.doboz h2{font-size:15px;color:#9fd6f5}.doboz .mut{color:#8f9bb0;font-size:12px}
+.sor{display:flex;align-items:center;gap:8px}.sor label{flex:1}.sor input[type=range]{flex:1.4}.sor b{min-width:72px;text-align:right}
+.rm{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.04)}.rm .grow{flex:1}
+#tag div{display:flex;gap:6px;align-items:center;padding:3px 0}#tag i{width:9px;height:9px;border-radius:50%}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div id="hud"><div id="kred"></div><div id="lista"></div></div>
+<div id="jobb"><button class="b sm" id="bFok">⌖</button><button class="b sm" id="bMenu">☰</button></div>
+<div id="also"></div><div id="info"></div><div id="toast"></div>
+
+<div class="lap on" id="lMenu"><div class="doboz">
+  <h1>ORBITHARC</h1>
+  <button class="b go" id="mEgy">Egyjátékos</button>
+  <button class="b" id="mSzoba">Szoba nyitása a barátaimnak</button>
+  <h2>Barátaid szobái</h2><div id="frRooms" class="mut">Bejelentkezve látod a barátaid szobáit.</div>
+  <div class="mut" id="mNote"></div>
+</div></div>
+
+<div class="lap" id="lEgy"><div class="doboz">
+  <h2>Egyjátékos</h2>
+  <div class="sor"><label>Ellenfelek</label><input type="range" id="suAi" min="1" max="7" value="3"><b id="suAiV">3</b></div>
+  <div class="sor"><label>Nehézség</label><input type="range" id="suD" min="0" max="2" value="1"><b id="suDV">Közepes</b></div>
+  <div class="sor"><label>Gazdátlan bolygók</label><input type="range" id="suS" min="0" max="3" value="2"><b id="suSV">2</b></div>
+  <div class="sor"><button class="b" id="suVissza">Vissza</button><span style="flex:1"></span><button class="b go" id="suIndit">Indítás</button></div>
+</div></div>
+
+<div class="lap" id="lSzoba"><div class="doboz">
+  <h2 id="szCim">Szoba</h2>
+  <div id="tag"></div>
+  <div id="szBeall">
+    <div class="sor"><label>Gépi ellenfelek</label><input type="range" id="szAi" min="0" max="6" value="1"><b id="szAiV">1</b></div>
+    <div class="sor"><label>Nehézség</label><input type="range" id="szD" min="0" max="2" value="1"><b id="szDV">Közepes</b></div>
+    <div class="sor"><label>Gazdátlan bolygók</label><input type="range" id="szS" min="0" max="3" value="2"><b id="szSV">2</b></div>
+  </div>
+  <div class="mut" id="szAll"></div>
+  <div class="sor"><button class="b" id="szKi">Kilépés</button><button class="b" id="szLink">Meghívólink</button><span style="flex:1"></span><button class="b go" id="szIndit">Indítás</button></div>
+</div></div>
+
+<div class="lap" id="lVege"><div class="doboz">
+  <h1 id="vCim"></h1><div class="mut" id="vSzoveg" style="text-align:center"></div>
+  <div class="sor"><button class="b" id="vMenu">Menü</button><span style="flex:1"></span><button class="b go" id="vUjra">Új meccs</button></div>
+</div></div>
+<script type="module" src="fo.js?v=202612071441"></script></body></html>
