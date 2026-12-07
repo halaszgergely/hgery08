@@ -1,10 +1,10 @@
 /* HGWS LOCSOLÓLIGA – megjelenítés (Three.js): stadion, aréna, autók, labda, turbóláng, robbanások, kamera. A szimulációt csak olvassa. */
 import * as THREE from 'three';
-import { EffectComposer } from '../atemelotelep/lib/addons/postprocessing/EffectComposer.js?v=202612071106';
-import { RenderPass } from '../atemelotelep/lib/addons/postprocessing/RenderPass.js?v=202612071106';
-import { UnrealBloomPass } from '../atemelotelep/lib/addons/postprocessing/UnrealBloomPass.js?v=202612071106';
-import { ShaderPass } from '../atemelotelep/lib/addons/postprocessing/ShaderPass.js?v=202612071106';
-import { L, WD, H, R, GW, GH, GD, BR, PADS, MAXV, SUPER } from './sim.js?v=202612071106';
+import { EffectComposer } from '../atemelotelep/lib/addons/postprocessing/EffectComposer.js?v=202612071118';
+import { RenderPass } from '../atemelotelep/lib/addons/postprocessing/RenderPass.js?v=202612071118';
+import { UnrealBloomPass } from '../atemelotelep/lib/addons/postprocessing/UnrealBloomPass.js?v=202612071118';
+import { ShaderPass } from '../atemelotelep/lib/addons/postprocessing/ShaderPass.js?v=202612071118';
+import { L, WD, H, R, GW, GH, GD, BR, PADS, MAXV, SUPER, CUT, arena } from './sim.js?v=202612071118';
 
 export const SZIN = [0x1f74ff, 0xff7a1a], SZINCSS = ['#2f8bff', '#ff8a2a'];
 const LANG = [0x59c8ff, 0xffb74a], GK = 'hgws-locsololiga-graf';
@@ -35,27 +35,33 @@ const lelato = () => { const t = vaszon(2048, 512, (g, w, h) => { g.fillStyle = 
   for (let i = 0; i < 260; i++) { g.fillStyle = 'rgba(255,255,255,.95)'; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); } }); t.wrapS = THREE.RepeatWrapping; t.repeat.set(8, 1); return t; };
 const eg = () => vaszon(16, 512, (g, w, h) => { const r = g.createLinearGradient(0, 0, 0, h); r.addColorStop(0, '#01030a'); r.addColorStop(.42, '#071634'); r.addColorStop(.5, '#3b2a66'); r.addColorStop(.54, '#b0553a'); r.addColorStop(.6, '#0a0f1c'); r.addColorStop(1, '#03060c'); g.fillStyle = r; g.fillRect(0, 0, w, h); });
 
-/* lekerekített doboz a szimuláció arena() függvényével egyező alakban; a kapuk helyén lyuk */
+/* az aréna hálója a szimuláció arena() függvényével egyező alakban: nyolcszögű alaprajz (levágott sarkok), a falak ívvel futnak a padlóba és a mennyezetbe, a kapuk helyén nyílás.
+   0. anyag: gyep (padló + az ív alsó fele), 1. anyag: fal */
 function arenaGeo() {
-  const g = new THREE.BoxGeometry(2 * WD, H, 2 * L, 48, 12, 62), p = g.attributes.position, uv = g.attributes.uv, ix = g.index.array, ki = [], csop = [];
-  const bx = WD - R, by = H / 2 - R, bz = L - R;
-  for (const gr of g.groups) { const m = gr.materialIndex, veg = m >= 4, s = csop.length ? csop[csop.length - 1].start + csop[csop.length - 1].count : 0; let n = 0;
-    for (let i = gr.start; i < gr.start + gr.count; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]];
-      if (veg) { for (const v of t) { const x = p.getX(v), y = p.getY(v) + H / 2; if (Math.abs(Math.abs(x) - GW) < .76) p.setX(v, Math.sign(x) * GW); if (Math.abs(y - GH) < .76) p.setY(v, GH - H / 2); }
-        const cx = (p.getX(t[0]) + p.getX(t[1]) + p.getX(t[2])) / 3, cy = (p.getY(t[0]) + p.getY(t[1]) + p.getY(t[2])) / 3 + H / 2; if (Math.abs(cx) < GW && cy < GH) continue; }
-      ki.push(...t); n += 3; }
-    csop.push({ start: s, count: n, materialIndex: m === 3 ? 0 : 1 }); }
-  for (let v = 0; v < p.count; v++) { let x = p.getX(v), y = p.getY(v), z = p.getZ(v); const mouth = Math.abs(x) < GW - .01 && y + H / 2 < GH - .01;
-    const cx = Math.max(-bx, Math.min(bx, x)), cy = Math.max(-by, Math.min(by, y)), cz = mouth ? z : Math.max(-bz, Math.min(bz, z)), dx = x - cx, dy = y - cy, dz = z - cz, l = Math.hypot(dx, dy, dz);
-    if (l > 1e-6) { x = cx + dx / l * R; y = cy + dy / l * R; z = cz + dz / l * R; } p.setXYZ(v, x, y + H / 2, z); }
-  // UV: a padlón a teljes gyepkép, a falakon 4 egységenként ismétlődő rács
-  for (const gr of g.groups) { const m = gr.materialIndex; for (let i = gr.start; i < gr.start + gr.count; i++) { const v = ix[i], x = p.getX(v), y = p.getY(v), z = p.getZ(v);
-    if (m === 3) uv.setXY(v, (x + WD) / (2 * WD), (z + L) / (2 * L)); else if (m < 2) uv.setXY(v, z / 4, y / 4); else if (m === 2) uv.setXY(v, x / 4, z / 4); else uv.setXY(v, x / 4, y / 4); } }
+  const pos = [], uv = [], idx = [[], []], T = Math.tan(Math.PI / 8), a = WD - CUT, b = L - CUT;
+  const v = (x, y, z, u, w) => { pos.push(x, y, z); uv.push(u, w); return pos.length / 3 - 1; }, gy = (x, y, z) => v(x, y, z, (x + WD) / (2 * WD), (z + L) / (2 * L));
+  const racs = (m, i0, i1, oszl, f) => { const ids = [], n = oszl + 1; for (let i = i0; i <= i1; i++) for (let j = 0; j <= oszl; j++) ids.push(f(i, j / oszl)); for (let i = 0; i < i1 - i0; i++) for (let j = 0; j < oszl; j++) { const p = ids[i * n + j], q = ids[i * n + j + 1], r = ids[(i + 1) * n + j], s = ids[(i + 1) * n + j + 1]; idx[m].push(p, q, r, q, s, r); } };
+  // profil alulról felfelé: [mélység a faltól befelé, magasság, ívhossz]
+  const prof = []; let ih = 0; const pp = (t, y) => { if (prof.length) { const e = prof[prof.length - 1]; ih += Math.hypot(t - e[0], y - e[1]); } prof.push([t, y, ih]); };
+  for (let i = 0; i <= 6; i++) { const f = i / 6 * Math.PI / 2; pp(R - R * Math.sin(f), R - R * Math.cos(f)); } const kapuSor = prof.length; for (const y of [GH, 8.2, 10, 11.6]) pp(0, y);
+  for (let i = 0; i <= 6; i++) { const f = (1 - i / 6) * Math.PI / 2; pp(R - R * Math.sin(f), H - R + R * Math.cos(f)); } const N = prof.length - 1;
+  const elek = [[a, L, GW, L, T, 0], [GW, L, -GW, L, 0, 0, 1], [-GW, L, -a, L, 0, T], [-a, L, -WD, b, T, T], [-WD, b, -WD, -b, T, T], [-WD, -b, -a, -L, T, T], [-a, -L, -GW, -L, T, 0], [-GW, -L, GW, -L, 0, 0, 1], [GW, -L, a, -L, 0, T], [a, -L, WD, -b, T, T], [WD, -b, WD, b, T, T], [WD, b, a, L, T, T]];
+  const gyuru = []; let ker = 0;
+  for (const [ax, az, bx, bz, tA, tB, kapu] of elek) { const hossz = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / hossz, dz = (bz - az) / hossz; let nx = -dz, nz = dx; if (nx * (ax + bx) + nz * (az + bz) > 0) { nx = -nx; nz = -nz; }
+    const pont = (i, s) => { const [t, y] = prof[i], x0 = ax + dx * t * tA, z0 = az + dz * t * tA, x1 = bx - dx * t * tB, z1 = bz - dz * t * tB; return [x0 + (x1 - x0) * s + nx * t, y, z0 + (z1 - z0) * s + nz * t]; }, oszl = Math.max(2, Math.round(hossz / 1.5)), k0 = ker;
+    if (!kapu) racs(0, 0, 3, oszl, (i, s) => gy(...pont(i, s)));
+    racs(1, kapu ? kapuSor : 3, N, oszl, (i, s) => { const p = pont(i, s); return v(p[0], p[1], p[2], (k0 + s * hossz) / 4, prof[i][2] / 4); });
+    if (kapu) { const sz = Math.sign(az); gyuru.push([ax, sz * (L - R)], [bx, sz * (L - R)]); const q = [gy(ax, 0, sz * (L - R)), gy(bx, 0, sz * (L - R)), gy(ax, 0, az), gy(bx, 0, bz)]; idx[0].push(q[0], q[1], q[2], q[1], q[3], q[2]);   // sík padló a kapu szájában
+      for (const x of [ax, bx]) { const s0 = gy(x, 0, az); let e = gy(x, 0, sz * (L - R)); for (let i = 1; i <= 6; i++) { const u = gy(x, prof[i][1], sz * (L - prof[i][0])); idx[0].push(s0, e, u); e = u; } } }                                    // az ív vége a kapufánál
+    else { const p0 = pont(0, 0), p1 = pont(0, 1); gyuru.push([p0[0], p0[2]], [p1[0], p1[2]]); }
+    ker += hossz; }
+  // sík padló és mennyezet (a falaktól R-rel beljebb)
+  for (const [m, y, f] of [[0, 0, gy], [1, H, (x, yy, z) => v(x, yy, z, x / 4, z / 4)]]) { const c = f(0, y, 0), ids = gyuru.map(p => f(p[0], y, p[1])); for (let i = 0; i < ids.length; i++) idx[m].push(c, ids[i], ids[(i + 1) % ids.length]); }
   // a falak csúcsszíne: lent erős, felfelé halványul; a két vég csapatszínű
-  const col = new Float32Array(p.count * 3), kek = new THREE.Color(0x2f7dff), nar = new THREE.Color(0xff7a22), koz = new THREE.Color(0x8fd0ff), c = new THREE.Color();
-  for (let v = 0; v < p.count; v++) { const y = p.getY(v), z = p.getZ(v), t = z / L, f = .16 + 1.1 * Math.exp(-y / 5); c.copy(koz).lerp(t < 0 ? kek : nar, Math.min(1, Math.abs(t) * 1.25)).multiplyScalar(f); col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b; }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setIndex(ki); g.clearGroups(); for (const c of csop) g.addGroup(c.start, c.count, c.materialIndex); g.computeVertexNormals(); return g;
+  const n = pos.length / 3, col = new Float32Array(n * 3), kek = new THREE.Color(0x2f7dff), nar = new THREE.Color(0xff7a22), koz = new THREE.Color(0x8fd0ff), c = new THREE.Color();
+  for (let i = 0; i < n; i++) { const y = pos[i * 3 + 1], t = pos[i * 3 + 2] / L, f = .16 + 1.1 * Math.exp(-y / 5); c.copy(koz).lerp(t < 0 ? kek : nar, Math.min(1, Math.abs(t) * 1.25)).multiplyScalar(f); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setIndex([...idx[0], ...idx[1]]); g.addGroup(0, idx[0].length, 0); g.addGroup(idx[0].length, idx[1].length, 1); g.computeVertexNormals(); return g;
 }
 
 function kihuz(pontok, szel, perem = .03) { const s = new THREE.Shape(); pontok.forEach((p, i) => s[i ? 'lineTo' : 'moveTo'](p[0], p[1])); s.closePath();
@@ -97,9 +103,9 @@ export class Rajz {
     const pm = new THREE.PMREMGenerator(r); this.env = pm.fromScene(es, .03).texture; pm.dispose();
     s.add(new THREE.HemisphereLight(0xd6e6ff, 0x2a4a34, 1.25)); const nap = this.nap = new THREE.DirectionalLight(0xfff4e0, 2.3); nap.position.set(14, 80, 8); nap.castShadow = true; nap.shadow.mapSize.set(2048, 2048); const sc = nap.shadow.camera; sc.left = -WD - 2; sc.right = WD + 2; sc.top = L + GD; sc.bottom = -L - GD; sc.near = 20; sc.far = 110; nap.shadow.bias = -.0006; nap.shadow.normalBias = .03; s.add(nap);
     // aréna
-    const fal = new THREE.MeshBasicMaterial({ map: racs(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false }), padlo = new THREE.MeshStandardMaterial({ map: Object.assign(gyep(), { flipY: false }), side: THREE.BackSide, roughness: .95, metalness: 0, envMap: this.env, envMapIntensity: .25 });
+    const fal = new THREE.MeshBasicMaterial({ map: racs(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }), padlo = new THREE.MeshStandardMaterial({ map: Object.assign(gyep(), { flipY: false }), side: THREE.DoubleSide, roughness: .95, metalness: 0, envMap: this.env, envMapIntensity: .25 });
     const ag = arenaGeo(), ar = new THREE.Mesh(ag, [padlo, fal]); ar.receiveShadow = true; ar.renderOrder = 1; s.add(ar);
-    s.add(new THREE.Mesh(ag, [new THREE.MeshBasicMaterial({ visible: false }), new THREE.MeshBasicMaterial({ color: 0x0a1930, transparent: true, opacity: .42, side: THREE.BackSide, depthWrite: false })]));
+    s.add(new THREE.Mesh(ag, [new THREE.MeshBasicMaterial({ visible: false }), new THREE.MeshBasicMaterial({ color: 0x0a1930, transparent: true, opacity: .42, side: THREE.DoubleSide, depthWrite: false })]));
     const ht = halo(); for (const sz of [-1, 1]) { const cs = sz < 0 ? 0 : 1, c = SZIN[cs], k = new THREE.Mesh(new THREE.BoxGeometry(2 * GW, GH, GD), new THREE.MeshBasicMaterial({ map: ht, color: 0x9fb4cc, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false })); k.position.set(0, GH / 2, sz * (L + GD / 2)); s.add(k);
       const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.35) }); for (const x of [-GW, GW]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, GH, 10), m); p.position.set(x, GH / 2, sz * L); s.add(p); } const kl = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, 2 * GW + .4, 10), m); kl.rotation.z = Math.PI / 2; kl.position.set(0, GH, sz * L); s.add(kl);
       const f = new THREE.Mesh(new THREE.PlaneGeometry(2 * GW, GD), new THREE.MeshStandardMaterial({ color: c, roughness: .9, emissive: c, emissiveIntensity: .25 })); f.rotation.x = -Math.PI / 2; f.position.set(0, .015, sz * (L + GD / 2)); f.receiveShadow = true; s.add(f);
@@ -188,7 +194,8 @@ export class Rajz {
       if (vis) { d.subVectors(this.lp, P); const hl = Math.hypot(d.x, d.z); if (hl < .6) vis = false; else { d.y = Math.max(-.25 * hl, Math.min(.9 * hl, d.y)); d.normalize(); } }
       if (!vis) { d.set(0, 0, 1).applyQuaternion(me.q); if (mc.dead > 0) d.subVectors(this.cl, this.cp); d.y *= .45; if (d.lengthSq() < .01) d.set(0, 0, 1); d.normalize(); }
       cp.copy(P).addScaledVector(d, -3.9); cp.y += 1.35 - d.y * .6; cl.copy(P).addScaledVector(d, 7); cl.y += .75; fov = 90 + 14 * Math.min(1, Math.hypot(mc.v[0], mc.v[1], mc.v[2]) / MAXV) + (mc.bst ? 5 : 0);
-      cp.x = Math.max(-WD + .6, Math.min(WD - .6, cp.x)); cp.y = Math.max(.45, Math.min(H - .5, cp.y)); const zl = Math.abs(cp.x) < GW - .6 && cp.y < GH - .5 ? L + GD - .6 : L - .6; cp.z = Math.max(-zl, Math.min(zl, cp.z)); }
+      cp.x = Math.max(-WD + .6, Math.min(WD - .6, cp.x)); cp.y = Math.max(.45, Math.min(H - .5, cp.y)); const zl = Math.abs(cp.x) < GW - .6 && cp.y < GH - .5 ? L + GD - .6 : L - .6; cp.z = Math.max(-zl, Math.min(zl, cp.z));
+      const fa = arena(cp.x, cp.y, cp.z); if (fa.d < .6) { cp.x += fa.n[0] * (.6 - fa.d); cp.y += fa.n[1] * (.6 - fa.d); cp.z += fa.n[2] * (.6 - fa.d); } }   // a kamera a ferde sarkokban és az íveken is bent marad
     this.cp.lerp(cp, 1 - Math.exp(-dt * (me ? 11 : 2))); if (me) { const dx = this.cp.x - me.p.x, dy = this.cp.y - me.p.y, dz = this.cp.z - me.p.z, dl = Math.hypot(dx, dy, dz); if (dl < 2.9) { if (dl < .05) this.cp.copy(cp); else this.cp.set(me.p.x + dx / dl * 2.9, Math.max(me.p.y + .9, me.p.y + dy / dl * 2.9), me.p.z + dz / dl * 2.9); } } this.cl.lerp(cl, 1 - Math.exp(-dt * (me ? 16 : 3))); cam.position.copy(this.cp);
     if (this.razas > .01) { cam.position.x += (Math.random() - .5) * this.razas; cam.position.y += (Math.random() - .5) * this.razas; this.razas *= Math.exp(-dt * 5); }
     cam.lookAt(this.cl); if (Math.abs(cam.fov - fov) > .1) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 6); cam.updateProjectionMatrix(); }

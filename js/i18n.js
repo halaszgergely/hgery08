@@ -3,9 +3,9 @@
    (szövegcsomópontok + title / placeholder / aria-label / alt attribútumok), és figyeli az oldal változásait is.
    Így az új nézetekhez nem kell külön kódot írni: elég a magyar szöveget és az angol párját felvenni a szótárba.
    Felhasználói tartalom (üzenetek, hozzászólások, bemutatkozás) nem fordítódik – lásd NO.
-   Használat:  import { t, lang, setLang } from './i18n.js?v=202612071106';   t('Mentés') → 'Save' angolul.
+   Használat:  import { t, lang, setLang } from './i18n.js?v=202612071118';   t('Mentés') → 'Save' angolul.
    A nyelv forrása: belépve a users/{uid}.lang mező (az app.js állítja be), egyébként localStorage.hgws_lang, alapból magyar. */
-import EN from './i18n/en.js?v=202612071106';
+import EN from './i18n/en.js?v=202612071118';
 
 const KEY = 'hgws_lang', LANGS = ['hu', 'en'];
 const read = () => { try { const v = localStorage.getItem(KEY); return LANGS.includes(v) ? v : 'hu'; } catch (_) { return 'hu'; } };

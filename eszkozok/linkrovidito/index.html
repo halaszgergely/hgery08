@@ -2,7 +2,7 @@
 <!-- HGWS – Online eszközeink: Linkrövidítő (hgery08.hu/x/<kód>). Szerver: tools/cf-linkrovidito (Cloudflare Worker + D1), API: /x-api/…
      Al-címek: #stat/<kód> (statisztika) · #admin -->
 <html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linkrövidítő · HGWS</title>
-<link rel="stylesheet" href="../kozos.css?v=202612071106">
+<link rel="stylesheet" href="../kozos.css?v=202612071118">
 <style>
   .wrap{max-width:860px}
   .be{display:grid;grid-template-columns:1fr auto;gap:8px}
@@ -54,8 +54,8 @@
 </section>
 </div>
 <script type="module">
-import { $, $$, toast, masol, tar, esc, ft, letolt } from '../kozos.js?v=202612071106';
-import { qrKod } from '../qrkod/qr.js?v=202612071106';
+import { $, $$, toast, masol, tar, esc, ft, letolt } from '../kozos.js?v=202612071118';
+import { qrKod } from '../qrkod/qr.js?v=202612071118';
 const API = '/x-api', OLDAL = 'https://hgery08.hu';
 const ORSZAG = new Intl.DisplayNames(['hu'], { type: 'region' });
 

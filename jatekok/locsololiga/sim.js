@@ -1,12 +1,13 @@
 /* HGWS LOCSOLÓLIGA – szimuláció: aréna, labda, autók, botok. Nem függ a megjelenítéstől és a hálózattól (Node-ban is fut: tools/locsololigateszt.mjs).
    Egységek: méter-szerű (az autó kb. 1,3 hosszú, a labda sugara 0,93), x: szélesség, y: fel, z: hossz. A kék csapat (0) a −z kaput védi és +z felé támad. */
 export const TPS = 60, DT = 1 / TPS;
+export const CUT = 11;   // a pálya sarkaiból ennyit vág le a ferde fal (mindkét tengely mentén)
 export const L = 46, WD = 36, H = 18, R = 5, GW = 8.9, GH = 6.4, GD = 8, BR = 0.93, RIDE = 0.36;
 export const MAXV = 23, DRIVE = 14.1, GRAV = 6.5, SUPER = 21.5;
 const HX = .46, HY = .24, HZ = .7, CR = .62;   // az autó ütköződoboza (fél méretek) és az autó–autó ütközés sugara
 /* turbótöltők: [x, z, nagy] – a nagy 100-at ad (10 mp), a kicsi 12-t (4 mp) */
 export const PADS = [];
-for (const sx of [-1, 1]) { for (const sz of [-1, 1]) PADS.push([sx * (WD - 4.5), sz * (L - 5.5), 1], [sx * 10, sz * 17, 0], [sx * 20, sz * 9, 0], [sx * 20, sz * 28, 0]); PADS.push([sx * (WD - 3.5), 0, 1], [sx * 12, 0, 0], [0, sx * 9, 0], [0, sx * 26, 0]); }
+for (const sx of [-1, 1]) { for (const sz of [-1, 1]) PADS.push([sx * (WD - 9), sz * (L - 10), 1], [sx * 10, sz * 17, 0], [sx * 20, sz * 9, 0], [sx * 20, sz * 28, 0]); PADS.push([sx * (WD - 6.5), 0, 1], [sx * 12, 0, 0], [0, sx * 9, 0], [0, sx * 26, 0]); }
 
 /* ---------- vektor / kvaternió ---------- */
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.hypot(a[0], a[1], a[2]);
@@ -26,17 +27,19 @@ function qbasis(X, Y, Z) { const a = X[0], b = Y[0], c = Z[0], d = X[1], e = Y[1
   else { s = 2 * Math.sqrt(1 + i - a - e); w = (d - b) / s; x = (c + g) / s; y = (f + h) / s; z = .25 * s; }
   return qnorm([x, y, z, w]); }
 
-/* ---------- aréna: lekerekített doboz belseje + két kapu. Vissza: távolság a faltól (d) és a befelé mutató normális (n). ---------- */
+/* ---------- aréna: levágott sarkú, lekerekített élű csarnok + két kapu. Vissza: távolság a faltól (d) és a befelé mutató normális (n). ---------- */
 const A = { d: 0, n: [0, 1, 0] };
 export function arena(x, y, z) {
   const ax = Math.abs(x), az = Math.abs(z), sx = x < 0 ? -1 : 1, sz = z < 0 ? -1 : 1, mouth = ax < GW && y < GH;
   if (mouth && az > L) { let d = y; A.n = [0, 1, 0];                                    // a kapu belseje
     if (GH - y < d) { d = GH - y; A.n = [0, -1, 0]; } if (GW - ax < d) { d = GW - ax; A.n = [-sx, 0, 0]; } if (L + GD - az < d) { d = L + GD - az; A.n = [0, 0, -sz]; }
     A.d = d; return A; }
-  const qx = ax - (WD - R), qy = Math.abs(y - H / 2) - (H / 2 - R), qz = mouth ? -1e9 : az - (L - R), sy = y < H / 2 ? -1 : 1;
-  const px = Math.max(qx, 0), py = Math.max(qy, 0), pz = Math.max(qz, 0), l = Math.hypot(px, py, pz);
-  if (l > 0) { A.d = R - l; A.n = [-sx * px / l, -sy * py / l, -sz * pz / l]; }
-  else { const m = Math.max(qx, qy, qz); A.d = R - m; A.n = m === qx ? [-sx, 0, 0] : m === qy ? [0, -sy, 0] : [0, 0, -sz]; }
+  // alaprajz: téglalap levágott sarkokkal – a legközelebbi fal távolsága (negatív = bent) és kifelé mutató iránya
+  let d2 = ax - WD, nx = sx, nz = 0; if (!mouth && az - L > d2) { d2 = az - L; nx = 0; nz = sz; } const dg = (ax + az - (WD + L - CUT)) * Math.SQRT1_2; if (dg > d2) { d2 = dg; nx = sx * Math.SQRT1_2; nz = sz * Math.SQRT1_2; }
+  // a falak R sugarú ívvel futnak a padlóba és a mennyezetbe
+  const qa = d2 + R, qb = Math.abs(y - H / 2) - (H / 2 - R), sy = y < H / 2 ? -1 : 1;
+  if (qa > 0 && qb > 0) { const l = Math.hypot(qa, qb); A.d = R - l; A.n = [-nx * qa / l, -sy * qb / l, -nz * qa / l]; }
+  else if (qa > qb) { A.d = R - qa; A.n = [-nx, 0, -nz]; } else { A.d = R - qb; A.n = [0, -sy, 0]; }
   return A;
 }
 
@@ -188,7 +191,7 @@ export function bot(w, idx) {
   if (c.dead > 0 || w.st === 0 || w.st === 3) { m.jt = m.jh = 0; return inp; }
   const hd = o => Math.hypot(b.p[0] - o.p[0], b.p[2] - o.p[2]), dist = hd(c), spd = len(c.v);
   m.t -= DT; if (m.t <= 0) { m.t = [.4, .16, .05][df];
-    const tt = Math.min(1.5, dist / Math.max(9, spd + 5)) * [.4, .85, 1][df]; let tx = clamp(b.p[0] + b.v[0] * tt, -WD + 1.5, WD - 1.5), tz = clamp(b.p[2] + b.v[2] * tt, -L + 1, L - 1);
+    const tt = Math.min(1.5, dist / Math.max(9, spd + 5)) * [.4, .85, 1][df]; let tx = clamp(b.p[0] + b.v[0] * tt, -WD + 1.5, WD - 1.5), tz = clamp(b.p[2] + b.v[2] * tt, -L + 1, L - 1); { const tul = Math.abs(tx) + Math.abs(tz) - (WD + L - CUT - 2.5); if (tul > 0) { tx -= Math.sign(tx) * tul / 2; tz -= Math.sign(tz) * tul / 2; } }
     const mates = w.cars.filter(o => o.team === c.team && o.dead <= 0), keeper = mates.length > 1 && mates.every(o => o === c || hd(o) < dist) && !(tz * atk < -L * .45 && dist < 14);
     let dx = -tx, dz = atk * L - tz; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
     if (keeper) { m.mode = 2; m.aim = [tx * .35, -atk * (L - 8)]; }
