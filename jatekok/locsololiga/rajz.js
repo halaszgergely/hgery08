@@ -1,10 +1,10 @@
 /* HGWS LOCSOLÓLIGA – megjelenítés (Three.js): stadion, aréna, autók, labda, turbóláng, robbanások, kamera. A szimulációt csak olvassa. */
 import * as THREE from 'three';
-import { EffectComposer } from '../atemelotelep/lib/addons/postprocessing/EffectComposer.js?v=202612071050';
-import { RenderPass } from '../atemelotelep/lib/addons/postprocessing/RenderPass.js?v=202612071050';
-import { UnrealBloomPass } from '../atemelotelep/lib/addons/postprocessing/UnrealBloomPass.js?v=202612071050';
-import { ShaderPass } from '../atemelotelep/lib/addons/postprocessing/ShaderPass.js?v=202612071050';
-import { L, WD, H, R, GW, GH, GD, BR, PADS, MAXV, SUPER } from './sim.js?v=202612071050';
+import { EffectComposer } from '../atemelotelep/lib/addons/postprocessing/EffectComposer.js?v=202612071106';
+import { RenderPass } from '../atemelotelep/lib/addons/postprocessing/RenderPass.js?v=202612071106';
+import { UnrealBloomPass } from '../atemelotelep/lib/addons/postprocessing/UnrealBloomPass.js?v=202612071106';
+import { ShaderPass } from '../atemelotelep/lib/addons/postprocessing/ShaderPass.js?v=202612071106';
+import { L, WD, H, R, GW, GH, GD, BR, PADS, MAXV, SUPER } from './sim.js?v=202612071106';
 
 export const SZIN = [0x1f74ff, 0xff7a1a], SZINCSS = ['#2f8bff', '#ff8a2a'];
 const LANG = [0x59c8ff, 0xffb74a], GK = 'hgws-locsololiga-graf';
@@ -15,6 +15,7 @@ function vaszon(w, h, f) { const c = document.createElement('canvas'); c.width =
 const gyep = () => vaszon(2048, 2616, (g, w, h) => {
   const N = 14; for (let i = 0; i < N; i++) { g.fillStyle = i % 2 ? '#2c8a3d' : '#257a35'; g.fillRect(0, i * h / N, w, h / N + 1); }
   for (let i = 0; i < 60000; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.05)'; g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2 + Math.random() * 5); }
+  for (let i = 0; i < 10; i += 2) { g.fillStyle = 'rgba(0,0,0,.07)'; g.fillRect(i * w / 10, 0, w / 10, h); }
   let gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(31,116,255,.5)'); gr.addColorStop(.22, 'rgba(31,116,255,0)'); gr.addColorStop(.78, 'rgba(255,122,26,0)'); gr.addColorStop(1, 'rgba(255,122,26,.5)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   gr = g.createRadialGradient(w / 2, h / 2, h * .2, w / 2, h / 2, h * .62); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,10,5,.45)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   const s = w / (2 * WD); g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = 9; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke(); g.beginPath(); g.arc(w / 2, h / 2, s * 8, 0, 7); g.stroke();
@@ -22,7 +23,8 @@ const gyep = () => vaszon(2048, 2616, (g, w, h) => {
   for (const [y, c, f] of [[0, '#bfdcff', 'rgba(31,116,255,.22)'], [h, '#ffd9b5', 'rgba(255,122,26,.22)']]) { const y0 = y ? y - s * 13 : 0; g.fillStyle = f; g.fillRect(w / 2 - s * 15, y0, s * 30, s * 13); g.strokeStyle = c; g.lineWidth = 9; g.strokeRect(w / 2 - s * 15, y0, s * 30, s * 13); g.strokeRect(w / 2 - s * GW, y ? y - s * 5 : 0, s * GW * 2, s * 5); }
   g.fillStyle = 'rgba(255,255,255,.13)'; g.font = '900 300px Inter,Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(w / 2, h * .3); g.rotate(Math.PI); g.fillText('HGWS', 0, 0); g.restore(); g.fillText('HGWS', w / 2, h * .7);
 });
-const racs = () => { const t = vaszon(256, 256, (g, w, h) => { g.fillStyle = '#04070b'; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 5; g.strokeRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke(); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+const racs = () => { const s = 64, W2 = 3 * s, H2 = Math.round(Math.sqrt(3) * s), t = vaszon(W2, H2, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 5; g.lineJoin = 'round';
+  for (const [cx, cy] of [[0, 0], [w, 0], [0, h], [w, h], [w / 2, h / 2]]) { g.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; g[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * s, cy + Math.sin(a) * s * h / (Math.sqrt(3) * s)); } g.closePath(); g.stroke(); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(.82, 1.42); return t; };
 const halo = () => { const t = vaszon(64, 64, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke(); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 6); return t; };
 const folt = () => vaszon(128, 128, (g, w) => { const r = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
 /* labda: világos panelek sötét hatszögvarratokkal */
@@ -51,7 +53,7 @@ function arenaGeo() {
     if (m === 3) uv.setXY(v, (x + WD) / (2 * WD), (z + L) / (2 * L)); else if (m < 2) uv.setXY(v, z / 4, y / 4); else if (m === 2) uv.setXY(v, x / 4, z / 4); else uv.setXY(v, x / 4, y / 4); } }
   // a falak csúcsszíne: lent erős, felfelé halványul; a két vég csapatszínű
   const col = new Float32Array(p.count * 3), kek = new THREE.Color(0x2f7dff), nar = new THREE.Color(0xff7a22), koz = new THREE.Color(0x8fd0ff), c = new THREE.Color();
-  for (let v = 0; v < p.count; v++) { const y = p.getY(v), z = p.getZ(v), t = z / L, f = .1 + .9 * Math.exp(-y / 4); c.copy(koz).lerp(t < 0 ? kek : nar, Math.min(1, Math.abs(t) * 1.25)).multiplyScalar(f); col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b; }
+  for (let v = 0; v < p.count; v++) { const y = p.getY(v), z = p.getZ(v), t = z / L, f = .16 + 1.1 * Math.exp(-y / 5); c.copy(koz).lerp(t < 0 ? kek : nar, Math.min(1, Math.abs(t) * 1.25)).multiplyScalar(f); col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b; }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setIndex(ki); g.clearGroups(); for (const c of csop) g.addGroup(c.start, c.count, c.materialIndex); g.computeVertexNormals(); return g;
 }
@@ -96,7 +98,8 @@ export class Rajz {
     s.add(new THREE.HemisphereLight(0xd6e6ff, 0x2a4a34, 1.25)); const nap = this.nap = new THREE.DirectionalLight(0xfff4e0, 2.3); nap.position.set(14, 80, 8); nap.castShadow = true; nap.shadow.mapSize.set(2048, 2048); const sc = nap.shadow.camera; sc.left = -WD - 2; sc.right = WD + 2; sc.top = L + GD; sc.bottom = -L - GD; sc.near = 20; sc.far = 110; nap.shadow.bias = -.0006; nap.shadow.normalBias = .03; s.add(nap);
     // aréna
     const fal = new THREE.MeshBasicMaterial({ map: racs(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false }), padlo = new THREE.MeshStandardMaterial({ map: Object.assign(gyep(), { flipY: false }), side: THREE.BackSide, roughness: .95, metalness: 0, envMap: this.env, envMapIntensity: .25 });
-    const ar = new THREE.Mesh(arenaGeo(), [padlo, fal]); ar.receiveShadow = true; s.add(ar);
+    const ag = arenaGeo(), ar = new THREE.Mesh(ag, [padlo, fal]); ar.receiveShadow = true; ar.renderOrder = 1; s.add(ar);
+    s.add(new THREE.Mesh(ag, [new THREE.MeshBasicMaterial({ visible: false }), new THREE.MeshBasicMaterial({ color: 0x0a1930, transparent: true, opacity: .42, side: THREE.BackSide, depthWrite: false })]));
     const ht = halo(); for (const sz of [-1, 1]) { const cs = sz < 0 ? 0 : 1, c = SZIN[cs], k = new THREE.Mesh(new THREE.BoxGeometry(2 * GW, GH, GD), new THREE.MeshBasicMaterial({ map: ht, color: 0x9fb4cc, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false })); k.position.set(0, GH / 2, sz * (L + GD / 2)); s.add(k);
       const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.35) }); for (const x of [-GW, GW]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, GH, 10), m); p.position.set(x, GH / 2, sz * L); s.add(p); } const kl = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, 2 * GW + .4, 10), m); kl.rotation.z = Math.PI / 2; kl.position.set(0, GH, sz * L); s.add(kl);
       const f = new THREE.Mesh(new THREE.PlaneGeometry(2 * GW, GD), new THREE.MeshStandardMaterial({ color: c, roughness: .9, emissive: c, emissiveIntensity: .25 })); f.rotation.x = -Math.PI / 2; f.position.set(0, .015, sz * (L + GD / 2)); f.receiveShadow = true; s.add(f);
@@ -105,7 +108,10 @@ export class Rajz {
     const egb = new THREE.Mesh(new THREE.SphereGeometry(700, 24, 16), new THREE.MeshBasicMaterial({ map: eg(), side: THREE.BackSide, fog: false, depthWrite: false })); s.add(egb);
     const tal = new THREE.Mesh(new THREE.CircleGeometry(300, 48), new THREE.MeshBasicMaterial({ color: 0x05090f })); tal.rotation.x = -Math.PI / 2; tal.position.y = -.4; s.add(tal);
     const prof = [[62, -1], [62, 3.5], [78, 14], [96, 28], [116, 46], [121, 46], [121, -1]].map(p => new THREE.Vector2(p[0], p[1])), lel = new THREE.Mesh(new THREE.LatheGeometry(prof, 64), new THREE.MeshBasicMaterial({ map: lelato(), color: 0xb9c2d0, side: THREE.DoubleSide })); lel.scale.z = 1.22; s.add(lel);
-    const gy = new THREE.Mesh(new THREE.TorusGeometry(116, .9, 6, 80), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xbfdcff).multiplyScalar(1.25), fog: false })); gy.rotation.x = Math.PI / 2; gy.position.y = 47; gy.scale.y = 1.22; s.add(gy);
+    const teto = new THREE.Mesh(new THREE.LatheGeometry([[97, 55], [123, 47], [129, 60], [101, 63], [97, 55]].map(p => new THREE.Vector2(p[0], p[1])), 64), new THREE.MeshBasicMaterial({ color: 0x0d1626, side: THREE.DoubleSide })); teto.scale.z = 1.22; s.add(teto);
+    const kiv = vaszon(1024, 320, (g, w, h) => { const r = g.createLinearGradient(0, 0, w, 0); r.addColorStop(0, '#0b3a9a'); r.addColorStop(.5, '#0a1220'); r.addColorStop(1, '#a8480c'); g.fillStyle = r; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 150px Inter,Arial,sans-serif'; g.fillText('LOCSOLÓLIGA', w / 2, h * .46, w - 60); g.font = '800 44px Inter,Arial,sans-serif'; g.fillStyle = '#9fd4ff'; g.fillText('HGWS  ·  HALÁSZ GERGELY WATERING SOLUTIONS', w / 2, h * .82, w - 60); g.strokeStyle = '#6cf0ff'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10); });
+    for (const sz of [-1, 1]) { const k = new THREE.Mesh(new THREE.PlaneGeometry(58, 18), new THREE.MeshBasicMaterial({ map: kiv, color: new THREE.Color(1.5, 1.5, 1.5), fog: false })); k.position.set(0, 39, sz * 124); k.rotation.y = sz > 0 ? Math.PI : 0; k.rotation.x = sz * .28; s.add(k); }
+    const gy = new THREE.Mesh(new THREE.TorusGeometry(98, .9, 6, 80), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xbfdcff).multiplyScalar(1.25), fog: false })); gy.rotation.x = Math.PI / 2; gy.position.y = 54.5; gy.scale.y = 1.22; s.add(gy);
     const ft = this.ft = folt(); for (const [x, z] of [[-84, -104], [84, -104], [-84, 104], [84, 104], [-112, 0], [112, 0]]) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: ft, color: new THREE.Color(0xeaf3ff).multiplyScalar(1.5), blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); f.position.set(x * .92, 58, z * .92); f.scale.set(20, 20, 1); s.add(f);
       const t = new THREE.Mesh(new THREE.CylinderGeometry(.9, 1.4, 60, 6), new THREE.MeshBasicMaterial({ color: 0x0c1322 })); t.position.set(x * .92, 28, z * .92); s.add(t); }
     // labda
@@ -183,7 +189,7 @@ export class Rajz {
       if (!vis) { d.set(0, 0, 1).applyQuaternion(me.q); if (mc.dead > 0) d.subVectors(this.cl, this.cp); d.y *= .45; if (d.lengthSq() < .01) d.set(0, 0, 1); d.normalize(); }
       cp.copy(P).addScaledVector(d, -3.9); cp.y += 1.35 - d.y * .6; cl.copy(P).addScaledVector(d, 7); cl.y += .75; fov = 90 + 14 * Math.min(1, Math.hypot(mc.v[0], mc.v[1], mc.v[2]) / MAXV) + (mc.bst ? 5 : 0);
       cp.x = Math.max(-WD + .6, Math.min(WD - .6, cp.x)); cp.y = Math.max(.45, Math.min(H - .5, cp.y)); const zl = Math.abs(cp.x) < GW - .6 && cp.y < GH - .5 ? L + GD - .6 : L - .6; cp.z = Math.max(-zl, Math.min(zl, cp.z)); }
-    this.cp.lerp(cp, 1 - Math.exp(-dt * (me ? 11 : 2))); this.cl.lerp(cl, 1 - Math.exp(-dt * (me ? 16 : 3))); cam.position.copy(this.cp);
+    this.cp.lerp(cp, 1 - Math.exp(-dt * (me ? 11 : 2))); if (me) { const dx = this.cp.x - me.p.x, dy = this.cp.y - me.p.y, dz = this.cp.z - me.p.z, dl = Math.hypot(dx, dy, dz); if (dl < 2.9) { if (dl < .05) this.cp.copy(cp); else this.cp.set(me.p.x + dx / dl * 2.9, Math.max(me.p.y + .9, me.p.y + dy / dl * 2.9), me.p.z + dz / dl * 2.9); } } this.cl.lerp(cl, 1 - Math.exp(-dt * (me ? 16 : 3))); cam.position.copy(this.cp);
     if (this.razas > .01) { cam.position.x += (Math.random() - .5) * this.razas; cam.position.y += (Math.random() - .5) * this.razas; this.razas *= Math.exp(-dt * 5); }
     cam.lookAt(this.cl); if (Math.abs(cam.fov - fov) > .1) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 6); cam.updateProjectionMatrix(); }
     if (szep && this.comp) this.comp.render(dt); else this.r.render(s, cam);

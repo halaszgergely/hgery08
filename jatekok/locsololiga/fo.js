@@ -1,7 +1,7 @@
 /* HGWS LOCSOLÓLIGA – menü, bemenet, főciklus, hang, online (gazda-hiteles, a kliens előre lejátssza a saját bemenetét). */
-import { TPS, DT, newWorld, step, bot, pack, unpack, packIn, unpackIn, MAXV } from './sim.js?v=202612071050';
-import { Rajz, SZINCSS } from './rajz.js?v=202612071050';
-import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612071050';
+import { TPS, DT, newWorld, step, bot, pack, unpack, packIn, unpackIn, MAXV } from './sim.js?v=202612071106';
+import { Rajz, SZINCSS } from './rajz.js?v=202612071106';
+import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612071106';
 
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), LOCAL = Q.has('local'), GAME = 'locsololiga', HK = 'hgws-locsololiga-hang', BK = 'hgws-locsololiga-best', CK = 'hgws-locsololiga-beall';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -87,6 +87,9 @@ function hud(dt) {
   if (en < 0) return;
   ir('#s0', W.sc[0]); ir('#s1', W.sc[1]); const t = Math.ceil(W.t); ir('#ora', W.free ? 'EDZÉS' : W.ot ? 'HOSSZABBÍTÁS' : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')); if (!!W.ot !== P.ot) { P.ot = !!W.ot; $('#ora').classList.toggle('ot', P.ot); }
   if (c) { const tb = Math.round(c.boost); if (tb !== P.tb) { $('#turbo').style.setProperty('--t', tb); $('#tSzam').textContent = tb; P.tb = tb; } if (c.boost > P.boost + 8) Hang.hang(520, .18, 'triangle', .2, 1040); P.boost = c.boost; }
+  if (c && W.st !== 0) { const d = n => c[n] - (P['_' + n] ?? c[n]), uj = d('goals') > 0 ? ['Gól', 100] : d('ass') > 0 ? ['Gólpassz', 50] : d('saves') > 0 ? ['Védés', 50] : d('shots') > 0 ? ['Kapura lövés', 20] : c.pts - (P._pts ?? c.pts) === 10 ? ['Bontás', 10] : null;
+    if (uj) { const e = document.createElement('div'); e.innerHTML = `${uj[0]} <b>+${uj[1]}</b>`; $('#pontok').prepend(e); setTimeout(() => e.remove(), 2600); } }
+  if (c) for (const n of ['goals', 'ass', 'saves', 'shots', 'pts']) P['_' + n] = c[n];
   const k = $('#kozep'), mutat = (h, szin) => { k.innerHTML = h; k.style.color = szin || '#fff'; k.hidden = false; k.style.animation = 'none'; void k.offsetWidth; k.style.animation = ''; };
   if (W.st === 0) { const n = Math.ceil(W.cd); if (n !== P.cd) { P.cd = n; if (n > 0) { mutat(n); Hang.hang(440, .15, 'square', .15); } } }
   else if (P.st === 0 && W.st === 1) { mutat('RAJT!', '#6cf0ff'); Hang.hang(880, .4, 'square', .18); P.cd = 9; P.el = 1; }
@@ -145,7 +148,7 @@ let me = { uid: 'vendeg', name: 'Vendég' }, core = null, sig = null, net = null
 const sorok = new Map();   // gazda: uid → { q: [{ seq, my }], utolso }
 async function boot() {
   if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 7), name: Q.get('name') || 'Teszt' }; sig = localSignal('hgws_ll'); return kesz(); }
-  try { core = await import('../../js/core.js?v=202612071050'); } catch (e) { console.warn(e); }
+  try { core = await import('../../js/core.js?v=202612071106'); } catch (e) { console.warn(e); }
   if (!core || core.notConfigured || !core.auth) return kesz();
   core.FB.onAuthStateChanged(core.auth, async u => { if (u && !u.isAnonymous) { me = { uid: u.uid, name: u.displayName || 'Tag' }; try { const s = await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid)); if (s.exists()) me.name = s.data().name || me.name; } catch (_) {} sig = fireSignal(core.FB, core.db); } else sig = null; kesz(); });
 }
