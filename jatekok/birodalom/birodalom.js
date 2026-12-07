@@ -321,6 +321,7 @@ const Birodalom = (() => {
     kepler: { n: 'Kepler-22b', ic: '🪐', cost: 1e68, cc: 4e6, nk: 1.5e9, tm: 1e65, pal: ['#4f2d82', '#3a1f5c'], sky: ['#120828', '#05020c'], ff: ['#6a4a9a', '#3a2a5a'], stars: 1, kind: 'alien' }
   };
   const LORD = Object.keys(LOCS);
+  const locD = id => LOCS[id] || (isKol(id) && S && S.gx && kolLoc(id)) || LOCS.earth;   // helyszín adatai (a kolóniakerteké menet közben jön létre)
   const SIZES = [[8, 6], [10, 7], [12, 8], [14, 9], [16, 10], [18, 11], [20, 12], [23, 14], [26, 15], [29, 17], [32, 19], [36, 21], [40, 24], [44, 27], [48, 30], [52, 32], [56, 35], [60, 37], [64, 40]];
   const SIZEC = [500, 4000, 25000, 150000, 1e6, 6e6, 4e7, 2.5e8, 1.5e9, 8e9, 4e10, 2e11, 1.5e12, 1e13, 7e13, 5e14, 3e15, 2e16];
   const UP = {
@@ -359,7 +360,7 @@ const Birodalom = (() => {
     kozar: { n: 'Kozmikus kereslet', ic: '💫', sp: 1, cc: n => pw(100, 3, n), cost: n => pw(1e22, 60, n), max: Infinity, u: 1e20 },
     gravk: { n: 'Gravitációs kertészet', ic: '🌀', sp: 1, cc: n => pw(200, 3, n), cost: n => pw(1e23, 80, n), max: Infinity, u: 1e20 },
     csmot: { n: 'Csillagmotor', ic: '☄️', sp: 1, cc: n => pw(80, 2.6, n), cost: n => pw(1e22, 50, n), max: Infinity, u: 1e20 },
-    telek: { n: 'Telek', ic: '🏡', cost: n => B(SIZEC[n]).mul(LOCS[S.loc].tm || 1), max: SIZEC.length }
+    telek: { n: 'Telek', ic: '🏡', cost: n => B(SIZEC[n]).mul(locD(S.loc).tm || 1), max: SIZEC.length }
   };
   // állandó fejlesztések hírnév-csillagokért; új birtok után is megmaradnak (c: ár a következő szintre)
   const PERK = {
@@ -411,7 +412,7 @@ const Birodalom = (() => {
   const inside = (c, r) => c >= 0 && r >= 0 && c < size()[0] && r < size()[1];
   // a szorzók nagy számok (a hatványok korlátlanul nőhetnek)
   const speed = () => B((1 + .2 * S.up.tap) * (1 + .25 * pk('ptap')) * NET.fg * (NET.wg || 1)).mul(B(1.25).pow(S.up.klima)).mul(B(1.8).pow(S.up.idohurok)).mul(B(1.3).pow(S.up.gravk)),
-    price = () => B((NET && NET.wy || 1) * (1 + .25 * S.up.piac) * (1 + .15 * S.up.talaj) * (1 + .3 * pk('ppiac'))).mul(B(1.3).pow(pk('pszorz'))).mul(B(1.25).pow(S.up.export)).mul(B(1.5).pow(S.up.genlab)).mul(B(1.8).pow(S.up.urpiac)).mul(B(2.5).pow(S.up.csillag)).mul(B(5).pow(S.up.multiv)).mul(B(1.4).pow(S.up.kozar)).mul(B(S.star).mul(.1 + .02 * pk('phir')).add(1));
+    price = () => B((NET && NET.wy || 1) * (1 + .25 * S.up.piac) * (1 + .15 * S.up.talaj) * (1 + .3 * pk('ppiac'))).mul(B(1.3).pow(pk('pszorz'))).mul(B(1.25).pow(S.up.export)).mul(B(1.5).pow(S.up.genlab)).mul(B(1.8).pow(S.up.urpiac)).mul(B(2.5).pow(S.up.csillag)).mul(B(5).pow(S.up.multiv)).mul(B(1.4).pow(S.up.kozar)).mul(B(S.star).mul(.1 + .02 * pk('phir')).add(1)).mul(locX());
   const goldP = () => Math.min(.6, .02 * S.up.szerencse + .01 * pk('pszer') + (NET && NET.wgold || 0)), goldX = () => 5 + pk('pszer'), luck = () => 1 + goldP() * (goldX() - 1), ghW = () => .08 * S.up.uveghaz, cbBonus = () => 1.25 + .1 * S.up.tartaly;
   const auto = () => S.up.kertesz > 0 || S.up.kombajn > 0 || S.up.dron > 0;
   const offF = () => !auto() ? 0 : Math.min(.99, (S.up.kertesz ? .3 + .12 * (S.up.kertesz - 1) : 0) + .08 * S.up.kombajn + .06 * S.up.dron + .05 * S.up.raktar + .05 * pk('poff'));
@@ -420,7 +421,7 @@ const Birodalom = (() => {
   const own = k => { let n = 0; for (const x of S.k) if (x === k) n++; return n; };
   const ccOf = k => { const it = MOD[k] || PL[k]; return it && it.cc ? pw(it.cc, 1.08, own(k)).round() : ZERO; };
   const ckOf = k => { const it = MOD[k] || PL[k]; return it && it.ck ? pw(it.ck, 1.08, own(k)).round() : ZERO; };
-  const costOf = (k, n = own(k)) => { const it = MOD[k] || PL[k]; return pw(it.c, it.m, n).mul((1 - .06 * (S.up.vetomag || 0)) * (1 - .05 * pk('pkedv'))).round(); };
+  const costOf = (k, n = own(k)) => { const it = MOD[k] || PL[k]; return pw(it.c, it.m, n).mul((1 - .06 * (S.up.vetomag || 0)) * (1 - .05 * pk('pkedv'))).mul(locX()).round(); };
   const starsAt = life => B(life).div(1e5).cbrt().floor();
   const starGain = () => starsAt(S.life).mul(1 + .15 * pk('pcsill')).floor().sub(S.starT).max(ZERO);
 
@@ -478,7 +479,7 @@ const Birodalom = (() => {
     let cap = 4 + 3 * S.up.nyomas, dem = 0, fok = 1, fg = 1; const tk = 1 - .06 * S.up.takarek; const pm = 1 + .15 * S.up.hatas;
     for (let i = 0; i < N; i++) if (on[i]) { const k = S.k[i], m = MOD[k]; if (!m) continue;
       if (m.q) cap += m.q * (k === 'pump' || k === 'kut' || k === 'napel' ? pm : 1); if (m.w) dem += m.w * tk; if (m.fok) fok += m.fok; if (m.szuro) fg += m.szuro; }
-    const capD = B(cap * BOW * fok * (1 + .15 * pk('pviz'))).mul(B(2).pow(S.up.fuzio)); cap = capD.lt(1e15) ? Math.round(capD.toNumber() * 10) / 10 : capD.toNumber();
+    const capD = B(cap * BOW * fok * (1 + .15 * pk('pviz')) * (isKol(S.loc) ? Math.max(.05, kolEff(S.loc)) : 1)).mul(B(2).pow(S.up.fuzio));   // kolónián a galaxis víz-/energiamérlege adja a forrást cap = capD.lt(1e15) ? Math.round(capD.toNumber() * 10) / 10 : capD.toNumber();
     let hiveN = 0, cpR = 0; const wet = new Float32Array(N), mwet = new Float32Array(N), gb = new Float32Array(N).fill(1), yb = new Float32Array(N).fill(1), mobs = [], prov = new Uint8Array(N); let wg = 1, wy = 1, wgold = 0;
     // terület egy (akár több mezős) elem körül, saját mezői nélkül
     const area = (c, r, R, f, sz = 1) => { for (let y = r - R; y < r + sz + R; y++) for (let x = c - R; x < c + sz + R; x++) { if (x >= c && x < c + sz && y >= r && y < r + sz) continue; if (x >= 0 && y >= 0 && x < cw && y < rh) f(idx(x, y)); } };
@@ -518,7 +519,7 @@ const Birodalom = (() => {
     for (let i = 0; i < N; i++) { const p = PL[S.k[i]]; if (!p) continue; const w = netW(i); if (w && rqOK(i)) inc = inc.add(B(p.v).mul(yb[i] * w * gb[i] / p.t * LK)); }
     NET.inc = inc.mul(PR).mul(SP); let nek = 0;
     for (let i = 0; i < N; i++) { const p = PL[S.k[i]]; if (!p) continue; const w = netW(i); if (w && rqOK(i)) nek += nekOf(S.k[i]) * w * gb[i] / p.t; }
-    NET.nek = SP.mul(nek); const metR = {};
+    NET.nek = SP.mul(nek).mul(isKol(S.loc) ? locX().sqrt() : ONE); const metR = {};
     for (let i = 0; i < N; i++) { const p = PL[S.k[i]]; if (!p || !p.met) continue; const w = netW(i); if (w && rqOK(i)) metR[p.met] = (metR[p.met] || 0) + p.ma * metMul() * w * gb[i] / p.t; }
     for (const k in metR) metR[k] = SP.mul(metR[k]); NET.met = metR; NET.nekH = hiveN * (1 + .25 * S.up.nektar) * (1 + .5 * S.up.kaptar); NET.cpR = cpR * (1 + .5 * S.up.cpgy);
   }
@@ -554,7 +555,7 @@ const Birodalom = (() => {
      de annyi termést ad, ahányszor közben beérett volna (a növekedési bónuszok ezt a szorzót növelik) */
   const MINC = 10, BM = Array(COLS * ROWS).fill(ONE);
   function harvest(G, i, how) {
-    const bm = BM[i].gt(1) ? BM[i] : ONE, gold = Math.random() < goldP(), v = val(i).mul(bm).mul((how === 'cb' ? cbBonus() : 1) * (gold ? goldX() : 1)).round(); earn(v); S.nek = S.nek.add(bm.mul(nekOf(S.k[i]))); { const P0 = PL[S.k[i]]; if (P0.met) S.met[P0.met] = S.met[P0.met].add(bm.mul(P0.ma * metMul())); } S.g[i] = 0; RP[i] = 0;
+    const bm = BM[i].gt(1) ? BM[i] : ONE, gold = Math.random() < goldP(), v = val(i).mul(bm).mul((how === 'cb' ? cbBonus() : 1) * (gold ? goldX() : 1)).round(); earn(v); S.nek = S.nek.add(bm.mul(nekOf(S.k[i])).mul(isKol(S.loc) ? locX().sqrt() : ONE)); { const P0 = PL[S.k[i]]; if (P0.met) S.met[P0.met] = S.met[P0.met].add(bm.mul(P0.ma * metMul())); } S.g[i] = 0; RP[i] = 0;
     const [x, y] = tileXY(i); if (fl.length < 40) fl.push({ x: x + L.ts / 2, y: y + L.ts * .2, t: (gold ? '✨ +' : '+') + fmt(v) + (bm.gte(1.5) ? '  ×' + fmt(bm.round()) : ''), l: 1, gold });
     if (gold) G.splash(x + L.ts / 2, y + L.ts / 2, '255,230,120', 18, 4);
     if (!how) { Sfx.coin(); G.splash(x + L.ts / 2, y + L.ts / 2, '255,215,120', 10, 3); }
@@ -597,7 +598,7 @@ const Birodalom = (() => {
 
   // előre rajzolt fű-textúrák
   function locTex(ts) {
-    const Lc = LOCS[S.loc]; if (S.loc === 'earth') return grassTex(ts);
+    const Lc = locD(S.loc); if (setOf(S.loc) === 'earth') return grassTex(ts);
     ts = Math.max(16, 2 ** Math.ceil(Math.log2(ts))); const key = ts + S.loc; if (TEX.key === key) return TEX.c; TEX.key = key; TEX.ts = 0; TEX.c = [];
     for (let v = 0; v < 6; v++) {
       const cv = document.createElement('canvas'); cv.width = cv.height = ts; const x = cv.getContext('2d');
@@ -630,7 +631,7 @@ const Birodalom = (() => {
   const tabsNow = () => galView() ? [...(S.gx.gals.length ? GTABS : []), ...(cxOn() ? CTABS : [])] : TABS0;
   function items() {
     if (galView()) return galItems();
-    const here = it => (it.loc || 'earth') === S.loc;
+    const here = it => (it.loc || 'earth') === setOf(S.loc);
     if (S.tab === 'mod') return Object.keys(MOD).filter(k => k !== 'del' && (here(MOD[k]) || k === 'pipe' || k === 'szelep')).map(k => ({ k, kind: 'mod', ...MOD[k], c: costOf(k), ck: ckOf(k), cc: ccOf(k) }));
     if (S.tab === 'pl') return Object.keys(PL).filter(k => here(PL[k])).map(k => ({ k, kind: 'pl', ...PL[k], c: costOf(k), ck: ckOf(k), cc: ccOf(k) }));
     if (S.tab === 'up') return Object.keys(UP).filter(k => !UP[k].sp || S.up.raketa).map(k => { const u = UP[k], n = S.up[k]; return { k, kind: 'up', n: u.n, ic: u.ic, lvl: n, u: u.u, c: n >= u.max ? Infinity : B(u.cost(n)).round(), ck: n >= u.max || !u.ck ? ZERO : B(u.ck(n)).round(), cc: n >= u.max || !u.cc ? ZERO : B(u.cc(n)) }; });
@@ -650,7 +651,7 @@ const Birodalom = (() => {
 
   // középső gomb (görgő) kattintás: a mezőn lévő elem a kézbe kerül, mint a Minecraftban
   function pick(i) { if (galView() || i < 0) return; const k = kAt(i), it = MOD[k] || PL[k]; if (!it || k === 'src' || k === 'del') return;
-    if (!unlocked(it) || ((it.loc || 'earth') !== S.loc && k !== 'pipe' && k !== 'szelep')) return Sfx.blip(140, .1, 'square', .05);
+    if (!unlocked(it) || ((it.loc || 'earth') !== setOf(S.loc) && k !== 'pipe' && k !== 'szelep')) return Sfx.blip(140, .1, 'square', .05);
     S.tool = k; S.tab = PL[k] ? 'pl' : 'mod'; const its = items(), j = its.findIndex(o => o.k === k), per = Math.max(1, bar(GG).its.length || 1); if (j >= 0) { S.pg = S.pg || {}; S.pg[S.tab] = Math.floor(j / per); }
     S.info = { it: { k, kind: PL[k] ? 'pl' : 'mod', ...it, c: costOf(k) }, l: 4 }; Sfx.blip(700, .04, 'sine', .05); }
   let RDEL = false; // jobb klikkes bontás előtti eszköz
@@ -709,7 +710,7 @@ const Birodalom = (() => {
   }
   // egy másik helyszín bevétele és nektárja (a háttérben)
   function locRate(id) {
-    const keep = { k: S.k, g: S.g, vc: S.vc, telek: S.up.telek, loc: S.loc }, mob = new Map(MOB), n0 = NET, L0 = S.locs[id]; if (!L0) return [0, 0, 0, {}];
+    const keep = { k: S.k, g: S.g, vc: S.vc, telek: S.up.telek, loc: S.loc }, mob = new Map(MOB), n0 = NET, L0 = S.locs[id]; if (!L0) return [ZERO, ZERO, ZERO, {}];
     S.k = L0.k; S.g = L0.g; S.vc = L0.vc || {}; S.up.telek = L0.telek || 0; S.loc = id; net(); const r = [NET.inc, NET.nek.add(NET.nekH), B(NET.cpR), NET.met || {}];
     S.k = keep.k; S.g = keep.g; S.vc = keep.vc; S.up.telek = keep.telek; S.loc = keep.loc; MOB.clear(); mob.forEach((v, k) => MOB.set(k, v)); NET = n0; return r;
   }
@@ -829,7 +830,7 @@ const Birodalom = (() => {
     motor: n => 'Gyorsabbak a kombájnok. Most: +' + Math.round(35 * n / 1.8) + '%.',
     kertesz: n => 'Learatja az érett termést, és amíg nem vagy itt, akkor is termel a kert (' + (n ? Math.round(offF() * 100) + '%-os hatékonysággal' : 'kertész nélkül csak megérik és vár') + ').',
     ido: n => '+2 óra a távollét alatti termelés felső határához. Most: ' + (offMax() / 3600) + ' óra.',
-    telek: n => (S.loc !== 'earth' ? LOCS[S.loc].n + ': ' : '') + 'Nagyobb kert. Most: ' + SIZES[n].join('×') + (SIZES[n + 1] ? ', következő: ' + SIZES[n + 1].join('×') : '') + '.',
+    telek: n => (S.loc !== 'earth' ? locD(S.loc).n + ': ' : '') + 'Nagyobb kert. Most: ' + SIZES[n].join('×') + (SIZES[n + 1] ? ', következő: ' + SIZES[n + 1].join('×') : '') + '.',
     reset: 'Elölről kezded a kertet (pénz, fejlesztések és növények nullázódnak), cserébe hírnév-csillagokat kapsz. Minden csillag +10% bevétel, és a csillagokból állandó fejlesztéseket vehetsz. A ranglista-pontod megmarad.',
     halo: 'Új birtok után a csövek, a modulok és a telekméret megmaradnak.'
   };
@@ -1186,19 +1187,18 @@ const Birodalom = (() => {
   const costTxt = o => [o.c && B(o.c).gt(0) ? fmt(o.c) + ' Ft' : '', o.ck && B(o.ck).gt(0) ? nfmt(o.ck) + ' 🍯' : '', o.cc && B(o.cc).gt(0) ? nfmt(o.cc) + ' ✨' : '', ...Object.entries(o.mt || {}).map(([k, v]) => nfmt(v) + ' ' + MET[k].ic), ...xTxt(o)].filter(Boolean).join(' + ');
   // galaxis-termelés másodpercenként (minden galaxisra külön víz- és energiakerettel)
   // egy bolygó termelése másodpercenként: [erőforrás, mennyiség] (a galaxis víz/energia-hatásfokával)
-  function pOut(gi, st, p, eff) {
+  function pOut(gi, st, p, eff, id) {
     const W = S.gx.won, U = S.gx.up, L1 = B(1.6).pow(p.lvl), k = L1.mul(eff * (W.glocs ? 3 : 1)).mul(VR.g), GM = gmul(gi);
-    if (p.des === 'agri') return ['ft', GM.mul(k).mul(1e70 * (W.ido ? 5 : 1)).mul(B(1.5).pow(U.gagri || 0))];
+    if (KERTDES[p.des]) return ['kert', id ? kolInc(id) : ZERO];       // Agri és Méhvilág: a bolygó kertje termel (lásd KOLÓNIAKERTEK)
     if (p.des === 'aqua') return ['viz', L1.mul(300 * (1 + .4 * (U.gviz || 0)) * (W.hiper ? 2 : 1) * VR.w)];
     if (p.des === 'ener') return ['en', L1.mul(250 * STY[st.ty].e * (1 + .4 * (U.gen || 0)))];
     if (p.des === 'banya') return [PCLS[p.c].met, k.mul(2 * (1 + gi) ** 2 * (1 + .5 * (U.gbanya || 0)) * metMul())];
-    if (p.des === 'meh') return ['nek', GM.sqrt().mul(k).mul(1e6)];
     if (p.des === 'cp') return ['cp', GM.sqrt().mul(k).mul(1e5)];
     return ['', ZERO];
   }
-  const RES = { ft: ['💰', 'Ft'], viz: ['💧', 'víz'], en: ['⚡', 'energia'], nek: ['🍯', 'nektár'], cp: ['✨', 'csillagpor'] };
+  const RES = { kert: ['🌱', 'Ft'], ft: ['💰', 'Ft'], viz: ['💧', 'víz'], en: ['⚡', 'energia'], nek: ['🍯', 'nektár'], cp: ['✨', 'csillagpor'] };
   const resIc = r => RES[r] ? RES[r][0] : MET[r] ? MET[r].ic : '', resN = r => RES[r] ? RES[r][1] : MET[r] ? MET[r].n : '';
-  const outTxt = o => resIc(o[0]) + ' +' + (o[0] === 'ft' ? fmt(o[1]) + ' Ft' : nfmt(o[1])) + '/mp'; // o[1] lehet nagy szám
+  const outTxt = o => o[0] === 'kert' ? (B(o[1]).gt(0) ? '🌱 kert: +' + fmt(o[1]) + ' Ft/mp' : '🌱 a bolygó kertje termel') : resIc(o[0]) + ' +' + (o[0] === 'ft' ? fmt(o[1]) + ' Ft' : nfmt(o[1])) + '/mp'; // o[1] lehet nagy szám
   function gnet() {
     const r = { ft: ZERO, nek: ZERO, cp: ZERO, met: { vas: ZERO, rez: ZERO, tit: ZERO, iri: ZERO, neu: ZERO }, gal: [], pl: {} }; VR = vnet(); if (!S.gx) return r;
     const W = S.gx.won, U = S.gx.up, tw = W.ido ? 1.5 : 1;
@@ -1209,10 +1209,41 @@ const Birodalom = (() => {
           if (p.des === 'aqua') wc = wc.add(pOut(gi, st, p, 1)[1]); else if (p.des === 'ener') ec = ec.add(pOut(gi, st, p, 1)[1]);
           else if (p.des === 'agri') { wd = wd.add(L1.mul(60)); ed = ed.add(L1.mul(40)); } else if (p.des === 'banya') ed = ed.add(L1.mul(80)); else if (p.des === 'meh') wd = wd.add(L1.mul(50)); else if (p.des === 'cp') ed = ed.add(L1.mul(70)); } }
       const eff = Math.min(1, wd.gt(0) ? wc.div(wd).toNumber() : 1, ed.gt(0) ? ec.div(ed).toNumber() : 1);
-      gal.stars.forEach((st, si) => st.pl.forEach((p, pi) => { if (!p.own || !p.des) return; const o = pOut(gi, st, p, eff); r.pl[gi + '|' + si + '|' + pi] = o;
+      gal.stars.forEach((st, si) => st.pl.forEach((p, pi) => { if (!p.own || !p.des) return; const o = pOut(gi, st, p, eff, kolId(gi, si, pi)); r.pl[gi + '|' + si + '|' + pi] = o;
         if (o[0] === 'ft') r.ft = r.ft.add(o[1]); else if (o[0] === 'nek') r.nek = r.nek.add(o[1]); else if (o[0] === 'cp') r.cp = r.cp.add(o[1]); else if (MET[o[0]]) r.met[o[0]] = r.met[o[0]].add(o[1]); }));
       r.gal.push({ wc, ec, wd, ed, eff }); });
     return r;
+  }
+
+  /* ===================== KOLÓNIAKERTEK =====================
+     Az Agri- és Méhvilág-bolygók termelését egy saját, a földihez hasonló kert adja: csővel, szórófejekkel, növényekkel.
+     A bolygó osztálya dönti el, melyik helyszín moduljai és növényei kaphatók ott; a kert vízforrását a galaxis víz-/energiamérlege
+     szabja meg (az Aqua- és Energia-bolygók így a kerteket táplálják); a bevételt és az árakat a galaxis szorzója, a bolygó szintje
+     és a galaxis-fejlesztések növelik. A háttérben a többi helyszínhez hasonlóan termel. */
+  const KERTDES = { agri: 1, meh: 1 };
+  const KSET = { kert: 'earth', virag: 'earth', ocean: 'earth', szikla: 'hold', vulk: 'mars', deg: 'mars', jeg: 'europa', gaz: 'titan', krist: 'kepler', por: 'kepler' };
+  // a helyszínek növényeinek értéke nagyságrendekkel eltér: a kolóniakert a Kepler szintjére hozza fel a saját készletét
+  const SETX = { earth: 2e27, station: 2.5e48, hold: 1e40, mars: 1e32, europa: 2.5e22, titan: 1e12, kepler: 1 };
+  const kolId = (gi, si, pi) => 'k' + gi + '_' + si + '_' + pi;
+  const isKol = id => typeof id === 'string' && /^k\d+_\d+_\d+$/.test(id);
+  const setOf = id => locD(id).set || id;
+  function kolOf(id) { const [gi, si, pi] = id.slice(1).split('_').map(Number), gal = S.gx && S.gx.gals[gi], st = gal && gal.stars[si], p = st && st.pl[pi]; return { gi, si, pi, gal, st, p }; }
+  function kolMul(id) {
+    const { gi, p } = kolOf(id); if (!p || !p.own || !KERTDES[p.des]) return ZERO; const W = S.gx.won, U = S.gx.up;
+    return gmul(gi).mul(SETX[KSET[p.c] || 'earth']).mul(B(1.6).pow(p.lvl)).mul((W.glocs ? 3 : 1) * (W.ido ? 5 : 1) * (p.des === 'meh' ? .3 : 1)).mul(B(1.5).pow(U.gagri || 0)).mul(VR && VR.g ? VR.g : 1);
+  }
+  const locX = () => isKol(S.loc) ? kolMul(S.loc).max(1e-300) : ONE;
+  const kolEff = id => { const { gi } = kolOf(id); return GR && GR.gal && GR.gal[gi] ? GR.gal[gi].eff : 1; };
+  const kolInc = id => S.loc === id ? B(NET.inc) : S.lr && S.lr[id] ? B(S.lr[id][0]) : ZERO;
+  function kolLoc(id) {
+    if (LOCS[id]) return LOCS[id]; const { st, pi, p } = kolOf(id); if (!p) return null; const P = PCLS[p.c], set = KSET[p.c] || 'earth', base = LOCS[set];
+    return (LOCS[id] = { n: st.name + ' ' + ROM[pi], ic: P.ic, cost: 0, nk: 0, set, kol: 1, pal: base.pal, sky: base.sky, ff: base.ff, stars: set === 'earth' ? 0 : 1, kind: base.kind, get tm() { return kolMul(id); } });
+  }
+  // belépés egy bolygó kertjébe (az első belépés alapítja meg)
+  function enterKol(G, gi, si, pi) {
+    const id = kolId(gi, si, pi); if (!kolLoc(id)) return;
+    if (!S.unl.includes(id)) { S.unl.push(id); S.locs[id] = newLoc(); S.bgMsg = { t: '🌱 Új kolóniakert: ' + LOCS[id].n + ' – építs csövet, szórófejet, és ültess!', l: 6 }; }
+    S.gx.pick = null; S.gv = false; S.tab = 'mod'; S.pg = {}; if (S.loc !== id) goLoc(G, id); Sfx.perfect(); save();
   }
 
   const galView = () => S.gx && S.gv && (S.gx.gals.length || cxOn());
@@ -1256,14 +1287,16 @@ const Birodalom = (() => {
     if (it.kind === 'wonder') { if (!it.cost || !canPay(it.cost)) return no(); pay(it.cost); S.gx.won[it.k] = 1; return yes(); }
   }
   // kijelölés-választó egy bolygóhoz
-  const pickRect = G => { const w = Math.min(G.W - 24 * L.d, 420 * L.d), h = 250 * L.d; return { x: (G.W - w) / 2, y: Math.max(L.fy, (L.barY - h) / 2), w, h }; };
+  const pickRect = G => { const w = Math.min(G.W - 24 * L.d, 420 * L.d), h = 306 * L.d; return { x: (G.W - w) / 2, y: Math.max(L.fy, (L.barY - h) / 2), w, h }; };
   const pickBtns = G => { const R0 = pickRect(G), d = L.d, st0 = curGal().stars[S.gx.sel], p0 = S.gx.pick ? st0.pl[S.gx.pick.j] : null, ks = p0 ? PCLS[p0.c].al : [], bw = (R0.w - 24 * d - 6 * d * (ks.length - 1)) / Math.max(1, ks.length), out = ks.map((k, j) => ({ k, x: R0.x + 12 * d + j * (bw + 6 * d), y: R0.y + 84 * d, w: bw, h: 70 * d }));
+    if (p0 && p0.own && KERTDES[p0.des]) out.push({ k: 'kert', x: R0.x + 12 * d, y: R0.y + R0.h - 118 * d, w: R0.w - 24 * d, h: 48 * d });
     out.push({ k: 'up', x: R0.x + 12 * d, y: R0.y + R0.h - 62 * d, w: R0.w - 24 * d, h: 50 * d }); out.push({ k: 'x', x: R0.x + R0.w - 40 * d, y: R0.y + 8 * d, w: 32 * d, h: 32 * d }); return out; };
   function galDown(G, x, y) {
     if (isCx()) return cxDown(G, x, y);
     const hit = o => x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h, gal = curGal(), gi = S.gx.cur, st = gal.stars[S.gx.sel] || gal.stars[0];
     if (S.gx.pick) { const b = pickBtns(G).find(hit), p = st.pl[S.gx.pick.j]; if (!b) { if (!hit(pickRect(G))) S.gx.pick = null; return true; }
       if (b.k === 'x') { S.gx.pick = null; return true; }
+      if (b.k === 'kert') { enterKol(G, gi, S.gx.sel, S.gx.pick.j); return true; }
       if (b.k === 'up') { if (!p.des) return true; const c = lvlCost(gi, p); if (!canPay(c)) { Sfx.blip(140, .1, 'square', .05); return true; } pay(c); p.lvl++; Sfx.perfect(); GR = gnet(); save(); return true; }
       if (p.des !== b.k) { p.des = b.k; Sfx.blip(600, .05, 'sine', .05); GR = gnet(); save(); } return true; }
     if (y >= L.barY) return false;
@@ -1307,6 +1340,9 @@ const Birodalom = (() => {
       g.textAlign = 'left'; g.fillStyle = '#ffe29a'; g.font = `800 ${15 * d}px Inter, sans-serif`; g.fillText(P.ic + ' ' + st.name + ' ' + ROM[S.gx.pick.j] + ' · ' + P.n, R0.x + 14 * d, R0.y + 26 * d);
       { const o = GR.pl[gi + '|' + S.gx.sel + '|' + S.gx.pick.j]; g.font = `600 ${12 * d}px Inter, sans-serif`; g.fillStyle = 'rgba(255,255,255,.8)'; g.fillText('Termel: ' + (o ? outTxt(o) : '–') + (PCLS[p.c].al.length > 1 ? ' · válthat:' : ''), R0.x + 14 * d, R0.y + 52 * d, R0.w - 28 * d); }
       for (const b of pickBtns(G)) { if (b.k === 'x') { g.fillStyle = 'rgba(255,255,255,.7)'; g.font = `700 ${16 * d}px Inter, sans-serif`; g.textAlign = 'center'; g.fillText('✕', b.x + b.w / 2, b.y + b.h / 2); continue; }
+        if (b.k === 'kert') { const id = kolId(gi, S.gx.sel, S.gx.pick.j), van = S.unl.includes(id); g.fillStyle = 'rgba(122,208,108,.85)'; rr(b.x, b.y, b.w, b.h, 10 * d); g.fill(); g.textAlign = 'center'; g.fillStyle = '#06140a';
+          g.font = `800 ${13 * d}px Inter, sans-serif`; g.fillText(van ? '🌱 Belépés a kertbe' : '🌱 Kert alapítása', b.x + b.w / 2, b.y + 20 * d, b.w - 16 * d); g.font = `600 ${10.5 * d}px Inter, sans-serif`;
+          g.fillText((PCLS[p.c].n) + ' talaj · ' + LOCS[KSET[p.c] || 'earth'].n + '-modulok' + (van ? ' · +' + fmt(kolInc(id)) + ' Ft/mp' : ''), b.x + b.w / 2, b.y + 37 * d, b.w - 16 * d); continue; }
         if (b.k === 'up') { const c = p.des ? lvlCost(gi, p) : null, ok = c && canPay(c); g.fillStyle = ok ? 'rgba(232,182,86,.9)' : 'rgba(255,255,255,.08)'; rr(b.x, b.y, b.w, b.h, 10 * d); g.fill(); g.textAlign = 'center'; g.fillStyle = ok ? '#1a1004' : 'rgba(255,255,255,.6)';
           g.font = `800 ${12 * d}px Inter, sans-serif`; g.fillText(p.des ? 'Fejlesztés → ' + (p.lvl + 1) + '. szint' : 'Előbb válassz kijelölést', b.x + b.w / 2, b.y + 18 * d, b.w - 16 * d); if (c) { g.font = `600 ${11 * d}px Inter, sans-serif`; g.fillText(costTxt(c), b.x + b.w / 2, b.y + 36 * d, b.w - 16 * d); } continue; }
         const D = DES[b.k], on = p.des === b.k, fit = false; g.fillStyle = on ? 'rgba(232,182,86,.28)' : 'rgba(255,255,255,.05)'; g.strokeStyle = on ? '#e8b656' : fit ? 'rgba(122,208,108,.8)' : 'rgba(255,255,255,.12)'; rr(b.x, b.y, b.w, b.h, 10 * d); g.fill(); g.stroke();
@@ -1508,7 +1544,7 @@ const Birodalom = (() => {
       if (C.vsel === i) { g.strokeStyle = '#ffe29a'; g.lineWidth = 2 * d; g.strokeRect(x + 2, y + 2, ts - 4, ts - 4); } }
     g.textBaseline = 'alphabetic';
   }
-  if (typeof window !== 'undefined') window.__bir = () => ({ S, items, buy, place, harvest, net, rebirth, save, val, price, speed, costOf, canPay, genGal, gnet, galBuy, galItems, genCl, vnet, cxItems, cxBuy, cxDown, cxTick, vApply }); // teszt
+  if (typeof window !== 'undefined') window.__bir = () => ({ S, items, buy, place, harvest, net, rebirth, save, val, price, speed, costOf, canPay, genGal, gnet, galBuy, galItems, enterKol, kolMul, goLoc, locX, get GR() { return GR; }, get G() { return GG; }, genCl, vnet, cxItems, cxBuy, cxDown, cxTick, vApply }); // teszt
   return {
     sfmt: n => (S && n >= 1e300 ? sci(S.life) : sci(n)), fmt: n => sci(n),
     id: 'birodalom', name: 'ÖNTÖZŐ BIRODALOM', lives: 0, quit: false, idle: true, unit: ' FT', lb: 'Ft', sponsor: 'A Zerosites támogatásával',
@@ -1520,6 +1556,8 @@ const Birodalom = (() => {
       S = load(); sanit(true); S.tab = S.tab || 'mod'; S.tool = S.tool === undefined ? 'pipe' : S.tool; fl = []; dust = []; drag = null; confirmT = 0;
       MO = new Float32Array(COLS * ROWS); RP = new Float32Array(COLS * ROWS); CB = []; DR = []; syncCB(); panS = null; pinch = null; PT.clear();
       S.nek = B(S.nek || 0); S.cp = B(S.cp || 0); S.met = { vas: ZERO, rez: ZERO, tit: ZERO, iri: ZERO, neu: ZERO, ...(S.met || {}) }; for (const k in S.met) S.met[k] = B(S.met[k]); S.gx = { gals: [], cur: 0, sel: 0, up: {}, won: {}, ...(S.gx || {}) }; S.gx.pick = null; S.cx = { ...CX0(), ...(S.cx || {}) }; if (!Array.isArray(S.cx.grid) || S.cx.grid.length !== VGW * VGH) S.cx.grid = Array(VGW * VGH).fill(null); for (const k of ['sa', 'aa', 'ov']) S.cx[k] = +S.cx[k] > 0 && isFinite(+S.cx[k]) ? +S.cx[k] : 0; VR = vnet(); for (const gal of S.gx.gals) for (const st of gal.stars) for (const p of st.pl) if (!PCLS[p.c].al.includes(p.des)) p.des = PCLS[p.c].al[0]; GR = gnet(); S.loc = S.loc || 'earth'; S.locs = S.locs || {}; S.unl = S.unl || ['earth']; S.anim = null; S.lp = false;
+      S.unl = S.unl.filter(id => !isKol(id) || kolLoc(id)); if (isKol(S.loc) && !locD(S.loc)) { S.locs[S.loc] = { k: S.k, g: S.g, vc: S.vc, telek: S.up.telek }; unstash('earth'); }   // kolóniakertek helyszínei
+      if (!S.kolHir && S.gx.gals.some(g2 => g2.stars.some(st => st.pl.some(p => p.own && KERTDES[p.des])))) { S.kolHir = 1; S.bgMsg = { t: '🌱 Az Agri- és Méhvilág-bolygókat mostantól saját kert termeli: nyisd meg a bolygót a galaxisban, és alapíts kertet!', l: 10 }; }
       layout(G); net(); G.score = scoreOf();
       if (!wheelOn) { wheelOn = 1; const on = () => G.running && G.game && G.game.id === 'birodalom' && L;
         gc.addEventListener('wheel', e => { if (!on()) return; e.preventDefault(); const [x, y] = P(e); if (y < L.barY) zoomAt(G, x, y, Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * .004)); }, { passive: false });
@@ -1655,7 +1693,7 @@ const Birodalom = (() => {
       if (!L || L.W !== G.W || L.H !== G.H) layout(G);
       const d = L.d, ts = L.ts, [cw, rh] = size();
       if (L.vw !== (L.tr ? rh : cw)) layout(G);
-      const LC = galView() ? { sky: ['#0a0618', '#010104'], stars: 1 } : LOCS[S.loc], sky = g.createLinearGradient(0, 0, 0, G.H); sky.addColorStop(0, LC.sky ? LC.sky[0] : '#16351f'); sky.addColorStop(1, LC.sky ? LC.sky[1] : '#07140c'); g.fillStyle = sky; g.fillRect(-20, -20, G.W + 40, G.H + 40);
+      const LC = galView() ? { sky: ['#0a0618', '#010104'], stars: 1 } : locD(S.loc), sky = g.createLinearGradient(0, 0, 0, G.H); sky.addColorStop(0, LC.sky ? LC.sky[0] : '#16351f'); sky.addColorStop(1, LC.sky ? LC.sky[1] : '#07140c'); g.fillStyle = sky; g.fillRect(-20, -20, G.W + 40, G.H + 40);
       if (LC.stars) { for (let j = 0; j < 90; j++) { const sx = (j * 7919 % 1000) / 1000 * G.W, sy = (j * 104729 % 1000) / 1000 * G.H; g.fillStyle = `rgba(255,255,255,${.25 + .5 * ((Math.sin(t * 1.3 + j) + 1) / 2) * ((j % 5) / 5)})`; g.fillRect(sx, sy, d * (j % 7 ? 1 : 2), d * (j % 7 ? 1 : 2)); } }
       if (galView()) drawGal(g, G, t); else {
       const BW = ts * L.vw, BH = ts * L.vh, vis = (x, y, m = 0) => x + ts + m > 0 && x - m < G.W && y + ts + m > L.fy - 16 * d && y - m < L.fy + L.fh + 16 * d;
@@ -1773,7 +1811,7 @@ const Birodalom = (() => {
           g.fillStyle = 'rgba(4,7,14,.92)'; g.strokeStyle = 'rgba(232,182,86,.55)'; g.lineWidth = d; rr(bx, by, w, h, 8 * d); g.fill(); g.stroke();
           g.textAlign = 'left'; g.textBaseline = 'middle'; lines.forEach((l, j) => { g.font = `${j ? 500 : 800} ${fs}px Inter, sans-serif`; g.fillStyle = j ? 'rgba(255,255,255,.82)' : '#ffe29a'; g.fillText(l, bx + pad, by + pad * .7 + fs * 1.35 * (j + .5)); }); g.textAlign = 'center'; } }
       { const cbt = cloudBtn(); if (cbt) { g.fillStyle = 'rgba(4,7,14,.82)'; g.strokeStyle = 'rgba(159,214,245,.6)'; g.lineWidth = d; rr(cbt.x, cbt.y, cbt.w, cbt.h, 9 * d); g.fill(); g.stroke(); g.font = `${15 * d}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('☁️', cbt.x + cbt.w / 2, cbt.y + cbt.h / 2 + d); } }
-      { const lpb = locPill(G); if (lpb) { const LCc = LOCS[S.loc]; g.fillStyle = 'rgba(4,7,14,.82)'; g.strokeStyle = 'rgba(232,182,86,.6)'; g.lineWidth = d; rr(lpb.x, lpb.y, lpb.w, lpb.h, lpb.h / 2); g.fill(); g.stroke();
+      { const lpb = locPill(G); if (lpb) { const LCc = locD(S.loc); g.fillStyle = 'rgba(4,7,14,.82)'; g.strokeStyle = 'rgba(232,182,86,.6)'; g.lineWidth = d; rr(lpb.x, lpb.y, lpb.w, lpb.h, lpb.h / 2); g.fill(); g.stroke();
           g.fillStyle = '#ffe29a'; g.font = `800 ${12 * d}px Inter, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((galView() ? (isCx() ? '✴️ ' + (S.tab === 'hal' ? curCl().name : 'Az Üresség') : '🌌 ' + curGal().name) : LCc.ic + ' ' + LCc.n) + (S.lp ? '  ▴' : '  ▾'), lpb.x + lpb.w / 2, lpb.y + lpb.h / 2 + d);
           for (const r of locRows(G)) { if (r.id === 'gal') { const own = S.gx.gals.length || cxOn(), c = galCost(0), ok = own || canPay(c), cur = galView();
               g.fillStyle = cur ? 'rgba(232,182,86,.25)' : 'rgba(10,6,30,.95)'; g.strokeStyle = cur ? '#e8b656' : 'rgba(192,132,252,.5)'; rr(r.x, r.y, r.w, r.h, 10 * d); g.fill(); g.stroke();
@@ -1797,7 +1835,7 @@ const Birodalom = (() => {
           g.fillStyle = '#e5533d'; g.beginPath(); g.moveTo(rx, ry - s2 * 1.3); g.quadraticCurveTo(rx + s2 * .3, ry - s2 * 1, rx + s2 * .32, ry - s2 * .7); g.lineTo(rx - s2 * .32, ry - s2 * .7); g.quadraticCurveTo(rx - s2 * .3, ry - s2 * 1, rx, ry - s2 * 1.3); g.fill();
           for (const sg of [-1, 1]) { g.beginPath(); g.moveTo(rx + sg * s2 * .36, ry + s2 * .3); g.lineTo(rx + sg * s2 * .75, ry + s2 * 1.05); g.lineTo(rx + sg * s2 * .36, ry + s2 * .85); g.fill(); }
           g.fillStyle = '#6cc6ff'; g.beginPath(); g.arc(rx, ry - s2 * .25, s2 * .16, 0, 6.283); g.fill(); g.strokeStyle = '#e8b656'; g.lineWidth = 2 * d; g.stroke();
-          g.fillStyle = '#ffe29a'; g.font = `800 ${20 * d}px Inter, sans-serif`; g.fillText('🚀 Úti cél: ' + LOCS[a.to].n, G.W / 2, G.H * .3); }
+          g.fillStyle = '#ffe29a'; g.font = `800 ${20 * d}px Inter, sans-serif`; g.fillText('🚀 Úti cél: ' + locD(a.to).n, G.W / 2, G.H * .3); }
         g.fillStyle = `rgba(0,0,0,${fade})`; g.fillRect(0, 0, G.W, G.H); }
       if (S.away && S.away.l > 0) {
         const a = Math.min(1, S.away.l), w = Math.min(340 * d, G.W - 40 * d), h = 92 * d, x = (G.W - w) / 2, y = L.by + 20 * d;

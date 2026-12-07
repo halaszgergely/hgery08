@@ -1,7 +1,7 @@
 /* HGWS GŐZSZIVATTYÚ-TELEP – szimuláció: tűztér, kazán, gőzgép, szivattyú, víztorony, város, kopás, gazdaság.
    DOM nélkül, node-ban is fut. Fix lépésköz (LEPES valós másodperc), minden véletlen a mentett magból jön:
    azonos kezdőállapotra és azonos bemenetre azonos a lefutás. A teljes állapot (this.s) sima JSON. */
-import { LEPES, ORA_MP, K, gorbe, FEJL, KARB, ESEM, SZERZ, SZABAD, KUT, KAZAN_T, GEP_T, KORSZAK, KOR_NAP, hianyzik } from './adat.js?v=202612071118';
+import { LEPES, ORA_MP, K, gorbe, FEJL, KARB, ESEM, SZERZ, SZABAD, KUT, KAZAN_T, GEP_T, KORSZAK, KOR_NAP, hianyzik } from './adat.js?v=202612071411';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const DH = LEPES / ORA_MP;                  // egy lépés játékórában
