@@ -1384,6 +1384,32 @@ const Birodalom = (() => {
     kapu: { n: 'Féregjárat-kapu', ic: '🌀', en: -300, c: 1e88, x: { ov: 5 }, one: 1, d: l => 'A halmazkapukon át ' + l + '. halmazig lehet továbbjutni.' },
     kert: { n: 'A Végtelen Kert', ic: '🌳', en: -1000, c: 1e100, x: { ov: 1000 }, one: 1, d: l => '×' + nfmt(100 ** l) + ' minden galaxis termelésére. A birodalom koronája.' } };
   let VR = { g: 1, w: 1, sa: 0, saC: 0, aaM: 0, aaC: 0, ovM: 0, met: 0, en: 0, ed: 0, eff: 1 };
+  /* ----- Hipertér-csőhálózat a halmaztérképen: ugyanaz, mint a kertben, csak galaxisok között.
+     A felderített galaxisokat vezetékkel kötöd össze az otthoniból kiindulva; a kvazárokra és fekete lyukakra szivattyút,
+     a sötétanyag-felhőkre szűrőt, a többi csomópontra halmaz-esőztetőt építesz. A szivattyúk vízhozama és az esőztetők
+     igénye adja a hatásfokot; az öntözött csomópontok (az esőztető és a szomszédai) erősítik a galaxisokat és termelnek. */
+  const HST = {
+    szivattyu: { n: 'Kvazár-szivattyú', ic: '⛽', on: ['kvazar'], q: 60, c: 1e81, x: { sa: 40 }, d: l => 'Vízhozam: ' + nfmt(60 * 1.6 ** (l - 1)) + ' (a kvazár sugárzása hajtja).' },
+    kut: { n: 'Eseményhorizont-kút', ic: '🕳️', on: ['fluk'], q: 250, c: 1e83, x: { sa: 150 }, d: l => 'Vízhozam: ' + nfmt(250 * 1.6 ** (l - 1)) + ' (a fekete lyuk árapálya szivattyúz).' },
+    szuro: { n: 'Sötétanyag-szűrő', ic: '🧊', on: ['sotet'], fok: .25, c: 1e81, x: { sa: 60 }, d: l => '+' + 25 * l + '% vízhozam az egész hálózaton (mint a nyomásfokozó).' },
+    szoro: { n: 'Halmaz-esőztető', ic: '🌧️', on: ['ures', 'sotet', 'rom', 'kolonia', 'kapu', 'otthon'], w: 40, c: 1e80, x: { sa: 25 }, d: l => 'Megöntözi a csomópontot és a szomszédait; ' + (l > 1 ? '+' + 50 * (l - 1) + '% hatás, ' : '') + 'igény: ' + nfmt(40 * 1.3 ** (l - 1)) + '.' }
+  };
+  const hSt = (cl, j) => (cl.st || {})[j], hHas = (cl, e) => (cl.pp || []).includes(e);
+  const pipeCost = cl => { const n = (cl.pp || []).length; return { c: pw(1e80, 4, n), x: { sa: Math.round(15 * 1.4 ** n) } }; };
+  const hBuildCost = (k, l = 0) => { const D = HST[k]; return { c: B(D.c).mul(B(40).pow(l)), x: Object.fromEntries(Object.entries(D.x).map(([q, v]) => [q, Math.round(v * 2.3 ** l)])) }; };
+  function hnet1(cl, ci) {
+    const n = cl.nodes.length, on = new Uint8Array(n), q = [0]; on[0] = 1;
+    while (q.length) { const a = q.shift(); (cl.pp || []).forEach(e => { const [u, v] = cl.ed[e]; const b = u === a ? v : v === a ? u : -1; if (b >= 0 && !on[b] && cl.nodes[b].ex) { on[b] = 1; q.push(b); } }); }
+    let cap = 15, fok = 1, dem = 0; const wat = new Float32Array(n);
+    for (let j = 0; j < n; j++) { const s = hSt(cl, j); if (!s || !on[j]) continue; const D = HST[s.k]; if (D.q) cap += D.q * 1.6 ** (s.l - 1); if (D.fok) fok += D.fok * s.l; if (D.w) dem += D.w * 1.3 ** (s.l - 1); }
+    cap *= fok * (S.cx.art.kut ? 2 : 1); const eff = dem ? Math.min(1, cap / dem) : 1;
+    for (let j = 0; j < n; j++) { const s = hSt(cl, j); if (!s || !on[j] || s.k !== 'szoro') continue; const h = eff * (1 + .5 * (s.l - 1)); wat[j] = Math.max(wat[j], h); for (const b of nbOf(cl, j)) if (cl.nodes[b].ex) wat[b] = Math.max(wat[b], h * .6); }
+    let g = 0, sa = 0, aa = 0, ov = 0; const m = 1 + ci;
+    for (let j = 0; j < n; j++) { const w = wat[j]; if (!w) continue; const ty = cl.nodes[j].ty; g += .25 * w;
+      if (ty === 'sotet') sa += 1.5 * m * w; else if (ty === 'kvazar') aa += .08 * m * w; else if (ty === 'fluk') ov += .004 * m * w; else if (ty === 'kolonia' || ty === 'otthon') g += .5 * w; else if (ty === 'rom') g += .25 * w; }
+    return { on, cap, dem, eff, wat, g, sa, aa, ov };
+  }
+  function hnet() { const r = { g: 1, sa: 0, aa: 0, ov: 0, cl: [] }; if (!cxOn()) return r; S.cx.cl.forEach((cl, ci) => { const h = hnet1(cl, ci); r.cl.push(h); r.g *= 1 + h.g; r.sa += h.sa; r.aa += h.aa; r.ov += h.ov; }); return r; }
   const cxOn = () => S.cx && S.cx.on;
   const fmtT = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), q = s % 60; return h ? h + ':' + String(m).padStart(2, '0') + ':' + String(q).padStart(2, '0') : m + ':' + String(q).padStart(2, '0'); };
   function genCl(ci) {
@@ -1426,7 +1452,7 @@ const Birodalom = (() => {
       else if (s.k === 'gyuru') gs += .5 * l * k;
       else if (s.k === 'torony') ws += l * k;
       else if (s.k === 'kert') kert = l * r.eff; });
-    r.g = (1 + gs) * (A.locsolo ? 2 : 1) * (A.korona ? 3 : 1) * 100 ** kert; r.w = (1 + ws) * (A.kut ? 2 : 1);
+    r.h = hnet(); r.g = (1 + gs) * (A.locsolo ? 2 : 1) * (A.korona ? 3 : 1) * 100 ** kert * r.h.g; r.w = (1 + ws) * (A.kut ? 2 : 1);
     return r;
   }
   // az Üresség termelése dt másodpercre (a feldolgozók csak annyit dolgoznak, amennyi alapanyag van)
@@ -1435,6 +1461,7 @@ const Birodalom = (() => {
     const need = r.saC * dt, av = C.sa + r.sa * dt, f = need > 0 ? Math.min(1, av / need) : 1; C.sa = Math.max(0, C.sa + r.sa * dt - need * f);
     const aaG = r.aaM * dt * f, need2 = r.aaC * dt, av2 = C.aa + aaG, f2 = need2 > 0 ? Math.min(1, av2 / need2) : 1; C.aa = Math.max(0, C.aa + aaG - need2 * f2); C.ov += r.ovM * dt * f2;
     if (r.met > 0) for (const k in S.met) S.met[k] = S.met[k].add(B(r.met * dt));
+    if (r.h) { C.sa += r.h.sa * dt; C.aa += r.h.aa * dt; C.ov += r.h.ov * dt; }      // az öntözött halmaz-csomópontok termése
   }
   function cxTick() { // hazatérő flották
     if (!cxOn()) return; const now = Date.now(), C = S.cx;
@@ -1459,6 +1486,11 @@ const Birodalom = (() => {
   function cxItems() {
     const C = S.cx;
     if (S.tab === 'hal') { const cl = curCl(), ci = C.cur, out = [], o = cl.nodes[C.sel];
+      if (o && o.ex) { const s = hSt(cl, C.sel);
+        if (s) out.push({ k: 'hup', kind: 'hup', n: HST[s.k].n + ' → ' + (s.l + 1), ic: HST[s.k].ic, cost: hBuildCost(s.k, s.l) });
+        else for (const k in HST) if (HST[k].on.includes(o.ty)) out.push({ k, kind: 'hst', n: HST[k].n, ic: HST[k].ic, cost: hBuildCost(k) });
+        cl.ed.forEach((e, ei) => { const b = e[0] === C.sel ? e[1] : e[1] === C.sel ? e[0] : -1; if (b < 0 || !cl.nodes[b].ex || hHas(cl, ei)) return;
+          out.push({ k: 'pp' + ei, kind: 'cpipe', ei, n: 'Hipertér-cső → ' + (cl.nodes[b].ty === 'otthon' ? 'Otthon' : cl.nodes[b].nm), ic: '🔗', cost: pipeCost(cl) }); }); }
       if (o) { if (o.ex) out.push({ k: 'n', kind: 'cnode', n: (o.nm || 'Otthon') + ' · ' + NTY[o.ty].n, ic: NTY[o.ty].ic, lbl: 'Felderítve', have: true });
         else if (flying(ci, C.sel)) { const f = C.fl.find(f => f.ci === ci && f.n === C.sel); out.push({ k: 'n', kind: 'cnode', n: o.nm, ic: '🛸', lbl: fmtT(f.t0 / 1000 + f.dur - Date.now() / 1000) }); }
         else if (reach(cl, C.sel)) out.push({ k: 'exp', kind: 'cexp', n: 'Felderítés: ' + o.nm, ic: '🛸', cost: expCost(ci, cl) });
@@ -1484,6 +1516,9 @@ const Birodalom = (() => {
     if (it.kind === 'cfl') return 'A felderítő flották a halmaz galaxisait derítik fel; hazatérve hozzák a zsákmányt.';
     if (it.kind === 'cup') return CUP[it.k].d + (it.cost ? ' Ára: ' + costTxt(it.cost) + '.' : '');
     if (it.kind === 'ccl') return 'Átváltás erre a galaxishalmazra.';
+    if (it.kind === 'cpipe') return 'Hipertér-cső két felderített galaxis között: az otthonitól induló, csővel összekötött csomópontok alkotják a hálózatot. Ára: ' + costTxt(it.cost) + '.';
+    if (it.kind === 'hst') return HST[it.k].d(1) + ' Ára: ' + costTxt(it.cost) + '.';
+    if (it.kind === 'hup') { const s = hSt(curCl(), C.sel); return HST[s.k].d(s.l + 1) + ' Ára: ' + costTxt(it.cost) + '.'; }
     if (it.kind === 'cnew') return it.ok ? 'A Féregjárat-kapun át a következő halmazba juthatsz.' : 'A halmazkapun való átkeléshez a Féregjárat-kapu ' + C.cl.length + '. szintje kell az Ürességben.';
     if (it.kind === 'vtool') { const D = VS[it.k]; return D.d(1) + ' Energia: ' + (D.en > 0 ? '+' : '') + D.en + ' ⚡.' + (it.cost ? ' Ára: ' + costTxt(it.cost) + '.' : ''); }
     if (it.kind === 'vup') { const s = C.grid[C.vsel], D = VS[s.k]; return D.d(s.l + 1) + ' Ára: ' + costTxt(it.cost) + '.'; }
@@ -1495,6 +1530,9 @@ const Birodalom = (() => {
     S.info = { it, l: 5 }; const C = S.cx, no = () => Sfx.blip(140, .1, 'square', .05), yes = () => { Sfx.perfect(); VR = vnet(); GR = gnet(); save(); };
     if (it.kind === 'cexp') { if (C.fl.length >= maxFl()) { S.info = { it: { ...it, warn: 'Nincs szabad flotta.' }, l: 4 }; return no(); } if (!canPay(it.cost)) return no(); pay(it.cost); C.fl.push({ ci: C.cur, n: C.sel, t0: Date.now(), dur: expDur(C.cur) }); return yes(); }
     if (it.kind === 'cup') { if (!it.cost || !canPay(it.cost)) return no(); pay(it.cost); C.up[it.k] = (C.up[it.k] || 0) + 1; return yes(); }
+    if (it.kind === 'cpipe') { const cl = curCl(); if (!canPay(it.cost)) return no(); pay(it.cost); (cl.pp ||= []).push(it.ei); return yes(); }
+    if (it.kind === 'hst') { const cl = curCl(); if (!canPay(it.cost)) return no(); pay(it.cost); (cl.st ||= {})[C.sel] = { k: it.k, l: 1 }; return yes(); }
+    if (it.kind === 'hup') { const s = hSt(curCl(), C.sel); if (!s || !canPay(it.cost)) return no(); pay(it.cost); s.l++; return yes(); }
     if (it.kind === 'ccl') { C.cur = it.j; C.sel = -1; return Sfx.blip(600, .04, 'sine', .05); }
     if (it.kind === 'cnew') { if (!it.ok) return no(); C.cl.push(genCl(C.cl.length)); C.cur = C.cl.length - 1; C.sel = -1; return yes(); }
     if (it.kind === 'vtool') { if (it.have) return no(); C.tool = C.tool === it.k ? null : it.k; C.vsel = -1; return Sfx.blip(700, .04, 'sine', .05); }
@@ -1519,8 +1557,18 @@ const Birodalom = (() => {
     const d = L.d, C = S.cx; g.textAlign = 'left'; g.font = `600 ${11 * d}px Inter, sans-serif`; g.fillStyle = 'rgba(255,255,255,.75)';
     if (S.tab === 'hal') { const cl = curCl(), ci = C.cur;
       g.fillText('✴️ ' + cl.name + ' · felderítve ' + exCount(cl) + '/' + cl.nodes.length + ' · flották ' + C.fl.length + '/' + maxFl(), L.fx + 4 * d, L.fy + 50 * d);
+      const H = (VR.h && VR.h.cl[ci]) || hnet1(cl, ci);
+      g.fillStyle = H.dem > H.cap ? '#ff8a7a' : '#9fd6f5'; g.fillText('💧 ' + nfmt(H.dem) + ' / ' + nfmt(H.cap) + ' · hatásfok ' + Math.round(H.eff * 100) + '% · öntözött galaxisok ' + H.wat.filter(v => v > 0).length + ' · 💫 ×' + nfmt(1 + H.g), L.fx + 4 * d, L.fy + 66 * d, L.fw - 8 * d);
       for (const [a, b] of cl.ed) { const [x1, y1] = clXY(G, cl.nodes[a]), [x2, y2] = clXY(G, cl.nodes[b]), lit = cl.nodes[a].ex && cl.nodes[b].ex; g.strokeStyle = lit ? 'rgba(232,182,86,.45)' : 'rgba(255,255,255,.12)'; g.lineWidth = (lit ? 2 : 1) * d; g.setLineDash(lit ? [] : [3 * d, 4 * d]); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
       g.setLineDash([]);
+      for (const ei of cl.pp || []) { const [a, b] = cl.ed[ei], [x1, y1] = clXY(G, cl.nodes[a]), [x2, y2] = clXY(G, cl.nodes[b]), aktiv = H.on[a] && H.on[b];   // hipertér-csövek, áramló vízzel
+        g.strokeStyle = aktiv ? '#4a90c8' : '#5a6474'; g.lineWidth = 6 * d; g.lineCap = 'round'; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+        g.strokeStyle = aktiv ? 'rgba(170,225,255,.9)' : 'rgba(255,255,255,.15)'; g.lineWidth = 2 * d; g.setLineDash([5 * d, 7 * d]); g.lineDashOffset = aktiv ? -t * 30 * d * Math.max(.2, H.eff) : 0; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.lineCap = 'butt'; }
+      cl.nodes.forEach((o, j) => { const w = H.wat[j]; if (!w) return; const [x, y] = clXY(G, o); g.strokeStyle = `rgba(122,208,108,${.35 + .4 * w})`; g.lineWidth = 2 * d; g.beginPath(); g.arc(x, y, (20 + 3 * Math.sin(t * 2 + j)) * d, 0, 6.283); g.stroke();
+        for (let q = 0; q < 5; q++) { const a = t * 1.3 + q * 1.256 + j, rr2 = (14 + 10 * ((t * .7 + q * .2) % 1)) * d; g.fillStyle = 'rgba(150,210,255,.7)'; g.beginPath(); g.arc(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2 * .7, 1.6 * d, 0, 6.283); g.fill(); } });
+      cl.nodes.forEach((o, j) => { const s = hSt(cl, j); if (!s) return; const [x, y] = clXY(G, o); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(4,7,14,.85)'; g.beginPath(); g.arc(x + 15 * d, y - 13 * d, 9 * d, 0, 6.283); g.fill();
+        g.font = `${10 * d}px sans-serif`; g.fillStyle = '#fff'; g.fillText(HST[s.k].ic, x + 15 * d, y - 13 * d); g.font = `800 ${8 * d}px Inter, sans-serif`; g.fillStyle = '#ffe29a'; g.fillText(s.l, x + 23 * d, y - 5 * d); });
+      g.textBaseline = 'alphabetic';
       cl.nodes.forEach((o, j) => { const [x, y] = clXY(G, o), T = NTY[o.ty], r0 = (o.ty === 'otthon' ? 13 : 10) * d, rch = reach(cl, j), sel = j === C.sel;
         const gl = g.createRadialGradient(x, y, 1, x, y, r0 * 2.6); gl.addColorStop(0, o.ex ? T.col : rch ? 'rgba(200,200,255,.5)' : 'rgba(120,120,160,.25)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl; g.fillRect(x - r0 * 3, y - r0 * 3, r0 * 6, r0 * 6);
         g.save(); g.translate(x, y); g.rotate(t * .2 + j); g.strokeStyle = o.ex ? T.col : 'rgba(255,255,255,.35)'; g.lineWidth = 1.4 * d; for (let q = 0; q < 2; q++) { g.beginPath(); for (let s = 0; s < 14; s++) { const a = q * Math.PI + s * .3, rr2 = r0 * (.15 + s * .065); g.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2 * .75); } g.stroke(); } g.restore();
