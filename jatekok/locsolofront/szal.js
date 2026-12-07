@@ -1,7 +1,7 @@
 // HGWS Locsolófront – a szimuláció a Web Workerben fut, a főszál csak rajzol és a hálózatot kezeli.
 // be:  { t: 'init', w, h, ter, cfg }  { t: 'turns', l: [[n, cmds], …] }  { t: 'save' }  { t: 'load', s }
 // ki:  { t: 'upd', tick, phase, over, ch: Int32Array [mező, tulaj, …], ev, pl, u, lab?, hash? }   { t: 'save', s }
-import { Sim } from './sim.js?v=202612071106';
+import { Sim } from './sim.js?v=202612071118';
 let S = null, map = null, cfg = null, seen = null, gen = 0;
 const lastLab = { t: -99 };
 

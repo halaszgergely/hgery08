@@ -1,5 +1,5 @@
 // HGWS Locsolóliga – a szimuláció ellenőrzése: node tools/locsololigateszt.mjs
-import { newWorld, step, bot, pack, unpack, packIn, unpackIn, arena, L, WD, H, GW, GH, GD, BR, RIDE, TPS, qrot } from '../jatekok/locsololiga/sim.js';
+import { newWorld, step, bot, pack, unpack, packIn, unpackIn, arena, PADS, L, WD, H, GW, GH, GD, BR, RIDE, TPS, qrot } from '../jatekok/locsololiga/sim.js';
 let rossz = 0; const ok = (f, t) => { console.log((f ? '✓ ' : '✗ ') + t); if (!f) rossz++; };
 const mk = (n, len = 120, diff = 2) => newWorld({ len, cars: Array.from({ length: n * 2 }, (_, i) => ({ name: 'B' + i, team: i % 2, bot: 1, diff })) });
 const bent = p => Math.abs(p[0]) <= WD + .01 && p[1] >= -.01 && p[1] <= H + .01 && Math.abs(p[2]) <= L + GD + .01 && [p[0], p[1], p[2]].every(Number.isFinite);
@@ -9,6 +9,8 @@ ok(Math.abs(arena(0, 1, 0).d - 1) < 1e-6 && arena(0, 1, 0).n[1] === 1, 'padló: 
 ok(Math.abs(arena(WD - 2, 9, 0).d - 2) < 1e-6 && arena(WD - 2, 9, 0).n[0] === -1, 'oldalfal');
 ok(arena(0, 2, L - .5).d > 1.9 && arena(GW + 2, 9, L - .5).d < .51, 'a kapu szája nyitott, mellette fal van');
 ok(Math.abs(arena(0, 3, L + GD - 1).d - 1) < 1e-6, 'a kapu hátulja');
+{ const s = arena(30, 9, 40), d = s.d, n = s.n, kint = arena(34, 9, 44).d; ok(Math.abs(d - Math.SQRT1_2) < 1e-6 && Math.abs(n[0] + Math.SQRT1_2) < 1e-6 && Math.abs(n[2] + Math.SQRT1_2) < 1e-6 && kint < 0, 'levágott sarok: ferde fal'); }
+ok(PADS.every(P => arena(P[0], .4, P[1]).d > .39), 'minden turbótöltő a sík padlón van');
 
 // botmeccsek: senki nem esik ki a pályáról, születik gól, a meccs véget ér
 for (const [n, diff] of [[1, 2], [2, 1], [3, 2], [1, 0]]) { const w = mk(n, 150, diff); let jo = true, maxv = 0, t = 0;
@@ -22,6 +24,7 @@ for (const [n, diff] of [[1, 2], [2, 1], [3, 2], [1, 0]]) { const w = mk(n, 150,
   c.p = [0, RIDE, 0]; c.v = [0, 0, 0]; I({}); run(30); I({ j: 1 }); run(12); I({}); let top = 0; for (let i = 0; i < 120; i++) { step(w); top = Math.max(top, c.p[1]); } ok(top > 1.5 && top < 3 && c.gnd, 'ugrás: ' + top.toFixed(2) + ' magas, visszaérkezik');
   I({ j: 1 }); run(6); I({}); run(6); I({ j: 1, p: 1 }); run(2); const vz = Math.hypot(c.v[0], c.v[2]); I({}); run(90); ok(vz > 4.5 && c.gnd && qrot(c.q, [0, 1, 0])[1] > .95, 'vetődés előre: +' + vz.toFixed(1) + ' sebesség, kerékre érkezik');
   c.p = [WD - 12, RIDE, 0]; c.v = [0, 0, 0]; c.q = [0, Math.SQRT1_2, 0, Math.SQRT1_2]; c.boost = 100; I({ t: 1, b: 1 }); let fal = 0; for (let i = 0; i < 150; i++) { step(w); fal = Math.max(fal, c.p[1]); } ok(fal > 8, 'felhajt a falra (' + fal.toFixed(1) + ' magasra)');
+  c.p = [8, RIDE, 22]; c.v = [0, 0, 0]; c.q = [0, Math.sin(Math.PI / 8), 0, Math.cos(Math.PI / 8)]; c.boost = 100; I({ t: 1, b: 1 }); let sar = 0; for (let i = 0; i < 150; i++) { step(w); sar = Math.max(sar, c.p[1]); } ok(sar > 8 && bent(c.p), 'a ferde sarokra is felhajt (' + sar.toFixed(1) + ' magasra)');
   c.p = [0, 6, 0]; c.q = [1, 0, 0, 0]; c.v = [0, 0, 0]; c.w = [0, 0, 0]; I({}); run(240); ok(c.gnd && qrot(c.q, [0, 1, 0])[1] > .95, 'a tetejére esett autó visszafordul'); }
 
 // gól és kapufa
