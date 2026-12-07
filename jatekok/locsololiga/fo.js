@@ -1,7 +1,7 @@
 /* HGWS LOCSOLÓLIGA – menü, bemenet, főciklus, hang, online (gazda-hiteles, a kliens előre lejátssza a saját bemenetét). */
-import { TPS, DT, newWorld, step, bot, pack, unpack, packIn, unpackIn, MAXV } from './sim.js?v=202612071028';
-import { Rajz, SZINCSS } from './rajz.js?v=202612071028';
-import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612071028';
+import { TPS, DT, newWorld, step, bot, pack, unpack, packIn, unpackIn, MAXV } from './sim.js?v=202612071050';
+import { Rajz, SZINCSS } from './rajz.js?v=202612071050';
+import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612071050';
 
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), LOCAL = Q.has('local'), GAME = 'locsololiga', HK = 'hgws-locsololiga-hang', BK = 'hgws-locsololiga-best', CK = 'hgws-locsololiga-beall';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -123,8 +123,8 @@ function beallit(online) {
   a => { if (a === 'vissza') fomenu(); else if (a === 'go') { if (online) ujSzoba(false); else botMeccs(); } else if (a.startsWith('b:')) { const [, k, v] = a.split(':'); B[k] = +v; r(); } }); r();
 }
 function iranyitas(vissza) { rajzLap(`<h2>Irányítás</h2><div class="bill"><kbd>W A S D</kbd><span>gáz, fék, kormány – levegőben bólintás és fordulás</span><kbd>Szóköz</kbd><span>ugrás · levegőben újra: dupla ugrás, iránnyal együtt vetődés</span><kbd>Shift</kbd><span>turbó</span><kbd>X / Q</kbd><span>farolás · levegőben orsó</span><kbd>F</kbd><span>labdakamera</span><kbd>Esc</kbd><span>menü</span><kbd>M</kbd><span>hang</span><kbd>🎮</kbd><span>RT gáz, LT fék, A ugrás, B turbó, X farolás, Y kamera</span></div><div class="sor"><button class="g" data-a="v">Vissza</button></div>`, () => vissza()); }
-function megallit() { if (mod === 'demo') return; szunet = true; rajzLap(`<h2>Szünet</h2><div class="gombok"><button class="g fo" data-a="f">Folytatás</button><button class="g" data-a="k">${R.ballCam ? '🎥 Labdakamera: be' : '🎥 Labdakamera: ki'}</button><button class="g" data-a="h">${Hang.on ? '🔊 Hang: be' : '🔇 Hang: ki'}</button><button class="g" data-a="i">⌨️ Irányítás</button>${roomId ? '<button class="g" data-a="l">🔗 Meghívó link másolása</button>' : ''}<button class="g" data-a="x">Kilépés a menübe</button></div>`,
-  a => { if (a === 'f') folytat(); else if (a === 'k') { R.ballCam = !R.ballCam; megallit(); } else if (a === 'h') { Hang.valt(); megallit(); } else if (a === 'i') iranyitas(megallit); else if (a === 'l') link(); else if (a === 'x') kilep(); }); }
+function megallit() { if (mod === 'demo') return; szunet = true; rajzLap(`<h2>Szünet</h2><div class="gombok"><button class="g fo" data-a="f">Folytatás</button><button class="g" data-a="k">${R.ballCam ? '🎥 Labdakamera: be' : '🎥 Labdakamera: ki'}</button><button class="g" data-a="h">${Hang.on ? '🔊 Hang: be' : '🔇 Hang: ki'}</button><button class="g" data-a="g">${R.minoseg > 1 ? '✨ Grafika: szép' : '⚡ Grafika: gyors'}</button><button class="g" data-a="i">⌨️ Irányítás</button>${roomId ? '<button class="g" data-a="l">🔗 Meghívó link másolása</button>' : ''}<button class="g" data-a="x">Kilépés a menübe</button></div>`,
+  a => { if (a === 'f') folytat(); else if (a === 'k') { R.ballCam = !R.ballCam; megallit(); } else if (a === 'h') { Hang.valt(); megallit(); } else if (a === 'g') { R.valt(); megallit(); } else if (a === 'i') iranyitas(megallit); else if (a === 'l') link(); else if (a === 'x') kilep(); }); }
 function folytat() { szunet = false; $('#menu').hidden = true; }
 function kilep() { szunet = false; halozatZar(); demo(); }
 $('#bMenu').onclick = () => megallit();
@@ -145,7 +145,7 @@ let me = { uid: 'vendeg', name: 'Vendég' }, core = null, sig = null, net = null
 const sorok = new Map();   // gazda: uid → { q: [{ seq, my }], utolso }
 async function boot() {
   if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 7), name: Q.get('name') || 'Teszt' }; sig = localSignal('hgws_ll'); return kesz(); }
-  try { core = await import('../../js/core.js?v=202612071028'); } catch (e) { console.warn(e); }
+  try { core = await import('../../js/core.js?v=202612071050'); } catch (e) { console.warn(e); }
   if (!core || core.notConfigured || !core.auth) return kesz();
   core.FB.onAuthStateChanged(core.auth, async u => { if (u && !u.isAnonymous) { me = { uid: u.uid, name: u.displayName || 'Tag' }; try { const s = await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid)); if (s.exists()) me.name = s.data().name || me.name; } catch (_) {} sig = fireSignal(core.FB, core.db); } else sig = null; kesz(); });
 }
