@@ -1,8 +1,8 @@
 // HGWS Locsolófront – a futó meccs: rajz, bevitel, felület. A szimuláció a szal.js workerben fut; a körök forrását (egyjátékos
 // időzítő vagy hálózat) a kliens.js adja: startGame({ …, send(cmd) }) után a feedTurns([[n, cmds], …]) hajtja előre a játékot.
-import { EPULET, EP, TPS, WIN_PCT } from './sim.js?v=202612061408';
-import { SZINEK, CSAPAT_SZIN, CSAPAT_NEV } from './terkepek.js?v=202612061408';
-import { T, LANG } from './nyelv.js?v=202612061408';
+import { EPULET, EP, TPS, WIN_PCT } from './sim.js?v=202612070931';
+import { SZINEK, CSAPAT_SZIN, CSAPAT_NEV } from './terkepek.js?v=202612070931';
+import { T, LANG } from './nyelv.js?v=202612070931';
 
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DEC = LANG === 'en' ? '.' : ',';
@@ -11,7 +11,7 @@ export const QUICK = ['Szövetség?', 'Segíts!', 'Köszi!', 'Támadjuk meg őt!
 const DIFF = ['könnyű', 'közepes', 'nehéz'];
 
 /* ---------- hang ---------- */
-import { Snd } from './hang.js?v=202612061408';
+import { Snd } from './hang.js?v=202612070931';
 export { Snd };
 
 /* ---------- állapot ---------- */
@@ -262,6 +262,12 @@ function frame(now) {
     if (p.flag && fs >= 9) { const tw = g.measureText(pre + nm).width; drawFlag(p.flag, x - tw / 2 - fs * .75, y - fs * .5, fs * 1.1); }
     g.fillStyle = 'rgba(0,0,0,.86)'; g.fillText(pre + nm, x, y - fs * .5);
     g.font = `600 ${fs * .9}px Inter,sans-serif`; g.fillText(fmt(p.troops), x, y + fs * .5); }
+  // hatótávok: az Esőpajzs köre, ha épp ilyet raksz le (a meglévő sajátokkal együtt), vagy ha egy pajzs fölött áll a kurzor
+  { const kor = (cx, cy, r, er) => { g.beginPath(); g.arc(X(cx) + s / 2, Y(cy) + s / 2, r * s, 0, 7); g.fillStyle = er ? 'rgba(108,198,255,.10)' : 'rgba(108,198,255,.05)'; g.fill(); g.setLineDash([8, 6]); g.lineWidth = er ? 2 : 1.5; g.strokeStyle = er ? 'rgba(160,220,255,.9)' : 'rgba(160,220,255,.55)'; g.stroke(); g.setLineDash([]); };
+    const PI = EP.pajzs.i, R = EP.pajzs.hat, hx = G.hover % W, hy = (G.hover / W) | 0, rak = G.sel === 'pajzs' && G.phase === 'play';
+    if (G.u) for (const u of G.u.U) if (u[1] === PI) { const ux = u[3] % W, uy = (u[3] / W) | 0, alatta = G.hover >= 0 && (ux - hx) ** 2 + (uy - hy) ** 2 <= 9;
+      if (alatta || (rak && u[2] === G.pid)) kor(ux, uy, R, alatta); }
+    if (rak && G.hover >= 0) kor(hx, hy, R, true); }
   // kurzor: lerakás / építés
   if (G.hover >= 0) { const c = G.hover, x = X(c % W), y = Y((c / W) | 0);
     if (G.phase === 'spawn') { const ok = G.map.ter[c] >= 2 && !G.own[c]; g.strokeStyle = ok ? '#5ee08a' : '#ff5a4d'; g.lineWidth = 2; g.beginPath(); g.arc(x + s / 2, y + s / 2, 4.5 * s, 0, 7); g.stroke(); }
@@ -313,6 +319,7 @@ function canBuildHere(k, c) {
   if (e.part) { let sh = false; for (const d of [c - 1, c + 1, c - W, c + W]) if (d >= 0 && d < G.N && G.map.ter[d] === 1) sh = true; if (!sh) return false; }
   return !G.u.U.some(u => Math.abs(u[3] % W - x) <= 4 && Math.abs(((u[3] / W) | 0) - y) <= 4);
 }
+function txt(sel, v) { const e = $(sel); if (e && e.textContent !== v) e.textContent = v; }
 function hud() {
   if (!G) return; const me = G.pl[G.pid - 1];
   // ranglista
@@ -327,9 +334,12 @@ function hud() {
   }
   $('#lbTab').innerHTML = `<tr><th>#</th><th>${G.cfg.teams > 1 ? 'Csapat' : 'Játékos'}</th><th data-s="tiles" class="${G.lbSort === 'tiles' ? 'on' : ''}">${T('Terület')}${G.lbSort === 'tiles' ? ' ↓' : ''}</th><th data-s="gold" class="${G.lbSort === 'gold' ? 'on' : ''}">${T('Arany')}${G.lbSort === 'gold' ? ' ↓' : ''}</th><th data-s="troops" class="${G.lbSort === 'troops' ? 'on' : ''}">${T('Katona')}${G.lbSort === 'troops' ? ' ↓' : ''}</th></tr>` + rows; $('#lbMore').textContent = G.lbAll ? '−' : '+';
   // saját adatok
-  if (me) { $('#sGold').textContent = fmt(me.gold); $('#sTroop').textContent = fmt(me.troops) + ' / ' + fmt(me.max); $('#sGrow').textContent = G.grow > 0 ? '(+' + fmt(G.grow) + ')' : '';
-    $('#sTroopF').style.width = Math.min(100, me.troops / Math.max(1, me.max) * 100) + '%'; $('#sAtk').textContent = fmt(me.troops * G.ratio / 100); slidePaint(me);
-    for (const b of document.querySelectorAll('.bb')) { const k = b.dataset.k, pr = priceOf(me, k); b.querySelector('s').textContent = fmt(pr); b.classList.toggle('off', me.gold < pr || (EP[k].bomba && !me.cnt.silo)); b.classList.toggle('on', G.sel === k); } }
+  // csak a ténylegesen változott értéket írjuk át (különben az eszközsáv minden frissítéskor újrarajzolódik és villog)
+  if (me) { txt('#sGold', fmt(me.gold)); txt('#sTroop', fmt(me.troops) + ' / ' + fmt(me.max));
+    if (G.grow > 0) G.growT = G.tick; txt('#sGrow', G.grow > 0 || G.tick - (G.growT || 0) < TPS * 2 ? '(+' + fmt(Math.max(0, G.grow)) + ')' : '');
+    const fw = Math.round(Math.min(100, me.troops / Math.max(1, me.max) * 100)) + '%', f = $('#sTroopF'); if (f.style.width !== fw) f.style.width = fw; txt('#sAtk', fmt(me.troops * G.ratio / 100)); slidePaint(me);
+    for (const b of document.querySelectorAll('.bb')) { const k = b.dataset.k, pr = priceOf(me, k), s = b.querySelector('s'), off = me.gold < pr || !!(EP[k].bomba && !me.cnt.silo), on = G.sel === k, ft = fmt(pr);
+      if (s.textContent !== ft) s.textContent = ft; if (b.classList.contains('off') !== off) b.classList.toggle('off', off); if (b.classList.contains('on') !== on) b.classList.toggle('on', on); } }
   // óra
   const sec = G.phase === 'play' ? Math.floor((G.tick - G.t0) / TPS) : 0; $('#clock').textContent = G.phase === 'spawn' ? (G.cfg.spawnTicks ? T('Kezdés: {0} mp', { 0: Math.max(0, Math.ceil((G.cfg.spawnTicks - G.tick) / TPS)) }) : T('Bázis lerakása')) : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
   $('#hPause').textContent = G.paused ? '▶' : '⏸'; $('#hSpeed').textContent = G.speed + '×';

@@ -46,7 +46,7 @@ const EN = {
   'Vízmű': 'Waterworks', 'Szivattyútelep': 'Pump station', 'Kikötő': 'Port', 'Védőtorony': 'Defense tower', 'Rakétasiló': 'Missile silo', 'Esőpajzs': 'Rain shield', 'Öntözőhajó': 'Irrigation warship',
   'Árvízbomba': 'Flood bomb', 'Szökőár-bomba': 'Tsunami bomb', 'Nagy Özönvíz': 'Great Deluge', 'árvízbomba': 'flood bomb', 'szökőár-bomba': 'tsunami bomb', 'nagy özönvíz': 'Great Deluge',
   'Max. létszám +25 000': 'Max. troops +25,000', 'Arany +40/kör': 'Gold +40/tick', 'Kereskedőhajókat küld más kikötőkbe (arany mindkét félnek)': 'Sends trade ships to other ports (gold for both sides)',
-  'A közelben 2,5× nehezebb támadni': '2.5× harder to attack nearby', 'Bombák indítása': 'Launches bombs', 'Lelövi a közeli bombákat': 'Shoots down nearby bombs',
+  'A közelben 2,5× nehezebb támadni': '2.5× harder to attack nearby', 'Bombák indítása': 'Launches bombs', 'Lelövi a bombákat a körzetében (70 mező)': 'Shoots down bombs within its range (70 tiles)',
   'Járőrözik a kikötőd körül: elsüllyeszti a támadó hajókat, elfogja az ellenség kereskedőhajóit': 'Patrols around your port: sinks attacking boats, captures enemy trade ships',
   'Kis körzetet áraszt el': 'Floods a small area', 'Nagy körzetet áraszt el': 'Floods a large area', '14 töltet az ellenfél egész területére': '14 warheads across the whole enemy territory',
   '{0} – {1} ({2})': '{0} – {1} ({2})',
