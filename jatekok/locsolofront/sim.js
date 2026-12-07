@@ -16,7 +16,7 @@ export const EPULET = [
   { k: 'kikoto', n: 'Kikötő',           ikon: '⚓', ar: 125000, skala: 1, max: 5, le: 'Kereskedőhajókat küld más kikötőkbe (arany mindkét félnek)', part: 1 },
   { k: 'vedo',   n: 'Védőtorony',       ikon: '🛡️', ar: 50000,  skala: .5, max: 9, le: 'A közelben 2,5× nehezebb támadni' },
   { k: 'silo',   n: 'Rakétasiló',       ikon: '🚀', ar: 1000000, skala: 1, max: 9, le: 'Bombák indítása' },
-  { k: 'pajzs',  n: 'Esőpajzs',         ikon: '☂️', ar: 1500000, skala: 1, max: 9, le: 'Lelövi a közeli bombákat' },
+  { k: 'pajzs',  n: 'Esőpajzs',         ikon: '☂️', ar: 1500000, skala: 1, max: 9, le: 'Lelövi a bombákat a körzetében (70 mező)', hat: 70 },
   { k: 'hajo',   n: 'Öntözőhajó',       ikon: '🚢', ar: 250000, skala: .5, max: 9, le: 'Járőrözik a kikötőd körül: elsüllyeszti a támadó hajókat, elfogja az ellenség kereskedőhajóit', viz: 1 },
   { k: 'atom',   n: 'Árvízbomba',       ikon: '💣', ar: 750000, bomba: 1, r: 14, le: 'Kis körzetet áraszt el' },
   { k: 'hidro',  n: 'Szökőár-bomba',    ikon: '🌊', ar: 5000000, bomba: 1, r: 38, le: 'Nagy körzetet áraszt el' },
@@ -24,7 +24,7 @@ export const EPULET = [
 ];
 export const EP = Object.fromEntries(EPULET.map((e, i) => [e.k, { ...e, i }]));
 export const MAXP = 600, ALLY_T = 3000;   // legfeljebb ennyi játékos (törzsekkel együtt); a szövetség hossza körökben (5 perc)
-const VEDO_R = 15, PAJZS_R = 70, HAJO_R = 12, HAJO_LAT = 26, KIKOTO_R = 30, EPULET_TAV = 4, KER_T = 300, ISZAP_T = 1200, HAB_T = 1200;
+const VEDO_R = 15, PAJZS_R = EPULET.find(e => e.k === 'pajzs').hat, HAJO_R = 12, HAJO_LAT = 26, KIKOTO_R = 30, EPULET_TAV = 4, KER_T = 300, ISZAP_T = 1200, HAB_T = 1200;
 
 /* ---------- PRNG (mulberry32; az állapota .s-ben, hogy menthető legyen) ---------- */
 function rng(s) { const f = () => { s = (s + 0x6D2B79F5) | 0; f.s = s; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0); }; f.s = s; return f; }
