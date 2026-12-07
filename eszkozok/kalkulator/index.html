@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- HGWS – Online eszközeink: Öntözési kalkulátor. A számolás: szamol.js (calculateWater) · időjárás: ../idojaras.js (Open-Meteo) -->
 <html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Öntözési kalkulátor · HGWS</title>
-<link rel="stylesheet" href="../kozos.css?v=202612070931">
+<link rel="stylesheet" href="../kozos.css?v=202612071028">
 <style>
   .ket{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
   .valaszt{display:flex;flex-wrap:wrap;gap:6px}
@@ -46,9 +46,9 @@
 </div>
 </div>
 <script type="module">
-import { calculateWater, NOVENYEK, TALAJOK, MODOK, ESO_HASZNOSUL } from './szamol.js?v=202612070931';
-import { helyValaszto, idojaras } from '../idojaras.js?v=202612070931';
-import { $, tar, ft, esc } from '../kozos.js?v=202612070931';
+import { calculateWater, NOVENYEK, TALAJOK, MODOK, ESO_HASZNOSUL } from './szamol.js?v=202612071028';
+import { helyValaszto, idojaras } from '../idojaras.js?v=202612071028';
+import { $, tar, ft, esc } from '../kozos.js?v=202612071028';
 
 const T = tar.get('hgws_kalk', {});
 const all = { plant: T.plant || 'gyep', soil: T.soil || 'valyog', method: T.method || 'szorofej' };
