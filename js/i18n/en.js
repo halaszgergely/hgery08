@@ -172,6 +172,8 @@ export default {
   'DEMO': 'DEMO', 'CLOSED BETA': 'CLOSED BETA', 'BÉTA': 'BETA',
   'Ügyességi': 'Skill', 'Szimulátor': 'Simulator', 'Szimulátorok': 'Simulators', 'Akció': 'Action', 'Verseny': 'Racing', 'Stratégia': 'Strategy', 'Stratégia és építés': 'Strategy and building',
   'Többjátékos': 'Multiplayer', 'Logikai': 'Puzzle', 'Űr': 'Space', 'Kaland': 'Adventure',
+  'Autós foci turbóval: lőj gólt botok ellen vagy online.': 'Car football with boost: score against bots or online.',
+  'Autós foci turbóval és vetődéssel, botok ellen vagy online – rekord: a legjobb meccsed pontszáma.': 'Car football with boost and dodges, against bots or online – record: your best match score.',
   'Programozd a locsolódrónt: a kódod arat, ültet és locsol helyetted.': 'Program the sprinkler drone: your code harvests, plants and waters for you.',
   'Programozós kertjáték: a drónt a saját kódod vezérli – rekord: minél hamarabb megszerzett Arany Locsolófej.': 'Programming garden game: your own code flies the drone – record: getting the Golden Sprinkler Head as fast as possible.',
   'Gőzgépes szivattyútelep: fűtsd a kazánt, tartsd a nyomást, töltsd a víztornyot.': 'Steam pumping station: fire the boiler, hold the pressure, fill the water tower.',
