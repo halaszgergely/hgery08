@@ -2,10 +2,10 @@
    Közös felület: { g, kerek[], kormany, szem, kulso, ballonHely[], ballonok[], fenyek{elso, hatso, fek, index[]}, lovas?, sal? }.
    A modell origója a talajon, a jármű közepén; orr −Z. */
 import * as THREE from 'three';
-import { MODELS, makeHuman, poseModel, loadChars } from '../../locsolovaros/src/models.js?v=202612092153';
+import { MODELS, makeHuman, poseModel, loadChars } from '../../locsolovaros/src/models.js?v=202612092305';
 export { poseModel, loadChars };
-import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, ballon } from './modellkit.js?v=202612092153';
-import { SZIN } from './config.js?v=202612092153';
+import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, ballon } from './modellkit.js?v=202612092305';
+import { SZIN } from './config.js?v=202612092305';
 
 /* ---- motoros figura: bukósisak, kabát, sál ---- */
 function lovas(par, kabat = SZIN.zold, sisak = SZIN.sarga) { const g = new THREE.Group(); par.add(g);

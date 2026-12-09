@@ -1,7 +1,7 @@
 // Locsoló Város – repülőtér: kifutó, gurulóút, előtér, terminál, irányítótorony, hangárok, álló utasszállítók és a le- és felszálló járat.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612092153';
-import { signTex } from './textures.js?v=202612092153';
+import * as W from './world.js?v=202612092305';
+import { signTex } from './textures.js?v=202612092305';
 
 const quad = (P, a, b, c, d, n = [0, 1, 0]) => { P.pos.push(...a, ...b, ...c, ...a, ...c, ...d); for (let i = 0; i < 6; i++) P.nrm.push(...n); };
 const P0 = () => ({ pos: [], nrm: [] });
