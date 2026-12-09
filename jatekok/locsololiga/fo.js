@@ -1,7 +1,7 @@
 /* HGWS LOCSOLÓLIGA – menü, bemenet, főciklus, hang, online (gazda-hiteles, a kliens előre lejátssza a saját bemenetét). */
-import { TPS, DT, newWorld, step, bot, pack, unpack, packIn, unpackIn, MAXV } from './sim.js?v=202612092153';
-import { Rajz, SZINCSS } from './rajz.js?v=202612092153';
-import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612092153';
+import { TPS, DT, newWorld, step, bot, pack, unpack, packIn, unpackIn, MAXV } from './sim.js?v=202612092322';
+import { Rajz, SZINCSS } from './rajz.js?v=202612092322';
+import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612092322';
 
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), LOCAL = Q.has('local'), GAME = 'locsololiga', HK = 'hgws-locsololiga-hang', BK = 'hgws-locsololiga-best', CK = 'hgws-locsololiga-beall';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -152,7 +152,7 @@ let me = { uid: 'vendeg', name: 'Vendég' }, core = null, sig = null, net = null
 const sorok = new Map();   // gazda: uid → { q: [{ seq, my }], utolso }
 async function boot() {
   if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 7), name: Q.get('name') || 'Teszt' }; sig = localSignal('hgws_ll'); return kesz(); }
-  try { core = await import('../../js/core.js?v=202612092153'); } catch (e) { console.warn(e); }
+  try { core = await import('../../js/core.js?v=202612092322'); } catch (e) { console.warn(e); }
   if (!core || core.notConfigured || !core.auth) return kesz();
   core.FB.onAuthStateChanged(core.auth, async u => { if (u && !u.isAnonymous) { me = { uid: u.uid, name: u.displayName || 'Tag' }; try { const s = await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid)); if (s.exists()) me.name = s.data().name || me.name; } catch (_) {} sig = fireSignal(core.FB, core.db); } else sig = null; kesz(); });
 }
