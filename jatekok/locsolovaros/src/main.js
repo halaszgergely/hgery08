@@ -1,26 +1,27 @@
 // HGWS: Locsoló Város – főciklus és összekötés
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091541';
-import { initTextures } from './textures.js?v=202612091541';
-import { createRender } from './render.js?v=202612091541';
-import { createCity } from './city.js?v=202612091541';
-import { createInput } from './input.js?v=202612091541';
-import { createPlayer, pose, equipWeapons } from './player.js?v=202612091541';
-import { makeVehicle, stepVehicle, syncModel, collidePair, radius } from './physics.js?v=202612091541';
-import { VEH, repair } from './vehicles.js?v=202612091541';
-import { createPeds } from './npc.js?v=202612091541';
-import { createTraffic } from './traffic.js?v=202612091541';
-import { createFX } from './fx.js?v=202612091541';
-import { createWeapons, WEAPONS } from './weapons.js?v=202612091541';
-import { createActors } from './actors.js?v=202612091541';
-import { createWanted } from './wanted.js?v=202612091541';
-import { createAudio } from './audio.js?v=202612091541';
-import { createMarkers, createMissions, MAIN } from './missions.js?v=202612091541';
-import { createJobs } from './jobs.js?v=202612091541';
-import { createUI } from './ui.js?v=202612091541';
-import { createCamera, createCine } from './cine.js?v=202612091541';
-import { createDev } from './dev.js?v=202612091541';
-import { loadModels, fitVehicles } from './models.js?v=202612091541';
+import * as W from './world.js?v=202612091617';
+import { initTextures } from './textures.js?v=202612091617';
+import { createRender } from './render.js?v=202612091617';
+import { createCity } from './city.js?v=202612091617';
+import { createInput } from './input.js?v=202612091617';
+import { createPlayer, pose, equipWeapons } from './player.js?v=202612091617';
+import { makeVehicle, stepVehicle, syncModel, collidePair, radius } from './physics.js?v=202612091617';
+import { VEH, repair } from './vehicles.js?v=202612091617';
+import { createPeds } from './npc.js?v=202612091617';
+import { createTraffic } from './traffic.js?v=202612091617';
+import { createFX } from './fx.js?v=202612091617';
+import { createWeapons, WEAPONS } from './weapons.js?v=202612091617';
+import { createActors } from './actors.js?v=202612091617';
+import { createWanted } from './wanted.js?v=202612091617';
+import { createAudio } from './audio.js?v=202612091617';
+import { createMarkers, createMissions, MAIN } from './missions.js?v=202612091617';
+import { createJobs } from './jobs.js?v=202612091617';
+import { createUI } from './ui.js?v=202612091617';
+import { createCamera, createCine } from './cine.js?v=202612091617';
+import { createDev } from './dev.js?v=202612091617';
+import { loadModels, fitVehicles } from './models.js?v=202612091617';
+import { createSide } from './side.js?v=202612091617';
 
 const SAVE_KEY = 'hgws-locsolovaros-v1', SET_KEY = 'hgws-locsolovaros-settings';
 const newSave = () => ({ v: 1, money: 500, mission: 0, props: {}, garage: {}, jumps: {}, zero: 0, stats: { time: 0, dist: 0 }, log: [], weapons: null, pos: { x: 136, z: 27 }, tod: 9, day: 1 });
@@ -61,7 +62,7 @@ ctx.ui = createUI(ctx);
 ctx.cam = createCamera(camera);
 ctx.cine = createCine(camera, ctx.ui, ctx.input);
 ctx.missions = createMissions(ctx);
-ctx.jobs = createJobs(ctx);
+ctx.jobs = createJobs(ctx); ctx.mainCount = MAIN.length; ctx.side = createSide(ctx);
 ctx.dev = createDev(ctx);
 ctx.audio.onRadio = e => { if (!ctx.player.veh) return; if (e.type === 'song') ctx.ui.toast(`📻 ${e.station}: <b>${e.artist}</b> – ${e.title}`, 'radio'); if (e.type === 'ad') ctx.ui.toast(`REKLÁM · ${e.text}`, 'ad'); };
 ctx.input.onKonami = () => ctx.dev.activate();
@@ -230,7 +231,7 @@ function step(dt, wheelHeld) {
   // gyalogosok, szereplők
   ctx.peds.update(dt, p.x, p.z, R.Q.peds, { carNear: (x, z, r) => VL.some(b => b.speed > 2 && Math.abs(b.pos.x - x) < r && Math.abs(b.pos.z - z) < r) });
   ctx.actors.update(dt);
-  ctx.missions.update(dt); ctx.jobs.update(dt);
+  ctx.missions.update(dt); ctx.jobs.update(dt); ctx.side.update(dt);
   // sziréna-hang
   let sk = 0; for (const b of VL) if (b.siren) sk = Math.max(sk, 1 - Math.hypot(b.pos.x - camera.position.x, b.pos.z - camera.position.z) / 140); ctx.audio.siren(sk);
   // szökőkút és tűzcsapok

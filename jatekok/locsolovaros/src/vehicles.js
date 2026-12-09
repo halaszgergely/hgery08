@@ -1,7 +1,7 @@
 // Járművek: adatok és procedurális modellek (orr: −Z, fel: +Y). Karosszéria héjból (keresztmetszet-kulcsok), külön fényezés/üveg/lámpa/kerék hálóval.
 import * as THREE from 'three';
-import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612091541';
-import { MODELS, carParts } from './models.js?v=202612091541';
+import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612091617';
+import { MODELS, carParts } from './models.js?v=202612091617';
 
 /* ---------- anyagok ---------- */
 const MC = new Map(); const nmat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: .1, ...o });
@@ -60,7 +60,7 @@ export const VEH = {
   sport2: { glb: 'sport2', n: 'Aquila S', kind: 'car', m: 1300, P: 17500, vmax: 62, grip: 1.3, steer: .58, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 28000, cols: [0xe07a1a, 0xb11f2a, 0x15181c, 0xe8e8ea, 0x27ae60], radio: 'techno' },
   sport3: { glb: 'sport3', n: 'Aquila R', kind: 'car', m: 1250, P: 19500, vmax: 66, grip: 1.34, steer: .58, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 36000, cols: [0xe8e8ea, 0x1f5fbf, 0xf2c230, 0x15181c, 0xb11f2a], radio: 'techno' },
   mento: { glb: 'mento', n: 'Mentőautó', kind: 'car', m: 2400, P: 15000, vmax: 46, grip: 1.1, steer: .56, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 0, cols: [0xf2f2ee], radio: 0 },
-  tuzolto: { glb: 'tuzolto', n: 'Tűzoltóautó', kind: 'car', m: 9000, P: 52000, vmax: 30, grip: 1, steer: .5, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 0, cols: [0xb5121b], radio: 0, truck: 1 },
+  tuzolto: { glb: 'tuzolto', n: 'Tűzoltóautó', kind: 'car', m: 9000, P: 52000, vmax: 30, grip: 1, steer: .5, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 0, cols: [0xb5121b], radio: 0, truck: 1, sprayer: 1 },
   monster: { glb: 'oriaskereku', n: 'Óriáskerekű', kind: 'car', m: 3200, P: 30000, vmax: 40, grip: 1.3, steer: .55, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 45000, cols: [0x1f5fbf, 0xb11f2a, 0x27ae60, 0xf2c230], radio: 'techno' },
   vizugy2: { glb: 'jaror2', n: 'Vízügyi terepjáró', kind: 'car', m: 1700, P: 14500, vmax: 46, grip: 1.2, steer: .58, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 0, cols: [0xeef1f4], radio: 0, cop: 1, model: 'modern' },
   taxi: { glb: 'taxi', n: 'Lada Taxi', kind: 'car', m: 980, P: 7800, vmax: 40, grip: 1.08, steer: .6, wb: 2.42, tr: 1.35, r: .33, w: 1.61, h: 1.44, l: 4.07, price: 0, cols: [0xf2c230], radio: 'pop', model: 'lada', taxi: 1 },

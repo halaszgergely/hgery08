@@ -2,7 +2,7 @@
 <!-- HGWS – Online eszközeink: Közös kiadás-elszámoló (Splitwise-szerű). Mentés: localStorage (hgws_elszamolo).
      Megosztás szerver nélkül: a csoport tömörítve az URL-ben utazik – #/eszkozok/elszamolo/m=<adat> -->
 <html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Közös kiadás-elszámoló · HGWS</title>
-<link rel="stylesheet" href="../kozos.css?v=202612091541">
+<link rel="stylesheet" href="../kozos.css?v=202612091617">
 <style>
   .wrap{max-width:1000px}
   .csoportok{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
@@ -70,7 +70,7 @@
 <input type="file" id="impF" accept="application/json,.json" hidden>
 </div>
 <script type="module">
-import { $, $$, toast, masol, tar, esc, letolt } from '../kozos.js?v=202612091541';
+import { $, $$, toast, masol, tar, esc, letolt } from '../kozos.js?v=202612091617';
 const KULCS = 'hgws_elszamolo';
 let A = tar.get(KULCS, { csoportok: [], akt: null });
 const TIZ = { HUF: 0, CZK: 0 };
