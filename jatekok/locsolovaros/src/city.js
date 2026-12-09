@@ -1,8 +1,10 @@
 // A város megjelenítése: domborzat, folyó, utak, járdák, épületek (chunkonként, LOD-dal), utcabútor (instancing, a játékos körül újratöltve)
 import * as THREE from 'three';
-import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612090758';
-import * as W from './world.js?v=202612090758';
-import { facadeMat, FACADE, groundMats, signTex, graffitiTex } from './textures.js?v=202612090758';
+import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612091036';
+import * as W from './world.js?v=202612091036';
+import { facadeMat, FACADE, groundMats, signTex, graffitiTex, shopMat, SHOPS } from './textures.js?v=202612091036';
+const BOLTOS = { old: 1, old2: 1, panel: 1, brick: 1, office: 1 };
+const PLAKAT = [['HGWS – ha szárad a kert', '#1f8fd6', '#fff'], ['LOCSOLÓ RÁDIÓ 101.1', '#d9822b', '#fff'], ['GYROS 0–24', '#b02a2a', '#ffe9a8'], ['VÍZÜGY: FIGYELÜNK', '#10202e', '#f2c230'], ['LOCSOLÓFEJ SZERVIZ', '#f2c230', '#10202e'], ['SZILÁRD NEM ALSZIK', '#2a1414', '#ff5a4a']];
 
 const V3 = THREE.Vector3;
 function quad(pos, uv, nrm, a, b, c, d, ua, ub, uc, ud, n) { pos.push(...a, ...b, ...c, ...a, ...c, ...d); uv.push(...ua, ...ub, ...uc, ...ua, ...uc, ...ud); for (let i = 0; i < 6; i++) nrm.push(...n); }
@@ -102,12 +104,23 @@ export function createCity(scene, Q) {
     const lo = new THREE.Mesh(g, loMat); lo.matrixAutoUpdate = false; lo.frustumCulled = false; root.add(lo); }
   const setVis = (i, v) => { const k = v ? 255 : 0; if (visData[i * 4] !== k) { visData[i * 4] = k; visTex.needsUpdate = true; } };
   function buildHi(ch) {
-    const g = new THREE.Group(), by = {}, roofs = { flat: P0(), tile: P0(), metal: P0(), par: P0() }, extra = [];
+    const g = new THREE.Group(), by = {}, roofs = { flat: P0(), tile: P0(), metal: P0(), par: P0() }, extra = [], bolt = P0();
     const W2 = st => (by[st] ||= P0());
     for (const o of ch.B.b) {
       if (o.tank || o.chimney || o.tower || o.pipes) { extra.push(o); continue; }
       const x0 = o.x - o.w / 2, x1 = o.x + o.w / 2, z0 = o.z - o.d / 2, z1 = o.z + o.d / 2, y0 = o.y0, y1 = o.y0 + o.h, P = W2(o.style);
       walls(o, x0, z0, x1, z1, y0, y1, P.pos, P.uv, P.nrm, o.style === 'house' ? 1.5 : 0);
+      // üzletportálok az utcára néző földszinten (kb. 8 méterenként egy bolt)
+      if (BOLTOS[o.style] && o.h >= 7) { const r = W.rng(((o.x * 73 + o.z * 151) | 0) + 9), e = .07, ya = y0, yb = y0 + 3.6, utca = (c, ir) => { const k = Math.round(c / W.PITCH) * W.PITCH; return Math.abs(k - c) < 19 && (k - c) * ir > 0; };
+        const sav = (hossz, pont, n) => { const db = Math.max(1, Math.round(hossz / 8)); for (let i = 0; i < db; i++) { if (r() < .12) continue; const s = Math.floor(r() * SHOPS.length), u0 = (s % 8) / 8, u1 = u0 + 1 / 8, v1 = 1 - Math.floor(s / 8) / 2, v0 = v1 - .5, a = pont(i / db), b = pont((i + 1) / db);
+          quad(bolt.pos, bolt.uv, bolt.nrm, [a[0], ya, a[1]], [b[0], ya, b[1]], [b[0], yb, b[1]], [a[0], yb, a[1]], [u0, v0], [u1, v0], [u1, v1], [u0, v1], n); } };
+        if (utca(z1, 1)) sav(o.w, f => [x0 + o.w * f, z1 + e], [0, 0, 1]); if (utca(z0, -1)) sav(o.w, f => [x1 - o.w * f, z0 - e], [0, 0, -1]);
+        if (utca(x1, 1)) sav(o.d, f => [x1 + e, z1 - o.d * f], [1, 0, 0]); if (utca(x0, -1)) sav(o.d, f => [x0 - e, z0 + o.d * f], [-1, 0, 0]); }
+      // lapos tető: lépcsőház, klímák, néhol óriásplakát
+      if (o.roof === 'flat' && o.w > 11 && o.d > 11 && !o.sign) { const r = W.rng(((o.x * 31 + o.z * 57) | 0) + 3); boxG(o.x - 1.6 + (r() - .5) * o.w * .4, y1, o.z - 1.4 + (r() - .5) * o.d * .4, o.x + 1.6 + (r() - .5) * o.w * .1, y1 + 2.7, o.z + 1.4 + (r() - .5) * o.d * .1, roofs.par, 3);
+        for (let k = 0; k < 3; k++) { const ax = o.x + (r() - .5) * (o.w - 5), az = o.z + (r() - .5) * (o.d - 5); boxG(ax - .8, y1, az - .6, ax + .8, y1 + 1, az + .6, roofs.par, 3); }
+        if (o.h > 16 && r() < .4) { const sz = PLAKAT[Math.floor(r() * PLAKAT.length)], tx = signTex(sz[0], sz[1], sz[2]), bw = Math.min(o.w - 2, 13), m = new THREE.Mesh(new THREE.PlaneGeometry(bw, bw / 5.3), new THREE.MeshStandardMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: .2, roughness: .6, side: THREE.DoubleSide }));
+          m.position.set(o.x, y1 + 1.6 + bw / 10.6, z0 + .4); m.rotation.y = Math.PI; g.add(m); m.userData.sign = 1; for (const sx of [-bw * .35, bw * .35]) boxG(o.x + sx - .12, y1, z0 + .5, o.x + sx + .12, y1 + 1.7, z0 + .74, roofs.par, 3); } }
       if (o.roof === 'flat') { flatTop(x0, z0, x1, z1, y1, roofs.flat.pos, roofs.flat.uv, roofs.flat.nrm, 6);
         const t = .35; for (const [a, b, c, d] of [[x0, z0, x1, z0 + t], [x0, z1 - t, x1, z1], [x0, z0, x0 + t, z1], [x1 - t, z0, x1, z1]]) boxG(a, y1, b, c, y1 + .9, d, roofs.par, 3); }
       else if (o.roof === 'saw') { const n = Math.max(2, Math.round(o.w / 10)), sw = o.w / n, R = roofs.metal; for (let i = 0; i < n; i++) { const a = x0 + i * sw, b = a + sw;
@@ -146,6 +159,7 @@ export function createCity(scene, Q) {
       else if (o.tower) g.add(lookout(o, concrete, darkM));
       else if (o.pipes) { const pm = new THREE.MeshStandardMaterial({ color: 0x2f7d4a, roughness: .5, metalness: .5 }); for (const [ax, az, bx, bz] of [[-8, -14, 15, -14], [15, -14, 15, 9], [-8, -14, -18, 9]]) { const L = Math.hypot(bx - ax, bz - az), m = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, L, 10), pm); m.rotation.z = Math.PI / 2; m.rotation.y = -Math.atan2(bz - az, bx - ax); m.position.set(o.x + (ax + bx) / 2, W.terrain(o.x, o.z) + 1.4, o.z + (az + bz) / 2); g.add(m); } }
     }
+    if (bolt.pos.length) { const m = new THREE.Mesh(geo(bolt.pos, bolt.uv, bolt.nrm), shopMat()); m.receiveShadow = true; g.add(m); }
     for (const st in by) { const P = by[st]; if (!P.pos.length) continue; const m = new THREE.Mesh(geo(P.pos, P.uv, P.nrm), facadeMat(st)); m.castShadow = m.receiveShadow = true; g.add(m); }
     const R = [[roofs.flat, roofFlat], [roofs.tile, M.roofTile], [roofs.metal, M.roofMetal], [roofs.par, parapetM]]; for (const [P, mat] of R) if (P.pos.length) { const m = new THREE.Mesh(geo(P.pos, P.uv, P.nrm), mat); m.castShadow = m.receiveShadow = true; g.add(m); }
     // telekhatár-kerítések és burkolat
@@ -229,6 +243,7 @@ export function createCity(scene, Q) {
     if (!lastProp || Math.hypot(px - lastProp[0], pz - lastProp[1]) > 40) refreshProps(px, pz, Q().props);
     updateLights(t);
     lampM.emissiveIntensity = env.lampsOn ? 2.4 : 0;
+    shopMat().emissiveIntensity = .12 + env.night * 1.25;
     for (const st of ['office', 'hgws', 'panel', 'old', 'old2', 'brick', 'warehouse', 'house', 'villa', 'garage', 'szerviz', 'hgwsg']) facadeMat(st).emissiveIntensity = env.night * (st === 'office' ? 1.1 : .9);
     if (statueRef) { statueRef.visible = !statueHidden; if (statueRef.userData.arm) statueRef.userData.arm.rotation.y = t * 1.5; }
     M.water.map.offset.x = t * .01;
