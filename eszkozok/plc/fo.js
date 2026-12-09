@@ -1,5 +1,5 @@
 // HGWS PLC-szimulátor – létradiagram-szerkesztő, ciklikus futtatás, szimulált folyamatok
-import { $, $$, esc, toast, tar, letolt } from '../kozos.js?v=202612091949';
+import { $, $$, esc, toast, tar, letolt } from '../kozos.js?v=202612092037';
 
 /* ================= elemek ================= */
 const COLS = 9, CW = 84, RH = 72, X0 = 16, Y0 = 6;

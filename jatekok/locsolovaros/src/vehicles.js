@@ -1,7 +1,7 @@
 // Járművek: adatok és procedurális modellek (orr: −Z, fel: +Y). Karosszéria héjból (keresztmetszet-kulcsok), külön fényezés/üveg/lámpa/kerék hálóval.
 import * as THREE from 'three';
-import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612091949';
-import { MODELS, carParts } from './models.js?v=202612091949';
+import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612092037';
+import { MODELS, carParts, planeParts } from './models.js?v=202612092037';
 
 /* ---------- anyagok ---------- */
 const MC = new Map(); const nmat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: .1, ...o });
@@ -69,6 +69,8 @@ export const VEH = {
   vizugy: { glb: 'jaror', n: 'Vízügyi járőrautó', kind: 'car', m: 1300, P: 12500, vmax: 48, grip: 1.18, steer: .6, wb: 2.6, tr: 1.5, r: .34, w: 1.8, h: 1.45, l: 4.5, price: 0, cols: [0x1d4f8f], mcols: [0xeef1f4], radio: 0, cop: 1, model: 'modern' },
   pancel: { n: 'Vízügyi páncélautó', kind: 'car', m: 9000, P: 60000, vmax: 30, grip: 1.05, steer: .5, wb: 3.6, tr: 2.1, r: .6, w: 2.6, h: 2.6, l: 6.8, price: 0, cols: [0x2c3e50], radio: 0, cop: 1, armored: 1 },
   ka26: { n: 'HGWS Ka-26', kind: 'heli', m: 2500, P: 0, vmax: 42, grip: 1, steer: 0, wb: 0, tr: 0, r: 0, w: 2.6, h: 4, l: 7.8, price: 0, cols: [0xe8833a], radio: 'pop' },
+  kisgep: { n: 'HGWS kisgép', kind: 'plane', m: 1100, P: 0, vmax: 62, grip: 1, steer: 0, wb: 0, tr: 0, r: 0, w: 10.9, h: 3, l: 11, price: 0, cols: [0xe8833a, 0xf2f4f6, 0x2a9bd8, 0xd43d2f], radio: 'pop' },
+  permetezo: { n: 'Locsolórepülő', kind: 'plane', m: 1300, P: 0, vmax: 55, grip: 1, steer: 0, wb: 0, tr: 0, r: 0, w: 10.9, h: 3, l: 11, price: 0, cols: [0xf2c230], radio: 'mulatos', sprayer: 1, model: 'kisgep' },
   vizheli: { n: 'Vízügyi helikopter', kind: 'heli', m: 2500, P: 0, vmax: 45, grip: 1, steer: 0, wb: 0, tr: 0, r: 0, w: 2.6, h: 4, l: 7.8, price: 0, cols: [0x1d4f8f], radio: 0, cop: 1, model: 'ka26' },
   tank: { n: 'HGWS T-55 „Vízágyú”', kind: 'tank', m: 36000, P: 260000, vmax: 15, grip: 1.6, steer: 0, wb: 3.9, tr: 2.6, r: .45, w: 3.3, h: 2.4, l: 6.4, price: 0, cols: [0x4f5a3a], radio: 'techno' }
 };
@@ -134,6 +136,13 @@ export function buildVehicle(id, colorIdx = 0) {
     add(body, box(.22, .08, .55), mat(0x1a1a1a), 0, .95, .25); add(body, new THREE.CylinderGeometry(.025, .025, .85, 6), CHROME(), 0, .72, -.62).rotation.x = .35; add(body, box(.62, .04, .04), CHROME(), 0, 1.12, -.72);
     add(body, new THREE.CylinderGeometry(.09, .09, .1, 12).rotateX(Math.PI / 2), nmat(0xfff6d8, { emissive: 0xfff2c8, emissiveIntensity: .2 }), 0, 1.02, -.76); if (M === 'riga') add(body, box(.36, .22, .42), paint, 0, .9, .65);
     out.L = { hl: body.children.at(-1).material, tl: nmat(0xb01818, { emissive: 0xff2020, emissiveIntensity: .2 }), F: [], R: [] }; wheelsAt([[0, -J.wb / 2, 1], [0, J.wb / 2, 0]], J.r, .08); }
+  else if (J.kind === 'plane') { // kisrepülő: modellből, vagy tartalékként kódból (törzs, szárny, vezérsík, légcsavar)
+    if (!planeParts(body, paint, out)) { add(body, loft([[-5.2, .1, .1, .1, 1.2, 4], [-4.2, .55, .6, .5, 1.25, 4], [-1.5, .7, .75, .55, 1.35, 4], [1, .6, .6, .5, 1.4, 4], [5.4, .08, .08, .08, 1.7, 3]]), paint);
+      add(body, box(10.8, .16, 1.7), paint, 0, 2.05, -1.2); add(body, box(3.6, .1, 1), paint, 0, 1.7, 4.9); add(body, box(.12, 1.5, 1.2), paint, 0, 2.4, 4.9); add(body, box(1.2, .5, 1.6), GLASS(), 0, 1.85, -1.6);
+      for (const [x, z] of [[-1.3, -1.6], [1.3, -1.6], [0, -4.2]]) { add(body, box(.08, 1, .08), TRIM(), x, .55, z); add(body, new THREE.CylinderGeometry(.3, .3, .16, 10).rotateZ(Math.PI / 2), TRIM(), x, .3, z); }
+      out.prop = new THREE.Group(); out.prop.position.set(0, 1.2, -5.3); body.add(out.prop); add(out.prop, box(2.3, .16, .05), TRIM()); out.disc = add(out.prop, new THREE.CircleGeometry(1.2, 20), nmat(0x20242a)); out.disc.material = new THREE.MeshBasicMaterial({ color: 0x20242a, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false }); }
+    if (J.sprayer) for (const s of [-1, 1]) add(body, new THREE.CylinderGeometry(.28, .28, 2.4, 10).rotateX(Math.PI / 2), mat(0x2a9bd8), s * 2.6, 1.05, -.6);   // víztartályok a szárny alatt
+    out.L = { hl: nmat(0xffffff), tl: nmat(0xffffff), F: [], R: [] }; }
   else if (M === 'ka26') { // koaxiális rotoros könnyű helikopter: kabin, két farokgerenda, két rotor
     add(body, loft([[-2.2, .02, .02, .02, 1.6, 3], [-1.8, .75, .8, .55, 1.65, 3], [-.6, .95, .95, .6, 1.75, 4], [.6, .9, .9, .55, 1.75, 4], [1.1, .6, .6, .4, 1.8, 3]]), paint);
     add(body, loft([[-2.15, .02, .02, .02, 1.75, 3], [-1.7, .72, .65, .2, 1.95, 3], [-.8, .9, .7, .1, 2.05, 3], [-.4, .02, .02, .02, 2.2, 3]]), GLASS());

@@ -1,10 +1,10 @@
 // Mellékmunkák (taxi, HGWS-kiszállítás, utcai verseny, kaszkadőrugrás), ingatlanok és garázsok, Locsolófej Szerviz (átfestés, tuning), ZERO-titok.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091949';
-import { MAIN, gardens, pools } from './missions.js?v=202612091949';
-import { steerTo } from './traffic.js?v=202612091949';
-import { stepVehicle } from './physics.js?v=202612091949';
-import { VEH, repair } from './vehicles.js?v=202612091949';
+import * as W from './world.js?v=202612092037';
+import { MAIN, gardens, pools } from './missions.js?v=202612092037';
+import { steerTo } from './traffic.js?v=202612092037';
+import { stepVehicle } from './physics.js?v=202612092037';
+import { VEH, repair } from './vehicles.js?v=202612092037';
 
 export const TUNE = { eng: ['Motor', [2500, 6000, 12000]], brake: ['Fék', [1200, 3000, 6000]], grip: ['Gumik', [1500, 3500, 7000]], armor: ['Páncél', [3000, 7000, 14000]] };
 export const SHOPS = [{ id: 'szerviz1', ...W.PLACES.szerviz1, mx: -250, mz: -162 }, { id: 'szerviz2', ...W.PLACES.szerviz2, mx: 350, mz: -362 }];
@@ -31,6 +31,8 @@ export function createJobs(ctx) {
       list.forEach((v, i) => { const k = g.id + i; if (near && !parked.has(k) && v) { const off = (i - (list.length - 1) / 2) * 6, b = ctx.addVehicle(v.id, g.x + off, g.z - 8, Math.PI, v.color); Object.assign(b.tune, v.tune || {}); b.keep = 1; b.garaged = k; parked.set(k, b); }
         else if (!near && parked.has(k)) { const b = parked.get(k); if (ctx.player.veh !== b && ctx.vehicles.includes(b)) ctx.removeVehicle(b); parked.delete(k); } }); }
     if (S.zero && !ctx.vehicles.some(b => b.id === 'tank')) { if (Math.hypot(-525 - px, 140 - pz) < 220) { const t = ctx.addVehicle('tank', -525, 140, 0); t.keep = 1; } }
+    // a repülőtér gépei
+    ctx.gepek ||= []; W.AIR.spots.forEach((s, i) => { const b = ctx.gepek[i], d = Math.hypot(s.x - px, s.z - pz), near = d < 330 && (d > 60 || !b); if (near && (!b || !ctx.vehicles.includes(b))) { const g = ctx.addVehicle(s.id, s.x, s.z, s.yaw, i); g.keep = 1; ctx.gepek[i] = g; } });
     if (!ctx.ka26 || !ctx.vehicles.includes(ctx.ka26)) { if (Math.hypot(174 - px, 58 - pz) < 250) { const h = ctx.addVehicle('ka26', 174, 58, 0); h.pos.y = W.surfaceY(174, 58, 20, 0); h.keep = 1; ctx.ka26 = h; } }
   }
   /* ---------- Locsolófej Szerviz ---------- */

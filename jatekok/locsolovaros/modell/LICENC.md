@@ -7,6 +7,7 @@ Minden fájl **CC0 1.0 (közkincs)** licencű forrásból készült: szabadon fe
 | `munkas`, `laza`, `kapucnis`, `oltonyos`, `kommandos`, `gazda`, `strandolo`, `punk` | Ultimate Modular Men (2022): Worker, Casual_2, Casual_Hoodie, Suit, Swat, Farmer, Beach, Punk | Quaternius |
 | `munkasno`, `lazano`, `ruhasno`, `kosztumosno`, `punkno` | Ultimate Modular Women (2022): Worker, Casual, Formal, Suit, Punk | Quaternius |
 | `fa.glb`, `lomb.png` | Ultimate Stylized Nature (2022): MapleTree_1 és a levéltextúrája (zöldre színezve) | Quaternius |
+| `kisgep.glb` | Airplane Pack (2017): SmallPlane | Quaternius |
 | `kisauto`, `szedan`, `kombi`, `taxi`, `jaror`, `sport2`, `sport3` | LowPoly Cars (2018): NormalCar2, NormalCar1, SUV, Taxi, Cop, SportsCar, SportsCar2 | Quaternius |
 | `sport`, `platos`, `furgon` | Zombie Apocalypse Kit (2024): Vehicle_Sports, Vehicle_Pickup, Vehicle_Truck | Quaternius |
 | `szedan2`, `ferdehatu`, `terepjaro`, `kupe`, `izomauto`, `izomauto2`, `kabrio`, `limuzin`, `platos2`, `kisbusz`, `mento`, `jaror2`, `busz`, `teherauto`, `tuzolto`, `oriaskereku` | Free Low Poly Vehicles Pack (2022): Sedan, Hatchback, SUV, Sports, Muscle, Muscle 2, Roadster, Limousine, Pickup, Van, Ambulance, Police SUV, Bus, Truck, Firetruck, Monster Truck | Raphael Gonçalves (Rgsdev) |

@@ -85,7 +85,7 @@ export function createAudio() {
       else { menuOn = false; if (radioOn < 0) el?.pause(); } },
     get station() { return radioOn; },
     get playing() { return el && !el.paused ? { src: el.src.split('/').pop().split('?')[0], t: el.currentTime, stream, menu: menuOn } : null; },
-    engine(on, rpm, kind) { if (!ac) return; const t = ac.currentTime; engG.gain.setTargetAtTime(on && kind !== 'heli' ? .11 : 0, t, .08); const f = kind === 'bike' ? 70 + rpm * 160 : kind === 'tank' ? 30 + rpm * 40 : 38 + rpm * 90; eng.frequency.setTargetAtTime(f, t, .05); eng.sub.frequency.setTargetAtTime(f / 2, t, .05); engF.frequency.setTargetAtTime(300 + rpm * 1400, t, .05);
+    engine(on, rpm, kind) { if (!ac) return; const t = ac.currentTime; engG.gain.setTargetAtTime(on && kind !== 'heli' ? .11 : 0, t, .08); const f = kind === 'bike' ? 70 + rpm * 160 : kind === 'plane' ? 62 + rpm * 70 : kind === 'tank' ? 30 + rpm * 40 : 38 + rpm * 90; eng.frequency.setTargetAtTime(f, t, .05); eng.sub.frequency.setTargetAtTime(f / 2, t, .05); engF.frequency.setTargetAtTime(300 + rpm * 1400, t, .05);
       heliG.gain.setTargetAtTime(on && kind === 'heli' ? .5 * rpm : 0, t, .2); },
     heliNear(k) { if (!ac) return; heliG.gain.setTargetAtTime(Math.max(heliG.gain.value * 0, k * .35), ac.currentTime, .3); },
     spray(on) { if (!ac) return; sprayG.gain.setTargetAtTime(on ? .14 : 0, ac.currentTime, on ? .02 : .15); clearTimeout(A._sp); if (on) A._sp = setTimeout(() => A.spray(false), 120); },

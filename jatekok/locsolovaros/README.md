@@ -29,6 +29,8 @@ Böngészőben fut, buildelés nélkül (ES modulok, three.js r170, import map).
 | Fényszóró | L | – |
 | Helikopter emelkedés / süllyedés | Szóköz / Shift | RB / LB |
 | Helikopter oldalazás | Q / E | jobb kar |
+| Repülő gáz / fék | W / S | RT / LT |
+| Repülő emelkedés / süllyedés (felszállás: gáz, majd Szóköz) | Szóköz / Shift | RB / LB |
 | Térkép (zoom: görgő, útpont: kattintás) | M | Back |
 | Telefon | ↑ | D-pad ↑ |
 | Kamera-távolság | C | R3 |
@@ -41,7 +43,9 @@ Fejlesztői menü: ↑ ↑ ↓ ↓ ← → ← → B A. Repülés, isten mód, k
 
 - **Város:** 16 × 16 tömb (1,6 × 1,6 km): Belváros a Városházával, panelnegyed, ipari zóna két szennyvízátemelővel és Szilárd raktárával, Avas-domb kilátóval, Sajó-part négy híddal, kertváros (kerítéses házak, medencék), autópálya lehajtóval. HGWS-központ garázzsal, irodával, helipaddal és az Arany Locsolófej szobrával a tetőn.
 - **Élő város:** járókelők a járdahálózaton (zebrán kelnek át), forgalom sávkövetéssel és működő jelzőlámpákkal, Ikarus buszok, két villamos a Fő utcán megállókkal.
-- **Járművek:** Trabant 601, Lada 1200 (taxi is), Wartburg 353, Babetta, Riga moped, Ikarus 260, IFA W50, Kamaz, modern autó, HGWS szervizkisbusz, HGWS locsolókocsi (fecskendővel), Ka-26 helikopter a garázs tetején, titkos vízágyús tank. Horpadás, berepedő szélvédő, füst, tűz, robbanás.
+- **Város:** nem sakktábla. A térkép legyezőszerűen hajlik a kanyargó Sajó mentén, a tömbök mérete változó, az utcák egy része fasoros sétány (ott nincs úttest), két nagy park (Népkert, Kertvárosi liget) és szabálytalan városszél van. A logika egyenes rácson számol, a kirajzolás és a térkép hajlítja meg (`?egyenes` paraméterrel kikapcsolható).
+- **Repülőtér:** a város keleti szélén: bekötőút, parkoló, terminál, irányítótorony, két hangár, előtér, gurulóút és 860 méteres kifutó; a kapuknál utasszállítók állnak, és menetrend szerint le- és felszáll egy járat. A hangárok előtt vezethető kisgépek várnak.
+- **Járművek:** Trabant 601, Lada 1200 (taxi is), Wartburg 353, Babetta, Riga moped, Ikarus 260, IFA W50, Kamaz, modern autó, HGWS szervizkisbusz, HGWS locsolókocsi (fecskendővel), Ka-26 helikopter a garázs tetején, titkos vízágyús tank, a repülőtéren HGWS kisgép és locsolórepülő (a levegőből locsol). Horpadás, berepedő szélvédő, füst, tűz, robbanás.
 - **Fegyverek:** vízpisztoly, locsolótömlő, vízbomba, öntözőpuska, vízágyú.
 - **Körözés:** 1–5 csillag. A Vízügyi Ellenőrzés autókkal üldöz, gyalog is lekapcsol. 3 csillagtól útzár, 4-től helikopter keresőfénnyel, 5-nél vízágyús páncélautók. Ha egyik egység sem lát, a csillagok egyenként elfogynak. A Locsolófej Szervizben átfestéssel eltűnik a körözés.
 - **Történet:** 8 fő küldetés átvezető jelenetekkel (kameramozgás és feliratok): Első munkanap, Kiszáradt kertek, Csőtörés a piacon, Átemelő-szabotázs, Futár az Avasról, Légi felderítés, Raktárbetörés, Az Arany Locsolófej.
@@ -81,7 +85,9 @@ src/city.js         megjelenítés: domborzat, utak, járdák, hidak, épületho
 src/textures.js     procedurális textúrák (homlokzatok éjszakai ablakokkal, aszfalt, burkolat, tábla, graffiti)
 src/render.js       renderer, ég, nap / hold, köd, eső, bloom, GTAO, minőségi szintek
 src/vehicles.js     járműadatok, autómodellek összerakása (a többi jármű kódból készül), horpadás
-src/physics.js      saját járműfizika (autó, moped, helikopter, tank), ütközések, sérülés
+src/physics.js      saját járműfizika (autó, moped, helikopter, repülő, tank), ütközések, sérülés
+src/warp.js         a város meghajlítása (szögtartó leképezés az árnyalóban és a térképen)
+src/airport.js      repülőtér: kifutó, előtér, terminál, torony, hangárok, utasszállítók
 src/traffic.js      forgalmi AI, sávok, lámpák, villamos, „vezess oda” AI
 src/npc.js          példányosított járókelők
 src/actors.js       teljes modellű szereplők (rendőr, verőember, történeti alakok)
