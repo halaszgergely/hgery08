@@ -1,9 +1,9 @@
 // Kezelőfelület: HUD (forgó minitérkép útvonallal, élet/páncél, pénz, csillagok), nagy térkép (zoom, útpont), telefon (küldetések, névjegyek, HGWS Banki App),
 // fegyverkerék, menük (főmenü HGWS STUDIOS intróval, szünet, beállítások, irányítás), átvezetők feliratai, értesítések.
-import * as W from './world.js?v=202612091541';
-import { WEAPONS } from './weapons.js?v=202612091541';
-import { MAIN } from './missions.js?v=202612091541';
-import { VEH } from './vehicles.js?v=202612091541';
+import * as W from './world.js?v=202612091617';
+import { WEAPONS } from './weapons.js?v=202612091617';
+import { MAIN } from './missions.js?v=202612091617';
+import { VEH } from './vehicles.js?v=202612091617';
 
 const $ = (h, p) => { const d = document.createElement('div'); d.innerHTML = h.trim(); const e = d.firstChild; p && p.appendChild(e); return e; };
 const fmt = n => Math.round(n).toLocaleString('hu') + ' Ft';
@@ -104,7 +104,9 @@ export function createUI(ctx) {
     if (!papp) { pbody.innerHTML = `<div class="apps">${APPS.map((a, i) => `<div class="app ${i === psel ? 'sel' : ''}" data-i="${i}"><div class="ic" style="background:${a[3]}">${a[2]}</div>${a[1]}</div>`).join('')}</div>`; pbody.querySelectorAll('.app').forEach(e => e.onclick = () => { psel = +e.dataset.i; pOpen(); }); return; }
     let h = `<div class="back">‹ Vissza</div><div class="pg">`; prow = [];
     if (papp === 'kuld') { h += '<h3>Küldetések</h3>'; MAIN.forEach((m, i) => { h += `<div class="row"><span>${i + 1}. ${i <= S.mission ? m.n : '???'}</span><small>${i < S.mission ? '✔' : i === S.mission ? 'aktuális' : ''}</small></div>`; });
-      h += `<h3>Mellék</h3><div class="row"><span>Ugratók</span><small>${Object.keys(S.jumps).length}/${W.JUMPS.length}</small></div><div class="row"><span>ZERO titok</span><small>${S.zero ? '✔' : '?'}</small></div>`; }
+      for (const ct of ctx.side.CONTACTS) { const L = ctx.side.LIST[ct.id], k = S.side?.[ct.id] || 0, nyitva = S.mission >= ct.need; h += `<h3>${nyitva ? ct.n : '???'}</h3>`;
+        L.forEach((m, i) => { const row = prow.length; h += `<div class="row ${nyitva && i === k ? '' : ''}" ${nyitva && i === k ? `data-i="${row}"` : ''}><span>${nyitva && i <= k ? m.n : '???'}</span><small>${i < k ? '✔' : nyitva && i === k ? 'útvonal ▸' : ''}</small></div>`; if (nyitva && i === k) prow[row] = () => { U.waypoint = { x: ct.x, z: ct.z, kind: 'way' }; ctx.ui.toast(`Útvonal: ${ct.n}`); }; }); }
+      h += `<h3>Mellék</h3><div class="row"><span>Locsolórohamok</span><small>${Object.keys(S.ramp || {}).length}/6</small></div><div class="row"><span>Arany csaptelepek</span><small>${Object.keys(S.gold || {}).length}/20</small></div><div class="row"><span>Ugratók</span><small>${Object.keys(S.jumps).length}/${W.JUMPS.length}</small></div><div class="row"><span>ZERO titok</span><small>${S.zero ? '✔' : '?'}</small></div>`; }
     if (papp === 'nev') { h += '<h3>Névjegyek</h3>'; const C = [['Anna (HGWS iroda)', 'Mellékmunka-tipp', () => { ctx.ui.toast('Anna: „A garázs mellett, a zöld jelnél vár a kiszállítás. Medence vagy kert, te döntesz!”'); }],
         ['Feri bácsi (szerelő)', 'Javítás helyben – 600 Ft', () => { const v = ctx.player.veh; if (!v) return U.toast('Feri bácsi: „Előbb ülj be valamibe, fiam.”'); if (S.money < 600) return U.toast('Nincs elég pénzed'); ctx.money(-600, 'Feri bácsi javítás'); ctx.repairVehicle(v); U.toast('Feri bácsi: „Kalapács, drót, kész is!”'); }],
         ['Taxiközpont', 'Taxi hívása – 200 Ft', () => { if (S.money < 200) return U.toast('Nincs elég pénzed'); ctx.money(-200, 'Taxi hívás'); ctx.callTaxi(); U.toast('Taxiközpont: „Kocsi úton!”'); }],
@@ -114,7 +116,7 @@ export function createUI(ctx) {
       h += `<h3>HGWS Banki App</h3><div style="opacity:.7">Egyenleg</div><div class="bal">${fmt(S.money)}</div><div class="row"><span>Ingatlanbevétel</span><small>${fmt(inc)}/nap</small></div>`;
       for (const p of W.PROPS_FOR_SALE) h += `<div class="row"><span>${p.n}</span><small>${S.props[p.id] ? 'saját' : fmt(p.price)}</small></div>`;
       h += '<h3>Tranzakciók</h3>' + (S.log.slice(-12).reverse().map(l => `<div class="row"><span>${l[1]}</span><small style="color:${l[0] < 0 ? '#ff8a7a' : '#7cf08a'}">${l[0] > 0 ? '+' : ''}${fmt(l[0])}</small></div>`).join('') || '<div style="opacity:.6">Még nincs tranzakció.</div>'); }
-    if (papp === 'stat') { const st = S.stats; h += `<h3>Statisztika</h3>${[['Játékidő', `${Math.floor(st.time / 3600)} ó ${Math.floor(st.time / 60 % 60)} p`], ['Megtett út', `${(st.dist / 1000).toFixed(1)} km`], ['Fő küldetések', `${S.mission}/${MAIN.length}`], ['Taxifuvarok', st.fares || 0], ['HGWS-munkák', st.jobs || 0], ['Megnyert versenyek', st.races || 0], ['Ugrások', st.jumps || 0], ['Eláztatott járókelők', st.soaked || 0], ['Összetört járművek', st.wrecks || 0], ['Legnagyobb körözés', '★'.repeat(st.maxWanted || 0) || '–']].map(([a, b]) => `<div class="row"><span>${a}</span><small>${b}</small></div>`).join('')}`; }
+    if (papp === 'stat') { const st = S.stats; h += `<h3>Statisztika</h3>${[['Játékidő', `${Math.floor(st.time / 3600)} ó ${Math.floor(st.time / 60 % 60)} p`], ['Megtett út', `${(st.dist / 1000).toFixed(1)} km`], ['Teljesítés', `${ctx.side.percent}%`], ['Fő küldetések', `${S.mission}/${MAIN.length}`], ['Mellékküldetések', `${Object.values(S.side || {}).reduce((a, b) => a + b, 0)}/9`], ['Locsolórohamok', `${Object.keys(S.ramp || {}).length}/6`], ['Arany csaptelepek', `${Object.keys(S.gold || {}).length}/20`], ['Megmentett betegek', st.saved || 0], ['Eloltott tüzek', st.fires || 0], ['Elfogott gyanúsítottak', st.busts || 0], ['Buszmegállók', st.stops || 0], ['Kivitt lángosok', st.langos || 0], ['Taxifuvarok', st.fares || 0], ['HGWS-munkák', st.jobs || 0], ['Megnyert versenyek', st.races || 0], ['Ugrások', st.jumps || 0], ['Eláztatott járókelők', st.soaked || 0], ['Összetört járművek', st.wrecks || 0], ['Legnagyobb körözés', '★'.repeat(st.maxWanted || 0) || '–']].map(([a, b]) => `<div class="row"><span>${a}</span><small>${b}</small></div>`).join('')}`; }
     if (papp === 'radio') { h += '<h3>Rádió</h3>'; ['Kikapcsolva', ...ctx.audio.STATIONS.map(s => s.n)].forEach((n, i) => { h += `<div class="row ${i === psel ? 'sel' : ''}" data-i="${i}"><span>${n}</span><small>${ctx.audio.station === i - 1 ? '▶' : ''}</small></div>`; prow.push(() => { ctx.audio.radio(i - 1); pRender(); }); }); }
     pbody.innerHTML = h + '</div>'; pbody.querySelector('.back').onclick = () => { papp = null; psel = 0; pRender(); }; pbody.querySelectorAll('.row[data-i]').forEach(e => e.onclick = () => { psel = +e.dataset.i; prow[psel]?.(); });
   }

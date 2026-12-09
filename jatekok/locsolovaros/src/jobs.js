@@ -1,10 +1,10 @@
 // Mellékmunkák (taxi, HGWS-kiszállítás, utcai verseny, kaszkadőrugrás), ingatlanok és garázsok, Locsolófej Szerviz (átfestés, tuning), ZERO-titok.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091541';
-import { MAIN, gardens, pools } from './missions.js?v=202612091541';
-import { steerTo } from './traffic.js?v=202612091541';
-import { stepVehicle } from './physics.js?v=202612091541';
-import { VEH, repair } from './vehicles.js?v=202612091541';
+import * as W from './world.js?v=202612091617';
+import { MAIN, gardens, pools } from './missions.js?v=202612091617';
+import { steerTo } from './traffic.js?v=202612091617';
+import { stepVehicle } from './physics.js?v=202612091617';
+import { VEH, repair } from './vehicles.js?v=202612091617';
 
 export const TUNE = { eng: ['Motor', [2500, 6000, 12000]], brake: ['Fék', [1200, 3000, 6000]], grip: ['Gumik', [1500, 3500, 7000]], armor: ['Páncél', [3000, 7000, 14000]] };
 export const SHOPS = [{ id: 'szerviz1', ...W.PLACES.szerviz1, mx: -250, mz: -162 }, { id: 'szerviz2', ...W.PLACES.szerviz2, mx: 350, mz: -362 }];
@@ -21,6 +21,7 @@ export function createJobs(ctx) {
     staticMks.push(mk.add({ x: 160, z: 38, r: 2, kind: 'job', label: 'HGWS mellékmunkák', icon: 'J' }));
     staticMks.push(mk.add({ x: -40, z: 12, r: 3, kind: 'race', label: 'Utcai verseny', icon: '🏁' }));
     for (const j of W.JUMPS) if (!S.jumps[j.id]) staticMks.push(mk.add({ x: j.x, z: j.z, r: 1, kind: 'race', beam: false, label: 'Ugrató', icon: '↗' }));
+    ctx.side?.markers(staticMks);
   }
   J.refresh = refreshMarkers;
   /* garázsban tárolt járművek kirakása a közelben */
@@ -36,6 +37,7 @@ export function createJobs(ctx) {
   function shopMenu(b) {
     const items = [{ t: `Átfestés + javítás${ctx.wanted.level ? ' (körözés törlése)' : ''}`, p: 400, f() { b.color = (b.color + 1 + Math.floor(Math.random() * 3)) % 9; const c = VEH[b.id].cols; b.model.paint.color.setHex(c[b.color % c.length]); repair(b.model); b.hp = b.maxHp; b.wrecked = false; b.burnT = 0; if (ctx.wanted.level) { ctx.wanted.clear(); ctx.ui.toast('Új szín – a vízügyesek nem ismernek fel'); } } }];
     for (const k in TUNE) { const lv = b.tune[k] || 0; if (lv < 3) items.push({ t: `${TUNE[k][0]} ${'I'.repeat(lv + 1)}. fokozat`, p: TUNE[k][1][lv], f() { b.tune[k] = lv + 1; if (k === 'armor') b.maxHp = 1000 * (1 + .25 * b.tune.armor); } }); }
+    if ((S.side?.dzsoni || 0) >= 3) items.forEach(i => { i.p = Math.round(i.p * .8); });   // Dzsoni kedvezménye
     ctx.ui.menu('Locsolófej Szerviz – ' + VEH[b.id].n, items.map(i => ({ label: i.t, price: i.p, ok: S.money >= i.p, act() { if (S.money < i.p) return; ctx.money(-i.p, 'Szerviz: ' + i.t); i.f(); ctx.audio.money(); shopMenu(b); } })), () => { J.cool = 2; });
   }
   /* ---------- HGWS-mellékmunkák ---------- */
@@ -52,7 +54,7 @@ export function createJobs(ctx) {
       await M.spray(g, 'Locsold meg a kerteket!', 55); const pay = 900 + Math.round(M.deadline * 12); M.noTimer(); c.money(pay, 'Kertlocsolás'); c.stat('jobs'); } });
   /* ---------- taxi ---------- */
   const taxiJob = taxi => ({ n: 'Taxi', reward: 0, async run(M, c) { let fares = 0;
-      M.watch(() => c.player.veh !== taxi ? (fares ? null : 'Kiszálltál a taxiból') : null);
+      M.watch(() => c.player.veh !== taxi ? (fares ? (M.done(`${fares} fuvar teljesítve`), null) : 'Kiszálltál a taxiból') : taxi.wrecked ? 'A taxi tönkrement' : null);
       while (c.player.veh === taxi) {
         const n = W.NODES.get([...W.NODES.keys()][Math.floor(Math.random() * W.NODES.size)]); if (n.hw || Math.hypot(n.x - taxi.pos.x, n.z - taxi.pos.z) > 450 || Math.hypot(n.x - taxi.pos.x, n.z - taxi.pos.z) < 90) continue;
         const px = n.x + 10.2, pz = n.z + 10.2, pas = M.actor({ x: px, z: pz, look: { skin: 0xe0b08a, shirt: [0xc0392b, 0x27ae60, 0x8e44ad, 0xe8e8e8][fares % 4], pants: 0x2c3440, hair: 0x3b2a1c }, anim: 'wave' }); pas.face = 1;

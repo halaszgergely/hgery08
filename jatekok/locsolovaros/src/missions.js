@@ -1,6 +1,6 @@
 // Küldetésmotor (async lépések, figyelők, időzítő, jelölők) és a 8 fő küldetés átvezető jelenetekkel.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091541';
+import * as W from './world.js?v=202612091617';
 
 /* ---------- világ-jelölők: fényoszlop + földi gyűrű ---------- */
 export function createMarkers(scene) {
@@ -45,15 +45,16 @@ export function createMissions(ctx) {
     M.watch = fn => M.watches.push(fn);
     M.loseWanted = text => M.wait(() => ctx.wanted.level === 0, text);
     M.fail = reason => { if (M.failed) return; M.failed = true; M.reason = reason; M.step?.rej(new Error('fail')); };
+    M.done = reason => { M.neutral = true; M.fail(reason); };   // műszak vége: nem bukás, csak befejezés (járműves munkák)
     M.cleanup = () => { for (const o of M.made) { if (o.model?.isObject3D || o.model?.g) { if (o.J) { if (ctx.player.veh !== o) ctx.removeVehicle(o); else o.keep = 0; } else ctx.actors.remove(o); } } M.marks.forEach(m => ctx.markers.remove(m)); M.marks.length = 0; ctx.ui.objective(''); ctx.ui.timer(-1); ctx.ui.progress(-1); };
     return M;
   }
   async function run(def, kind = 'main') {
-    if (cur) return; const M = makeM(def); cur = M; ctx.ui.banner(def.n, kind === 'main' ? `${def.i + 1}. küldetés` : 'Mellékmunka'); ctx.audio.blip();
+    if (cur) return; const M = makeM(def); cur = M; ctx.ui.banner(def.n, def.sub || (kind === 'main' ? `${def.i + 1}. küldetés` : 'Mellékmunka')); ctx.audio.blip();
     try { await def.run(M, ctx); M.cleanup(); cur = null; if (kind === 'main') { S.mission = Math.max(S.mission, def.i + 1); } def.reward && ctx.money(def.reward, def.n); ctx.audio.pass(); ctx.ui.passed(def.n, def.reward); def.after?.(ctx); ctx.jobs?.refresh?.();
       if (kind === 'main' && S.mission < MAIN.length) { const m = MAIN[S.mission]; ctx.ui.waypoint = { x: m.start.x, z: m.start.z, kind: 'way' }; setTimeout(() => ctx.ui.toast?.('Új küldetés a térképen: ' + m.n), 4500); }   // a következő küldetés jelölője azonnal megjelenik, az útvonal odavezet
       ctx.autosave(true); }
-    catch (e) { if (!M.failed) console.error(e); M.cleanup(); cur = null; ctx.cine.stop(); ctx.audio.fail(); ctx.ui.failed(M.reason || 'Megszakítva'); ctx.jobs?.refresh?.(); }   // bukás után is visszakerül a küldetés jelölője
+    catch (e) { if (!M.failed) console.error(e); M.cleanup(); cur = null; ctx.cine.stop(); if (M.neutral) { ctx.audio.blip(); ctx.ui.banner('MŰSZAK VÉGE', M.reason || ''); } else { ctx.audio.fail(); ctx.ui.failed(M.reason || 'Megszakítva'); } ctx.jobs?.refresh?.(); }   // bukás után is visszakerül a küldetés jelölője
   }
   const api = { get cur() { return cur; }, run, makeM,
     update(dt) {

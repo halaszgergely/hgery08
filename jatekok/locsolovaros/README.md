@@ -46,6 +46,11 @@ Fejlesztői menü: ↑ ↑ ↓ ↓ ← → ← → B A. Repülés, isten mód, k
 - **Körözés:** 1–5 csillag. A Vízügyi Ellenőrzés autókkal üldöz, gyalog is lekapcsol. 3 csillagtól útzár, 4-től helikopter keresőfénnyel, 5-nél vízágyús páncélautók. Ha egyik egység sem lát, a csillagok egyenként elfogynak. A Locsolófej Szervizben átfestéssel eltűnik a körözés.
 - **Történet:** 8 fő küldetés átvezető jelenetekkel (kameramozgás és feliratok): Első munkanap, Kiszáradt kertek, Csőtörés a piacon, Átemelő-szabotázs, Futár az Avasról, Légi felderítés, Raktárbetörés, Az Arany Locsolófej.
 - **Mellékmunkák:** taxi (bármelyik taxiban), HGWS-kiszállítás (medencetöltés, kertlocsolás időre), utcai verseny 3 ellenféllel, 8 kaszkadőrugrató.
+- **Megbízók (mellékküldetések):** a térképen betűvel jelölt alakok, saját küldetéssorral, a fő történet előrehaladtával nyílnak meg. Feri bácsi (F, Kertváros): Paradicsomtolvajok, Trágya a piacra, Nyugdíjas-expressz. Dzsoni, a szerelő (D, Avas alja): Kölcsönvett Aquila, Próbakör, Roncsderbi. Kovács őrnagy (K, panelnegyed): Falfirkászok, Vízcsempészek, Razzia a csónakháznál. A sorok végén jutalom jár (szervizkedvezmény, saját járőrautó).
+- **Járműves munkák:** a megfelelő járműben, állva [E]: mentőzés (mentőautó), tűzoltás (tűzoltóautó vízágyúval), buszvezetés (Ikarus), önkéntes járőr (vízügyi autó), lángosfutár (moped), taxi. A járművek az állomásukon parkolnak (Mentőállomás, Tűzoltóság, Buszvégállomás, Lángosos). Kiszállásra a műszak véget ér.
+- **Locsolóroham:** hat helyszín (R a térképen): 12 verőember két perc alatt, adott fegyverrel.
+- **Versenyek:** a belvárosi kör mellett Panel GP és Kertvárosi kör.
+- **Arany csaptelepek:** húsz elrejtett tárgy városszerte; mindegyik 500 Ft, a teljes készlet 25 000 Ft és teli fegyvertár. A telefon statisztikája mutatja a teljesítés százalékát.
 - **Gazdaság:** 4 megvásárolható ingatlan napi bevétellel és garázzsal, tuning (motor, fék, gumi, páncél), HGWS Banki App a telefonon.
 - **ZERO-titok:** egy graffiti a panelnegyed egyik tetején. A ház oldalán rámpa visz fel.
 - **Kezelőfelület:** forgó minitérkép útvonallal, élet- és páncélcsík, pénz, csillagok, nagy térkép, telefon (küldetések, névjegyek, bank, statisztika, rádió), főmenü HGWS STUDIOS intróval, beállítások, irányítás.
@@ -86,6 +91,7 @@ src/fx.js           részecskék (víz, füst, tűz, szikra)
 src/wanted.js       körözés és a Vízügyi Ellenőrzés
 src/missions.js     küldetésmotor, jelölők, a 8 fő küldetés
 src/jobs.js         mellékmunkák, ingatlanok, garázsok, szerviz, ugratók, ZERO
+src/side.js         megbízók küldetéssorai, járműves munkák, locsolórohamok, további versenyek, arany csaptelepek
 src/ui.js           HUD, minitérkép, térkép, telefon, fegyverkerék, menük, intró
 src/cine.js         követő kamera és átvezető jelenetek
 src/audio.js        hangeffektek (szintézis) és rádió (a zene/ mappa számai, tartalékként generált zene)
