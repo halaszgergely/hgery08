@@ -1,6 +1,6 @@
 // Küldetésmotor (async lépések, figyelők, időzítő, jelölők) és a 8 fő küldetés átvezető jelenetekkel.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091617';
+import * as W from './world.js?v=202612091938';
 
 /* ---------- világ-jelölők: fényoszlop + földi gyűrű ---------- */
 export function createMarkers(scene) {
@@ -90,7 +90,7 @@ export const MAIN = [
       const van = M.vehicle('hgwsvan', GAR.x, GAR.z, Math.PI);
       await M.enter(van, 'Szállj be a HGWS szervizbuszba!');
       M.watch(() => van.wrecked ? 'A szervizbusz tönkrement' : null);
-      await M.goto(-50, -66, 7, 'Hajts a Városháza térre, a szökőkúthoz!', { slow: false, anyVeh: false });
+      await M.goto(-50, -62, 10, 'Hajts a Városháza térre, a szökőkúthoz!', { slow: false, anyVeh: false });
       await M.hold(-50, -62, 3.5, 'Tartsd lenyomva az E-t a szökőkút megjavításához', { r: 6.5 });
       c.fountainOn = 1; c.audio.money();
       const sz = M.vehicle('modern', -20, -96, Math.PI / 2, { color: 0 }); sz.driver = { npc: 1 }; const szil = M.actor({ x: -30, z: -90, look: 'szilard', anim: 'talk', name: 'Szilárd' }); szil.face = 1;

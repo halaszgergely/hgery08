@@ -1,8 +1,8 @@
 // Saját járműfizika (árkád, de súlyos): kétnyomú autómodell tapadási határral és sodródással, ballisztikus ugrás, ütközés-impulzus,
 // sérülés (horpadás, szélvédő, füst, tűz), moped dőléssel, koaxiális helikopter, lánctalpas tank forgó toronnyal.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091617';
-import { VEH, buildVehicle, dent } from './vehicles.js?v=202612091617';
+import * as W from './world.js?v=202612091938';
+import { VEH, buildVehicle, dent } from './vehicles.js?v=202612091938';
 
 const G = 9.81, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 let UID = 1;
@@ -46,9 +46,13 @@ export function stepVehicle(b, I, dt, env) {
   b.yaw += b.yr * dt;
   // függőleges: ballisztikus előrejelzés
   const gy = W.surfaceY(b.pos.x + b.vel.x * dt, b.pos.z + b.vel.z * dt, b.pos.y, b.kind === 'tank' ? 1 : .7);
+  const cb = W.curb(b.pos.x + b.vel.x * dt, b.pos.z + b.vel.z * dt), dc = cb - (b.cb ?? cb); b.cb = cb;
   if (b.air) { b.vy -= G * dt; const ny = b.pos.y + b.vy * dt; if (ny <= gy) { const imp = -b.vy; b.pos.y = gy; b.vy = 0; b.air = false; env.onLand?.(b, imp, b.airT); b.airT = 0; if (imp > 9) hurt(b, (imp - 9) * 30, env); } else b.pos.y = ny; }
   else { // a padka / járdaszél lépcső: nem ad függőleges sebességet, csak a rugózás jelzi (látvány)
-    const yp = b.pos.y + (b.vy - G * dt) * dt, d = gy - b.pos.y, hs = Math.hypot(b.vel.x, b.vel.z), slope = hs * dt * .65 + .015;
+    const hs = Math.hypot(b.vel.x, b.vel.z), slope = hs * dt * .65 + .015; let d = gy - b.pos.y;
+    // a padka magasságváltozását (út ↔ járda ↔ tér) külön kezeljük: nagy sebességnél se számítson emelkedőnek, mert az feldobná a járművet
+    if (dc && Math.abs(d - dc) < slope + .06) { b.bump = clamp((b.bump || 0) - dc, -.35, .35); b.pos.y += dc; d -= dc; }
+    const yp = b.pos.y + (b.vy - G * dt) * dt;
     if (yp > gy + .03 && (d < -.35 || b.vy > 1.2)) { b.air = true; b.vy -= G * dt; b.pos.y = yp; }
     else if (Math.abs(d) > slope) { b.bump = clamp((b.bump || 0) - d, -.35, .35); b.vy = 0; b.pos.y = gy; }
     else { b.vy = clamp(d / dt, -30, 25); b.pos.y = gy; } }
