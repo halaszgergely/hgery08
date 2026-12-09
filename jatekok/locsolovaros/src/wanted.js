@@ -1,9 +1,9 @@
 // Körözés (1–5 csillag): a Vízügyi Ellenőrzés autókkal üldöz, 3 csillagtól útzárat épít, 4-től helikopter, 5-nél páncélautók.
 // Ha egy egység sem látja a játékost, a csillagok egyenként elfogynak. Átfestés a Locsolófej Szervizben.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091443';
-import { stepVehicle } from './physics.js?v=202612091443';
-import { steerTo, laneOff } from './traffic.js?v=202612091443';
+import * as W from './world.js?v=202612091541';
+import { stepVehicle } from './physics.js?v=202612091541';
+import { steerTo, laneOff } from './traffic.js?v=202612091541';
 
 const TH = [0, 1, 8, 20, 40, 70], PTS = { ped: 1, runover: 3, cop: 6, copcar: 2, theft: 2, wreck: 5, mission: 0 };
 export function createWanted(ctx) {
@@ -19,7 +19,7 @@ export function createWanted(ctx) {
       if (!W_.level) return;
       const lv = W_.level, want = [0, 2, 3, 4, 5, 6][lv];
       for (let i = W_.units.length - 1; i >= 0; i--) { const u = W_.units[i]; if (!ctx.vehicles.includes(u) || u.wrecked || Math.hypot(u.pos.x - tp.x, u.pos.z - tp.z) > 320) { if (ctx.vehicles.includes(u) && !u.wrecked) ctx.removeVehicle(u); W_.units.splice(i, 1); } }
-      W_.cool -= dt; if (W_.units.filter(u => !u.block).length < want && W_.cool <= 0) { W_.cool = 2.5; spawnUnit(lv >= 5 && W_.units.filter(u => u.id === 'pancel').length < 2 ? 'pancel' : 'vizugy'); }
+      W_.cool -= dt; if (W_.units.filter(u => !u.block).length < want && W_.cool <= 0) { W_.cool = 2.5; spawnUnit(lv >= 5 && W_.units.filter(u => u.id === 'pancel').length < 2 ? 'pancel' : Math.random() < .4 ? 'vizugy2' : 'vizugy'); }
       if (lv >= 3) { W_.blockT -= dt; if (W_.blockT <= 0) { W_.blockT = 28; roadblock(); } }
       if (lv >= 4 && !W_.heli) { const h = ctx.addVehicle('vizheli', tp.x + 120, tp.z + 120, 0); h.pos.y = tp.y + 60; h.rotor = 1; h.driver = { npc: 1 }; h.ai = { mode: 'heli' }; h.siren = true; W_.heli = h; }
       // látják-e?
@@ -39,7 +39,7 @@ export function createWanted(ctx) {
     const pl = ctx.player, b = pl.veh; if (!b || b.speed < 8) return; const fx = b.vel.x / b.speed, fz = b.vel.z / b.speed, ax = b.pos.x + fx * 140, az = b.pos.z + fz * 140;
     const onX = Math.abs(fx) > Math.abs(fz), L = Math.round((onX ? az : ax) + W.HALF) / W.PITCH, line = Math.round(L) * W.PITCH - W.HALF, along = onX ? ax : az;
     if (!W.roadAt(onX ? along : line, onX ? line : along)) return;
-    for (const s of [-1, 1]) { const x = onX ? along : line + s * 3.2, z = onX ? line + s * 3.2 : along; const u = ctx.addVehicle('vizugy', x, z, onX ? 0 : Math.PI / 2); u.siren = true; u.block = 1; u.driver = { npc: 1, cop: 1 }; u.ai = { mode: 'block' }; W_.units.push(u); }
+    for (const s of [-1, 1]) { const x = onX ? along : line + s * 3.2, z = onX ? line + s * 3.2 : along; const u = ctx.addVehicle(Math.random() < .4 ? 'vizugy2' : 'vizugy', x, z, onX ? 0 : Math.PI / 2); u.siren = true; u.block = 1; u.driver = { npc: 1, cop: 1 }; u.ai = { mode: 'block' }; W_.units.push(u); }
     ctx.ui.toast('Útzár előtted!');
   }
   function drive(u, dt, d) {

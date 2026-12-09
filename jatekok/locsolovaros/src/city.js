@@ -1,8 +1,9 @@
 // A város megjelenítése: domborzat, folyó, utak, járdák, épületek (chunkonként, LOD-dal), utcabútor (instancing, a játékos körül újratöltve)
 import * as THREE from 'three';
-import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612091443';
-import * as W from './world.js?v=202612091443';
-import { facadeMat, FACADE, groundMats, signTex, graffitiTex, shopMat, SHOPS } from './textures.js?v=202612091443';
+import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612091541';
+import { MODELS } from './models.js?v=202612091541';
+import * as W from './world.js?v=202612091541';
+import { facadeMat, FACADE, groundMats, signTex, graffitiTex, shopMat, SHOPS } from './textures.js?v=202612091541';
 const BOLTOS = { old: 1, old2: 1, panel: 1, brick: 1, office: 1 };
 const PLAKAT = [['HGWS – ha szárad a kert', '#1f8fd6', '#fff'], ['LOCSOLÓ RÁDIÓ 101.1', '#d9822b', '#fff'], ['GYROS 0–24', '#b02a2a', '#ffe9a8'], ['VÍZÜGY: FIGYELÜNK', '#10202e', '#f2c230'], ['LOCSOLÓFEJ SZERVIZ', '#f2c230', '#10202e'], ['SZILÁRD NEM ALSZIK', '#2a1414', '#ff5a4a']];
 
@@ -205,11 +206,14 @@ export function createCity(scene, Q) {
     tlPole: merged([[tr(new THREE.CylinderGeometry(.09, .11, 4.2, 6), 0, 2.1, 0), 0x2d3238], [tr(new THREE.BoxGeometry(.38, 1.15, .32), 0, 3.6, 0), 0x1d2024]]),
     bulb: tr(new THREE.SphereGeometry(.12, 8, 6), 0, 0, -.18)
   };
-  const IM = {}, MAXN = { tree: 900, lamp: 700, lampHead: 700, bench: 200, hydrant: 200, bin: 300, barrel: 120, fountain: 4, playground: 40, pool: 80, fenceSeg: 3000, tlPole: 400, bulbR: 400, bulbY: 400, bulbG: 400 };
+  // modellből vett fa: a törzs a közös csúcsszínes anyagot kapja, a lomb külön példányosított háló levéltextúrával
+  const FA = MODELS.tree; if (FA) { KIND.tree = FA.trunk; KIND.treeL = FA.leaves; }
+  const lombM = FA && new THREE.MeshStandardMaterial({ map: FA.tex, alphaTest: .42, side: THREE.DoubleSide, roughness: .9 });
+  const IM = {}, MAXN = { ...(FA ? { treeL: 900 } : {}), tree: 900, lamp: 700, lampHead: 700, bench: 200, hydrant: 200, bin: 300, barrel: 120, fountain: 4, playground: 40, pool: 80, fenceSeg: 3000, tlPole: 400, bulbR: 400, bulbY: 400, bulbG: 400 };
   const lampM = new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xffd890, emissiveIntensity: 0, roughness: .4 });
   const bulbM = c => new THREE.MeshStandardMaterial({ color: 0x111111, emissive: c, emissiveIntensity: 2.2, toneMapped: false });
-  for (const k in MAXN) { const g = k.startsWith('bulb') ? KIND.bulb : KIND[k], m = k === 'lampHead' ? lampM : k === 'bulbR' ? bulbM(0xff2a1a) : k === 'bulbY' ? bulbM(0xffb020) : k === 'bulbG' ? bulbM(0x30ff60) : vc;
-    const im = new THREE.InstancedMesh(g, m, MAXN[k]); im.count = 0; im.castShadow = k === 'tree' || k === 'lamp' || k === 'playground' || k === 'tlPole'; im.receiveShadow = true; im.frustumCulled = false; root.add(im); IM[k] = im; }
+  for (const k in MAXN) { const g = k.startsWith('bulb') ? KIND.bulb : KIND[k], m = k === 'treeL' ? lombM : k === 'lampHead' ? lampM : k === 'bulbR' ? bulbM(0xff2a1a) : k === 'bulbY' ? bulbM(0xffb020) : k === 'bulbG' ? bulbM(0x30ff60) : vc;
+    const im = new THREE.InstancedMesh(g, m, MAXN[k]); im.count = 0; im.castShadow = k === 'tree' || k === 'treeL' || k === 'lamp' || k === 'playground' || k === 'tlPole'; im.receiveShadow = true; im.frustumCulled = false; root.add(im); IM[k] = im; }
   const mat4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s3 = new V3(), p3 = new V3();
   let lastProp = null, lightList = [];
   function refreshProps(px, pz, R) {
@@ -217,7 +221,7 @@ export function createCity(scene, Q) {
     const put = (k, x, y, z, ry, s = 1, sx = s, sy = s, sz = s) => { const im = IM[k]; if (im.count >= MAXN[k]) return -1; mat4.compose(p3.set(x, y, z), q.setFromEuler(e.set(0, ry, 0)), s3.set(sx, sy, sz)); im.setMatrixAt(im.count, mat4); return im.count++; };
     for (const p of PROPS) { if (Math.abs(p.x - px) > R || Math.abs(p.z - pz) > R) continue;
       if (p.t === 'fence') { const h = p.w / 2; for (let i = -h; i < h; i += 1) { if (Math.abs(i) < 2) continue; put('fenceSeg', p.x + i + .5, p.y, p.z - h, 0); put('fenceSeg', p.x + i + .5, p.y, p.z + h, 0); put('fenceSeg', p.x - h, p.y, p.z + i + .5, Math.PI / 2); put('fenceSeg', p.x + h, p.y, p.z + i + .5, Math.PI / 2); } continue; }
-      put(p.t, p.x, p.y + (p.t === 'lamp' || p.t === 'hydrant' || p.t === 'bin' || p.t === 'bench' ? .2 : 0), p.z, p.a || 0, p.s || 1); if (p.t === 'lamp') put('lampHead', p.x, p.y + .2, p.z, p.a || 0); }
+      put(p.t, p.x, p.y + (p.t === 'lamp' || p.t === 'hydrant' || p.t === 'bin' || p.t === 'bench' ? .2 : 0), p.z, p.a || 0, p.s || 1); if (p.t === 'lamp') put('lampHead', p.x, p.y + .2, p.z, p.a || 0); if (FA && p.t === 'tree') put('treeL', p.x, p.y, p.z, p.a || 0, p.s || 1); }
     for (const n of W.LIGHTS) { if (Math.abs(n.x - px) > R || Math.abs(n.z - pz) > R) continue; const h = W.ROADW / 2 + 1.2, y = W.groundY(n.x, n.z) + .2;
       for (const [sx, sz, ry, ax] of [[-1, -1, 0, 'z'], [1, 1, Math.PI, 'z'], [1, -1, -Math.PI / 2, 'x'], [-1, 1, Math.PI / 2, 'x']]) { const x = n.x + sx * h, z = n.z + sz * h; put('tlPole', x, y, z, ry);
         const idx = ['bulbR', 'bulbY', 'bulbG'].map((b, i) => put(b, x + Math.sin(ry) * -.18, y + 3.95 - i * .36, z + Math.cos(ry) * -.18, ry)); lightList.push({ n, ax, idx }); } }

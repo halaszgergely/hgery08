@@ -1,7 +1,7 @@
 // Járművek: adatok és procedurális modellek (orr: −Z, fel: +Y). Karosszéria héjból (keresztmetszet-kulcsok), külön fényezés/üveg/lámpa/kerék hálóval.
 import * as THREE from 'three';
-import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612091443';
-import { MODELS, carParts } from './models.js?v=202612091443';
+import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612091541';
+import { MODELS, carParts } from './models.js?v=202612091541';
 
 /* ---------- anyagok ---------- */
 const MC = new Map(); const nmat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: .1, ...o });
@@ -42,11 +42,27 @@ export const VEH = {
   wartburg: { glb: 'kombi', n: 'Wartburg 353', kind: 'car', m: 900, P: 7000, vmax: 38, grip: 1.04, steer: .6, wb: 2.45, tr: 1.3, r: .33, w: 1.64, h: 1.5, l: 4.22, price: 3000, cols: [0xb7c4cf, 0x8c6a3a, 0x4f6a4a, 0xe0d6be], radio: 'retro' },
   babetta: { n: 'Babetta', kind: 'bike', m: 120, P: 1100, vmax: 14, grip: 1.1, steer: .7, wb: 1.08, tr: 0, r: .28, w: .55, h: 1.1, l: 1.65, price: 500, cols: [0xc0392b, 0x2a6fd1, 0xf2c230], radio: 0 },
   riga: { n: 'Riga moped', kind: 'bike', m: 135, P: 1500, vmax: 17, grip: 1.1, steer: .65, wb: 1.18, tr: 0, r: .3, w: .6, h: 1.12, l: 1.8, price: 700, cols: [0x3a7d44, 0x1b4f8f, 0x8c1f2a], radio: 0 },
-  ikarus: { n: 'Ikarus 260', kind: 'car', m: 9800, P: 52000, vmax: 22, grip: .95, steer: .55, wb: 5.4, tr: 2.1, r: .52, w: 2.5, h: 3.1, l: 11, price: 0, cols: [0xe8862a], radio: 'pop', bus: 1 },
-  ifa: { n: 'IFA W50', kind: 'car', m: 6200, P: 36000, vmax: 24, grip: .98, steer: .55, wb: 3.2, tr: 1.9, r: .5, w: 2.4, h: 2.9, l: 6.5, price: 9000, cols: [0x4a6a3a, 0x2f5e8c, 0x8c3a2a], radio: 'retro', truck: 1 },
-  kamaz: { n: 'Kamaz 5320', kind: 'car', m: 7800, P: 48000, vmax: 26, grip: .98, steer: .5, wb: 3.7, tr: 2, r: .54, w: 2.5, h: 3.1, l: 7.4, price: 14000, cols: [0xd27a1a, 0x2f6fa8, 0x3a3a3a], radio: 'techno', truck: 1 },
+  ikarus: { glb: 'busz', n: 'Ikarus 260', kind: 'car', m: 9800, P: 52000, vmax: 22, grip: .95, steer: .55, wb: 5.4, tr: 2.1, r: .52, w: 2.5, h: 3.1, l: 11, price: 0, cols: [0xe8862a], radio: 'pop', bus: 1 },
+  ifa: { glb: 'teherauto', n: 'IFA W50', kind: 'car', m: 6200, P: 36000, vmax: 24, grip: .98, steer: .55, wb: 3.2, tr: 1.9, r: .5, w: 2.4, h: 2.9, l: 6.5, price: 9000, cols: [0x4a6a3a, 0x2f5e8c, 0x8c3a2a], radio: 'retro', truck: 1 },
+  kamaz: { glb: 'teherauto', n: 'Kamaz 5320', kind: 'car', m: 7800, P: 48000, vmax: 26, grip: .98, steer: .5, wb: 3.7, tr: 2, r: .54, w: 2.5, h: 3.1, l: 7.4, price: 14000, cols: [0xd27a1a, 0x2f6fa8, 0x3a3a3a], radio: 'techno', truck: 1 },
   modern: { glb: 'sport', n: 'Aquila GT', kind: 'car', m: 1400, P: 15000, vmax: 58, grip: 1.25, steer: .58, wb: 2.7, tr: 1.6, r: .35, w: 1.9, h: 1.3, l: 4.5, price: 18000, cols: [0x15181c, 0xe8e8ea, 0xb11f2a, 0x1f5fbf, 0x8a8f96], radio: 'pop' },
   aro: { glb: 'platos', n: 'ARO 320 platós', kind: 'car', m: 1500, P: 11000, vmax: 36, grip: 1.06, steer: .58, wb: 2.8, tr: 1.7, r: .39, w: 2.08, h: 1.66, l: 4.66, price: 6000, cols: [0x3d7aa0, 0x8c3a2a, 0x4a6a3a, 0xd8d0b8, 0x2c3440], radio: 'retro', model: 'ifa' },
+  volga: { glb: 'szedan2', n: 'Volga 24', kind: 'car', m: 1300, P: 11000, vmax: 44, grip: 1.1, steer: .58, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 5500, cols: [0x6f7f95, 0x15181c, 0x7a1f1f, 0xd8d0b8, 0x2f5e8c], radio: 'retro' },
+  yugo: { glb: 'ferdehatu', n: 'Zastava Yugo', kind: 'car', m: 850, P: 7200, vmax: 38, grip: 1.08, steer: .62, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 2200, cols: [0xc9a227, 0xc94a3a, 0x2a6fd1, 0xe8e8e2, 0x3f6b3a], radio: 'retro' },
+  niva: { glb: 'terepjaro', n: 'Lada Niva', kind: 'car', m: 1250, P: 10500, vmax: 38, grip: 1.16, steer: .58, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 6000, cols: [0x4a2f6a, 0x3f6b3a, 0xb7c4cf, 0x8c3a2a, 0x23303d], radio: 'retro' },
+  kupe: { glb: 'kupe', n: 'Aquila Coupé', kind: 'car', m: 1250, P: 14500, vmax: 56, grip: 1.22, steer: .58, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 15000, cols: [0xb11f2a, 0x15181c, 0xe8e8ea, 0x1f5fbf, 0xf2c230], radio: 'pop' },
+  izom: { glb: 'izomauto', n: 'Bivaly V8', kind: 'car', m: 1500, P: 17000, vmax: 60, grip: 1.15, steer: .56, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 21000, cols: [0xe8e04a, 0xc0392b, 0x15181c, 0x1f8fd6, 0x27ae60], radio: 'techno' },
+  izom2: { glb: 'izomauto2', n: 'Bivaly V8 Csíkos', kind: 'car', m: 1500, P: 18500, vmax: 62, grip: 1.18, steer: .56, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 26000, cols: [0x6f7f95, 0xb11f2a, 0xe8e8ea, 0x15181c], radio: 'techno' },
+  kabrio: { glb: 'kabrio', n: 'Balaton Roadster', kind: 'car', m: 1150, P: 13500, vmax: 54, grip: 1.22, steer: .6, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 17000, cols: [0x1a2ab0, 0xc0392b, 0xe8e8ea, 0x15181c, 0x16a085], radio: 'pop' },
+  limo: { glb: 'limuzin', n: 'Csajka limuzin', kind: 'car', m: 2600, P: 15000, vmax: 42, grip: 1.05, steer: .5, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 40000, cols: [0x121316, 0xe8e8ea], radio: 'pop' },
+  uaz: { glb: 'platos2', n: 'UAZ platós', kind: 'car', m: 1600, P: 11000, vmax: 36, grip: 1.1, steer: .58, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 5000, cols: [0x2f4a2f, 0x8c6a3a, 0x2c3440, 0xd8d0b8], radio: 'retro' },
+  barkas: { glb: 'kisbusz', n: 'Barkas B1000', kind: 'car', m: 1500, P: 9000, vmax: 34, grip: 1.05, steer: .58, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 4000, cols: [0x1f3f8f, 0xe8e8e2, 0xc94a3a, 0x4f6a4a], radio: 'retro' },
+  sport2: { glb: 'sport2', n: 'Aquila S', kind: 'car', m: 1300, P: 17500, vmax: 62, grip: 1.3, steer: .58, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 28000, cols: [0xe07a1a, 0xb11f2a, 0x15181c, 0xe8e8ea, 0x27ae60], radio: 'techno' },
+  sport3: { glb: 'sport3', n: 'Aquila R', kind: 'car', m: 1250, P: 19500, vmax: 66, grip: 1.34, steer: .58, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 36000, cols: [0xe8e8ea, 0x1f5fbf, 0xf2c230, 0x15181c, 0xb11f2a], radio: 'techno' },
+  mento: { glb: 'mento', n: 'Mentőautó', kind: 'car', m: 2400, P: 15000, vmax: 46, grip: 1.1, steer: .56, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 0, cols: [0xf2f2ee], radio: 0 },
+  tuzolto: { glb: 'tuzolto', n: 'Tűzoltóautó', kind: 'car', m: 9000, P: 52000, vmax: 30, grip: 1, steer: .5, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 0, cols: [0xb5121b], radio: 0, truck: 1 },
+  monster: { glb: 'oriaskereku', n: 'Óriáskerekű', kind: 'car', m: 3200, P: 30000, vmax: 40, grip: 1.3, steer: .55, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 45000, cols: [0x1f5fbf, 0xb11f2a, 0x27ae60, 0xf2c230], radio: 'techno' },
+  vizugy2: { glb: 'jaror2', n: 'Vízügyi terepjáró', kind: 'car', m: 1700, P: 14500, vmax: 46, grip: 1.2, steer: .58, w: 1.9, h: 1.6, l: 4.2, wb: 2.6, tr: 1.3, r: .33, price: 0, cols: [0xeef1f4], radio: 0, cop: 1, model: 'modern' },
   taxi: { glb: 'taxi', n: 'Lada Taxi', kind: 'car', m: 980, P: 7800, vmax: 40, grip: 1.08, steer: .6, wb: 2.42, tr: 1.35, r: .33, w: 1.61, h: 1.44, l: 4.07, price: 0, cols: [0xf2c230], radio: 'pop', model: 'lada', taxi: 1 },
   hgwsvan: { glb: 'furgon', n: 'HGWS szervizkisbusz', kind: 'car', m: 1900, P: 12000, vmax: 38, grip: 1.08, steer: .58, wb: 3, tr: 1.6, r: .36, w: 1.95, h: 2.3, l: 5, price: 0, cols: [0xffffff], radio: 'pop', hgws: 1 },
   locsolo: { n: 'HGWS locsolókocsi', kind: 'car', m: 7000, P: 42000, vmax: 26, grip: 1, steer: .52, wb: 3.6, tr: 2, r: .52, w: 2.5, h: 3, l: 7.2, price: 0, cols: [0xf2c230], radio: 'pop', hgws: 1, sprayer: 1 },
@@ -56,7 +72,7 @@ export const VEH = {
   vizheli: { n: 'Vízügyi helikopter', kind: 'heli', m: 2500, P: 0, vmax: 45, grip: 1, steer: 0, wb: 0, tr: 0, r: 0, w: 2.6, h: 4, l: 7.8, price: 0, cols: [0x1d4f8f], radio: 0, cop: 1, model: 'ka26' },
   tank: { n: 'HGWS T-55 „Vízágyú”', kind: 'tank', m: 36000, P: 260000, vmax: 15, grip: 1.6, steer: 0, wb: 3.9, tr: 2.6, r: .45, w: 3.3, h: 2.4, l: 6.4, price: 0, cols: [0x4f5a3a], radio: 'techno' }
 };
-export const TRAFFIC_TYPES = ['trabant', 'trabant', 'trabant', 'lada', 'lada', 'lada', 'wartburg', 'wartburg', 'modern', 'modern', 'aro', 'aro', 'taxi', 'ifa', 'kamaz', 'hgwsvan', 'ikarus', 'babetta', 'riga'];
+export const TRAFFIC_TYPES = ['trabant', 'trabant', 'lada', 'lada', 'wartburg', 'wartburg', 'volga', 'volga', 'yugo', 'yugo', 'niva', 'niva', 'modern', 'kupe', 'izom', 'izom2', 'kabrio', 'sport2', 'sport3', 'aro', 'uaz', 'barkas', 'barkas', 'taxi', 'taxi', 'ifa', 'kamaz', 'hgwsvan', 'ikarus', 'ikarus', 'mento', 'tuzolto', 'limo', 'monster', 'babetta', 'riga'];
 
 /* ---------- modellek ---------- */
 function sedan(g, J, paint, o = {}) {   // személyautó: alsó karosszéria + üvegezett utastér festett tetővel és oszlopokkal
@@ -82,7 +98,7 @@ function lamps(g, J, front, rear, yF, yR) {
 }
 export function buildVehicle(id, colorIdx = 0) {
   const J = VEH[id], g = new THREE.Group(), body = new THREE.Group(); g.add(body); const real = MODELS.ok && MODELS.cars[J.glb], cl = real && J.mcols || J.cols, col = cl[colorIdx % cl.length];
-  const paint = new THREE.MeshStandardMaterial({ color: col, roughness: .32, metalness: .25 }), M = J.model || id, out = { g, body, paint, wheels: [], J, id, cols: cl };
+  const paint = new THREE.MeshStandardMaterial({ color: col, roughness: .32, metalness: .25, flatShading: !!real }), M = J.model || id, out = { g, body, paint, wheels: [], J, id, cols: cl };
   const wheelsAt = (list, r = J.r, w = .2) => { for (let [x, z, front] of list) { if (x) x = Math.sign(x) * Math.max(Math.abs(x), J.w / 2 - w / 2 - .03); const p = new THREE.Group(); p.position.set(x, r, z); g.add(p); const wh = wheel(r, w); p.add(wh); out.wheels.push({ pivot: p, mesh: wh, front, x, z }); } };
   const L = J.l / 2, tr = J.tr / 2, wb = J.wb / 2;
   if (real) { carParts(J, body, g, paint, out); const w = J.w / 2;

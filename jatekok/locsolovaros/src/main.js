@@ -1,26 +1,26 @@
 // HGWS: Locsoló Város – főciklus és összekötés
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091443';
-import { initTextures } from './textures.js?v=202612091443';
-import { createRender } from './render.js?v=202612091443';
-import { createCity } from './city.js?v=202612091443';
-import { createInput } from './input.js?v=202612091443';
-import { createPlayer, pose, equipWeapons } from './player.js?v=202612091443';
-import { makeVehicle, stepVehicle, syncModel, collidePair, radius } from './physics.js?v=202612091443';
-import { VEH, repair } from './vehicles.js?v=202612091443';
-import { createPeds } from './npc.js?v=202612091443';
-import { createTraffic } from './traffic.js?v=202612091443';
-import { createFX } from './fx.js?v=202612091443';
-import { createWeapons, WEAPONS } from './weapons.js?v=202612091443';
-import { createActors } from './actors.js?v=202612091443';
-import { createWanted } from './wanted.js?v=202612091443';
-import { createAudio } from './audio.js?v=202612091443';
-import { createMarkers, createMissions, MAIN } from './missions.js?v=202612091443';
-import { createJobs } from './jobs.js?v=202612091443';
-import { createUI } from './ui.js?v=202612091443';
-import { createCamera, createCine } from './cine.js?v=202612091443';
-import { createDev } from './dev.js?v=202612091443';
-import { loadModels, fitVehicles } from './models.js?v=202612091443';
+import * as W from './world.js?v=202612091541';
+import { initTextures } from './textures.js?v=202612091541';
+import { createRender } from './render.js?v=202612091541';
+import { createCity } from './city.js?v=202612091541';
+import { createInput } from './input.js?v=202612091541';
+import { createPlayer, pose, equipWeapons } from './player.js?v=202612091541';
+import { makeVehicle, stepVehicle, syncModel, collidePair, radius } from './physics.js?v=202612091541';
+import { VEH, repair } from './vehicles.js?v=202612091541';
+import { createPeds } from './npc.js?v=202612091541';
+import { createTraffic } from './traffic.js?v=202612091541';
+import { createFX } from './fx.js?v=202612091541';
+import { createWeapons, WEAPONS } from './weapons.js?v=202612091541';
+import { createActors } from './actors.js?v=202612091541';
+import { createWanted } from './wanted.js?v=202612091541';
+import { createAudio } from './audio.js?v=202612091541';
+import { createMarkers, createMissions, MAIN } from './missions.js?v=202612091541';
+import { createJobs } from './jobs.js?v=202612091541';
+import { createUI } from './ui.js?v=202612091541';
+import { createCamera, createCine } from './cine.js?v=202612091541';
+import { createDev } from './dev.js?v=202612091541';
+import { loadModels, fitVehicles } from './models.js?v=202612091541';
 
 const SAVE_KEY = 'hgws-locsolovaros-v1', SET_KEY = 'hgws-locsolovaros-settings';
 const newSave = () => ({ v: 1, money: 500, mission: 0, props: {}, garage: {}, jumps: {}, zero: 0, stats: { time: 0, dist: 0 }, log: [], weapons: null, pos: { x: 136, z: 27 }, tod: 9, day: 1 });
@@ -121,11 +121,11 @@ function applySave() {
   const w = S.weapons; if (w) { ctx.weapons.st.owned = w.owned; ctx.weapons.st.ammo = w.ammo.map(a => a === -1 ? Infinity : a); ctx.weapons.st.clip = w.clip; } else { ctx.weapons.st.owned = [1, 1, 0, 0, 0, 0]; ctx.weapons.st.ammo = [Infinity, 120, 0, 0, 0, 0]; ctx.weapons.st.clip = [0, 12, 0, 0, 6, 0]; }
   ctx.weapons.st.cur = 1; ctx.tod = S.tod ?? 9; pl.hp = 100; pl.armor = 0; ctx.teleport(S.pos.x, S.pos.z); pl.yaw = Math.PI; ctx.cam.yaw = Math.PI; ctx.cam.pitch = -.15;
 }
-ctx.start = fresh => { ctx.audio.init(); if (fresh) { localStorage.removeItem(SAVE_KEY); Object.keys(S).forEach(k => delete S[k]); Object.assign(S, newSave()); }
+ctx.start = fresh => { ctx.audio.init(); ctx.audio.menu(false); if (fresh) { localStorage.removeItem(SAVE_KEY); Object.keys(S).forEach(k => delete S[k]); Object.assign(S, newSave()); }
   applySave(); ctx.ui.showScreen(null); ctx.ui.showHud(true); ctx.playing = true; ctx.paused = false; ctx.jobs.refresh(); canvas.requestPointerLock?.(); ctx.autosave(true);
   if (fresh) ctx.ui.banner('LOCSOLÓ VÁROS', 'Halász Gergely Watering Solutions'); };
 ctx.resume = () => { ctx.paused = false; ctx.ui.showScreen(null); ctx.ui.showHud(true); canvas.requestPointerLock?.(); };
-ctx.toMenu = () => { ctx.autosave(true); ctx.missions.abort('Kiléptél'); ctx.playing = false; ctx.paused = false; if (pl.veh) ctx.exitVehicle(true); ctx.ui.showHud(false); ctx.ui.showScreen('main'); ctx.audio.radio(-1); ctx.audio.engine(false, 0); };
+ctx.toMenu = () => { ctx.autosave(true); ctx.missions.abort('Kiléptél'); ctx.playing = false; ctx.paused = false; if (pl.veh) ctx.exitVehicle(true); ctx.ui.showHud(false); ctx.ui.showScreen('main'); ctx.audio.radio(-1); ctx.audio.engine(false, 0); ctx.audio.menu(true); };
 /* ---------- bemenet (egyszeri gombok) ---------- */
 const I = ctx.input;
 addEventListener('keydown', e => {
@@ -251,4 +251,5 @@ ctx.dev.on && ctx.ui.dev(true);
 requestAnimationFrame(frame);
 await ctx.ui.intro();
 ctx.ui.showScreen('main');
+{ const elso = () => { if (!ctx.playing) ctx.audio.menu(true); }; addEventListener('pointerdown', elso, { once: true }); addEventListener('keydown', elso, { once: true }); }   // főmenü-zene az első kattintástól
 window.__game = ctx;

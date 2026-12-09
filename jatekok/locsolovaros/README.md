@@ -49,7 +49,7 @@ Fejlesztői menü: ↑ ↑ ↓ ↓ ← → ← → B A. Repülés, isten mód, k
 - **Gazdaság:** 4 megvásárolható ingatlan napi bevétellel és garázzsal, tuning (motor, fék, gumi, páncél), HGWS Banki App a telefonon.
 - **ZERO-titok:** egy graffiti a panelnegyed egyik tetején. A ház oldalán rámpa visz fel.
 - **Kezelőfelület:** forgó minitérkép útvonallal, élet- és páncélcsík, pénz, csillagok, nagy térkép, telefon (küldetések, névjegyek, bank, statisztika, rádió), főmenü HGWS STUDIOS intróval, beállítások, irányítás.
-- **Rádió:** három procedurális adó (Retró Rádió 87.6, Sajó FM 94.2, Ipari Hullám 101.5) generált dalokkal és szöveges reklámokkal.
+- **Rádió:** három adó (Retró Rádió 87.6, Sajó FM 94.2, Ipari Hullám 101.5) valódi, közkincs zeneszámokkal és szöveges reklámokkal; a főmenüben is szól zene.
 - **Mentés:** automatikus, a böngésző localStorage-ába: pénz, küldetések, ingatlanok, garázsok, fegyverek, ugratók, statisztika.
 
 ## Grafika
@@ -88,7 +88,7 @@ src/missions.js     küldetésmotor, jelölők, a 8 fő küldetés
 src/jobs.js         mellékmunkák, ingatlanok, garázsok, szerviz, ugratók, ZERO
 src/ui.js           HUD, minitérkép, térkép, telefon, fegyverkerék, menük, intró
 src/cine.js         követő kamera és átvezető jelenetek
-src/audio.js        hangeffektek és procedurális rádió
+src/audio.js        hangeffektek (szintézis) és rádió (a zene/ mappa számai, tartalékként generált zene)
 src/input.js        billentyűzet, egér, gamepad, Konami-kód
 src/dev.js          fejlesztői menü
 ```

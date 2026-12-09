@@ -1,7 +1,7 @@
 // Járókelők: instanced testrészek, a járdahálózaton sétálnak, zebrán kelnek át; eláznak, elesnek, felállnak és elfutnak.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091443';
-import { MODELS, makeHuman, poseModel } from './models.js?v=202612091443';
+import * as W from './world.js?v=202612091541';
+import { MODELS, makeHuman, poseModel } from './models.js?v=202612091541';
 
 const H = W.ROADW / 2 + 1.6;
 const SKIN = [0xf0c8a8, 0xe0b08a, 0xc89070, 0x9a6a4a, 0x6a4a32], SHIRT = [0xc0392b, 0x2a6fd1, 0x27ae60, 0xf2c230, 0x8e44ad, 0xe8e8e8, 0x2c3e50, 0xd35400, 0x16a085, 0x7f8c8d, 0xe84393, 0x6c5ce7],
@@ -15,9 +15,10 @@ export function createPeds(scene) {
   if (!MODELS.ok) for (const k in parts) { const [g, n] = parts[k]; if (k === 'leg' || k === 'arm') g.translate(0, -(k === 'leg' ? .39 : .31), 0); const im = new THREE.InstancedMesh(g, mat, MAX * n); im.count = 0; im.castShadow = true; im.frustumCulled = false;
     im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * n * 3), 3); scene.add(im); IM[k] = im; }
   const peds = [], rnd = Math.random, pick = a => a[Math.floor(rnd() * a.length)];
-  const MP = MODELS.ok, HAT = [0xf2c230, 0x2a6fd1, 0xc0392b, 0x1b1b1f, 0xe8e8e8, 0x27ae60];
+  const MP = MODELS.ok;
   // 3D-modelles járókelők: néhány tucat előre kisorsolt külső (alak + bőr, felső, nadrág, haj, sapka), ezekből kap egyet mindenki
-  const LOOKSET = MP ? Array.from({ length: 32 }, (_, i) => ({ ch: ['matt', 'sam', 'lis', 'sam', 'matt', 'lis', 'shaun', 'lis'][i % 8], skin: pick(SKIN), shirt: pick(SHIRT), pants: pick(PANTS), hair: pick(HAIR), hatCol: pick(HAT) })) : [];
+  const KI = ['laza', 'lazano', 'kapucnis', 'ruhasno', 'oltonyos', 'kosztumosno', 'strandolo', 'punkno', 'laza', 'lazano', 'gazda', 'kapucnis', 'punk', 'ruhasno', 'munkas', 'munkasno'];
+  const LOOKSET = MP ? Array.from({ length: 40 }, (_, i) => ({ ch: KI[i % KI.length], skin: pick(SKIN), shirt: pick(SHIRT), pants: pick(PANTS), hair: pick(HAIR) })) : [];
   let frame = 0;
   const drop = p => { const m = p.m; if (!m) return; scene.remove(m); const u = m.userData; u.mixer.stopAllAction(); u.mesh.skeleton.dispose(); u.mesh.material.dispose(); p.m = null; };
   const dress = p => { const m = makeHuman({ ...pick(LOOKSET), h: p.h }, true); m.visible = false; scene.add(m); p.m = m; p.id = Math.floor(rnd() * 1e6); p.acc = 0; };
