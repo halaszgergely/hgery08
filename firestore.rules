@@ -481,6 +481,23 @@ service cloud.firestore {
       allow write: if perm('manageTags');
     }
 
+    // JavaScript-hibák (js/hibagyujto.js): bárki bejelentheti (vendég is), csak a Statisztikát látók olvassák és törlik.
+    // Egy hiba egy dokumentum; ugyanarra a hibára 10 másodpercenként legfeljebb egy növelés.
+    match /hibak/{h} {
+      allow read, delete: if isOwner() || perm('publishMedia');
+      allow create: if signedIn() && h.matches('h[0-9a-f]{16}')
+        && request.resource.data.keys().hasOnly(['msg', 'src', 'sor', 'hol', 'tipus', 'db', 'elso', 'utolso', 'ua'])
+        && request.resource.data.msg is string && request.resource.data.msg.size() > 0 && request.resource.data.msg.size() <= 300
+        && request.resource.data.src is string && request.resource.data.src.size() <= 200
+        && request.resource.data.sor is int && request.resource.data.hol is string && request.resource.data.hol.size() <= 60
+        && request.resource.data.tipus in ['hiba', 'promise'] && request.resource.data.ua is string && request.resource.data.ua.size() <= 80
+        && request.resource.data.db == 1 && request.resource.data.elso == request.time && request.resource.data.utolso == request.time;
+      allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['db', 'utolso', 'ua'])
+        && request.resource.data.db == resource.data.db + 1 && request.resource.data.utolso == request.time
+        && request.time > resource.data.utolso + duration.value(10, 's')
+        && request.resource.data.ua is string && request.resource.data.ua.size() <= 80;
+    }
+
     // Arcade-játékok beállításai (Kezelés → Játékok): láthatóság, kategória, jelvények – mindenki olvassa, adminok írják (js/jatek-beall.js)
     match /meta/eszkozok {
       allow read: if true;
