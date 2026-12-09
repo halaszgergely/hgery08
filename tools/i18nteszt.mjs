@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const { default: EN } = await import('../js/i18n/en.js');
+const EN = { ...(await import('../js/i18n/en.js')).default, ...(await import('../js/i18n/en-tartalom.js')).default };
 // a lefordított felület fájljai (a játékok belseje, az admin és a Birodalom Online szándékosan nincs benne)
 const files = ['app.js', 'browse.js', 'arcade-lista.js', 'cmdk.js', 'friends.js', 'profile.js', 'notif.js', 'premier.js', 'party.js', 'player.js', 'vplayer.js', 'ui.js', 'tabs.js', 'ideas.js', 'stickers.js', 'promo.js', 'eszkozok.js', 'core.js', 'nevszuro.js', 'fx.js', 'beallitasok.js', 'tema-karacsony.js'].map(f => join(root, 'js', f));
 const HU = /[áéíóöőúüűÁÉÍÓÖŐÚÜŰ]/;
