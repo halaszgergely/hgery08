@@ -1,8 +1,8 @@
 // Forgalom: AI-sofőrök sávkövetéssel, lámpákkal, követési távolsággal; villamos a Fő utcán; általános „vezess oda” AI (üldözés, verseny).
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091323';
-import { makeVehicle, stepVehicle } from './physics.js?v=202612091323';
-import { TRAFFIC_TYPES, VEH, mat } from './vehicles.js?v=202612091323';
+import * as W from './world.js?v=202612091332';
+import { makeVehicle, stepVehicle } from './physics.js?v=202612091332';
+import { TRAFFIC_TYPES, VEH, mat } from './vehicles.js?v=202612091332';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export function laneOff(hw) { return hw ? 5.5 : 3.5; }
@@ -27,6 +27,21 @@ export function steerTo(b, tx, tz, vDes) {
 export function createTraffic(ctx) {
   const cars = [], scene = ctx.scene;
   function addCar(type, x, z, yaw, color) { const b = makeVehicle(type, x, z, yaw, color ?? Math.floor(Math.random() * 9)); scene.add(b.model.g); ctx.vehicles.push(b); b.lights = ctx.env.lampsOn; return b; }
+  /* parkoló autók az utak szélén, a játékos körül. Hogy hol áll autó és milyen, az a helyből számolt: visszatérve ugyanaz a kép fogad. Amit a játékos elvitt, az nem terem újra. */
+  const park = new Map(), elvitt = new Set(), PTIP = ['trabant', 'lada', 'wartburg', 'modern', 'lada', 'trabant', 'wartburg', 'modern', 'hgwsvan', 'trabant']; let parkT = 0, parkVolt = false, parkX = 0, parkZ = 0;
+  function parkolok(px, pz, maxP) {
+    for (const [k, b] of park) { if (b.keep || b.driver) { elvitt.add(k); park.delete(k); } else if (!ctx.vehicles.includes(b)) park.delete(k); else if (Math.abs(b.pos.x - px) > 200 || Math.abs(b.pos.z - pz) > 200) { ctx.removeVehicle(b); park.delete(k); } }
+    let uj = 0; const elso = !parkVolt || Math.hypot(px - parkX, pz - parkZ) > 60; parkVolt = true; parkX = px; parkZ = pz;      // induláskor és nagy ugrás (teleport, újraéledés) után a közelbe is kerül
+    const jel = []; for (let i = 0; i < W.ROADS.length; i++) { const r = W.ROADS[i]; if (!r.A || !r.B || r.ramp || r.A.hw || r.B.hw) continue; const mx = (r.A.x + r.B.x) / 2, mz = (r.A.z + r.B.z) / 2; if (Math.abs(mx - px) > 170 || Math.abs(mz - pz) > 170) continue;
+      const hossz = Math.hypot(r.B.x - r.A.x, r.B.z - r.A.z); if (hossz < 70) continue;
+      for (let ir = 0; ir < 2; ir++) { const A = ir ? r.B : r.A, B = ir ? r.A : r.B, dx = Math.sign(B.x - A.x), dz = Math.sign(B.z - A.z); if (dx && dz) continue;
+        for (let s = 0; s < 8; s++) { const key = i * 16 + ir * 8 + s; if (park.has(key) || elvitt.has(key)) continue; const h = W.rng(key * 7919 + 17)(); if (h > .3) continue; const k = (24 + s * 7.4) / hossz; if (k > .8) break;
+          const x = A.x + (B.x - A.x) * k - dz * 5.85, z = A.z + (B.z - A.z) * k + dx * 5.85, d = Math.hypot(x - px, z - pz); if (d > 175 || (!elso && d < 70)) continue;                 // menet közben csak távolabb jelenik meg, hogy ne a szemed előtt teremjen
+          jel.push({ key, x, z, d, yaw: Math.atan2(-dx, -dz), h }); } } }
+    jel.sort((a, b) => a.d - b.d);                                                                                                   // a közelebbi helyek telnek be először
+    for (const j of jel) { if (park.size >= maxP || uj >= (elso ? 60 : 3)) break; if (ctx.vehicles.some(v => Math.abs(v.pos.x - j.x) < 5 && Math.abs(v.pos.z - j.z) < 5)) continue;
+      const b = addCar(PTIP[Math.floor(j.h / .3 * PTIP.length) % PTIP.length], j.x, j.z, j.yaw, Math.floor(W.rng(j.key + 5)() * 9)); b.lights = false; b.parked = 1; park.set(j.key, b); uj++; }
+  }
   function spawn(px, pz) {
     for (let t = 0; t < 10; t++) { const r = W.ROADS[Math.floor(Math.random() * W.ROADS.length)]; if (!r.A || !r.B) continue; const mx = (r.A.x + r.B.x) / 2, mz = (r.A.z + r.B.z) / 2, d = Math.hypot(mx - px, mz - pz);
       if (d < 90 || d > 230) continue; if (r.ramp) continue; const fw = Math.random() < .5, A = fw ? r.A : r.B, B = fw ? r.B : r.A;
@@ -86,6 +101,7 @@ export function createTraffic(ctx) {
       for (let i = cars.length - 1; i >= 0; i--) { const b = cars[i]; if (b.ai?.mode !== 'traffic') { cars.splice(i, 1); continue; }
         if ((Math.abs(b.pos.x - px) > 260 || Math.abs(b.pos.z - pz) > 260) && !b.keep) { ctx.removeVehicle(b); cars.splice(i, 1); } }
       let need = maxN - cars.length; for (let i = 0; i < 2 && need > 0; i++, need--) spawn(px, pz);
+      if ((parkT -= dt) <= 0) { parkT = .6; parkolok(px, pz, Math.round(maxN * 1.2)); }
       for (const b of cars) drive(b, dt);
       for (const b of trams) stepTram(b, dt);
     } };

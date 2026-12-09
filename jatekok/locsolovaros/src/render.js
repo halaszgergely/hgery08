@@ -1,15 +1,15 @@
 // Megjelenítés: renderer, ég (napszakciklus), nap + árnyék (a kamerát követő kaszkád), köd, eső, utófeldolgozás (bloom, GTAO), minőségi szintek
 import * as THREE from 'three';
-import { EffectComposer } from '../lib/addons/postprocessing/EffectComposer.js?v=202612091323';
-import { RenderPass } from '../lib/addons/postprocessing/RenderPass.js?v=202612091323';
-import { UnrealBloomPass } from '../lib/addons/postprocessing/UnrealBloomPass.js?v=202612091323';
-import { OutputPass } from '../lib/addons/postprocessing/OutputPass.js?v=202612091323';
-import { GTAOPass } from '../lib/addons/postprocessing/GTAOPass.js?v=202612091323';
+import { EffectComposer } from '../lib/addons/postprocessing/EffectComposer.js?v=202612091332';
+import { RenderPass } from '../lib/addons/postprocessing/RenderPass.js?v=202612091332';
+import { UnrealBloomPass } from '../lib/addons/postprocessing/UnrealBloomPass.js?v=202612091332';
+import { OutputPass } from '../lib/addons/postprocessing/OutputPass.js?v=202612091332';
+import { GTAOPass } from '../lib/addons/postprocessing/GTAOPass.js?v=202612091332';
 
 export const QUALITY = {
-  alacsony: { px: .75, shadow: 0, bloom: 0, ao: 0, far: 900, detail: 170, props: 150, peds: 18, cars: 12 },
-  kozepes: { px: 1, shadow: 1024, bloom: 1, ao: 0, far: 1400, detail: 240, props: 230, peds: 30, cars: 18 },
-  magas: { px: 1.25, shadow: 2048, bloom: 1, ao: 1, far: 2200, detail: 340, props: 320, peds: 42, cars: 26 }
+  alacsony: { px: .75, shadow: 0, bloom: 0, ao: 0, far: 900, detail: 170, props: 150, peds: 26, cars: 16 },
+  kozepes: { px: 1, shadow: 1024, bloom: 1, ao: 0, far: 1400, detail: 240, props: 230, peds: 44, cars: 26 },
+  magas: { px: 1.25, shadow: 2048, bloom: 1, ao: 1, far: 2200, detail: 340, props: 320, peds: 60, cars: 36 }
 };
 
 export function createRender(canvas) {
