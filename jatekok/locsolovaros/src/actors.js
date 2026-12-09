@@ -1,8 +1,8 @@
 // Teljes modellű szereplők: vízügyi ellenőrök gyalog, Szilárd emberei, a történet alakjai, taxiutasok.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091344';
-import { buildHuman, pose, LOOKS, buildWeapon } from './player.js?v=202612091344';
-import { WEAPONS } from './weapons.js?v=202612091344';
+import * as W from './world.js?v=202612091443';
+import { buildHuman, pose, LOOKS, buildWeapon } from './player.js?v=202612091443';
+import { WEAPONS } from './weapons.js?v=202612091443';
 
 export function createActors(ctx) {
   const list = [], V = new THREE.Vector3();
@@ -37,7 +37,7 @@ export function createActors(ctx) {
         if (sp) { a.pos.x += -Math.sin(a.yaw) * sp * dt; a.pos.z += -Math.cos(a.yaw) * sp * dt; W.pushCircle(a.pos, .35, a.pos.y + .1, 1.7); }
         const g = W.surfaceY(a.pos.x, a.pos.z, a.pos.y + .3, .65); a.vy -= 9.81 * dt; a.pos.y += a.vy * dt; if (a.pos.y < g) { a.pos.y = g; a.vy = 0; }
         if (W.inRiver(a.pos.x, a.pos.z)) a.pos.y = Math.max(a.pos.y, -1.1);
-        a.model.position.copy(a.pos); a.model.rotation.y = a.yaw; pose(a.model, st, sp, dt, a.hp > 0 && a.ai === 'hunt' && st === 'idle' ? 1 : 0);
+        a.model.position.copy(a.pos); a.model.rotation.y = a.yaw; if (a.hitT > 0) { a.hitT -= dt; if (st === 'idle') st = 'hit'; } pose(a.model, st, sp, dt, a.hp > 0 && a.ai === 'hunt' && (st === 'idle' || (a.weapon && a.model.userData.model)) ? 1 : 0);
       }
     } };
   return api;

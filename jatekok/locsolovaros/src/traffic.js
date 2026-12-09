@@ -1,8 +1,8 @@
 // Forgalom: AI-sofőrök sávkövetéssel, lámpákkal, követési távolsággal; villamos a Fő utcán; általános „vezess oda” AI (üldözés, verseny).
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091344';
-import { makeVehicle, stepVehicle } from './physics.js?v=202612091344';
-import { TRAFFIC_TYPES, VEH, mat } from './vehicles.js?v=202612091344';
+import * as W from './world.js?v=202612091443';
+import { makeVehicle, stepVehicle } from './physics.js?v=202612091443';
+import { TRAFFIC_TYPES, VEH, mat } from './vehicles.js?v=202612091443';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export function laneOff(hw) { return hw ? 5.5 : 3.5; }
@@ -28,7 +28,7 @@ export function createTraffic(ctx) {
   const cars = [], scene = ctx.scene;
   function addCar(type, x, z, yaw, color) { const b = makeVehicle(type, x, z, yaw, color ?? Math.floor(Math.random() * 9)); scene.add(b.model.g); ctx.vehicles.push(b); b.lights = ctx.env.lampsOn; return b; }
   /* parkoló autók az utak szélén, a játékos körül. Hogy hol áll autó és milyen, az a helyből számolt: visszatérve ugyanaz a kép fogad. Amit a játékos elvitt, az nem terem újra. */
-  const park = new Map(), elvitt = new Set(), PTIP = ['trabant', 'lada', 'wartburg', 'modern', 'lada', 'trabant', 'wartburg', 'modern', 'hgwsvan', 'trabant']; let parkT = 0, parkVolt = false, parkX = 0, parkZ = 0;
+  const park = new Map(), elvitt = new Set(), PTIP = ['trabant', 'lada', 'wartburg', 'modern', 'lada', 'aro', 'wartburg', 'modern', 'hgwsvan', 'trabant', 'aro', 'lada']; let parkT = 0, parkVolt = false, parkX = 0, parkZ = 0;
   function parkolok(px, pz, maxP) {
     for (const [k, b] of park) { if (b.keep || b.driver) { elvitt.add(k); park.delete(k); } else if (!ctx.vehicles.includes(b)) park.delete(k); else if (Math.abs(b.pos.x - px) > 200 || Math.abs(b.pos.z - pz) > 200) { ctx.removeVehicle(b); park.delete(k); } }
     let uj = 0; const elso = !parkVolt || Math.hypot(px - parkX, pz - parkZ) > 60; parkVolt = true; parkX = px; parkZ = pz;      // induláskor és nagy ugrás (teleport, újraéledés) után a közelbe is kerül

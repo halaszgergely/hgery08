@@ -1,6 +1,6 @@
 // Kamera: harmadik személyű követés (ütközés-elkerüléssel, járműmögé igazodással, célzáskor vállkamera) és átvezető jelenetek (kamerautak + feliratok).
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091344';
+import * as W from './world.js?v=202612091443';
 
 const ss = k => k * k * (3 - 2 * k);
 export function createCamera(camera) {
@@ -12,7 +12,7 @@ export function createCamera(camera) {
     let dist, h;
     if (v) { const big = Math.max(v.J.l, v.J.h * 2); dist = (v.kind === 'heli' ? 15 : v.kind === 'tank' ? 12 : Math.max(5.5, big * 1.05 + 2.2)) * [1, 1.45, .75][C.zoom]; h = v.kind === 'heli' ? 2.4 : v.J.h * .85 + .5; T.set(v.pos.x, v.pos.y + h, v.pos.z);
       if (C.idle > 1.2 && v.speed > 3 && v.kind !== 'heli' || (v.kind === 'heli' && C.idle > 1.2 && v.speed > 4)) { const back = v.vf < -1 ? v.yaw + Math.PI : v.yaw; let d = back - C.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); C.yaw += d * Math.min(1, dt * 2.2); C.pitch += (-.2 - C.pitch) * Math.min(1, dt * 1.2); } }
-    else { dist = aim ? 2.3 : [4.2, 6, 3][C.zoom]; h = 1.6; T.set(pl.pos.x, pl.pos.y + h, pl.pos.z); if (aim) T.add(L.set(Math.cos(C.yaw) * .65, 0, -Math.sin(C.yaw) * .65)); }
+    else { dist = aim ? 2.6 : [4.2, 6, 3][C.zoom]; h = aim ? 1.7 : 1.6; T.set(pl.pos.x, pl.pos.y + h, pl.pos.z); if (aim) T.add(L.set(Math.cos(C.yaw) * .85, 0, -Math.sin(C.yaw) * .85)); }
     C.target.lerp(T, C.target.distanceToSquared(T) > 100 ? 1 : Math.min(1, dt * 14));
     D.set(-Math.sin(C.yaw) * Math.cos(C.pitch), Math.sin(C.pitch), -Math.cos(C.yaw) * Math.cos(C.pitch)); C.dir.copy(D);
     // ütközés: a célpontból hátrafelé haladva az első akadály előtt áll meg

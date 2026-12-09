@@ -9,6 +9,7 @@ Böngészőben fut, buildelés nélkül (ES modulok, three.js r170, import map).
 - Élesben: `jatekok/locsolovaros/index.html`, vagy az Arcade-ban a „HGWS: Locsoló Város” kártya.
 - Helyben: a repó gyökeréből `python3 -m http.server`, majd `http://localhost:8000/jatekok/locsolovaros/`.
 - A `?lassu` paraméter nagyobb időlépést enged nagyon gyenge gépen (szoftveres renderelés).
+- A `?rajzolt` paraméter a 3D-modellek helyett a régi, kódból rajzolt emberalakokat és autókat adja (összehasonlításhoz; a játék akkor is erre vált, ha a modellek nem töltődnek be).
 
 ## Irányítás
 
@@ -73,12 +74,13 @@ src/world.js        a város adatai: domborzat, folyó, utak, kereszteződések,
 src/city.js         megjelenítés: domborzat, utak, járdák, hidak, épülethomlokzatok, tetők, LOD, utcabútor, jelzőlámpák
 src/textures.js     procedurális textúrák (homlokzatok éjszakai ablakokkal, aszfalt, burkolat, tábla, graffiti)
 src/render.js       renderer, ég, nap / hold, köd, eső, bloom, GTAO, minőségi szintek
-src/vehicles.js     járműadatok és procedurális modellek, horpadás
+src/vehicles.js     járműadatok, autómodellek összerakása (a többi jármű kódból készül), horpadás
 src/physics.js      saját járműfizika (autó, moped, helikopter, tank), ütközések, sérülés
 src/traffic.js      forgalmi AI, sávok, lámpák, villamos, „vezess oda” AI
 src/npc.js          példányosított járókelők
 src/actors.js       teljes modellű szereplők (rendőr, verőember, történeti alakok)
-src/player.js       emberalak-modell és animáció, gyalogos irányítás
+src/player.js       emberalak és animáció, gyalogos irányítás
+src/models.js       a modell/ mappa 3D-modelljeinek betöltése: animált emberalakok ruhaszín-változatokkal, autók
 src/weapons.js      vízfegyverek, lövedékek találata
 src/fx.js           részecskék (víz, füst, tűz, szikra)
 src/wanted.js       körözés és a Vízügyi Ellenőrzés
