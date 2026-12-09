@@ -1,8 +1,8 @@
 // Orbitharc – felület, rajz, irányítás és hálózat. A szimuláció a sim.js-ben van.
 // Egyjátékos: helyben fut minden. Online: a szoba gazdája futtatja a világot (gépi ellenfelekkel együtt), a vendégek a műveleteiket
 // küldik, és 10-szer másodpercenként pillanatképet kapnak; a kettő között a saját gépükön keringetik tovább a bolygókat és a lövedékeket.
-import * as S from './sim.js?v=202612091617';
-import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612091617';
+import * as S from './sim.js?v=202612091938';
+import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612091938';
 
 const $ = q => document.querySelector(q), cv = $('#cv'), c = cv.getContext('2d');
 const Q = new URLSearchParams(location.search), LOCAL = Q.has('local'), GAME = 'orbitharc';
@@ -210,7 +210,7 @@ $('#mEgy').onclick = () => lap('lEgy'); $('#suVissza').onclick = () => lap('lMen
 let core = null, sig = null, me = null, net = null, room = null, szobaId = null, nevek = {};
 async function boot() {
   if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 7), nev: Q.get('name') || 'Teszt' }; sig = localSignal('hgws_orbit'); return kesz2(); }
-  try { core = await import('../../js/core.js?v=202612091617'); } catch (e) { console.warn(e); }
+  try { core = await import('../../js/core.js?v=202612091938'); } catch (e) { console.warn(e); }
   if (!core || core.notConfigured || !core.auth) return kesz2();
   core.FB.onAuthStateChanged(core.auth, async u => {
     if (u && !u.isAnonymous) { me = { uid: u.uid, nev: u.displayName || 'Tag' }; try { const s = await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid)); if (s.exists()) me.nev = s.data().name || me.nev; } catch (_) {} sig = fireSignal(core.FB, core.db); }
