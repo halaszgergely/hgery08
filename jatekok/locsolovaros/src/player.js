@@ -1,12 +1,14 @@
 // Procedurális emberalak (ízületes, animált) és a gyalogos játékos-irányítás.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091344';
+import * as W from './world.js?v=202612091443';
+import { MODELS, makeHuman, poseModel } from './models.js?v=202612091443';
 
 const MC = new Map(), M = (c, r = .7) => { const k = c + '|' + r; if (!MC.has(k)) MC.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: r })); return MC.get(k); };
 const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10);
 function part(par, g, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; par.add(o); return o; }
 /* look: { skin, shirt, pants, shoes, hair, hat (null|'cap'|'helmet'), hatCol, vest, beard, glasses, logo } */
 export function buildHuman(look = {}) {
+  if (MODELS.ok) return makeHuman(look);
   const L = { skin: 0xe0b08a, shirt: 0x2a6fb0, pants: 0x2c3440, shoes: 0x1c1c1c, hair: 0x3a2a1a, ...look };
   const g = new THREE.Group(), hips = new THREE.Group(); hips.position.y = .95; g.add(hips);
   const torso = new THREE.Group(); hips.add(torso);
@@ -35,6 +37,7 @@ export function buildHuman(look = {}) {
 }
 /* póz: state = idle|walk|run|jump|sit|fall|down|aim|swim|wave|talk */
 export function pose(h, state, speed, dt, aim = 0) {
+  if (h.userData.model) return poseModel(h, state, speed, dt, aim);
   const u = h.userData; u.ph += dt * (state === 'run' ? 11 : state === 'walk' ? 6.5 : state === 'swim' ? 3 : 2) * (state === 'walk' || state === 'run' ? Math.max(.6, speed / (state === 'run' ? 6 : 2.2)) : 1);
   const s = Math.sin(u.ph), c = Math.cos(u.ph), amp = state === 'run' ? .9 : state === 'walk' ? .5 : 0;
   const set = (o, x = 0, y = 0, z = 0) => o.rotation.set(x, y, z);
@@ -52,12 +55,12 @@ export function pose(h, state, speed, dt, aim = 0) {
   if (aim) { set(u.aR, 1.5, 0, 0); set(u.aR2, 0); set(u.aL, 1.2, 0, -.5); set(u.aL2, .6); }
 }
 export const LOOKS = {
-  gergely: { skin: 0xe2b48c, shirt: 0x1f8fd6, pants: 0x23303d, shoes: 0x2a1d14, hair: 0x3b2a1c, hat: 'cap', hatCol: 0xf2c230, vest: null, beard: 1, logo: 'HGWS' },
-  szilard: { skin: 0xdcae8a, shirt: 0x1b1b1f, pants: 0x1b1b1f, shoes: 0x0e0e0e, hair: 0x15110e, glasses: 1, vest: 0x6a1020 },
-  anna: { skin: 0xf0c6a6, shirt: 0xe8eef2, pants: 0x2a4a6a, shoes: 0x333333, hair: 0xb06a2a, logo: 'HGWS' },
-  feri: { skin: 0xc89a78, shirt: 0x3a6a3a, pants: 0x4a3a2a, shoes: 0x222222, hair: 0x888888, hat: 'cap', hatCol: 0x2a6fd1, beard: 1 },
-  cop: { skin: 0xdcb08c, shirt: 0x1d4f8f, pants: 0x1a2a40, shoes: 0x111111, hair: 0x2a2018, hat: 'cap', hatCol: 0x1a2a40, vest: 0x25344a },
-  goon: { skin: 0xdcae8a, shirt: 0x5a1020, pants: 0x1b1b1f, shoes: 0x111111, hair: 0x111111, hat: 'cap', hatCol: 0x1b1b1f }
+  gergely: { ch: 'shaun', skin: 0xe2b48c, shirt: 0x1f8fd6, pants: 0x23303d, shoes: 0x2a1d14, hair: 0x3b2a1c, hat: 'cap', hatCol: 0xf2c230, vest: null, beard: 1, logo: 'HGWS' },
+  szilard: { ch: 'matt', skin: 0xdcae8a, shirt: 0x1b1b1f, pants: 0x1b1b1f, shoes: 0x0e0e0e, hair: 0x15110e, glasses: 1, vest: 0x6a1020 },
+  anna: { ch: 'lis', skin: 0xf0c6a6, shirt: 0xe8eef2, pants: 0x2a4a6a, shoes: 0x333333, hair: 0xb06a2a, logo: 'HGWS' },
+  feri: { ch: 'shaun', skin: 0xc89a78, shirt: 0x3a6a3a, pants: 0x4a3a2a, shoes: 0x222222, hair: 0x888888, hat: 'cap', hatCol: 0x2a6fd1, beard: 1 },
+  cop: { ch: 'sam', skin: 0xdcb08c, shirt: 0x1d4f8f, pants: 0x1a2a40, shoes: 0x111111, hair: 0x2a2018, hat: 'cap', hatCol: 0x1a2a40, vest: 0x25344a },
+  goon: { ch: 'matt', skin: 0xdcae8a, shirt: 0x5a1020, pants: 0x1b1b1f, shoes: 0x111111, hair: 0x111111, hat: 'cap', hatCol: 0x1b1b1f }
 };
 
 /* ---------- játékos ---------- */
@@ -127,6 +130,7 @@ export function buildBackpack(big) { const g = new THREE.Group(), t = WM(big ? 0
 export function equipWeapons(model, ids) {
   const u = model.userData, list = ids.map(id => id === 'kez' ? null : buildWeapon(id)); list.forEach(w => w && u.gun.add(w));
   const bp = [buildBackpack(false), buildBackpack(true)]; bp.forEach(b => { u.torso.add(b); b.visible = false; });
-  u.setWeapon = i => { list.forEach((w, k) => { if (w) w.visible = k === i; }); bp[0].visible = ids[i] === 'tomlo'; bp[1].visible = ids[i] === 'agyu'; };
+  const own = u.ch?.name === 'shaun';   // ennek az alaknak saját hátizsákja van, arra nem kerül tartály
+  u.setWeapon = i => { list.forEach((w, k) => { if (w) w.visible = k === i; }); bp[0].visible = !own && ids[i] === 'tomlo'; bp[1].visible = !own && ids[i] === 'agyu'; };
   u.setWeapon(-1);
 }

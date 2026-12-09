@@ -1,25 +1,26 @@
 // HGWS: Locsoló Város – főciklus és összekötés
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091344';
-import { initTextures } from './textures.js?v=202612091344';
-import { createRender } from './render.js?v=202612091344';
-import { createCity } from './city.js?v=202612091344';
-import { createInput } from './input.js?v=202612091344';
-import { createPlayer, pose, equipWeapons } from './player.js?v=202612091344';
-import { makeVehicle, stepVehicle, syncModel, collidePair, radius } from './physics.js?v=202612091344';
-import { VEH, repair } from './vehicles.js?v=202612091344';
-import { createPeds } from './npc.js?v=202612091344';
-import { createTraffic } from './traffic.js?v=202612091344';
-import { createFX } from './fx.js?v=202612091344';
-import { createWeapons, WEAPONS } from './weapons.js?v=202612091344';
-import { createActors } from './actors.js?v=202612091344';
-import { createWanted } from './wanted.js?v=202612091344';
-import { createAudio } from './audio.js?v=202612091344';
-import { createMarkers, createMissions, MAIN } from './missions.js?v=202612091344';
-import { createJobs } from './jobs.js?v=202612091344';
-import { createUI } from './ui.js?v=202612091344';
-import { createCamera, createCine } from './cine.js?v=202612091344';
-import { createDev } from './dev.js?v=202612091344';
+import * as W from './world.js?v=202612091443';
+import { initTextures } from './textures.js?v=202612091443';
+import { createRender } from './render.js?v=202612091443';
+import { createCity } from './city.js?v=202612091443';
+import { createInput } from './input.js?v=202612091443';
+import { createPlayer, pose, equipWeapons } from './player.js?v=202612091443';
+import { makeVehicle, stepVehicle, syncModel, collidePair, radius } from './physics.js?v=202612091443';
+import { VEH, repair } from './vehicles.js?v=202612091443';
+import { createPeds } from './npc.js?v=202612091443';
+import { createTraffic } from './traffic.js?v=202612091443';
+import { createFX } from './fx.js?v=202612091443';
+import { createWeapons, WEAPONS } from './weapons.js?v=202612091443';
+import { createActors } from './actors.js?v=202612091443';
+import { createWanted } from './wanted.js?v=202612091443';
+import { createAudio } from './audio.js?v=202612091443';
+import { createMarkers, createMissions, MAIN } from './missions.js?v=202612091443';
+import { createJobs } from './jobs.js?v=202612091443';
+import { createUI } from './ui.js?v=202612091443';
+import { createCamera, createCine } from './cine.js?v=202612091443';
+import { createDev } from './dev.js?v=202612091443';
+import { loadModels, fitVehicles } from './models.js?v=202612091443';
 
 const SAVE_KEY = 'hgws-locsolovaros-v1', SET_KEY = 'hgws-locsolovaros-settings';
 const newSave = () => ({ v: 1, money: 500, mission: 0, props: {}, garage: {}, jumps: {}, zero: 0, stats: { time: 0, dist: 0 }, log: [], weapons: null, pos: { x: 136, z: 27 }, tod: 9, day: 1 });
@@ -29,6 +30,7 @@ const settings = { quality: 'kozepes', ssao: 0, rain: 'auto', master: .8, sfx: .
 const canvas = document.getElementById('c'), loadEl = document.createElement('div'); loadEl.id = 'load'; loadEl.textContent = 'LOCSOLÓ VÁROS ÉPÜL…'; document.getElementById('ui').appendChild(loadEl);
 await new Promise(r => requestAnimationFrame(() => r()));
 initTextures();
+await loadModels(); fitVehicles(VEH);
 const R = createRender(canvas), scene = R.scene, camera = R.camera;
 R.setQuality(settings.quality, settings.ssao); R.resize(innerWidth, innerHeight);
 addEventListener('resize', () => R.resize(innerWidth, innerHeight));
@@ -73,7 +75,7 @@ const crimeCool = {};
 ctx.crime = (type, x, z) => { if (ctx.cine.active) return; const now = ctx.t; if (crimeCool[type] > now) return; crimeCool[type] = now + (type === 'ped' ? 1.5 : 1); if (type === 'ped') ctx.stat('soaked'); ctx.wanted.crime(type, x, z); S.stats.maxWanted = Math.max(S.stats.maxWanted || 0, ctx.wanted.level); };
 ctx.addVehicle = (id, x, z, yaw = 0, color) => { const b = makeVehicle(id, x, z, yaw, color ?? Math.floor(Math.random() * 9)); scene.add(b.model.g); ctx.vehicles.push(b); return b; };
 ctx.removeVehicle = b => { const i = ctx.vehicles.indexOf(b); if (i >= 0) ctx.vehicles.splice(i, 1); scene.remove(b.model.g); b.model.g.traverse(o => { if (o.geometry && o.userData.base) o.geometry.dispose(); }); if (ctx.wanted.heli === b) ctx.wanted.heli = null; };
-ctx.repairVehicle = b => { repair(b.model); b.hp = b.maxHp; b.wrecked = false; b.burnT = 0; b.burntPaint = 0; const c = VEH[b.id].cols; b.model.paint.color.setHex(c[b.color % c.length]); b.model.paint.roughness = .32; b.model.paint.metalness = .25; };
+ctx.repairVehicle = b => { repair(b.model); b.hp = b.maxHp; b.wrecked = false; b.burnT = 0; b.burntPaint = 0; const c = b.model.cols; b.model.paint.color.setHex(c[b.color % c.length]); b.model.paint.roughness = .32; b.model.paint.metalness = .25; };
 function freeSpot(x, z, yaw, r = 3) { // szabad, talajszintű hely a közelben (nem épületben, nem tetőn)
   for (const d of [8, 12, 6, 16, 20, 26]) for (const a of [0, .6, -.6, 1.3, -1.3, Math.PI, 2.2, -2.2]) { const px = x - Math.sin(yaw + a) * d, pz = z - Math.cos(yaw + a) * d; let bad = W.inRiver(px, pz);
     if (!bad) W.collNear(px, pz, r, c => { if (!bad && px + r > c.x0 && px - r < c.x1 && pz + r > c.z0 && pz - r < c.z1 && c.y1 > W.groundY(px, pz) + .4) bad = true; }); if (!bad) return [px, pz, yaw + a]; }

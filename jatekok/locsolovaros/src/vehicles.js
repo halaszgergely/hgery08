@@ -1,6 +1,7 @@
 // Járművek: adatok és procedurális modellek (orr: −Z, fel: +Y). Karosszéria héjból (keresztmetszet-kulcsok), külön fényezés/üveg/lámpa/kerék hálóval.
 import * as THREE from 'three';
-import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612091344';
+import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612091443';
+import { MODELS, carParts } from './models.js?v=202612091443';
 
 /* ---------- anyagok ---------- */
 const MC = new Map(); const nmat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: .1, ...o });
@@ -36,25 +37,26 @@ function mergeBody(body) {
 /* ---------- adatok ----------
    m: tömeg, P: teljesítmény (N hajtóerő-csúcs), vmax m/s, grip, steer (rad), wb (tengelytáv), tr (nyomtáv), r (kerék), w,h,l (méret), kind: car|bike|heli|tank */
 export const VEH = {
-  trabant: { n: 'Trabant 601', kind: 'car', m: 620, P: 5200, vmax: 30, grip: 1.05, steer: .62, wb: 2.02, tr: 1.2, r: .3, w: 1.5, h: 1.45, l: 3.55, price: 1500, cols: [0x7fb0a8, 0xe6d8b0, 0x9ab4cc, 0xc94a3a, 0xf2f2e6], radio: 'retro' },
-  lada: { n: 'Lada 1200', kind: 'car', m: 960, P: 7600, vmax: 40, grip: 1.08, steer: .6, wb: 2.42, tr: 1.35, r: .33, w: 1.61, h: 1.44, l: 4.07, price: 3500, cols: [0xd8d0b8, 0x7a1f1f, 0x2f5e8c, 0x3f6b3a, 0xe8e8e2], radio: 'retro' },
-  wartburg: { n: 'Wartburg 353', kind: 'car', m: 900, P: 7000, vmax: 38, grip: 1.04, steer: .6, wb: 2.45, tr: 1.3, r: .33, w: 1.64, h: 1.5, l: 4.22, price: 3000, cols: [0xb7c4cf, 0x8c6a3a, 0x4f6a4a, 0xe0d6be], radio: 'retro' },
+  trabant: { glb: 'kisauto', n: 'Trabant 601', kind: 'car', m: 620, P: 5200, vmax: 30, grip: 1.05, steer: .62, wb: 2.02, tr: 1.2, r: .3, w: 1.5, h: 1.45, l: 3.55, price: 1500, cols: [0x7fb0a8, 0xe6d8b0, 0x9ab4cc, 0xc94a3a, 0xf2f2e6], radio: 'retro' },
+  lada: { glb: 'szedan', n: 'Lada 1200', kind: 'car', m: 960, P: 7600, vmax: 40, grip: 1.08, steer: .6, wb: 2.42, tr: 1.35, r: .33, w: 1.61, h: 1.44, l: 4.07, price: 3500, cols: [0xd8d0b8, 0x7a1f1f, 0x2f5e8c, 0x3f6b3a, 0xe8e8e2], radio: 'retro' },
+  wartburg: { glb: 'kombi', n: 'Wartburg 353', kind: 'car', m: 900, P: 7000, vmax: 38, grip: 1.04, steer: .6, wb: 2.45, tr: 1.3, r: .33, w: 1.64, h: 1.5, l: 4.22, price: 3000, cols: [0xb7c4cf, 0x8c6a3a, 0x4f6a4a, 0xe0d6be], radio: 'retro' },
   babetta: { n: 'Babetta', kind: 'bike', m: 120, P: 1100, vmax: 14, grip: 1.1, steer: .7, wb: 1.08, tr: 0, r: .28, w: .55, h: 1.1, l: 1.65, price: 500, cols: [0xc0392b, 0x2a6fd1, 0xf2c230], radio: 0 },
   riga: { n: 'Riga moped', kind: 'bike', m: 135, P: 1500, vmax: 17, grip: 1.1, steer: .65, wb: 1.18, tr: 0, r: .3, w: .6, h: 1.12, l: 1.8, price: 700, cols: [0x3a7d44, 0x1b4f8f, 0x8c1f2a], radio: 0 },
   ikarus: { n: 'Ikarus 260', kind: 'car', m: 9800, P: 52000, vmax: 22, grip: .95, steer: .55, wb: 5.4, tr: 2.1, r: .52, w: 2.5, h: 3.1, l: 11, price: 0, cols: [0xe8862a], radio: 'pop', bus: 1 },
   ifa: { n: 'IFA W50', kind: 'car', m: 6200, P: 36000, vmax: 24, grip: .98, steer: .55, wb: 3.2, tr: 1.9, r: .5, w: 2.4, h: 2.9, l: 6.5, price: 9000, cols: [0x4a6a3a, 0x2f5e8c, 0x8c3a2a], radio: 'retro', truck: 1 },
   kamaz: { n: 'Kamaz 5320', kind: 'car', m: 7800, P: 48000, vmax: 26, grip: .98, steer: .5, wb: 3.7, tr: 2, r: .54, w: 2.5, h: 3.1, l: 7.4, price: 14000, cols: [0xd27a1a, 0x2f6fa8, 0x3a3a3a], radio: 'techno', truck: 1 },
-  modern: { n: 'Aquila GT', kind: 'car', m: 1400, P: 15000, vmax: 58, grip: 1.25, steer: .58, wb: 2.7, tr: 1.6, r: .35, w: 1.9, h: 1.3, l: 4.5, price: 18000, cols: [0x15181c, 0xe8e8ea, 0xb11f2a, 0x1f5fbf, 0x8a8f96], radio: 'pop' },
-  taxi: { n: 'Lada Taxi', kind: 'car', m: 980, P: 7800, vmax: 40, grip: 1.08, steer: .6, wb: 2.42, tr: 1.35, r: .33, w: 1.61, h: 1.44, l: 4.07, price: 0, cols: [0xf2c230], radio: 'pop', model: 'lada', taxi: 1 },
-  hgwsvan: { n: 'HGWS szervizkisbusz', kind: 'car', m: 1900, P: 12000, vmax: 38, grip: 1.08, steer: .58, wb: 3, tr: 1.6, r: .36, w: 1.95, h: 2.3, l: 5, price: 0, cols: [0xffffff], radio: 'pop', hgws: 1 },
+  modern: { glb: 'sport', n: 'Aquila GT', kind: 'car', m: 1400, P: 15000, vmax: 58, grip: 1.25, steer: .58, wb: 2.7, tr: 1.6, r: .35, w: 1.9, h: 1.3, l: 4.5, price: 18000, cols: [0x15181c, 0xe8e8ea, 0xb11f2a, 0x1f5fbf, 0x8a8f96], radio: 'pop' },
+  aro: { glb: 'platos', n: 'ARO 320 platós', kind: 'car', m: 1500, P: 11000, vmax: 36, grip: 1.06, steer: .58, wb: 2.8, tr: 1.7, r: .39, w: 2.08, h: 1.66, l: 4.66, price: 6000, cols: [0x3d7aa0, 0x8c3a2a, 0x4a6a3a, 0xd8d0b8, 0x2c3440], radio: 'retro', model: 'ifa' },
+  taxi: { glb: 'taxi', n: 'Lada Taxi', kind: 'car', m: 980, P: 7800, vmax: 40, grip: 1.08, steer: .6, wb: 2.42, tr: 1.35, r: .33, w: 1.61, h: 1.44, l: 4.07, price: 0, cols: [0xf2c230], radio: 'pop', model: 'lada', taxi: 1 },
+  hgwsvan: { glb: 'furgon', n: 'HGWS szervizkisbusz', kind: 'car', m: 1900, P: 12000, vmax: 38, grip: 1.08, steer: .58, wb: 3, tr: 1.6, r: .36, w: 1.95, h: 2.3, l: 5, price: 0, cols: [0xffffff], radio: 'pop', hgws: 1 },
   locsolo: { n: 'HGWS locsolókocsi', kind: 'car', m: 7000, P: 42000, vmax: 26, grip: 1, steer: .52, wb: 3.6, tr: 2, r: .52, w: 2.5, h: 3, l: 7.2, price: 0, cols: [0xf2c230], radio: 'pop', hgws: 1, sprayer: 1 },
-  vizugy: { n: 'Vízügyi járőrautó', kind: 'car', m: 1300, P: 12500, vmax: 48, grip: 1.18, steer: .6, wb: 2.6, tr: 1.5, r: .34, w: 1.8, h: 1.45, l: 4.5, price: 0, cols: [0x1d4f8f], radio: 0, cop: 1, model: 'modern' },
+  vizugy: { glb: 'jaror', n: 'Vízügyi járőrautó', kind: 'car', m: 1300, P: 12500, vmax: 48, grip: 1.18, steer: .6, wb: 2.6, tr: 1.5, r: .34, w: 1.8, h: 1.45, l: 4.5, price: 0, cols: [0x1d4f8f], mcols: [0xeef1f4], radio: 0, cop: 1, model: 'modern' },
   pancel: { n: 'Vízügyi páncélautó', kind: 'car', m: 9000, P: 60000, vmax: 30, grip: 1.05, steer: .5, wb: 3.6, tr: 2.1, r: .6, w: 2.6, h: 2.6, l: 6.8, price: 0, cols: [0x2c3e50], radio: 0, cop: 1, armored: 1 },
   ka26: { n: 'HGWS Ka-26', kind: 'heli', m: 2500, P: 0, vmax: 42, grip: 1, steer: 0, wb: 0, tr: 0, r: 0, w: 2.6, h: 4, l: 7.8, price: 0, cols: [0xe8833a], radio: 'pop' },
   vizheli: { n: 'Vízügyi helikopter', kind: 'heli', m: 2500, P: 0, vmax: 45, grip: 1, steer: 0, wb: 0, tr: 0, r: 0, w: 2.6, h: 4, l: 7.8, price: 0, cols: [0x1d4f8f], radio: 0, cop: 1, model: 'ka26' },
   tank: { n: 'HGWS T-55 „Vízágyú”', kind: 'tank', m: 36000, P: 260000, vmax: 15, grip: 1.6, steer: 0, wb: 3.9, tr: 2.6, r: .45, w: 3.3, h: 2.4, l: 6.4, price: 0, cols: [0x4f5a3a], radio: 'techno' }
 };
-export const TRAFFIC_TYPES = ['trabant', 'trabant', 'trabant', 'lada', 'lada', 'lada', 'wartburg', 'wartburg', 'modern', 'modern', 'taxi', 'ifa', 'kamaz', 'hgwsvan', 'ikarus', 'babetta', 'riga'];
+export const TRAFFIC_TYPES = ['trabant', 'trabant', 'trabant', 'lada', 'lada', 'lada', 'wartburg', 'wartburg', 'modern', 'modern', 'aro', 'aro', 'taxi', 'ifa', 'kamaz', 'hgwsvan', 'ikarus', 'babetta', 'riga'];
 
 /* ---------- modellek ---------- */
 function sedan(g, J, paint, o = {}) {   // személyautó: alsó karosszéria + üvegezett utastér festett tetővel és oszlopokkal
@@ -79,11 +81,14 @@ function lamps(g, J, front, rear, yF, yR) {
   return { hl, tl, F, R };
 }
 export function buildVehicle(id, colorIdx = 0) {
-  const J = VEH[id], g = new THREE.Group(), body = new THREE.Group(); g.add(body); const col = J.cols[colorIdx % J.cols.length];
-  const paint = new THREE.MeshStandardMaterial({ color: col, roughness: .32, metalness: .25 }), M = J.model || id, out = { g, body, paint, wheels: [], J, id };
+  const J = VEH[id], g = new THREE.Group(), body = new THREE.Group(); g.add(body); const real = MODELS.ok && MODELS.cars[J.glb], cl = real && J.mcols || J.cols, col = cl[colorIdx % cl.length];
+  const paint = new THREE.MeshStandardMaterial({ color: col, roughness: .32, metalness: .25 }), M = J.model || id, out = { g, body, paint, wheels: [], J, id, cols: cl };
   const wheelsAt = (list, r = J.r, w = .2) => { for (let [x, z, front] of list) { if (x) x = Math.sign(x) * Math.max(Math.abs(x), J.w / 2 - w / 2 - .03); const p = new THREE.Group(); p.position.set(x, r, z); g.add(p); const wh = wheel(r, w); p.add(wh); out.wheels.push({ pivot: p, mesh: wh, front, x, z }); } };
   const L = J.l / 2, tr = J.tr / 2, wb = J.wb / 2;
-  if (M === 'trabant') { sedan(body, J, paint, { belt: .86, cab: [-.75, 1.15], ws: .5, rs: .5, nose: .7, tail: .8, chromeB: 1 }); out.L = lamps(body, J, 'round', 'small', .7, .78); wheelsAt([[-tr, -wb + .1, 1], [tr, -wb + .1, 1], [-tr, wb, 0], [tr, wb, 0]]); add(body, box(.5, .08, .02), TRIM(), 0, .72, -L - .01); }
+  if (real) { carParts(J, body, g, paint, out); const w = J.w / 2;
+    if (J.taxi) add(body, box(.5, .02, .2), mat(0x15181c, { emissive: 0xf2c230, emissiveIntensity: .5 }), 0, J.h + .01, .1);
+    if (J.hgws) for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.PlaneGeometry(1.9, .62), hgwsDecal()); d.position.set(s * (w - .045), 1.42, .62); d.rotation.y = s * Math.PI / 2; d.userData.keep = 1; body.add(d); } }
+  else if (M === 'trabant') { sedan(body, J, paint, { belt: .86, cab: [-.75, 1.15], ws: .5, rs: .5, nose: .7, tail: .8, chromeB: 1 }); out.L = lamps(body, J, 'round', 'small', .7, .78); wheelsAt([[-tr, -wb + .1, 1], [tr, -wb + .1, 1], [-tr, wb, 0], [tr, wb, 0]]); add(body, box(.5, .08, .02), TRIM(), 0, .72, -L - .01); }
   else if (M === 'lada') { sedan(body, J, paint, { belt: .9, cab: [-.7, 1.2], ws: .45, rs: .35, nose: .9, tail: .95, chromeB: 1 }); out.L = lamps(body, J, 'round', 'wide', .74, .8); add(body, box(.8, .16, .04), CHROME(), 0, .74, -L - .02); wheelsAt([[-tr, -wb, 1], [tr, -wb, 1], [-tr, wb, 0], [tr, wb, 0]]);
     if (J.taxi) { add(body, box(.5, .16, .22), mat(0x15181c, { emissive: 0xf2c230, emissiveIntensity: .4 }), 0, J.h + .08, .1); const ch = mat(0x15181c); for (let i = 0; i < 6; i++) add(body, box(.12, .1, .02), ch, -J.w / 2 + .1 + i * .25, .95, L * .2).scale.z = 1; } }
   else if (M === 'wartburg') { sedan(body, J, paint, { belt: .92, cab: [-.75, 1.3], ws: .5, rs: .45, nose: .85, tail: .95, chromeB: 1 }); out.L = lamps(body, J, 'square', 'wide', .76, .82); add(body, box(1, .14, .04), CHROME(), 0, .72, -L - .02); wheelsAt([[-tr, -wb, 1], [tr, -wb, 1], [-tr, wb, 0], [tr, wb, 0]]); }
@@ -127,13 +132,16 @@ export function buildVehicle(id, colorIdx = 0) {
     const tur = new THREE.Group(); tur.position.set(0, 1.55, .2); body.add(tur); add(tur, loft([[-1.4, 1.15, .45, .1, 0, 3], [0, 1.4, .55, .1, 0, 3], [1.4, 1.1, .4, .1, 0, 3]], 20, 3), paint);
     const gun = new THREE.Group(); gun.position.set(0, .15, -1.2); tur.add(gun); add(gun, new THREE.CylinderGeometry(.11, .14, 3.8, 10).rotateX(Math.PI / 2), paint, 0, 0, -1.9); add(gun, new THREE.CylinderGeometry(.2, .16, .5, 10).rotateX(Math.PI / 2), mat(0x1f8fd6), 0, 0, -3.8);
     add(tur, new THREE.CylinderGeometry(.35, .35, .2, 12), TRIM(), .5, .55, .4); out.turret = tur; out.gun = gun; out.L = { hl: nmat(0xffffff), tl: nmat(0xffffff), F: [], R: [] }; }
-  mergeBody(body);
+  if (!real) mergeBody(body);
   // árnyék és sérülés-előkészítés: a fényezett hálók csúcsait megőrizzük (horpadás)
   body.traverse(o => { if (o.isMesh && o.material === paint) { o.geometry = o.geometry.clone(); o.userData.base = o.geometry.attributes.position.array.slice(); } });
   // repedt szélvédő overlay
-  const crack = new THREE.Mesh(new THREE.PlaneGeometry(J.w * .8, .6), new THREE.MeshBasicMaterial({ map: crackTex(), transparent: true, depthWrite: false })); crack.visible = false; crack.position.set(0, J.h * .78, -J.l / 2 * .45); crack.rotation.x = -.6; if (J.kind === 'car') body.add(crack); out.crack = crack;
+  const crack = new THREE.Mesh(new THREE.PlaneGeometry(J.w * .8, .6), new THREE.MeshBasicMaterial({ map: crackTex(), transparent: true, depthWrite: false })); crack.visible = false; crack.position.set(0, J.h * .78, -J.l / 2 * .45); crack.rotation.x = -.6;
+  if (out.ws) { crack.scale.set(out.ws.w / (J.w * .8) * .85, .8, 1); crack.position.copy(out.ws.c).addScaledVector(out.ws.n, .03); crack.rotation.set(0, 0, 0); crack.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), out.ws.n); } if (J.kind === 'car') body.add(crack); out.crack = crack;
   return out;
 }
+let HD = null; function hgwsDecal() { if (HD) return HD; const c = document.createElement('canvas'); c.width = 512; c.height = 168; const x = c.getContext('2d'); x.fillStyle = '#1f8fd6'; x.fillRect(0, 118, 512, 26); x.fillStyle = '#f2c230'; x.fillRect(0, 150, 512, 12);
+  x.fillStyle = '#1f8fd6'; x.font = '900 96px Arial'; x.textAlign = 'center'; x.fillText('HGWS', 256, 96); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; HD = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2 }); return HD; }
 let CT = null; function crackTex() { if (CT) return CT; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 1.5;
   for (let k = 0; k < 3; k++) { const cx = 60 + Math.random() * 140, cy = 80 + Math.random() * 100; for (let i = 0; i < 12; i++) { let px = cx, py = cy, a = i / 12 * 6.28; x.beginPath(); x.moveTo(px, py); for (let j = 0; j < 6; j++) { a += (Math.random() - .5) * .6; px += Math.cos(a) * 14; py += Math.sin(a) * 14; x.lineTo(px, py); } x.stroke(); } x.beginPath(); x.arc(cx, cy, 6, 0, 6.28); x.stroke(); }
   CT = new THREE.CanvasTexture(c); return CT; }
