@@ -34,6 +34,8 @@ const Formagyar = { id: 'formagyar', name: 'FORMAGYÁR', ext: 'jatekok/formagyar
   desc: 'Gyárépítő alakzatokkal: termeld ki, vágd, forgasd, rakd egymásra és fesd a formákat, és szállítsd a központba. A shapez 2 alapján készült.' };
 const Tozsde = { id: 'tozsde', name: 'HGWS TŐZSDE', ext: 'jatekok/tozsde/index.html', tag: 'ÚJ', lbx: 1, icon: '📈', fmt: v => Math.floor(v).toLocaleString('hu-HU') + ' H$',
   desc: 'Kereskedj kitalált HGWS-részvényekkel 1 000 000 HGWS-dollárból – a ranglistán a valaha elért legnagyobb nettó vagyon számít.' };
+const Muszak = { id: 'muszak', name: 'ÉJSZAKAI MŰSZAK', ext: 'jatekok/muszak/index.html', tag: 'ÚJ', lbx: 1, icon: '🔧', fmt: v => Math.floor(v).toLocaleString('hu-HU') + ' pont',
+  desc: 'Javítsd a szivattyúkat éjjel: véletlenül felugró, egyre nehezebb ügyességpróbák, miközben Szikkadt Szilárd közeledik.' };
 const Locsololiga = { id: 'locsololiga', name: 'LOCSOLÓLIGA', ext: 'jatekok/locsololiga/index.html', tag: 'ÚJ', lbx: 1, icon: '⚽', fmt: v => Math.floor(v).toLocaleString('hu-HU') + ' pont',
   desc: 'Autós foci turbóval, ugrással és vetődéssel: botok ellen vagy online, 1v1-től 3v3-ig.' };
 const Dronkert = { id: 'dronkert', name: 'DRÓNKERT', ext: 'jatekok/dronkert/index.html', tag: 'ÚJ', lbx: 1, icon: '🛸', fmt: v => Math.floor(v).toLocaleString('hu-HU') + ' pont',
@@ -52,7 +54,7 @@ const LocsoloVaros = { id: 'locsolovaros', name: 'HGWS: LOCSOLÓ VÁROS', ext: '
   desc: 'Nyitott világú akciójáték egy kitalált, Miskolc ihlette városban: Halász Gergelyként vízfegyverekkel szállsz szembe Szilárddal, vezetsz Trabantot, Ikarust, helikoptert – és egy tankot.' };
 const WaterBlast = { id: 'waterblast', name: 'HGWS WATER BLAST', ext: 'jatekok/waterblast/index.html', tag: 'ÚJ', lbx: 1, icon: '💧', fmt: v => Math.floor(v).toLocaleString('hu-HU') + ' p',
   desc: 'Blokk-kirakós 8×8-as táblán, HGWS-víztömbökkel: rakd le a három elemet, a teli sorok és oszlopok vízzé válnak. Kombók, sorozatok, tiszta tábla.' };
-const GAMES = [Locsolo, Nyomas, Anya, Vizagyu, Csepp, Ugro, Torony, Birodalom, BoOnline, AszalyBeta, ...(Drift ? [Drift] : []), ...(Zombi ? [Zombi] : []), AranyLocsolofej, Atemelotelep, Vasut, Szerver, Formagyar, Gozszivattyu, Dronkert, Locsololiga, Tozsde, Locsolofront, Orbitharc, Kohovar, LegiOntozes, Vizfuvar, LocsoloVaros, WaterBlast, LocsoloHaboru, VizagyuIo, ZeroSpace, ZeroChip, ZeroQuest, Olomtel, Melynyomas];
+const GAMES = [Locsolo, Nyomas, Anya, Vizagyu, Csepp, Ugro, Torony, Birodalom, BoOnline, AszalyBeta, ...(Drift ? [Drift] : []), ...(Zombi ? [Zombi] : []), AranyLocsolofej, Atemelotelep, Vasut, Szerver, Formagyar, Gozszivattyu, Dronkert, Locsololiga, Muszak, Tozsde, Locsolofront, Orbitharc, Kohovar, LegiOntozes, Vizfuvar, LocsoloVaros, WaterBlast, LocsoloHaboru, VizagyuIo, ZeroSpace, ZeroChip, ZeroQuest, Olomtel, Melynyomas];
 const NOSPON = ['locsolo', 'vizagyu', 'csepp', 'vizfuvar'];
 GAMES.forEach(g => { if (NOSPON.includes(g.id)) delete g.sponsor; else g.sponsor = 'A Zerosites támogatásával'; });
 const launch = gm => { if (gm.lock && !gm.ext && !window.HGZQ_OK) { zqWait = window.HGZQ_SEEN ? false : gm; return; } if (window.top !== window) parent.postMessage({ hgws: 'play', game: gm.id }, location.origin); openGame(gm); };
