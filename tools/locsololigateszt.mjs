@@ -31,9 +31,19 @@ for (const [n, diff] of [[1, 2], [2, 1], [3, 2], [1, 0]]) { const w = mk(n, 150,
 { const w = mk(1), b = w.b; for (let i = 0; i < 200; i++) step(w); w.cars.forEach(c => { c.p = [30, RIDE, -30]; }); b.p = [0, 2, L - 6]; b.v = [0, 2, 30]; let t = 0; while (w.st === 1 && t++ < 200) step(w); ok(w.sc[0] === 1 && w.st === 2, 'a kapuba lőtt labda gól a kéknek');
   const w2 = mk(1), b2 = w2.b; for (let i = 0; i < 200; i++) step(w2); w2.cars.forEach(c => { c.p = [30, RIDE, 30]; }); b2.p = [GW + .3, 2, L - 8]; b2.v = [0, 0, 30]; for (let i = 0; i < 120; i++) step(w2); ok(w2.sc[0] === 0 && b2.p[2] < L, 'a kapufa mellé lőtt labda visszapattan'); }
 
+// bontás turbóval, fellökés turbó nélkül
+{ const utk = turbo => { const w = mk(1); for (let i = 0; i < 200; i++) step(w); const [a, b] = w.cars; w.b.p = [20, 5, 20]; a.p = [0, RIDE, -8]; a.q = [0, 0, 0, 1]; a.v = [0, 0, 15]; a.boost = 100; a.in = { t: 1, s: 0, p: 0, j: 0, b: turbo, h: 0, r: 0 }; b.p = [0, RIDE, 0]; b.v = [0, 0, 0]; b.in = { t: 0, s: 0, p: 0, j: 0, b: 0, h: 0, r: 0 }; let fel = 0; for (let i = 0; i < 70; i++) { step(w); fel = Math.max(fel, b.p[1]); } return [b.dead > 0, fel, a.pts]; };
+  const t1 = utk(1), t0 = utk(0); ok(t1[0] && t1[2] >= 10, 'turbóval nekimenve az ellenfél szétrobban'); ok(!t0[0] && t0[1] > 1, 'turbó nélkül fellöki (' + t0[1].toFixed(1) + ' magasra)'); }
+// lejárt idő: a játék a labda földet éréséig megy; döntetlennél hosszabbítás
+{ const w = mk(1); for (let i = 0; i < 200; i++) step(w); w.cars.forEach(c => { c.p = [25, RIDE, -30]; }); w.sc = [1, 0]; w.t = .05; w.b.p = [0, 9, 0]; w.b.v = [0, 4, 0]; for (let i = 0; i < 30; i++) step(w); const kozben = w.st === 1 && w.zero === 1 && w.t === 0; let n = 0; while (w.st === 1 && n++ < 600) step(w);
+  ok(kozben && w.st === 3 && n > 60, 'az idő lejárta után a labda földet éréséig megy a játék (' + (n / TPS).toFixed(1) + ' mp)');
+  const w2 = mk(1); for (let i = 0; i < 200; i++) step(w2); w2.t = .05; for (let i = 0; i < 30; i++) step(w2); ok(w2.ot === 1 && w2.st === 0, 'döntetlennél hosszabbítás jön'); }
+// pörgés a levegőben (Q / E)
+{ const w = newWorld({ len: 0, cars: [{ name: 'A', team: 0 }] }), c = w.cars[0]; for (let i = 0; i < 200; i++) step(w); c.p = [0, 9, 0]; c.in = { t: 0, s: 0, p: 0, j: 0, b: 0, h: 0, r: 1 }; for (let i = 0; i < 20; i++) step(w); const x = qrot(c.q, [1, 0, 0]); ok(x[1] > .5, 'E-re jobbra pördül a levegőben'); }
+
 // hálózat: a pillanatkép oda-vissza ugyanaz, a bemenet kerekítése stabil, a kliens előrejelzése a gazdával együtt marad
 { const w = mk(2); for (let i = 0; i < 500; i++) { w.cars.forEach((c, k) => c.in = bot(w, k)); step(w); } const a = pack(w), w2 = mk(2); ok(unpack(w2, a) && pack(w2).every((v, i) => v === a[i]), 'pillanatkép: csomagolás és visszaállítás');
-  const inp = unpackIn(packIn({ t: .337, s: -1, p: 1, j: 1, b: 0, h: 1 })); ok(packIn(inp) === packIn(unpackIn(packIn(inp))) && inp.j === 1 && inp.h === 1 && inp.s === -1, 'bemenet: kódolás');
+  const inp = unpackIn(packIn({ t: .337, s: -1, p: 1, j: 1, b: 0, h: 1, r: -1 })); ok(packIn(inp) === packIn(unpackIn(packIn(inp))) && inp.j === 1 && inp.h === 1 && inp.s === -1 && inp.r === -1, 'bemenet: kódolás');
   // gazda + kliens 6 kör késéssel: a kliens a saját bemenetét előre lejátssza, a pillanatkép után újrajátssza
   const cfg = { len: 120, cars: [{ name: 'H', team: 0 }, { name: 'K', team: 1 }] }, hw = newWorld(cfg), cw = newWorld(cfg), wire = [], hist = []; let seq = 0, elt = 0, q = [];
   for (let t = 0; t < 900; t++) { const my = unpackIn(packIn({ t: 1, s: Math.sin(t / 40), p: 0, j: t % 97 < 6 ? 1 : 0, b: t % 200 < 60 ? 1 : 0, h: 0 }));
