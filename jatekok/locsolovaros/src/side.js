@@ -1,8 +1,8 @@
 // Mellékküldetések GTA-mintára: megbízók saját küldetéssorral, járműves munkák (mentő, tűzoltó, busz, járőr, lángosfutár),
 // locsolórohamok, további utcai versenyek és elrejtett arany csaptelepek. A fő történet a missions.js-ben, a régi mellékmunkák a jobs.js-ben vannak.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612092101';
-import { gardens } from './missions.js?v=202612092101';
+import * as W from './world.js?v=202612092153';
+import { gardens } from './missions.js?v=202612092153';
 
 const yOf = (x, z) => W.groundY(x, z), rnd = Math.random, pick = a => a[Math.floor(rnd() * a.length)], dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const say = (who, txt, p, dur = 4.6, dx = 6, dz = 5) => ({ from: [p.x + dx, yOf(p.x, p.z) + 2.1, p.z + dz], look: [p.x, yOf(p.x, p.z) + 1.6, p.z], dur, say: [who, txt] });

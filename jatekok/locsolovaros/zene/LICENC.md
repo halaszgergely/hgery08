@@ -1,6 +1,6 @@
 # A `zene/` mappa számai
 
-Minden szám **közkincs (CC0 1.0 / public domain)**: szabadon felhasználható, módosítható és terjeszthető, kereskedelmi célra is, a szerző megnevezése nem kötelező. A szerzőket ettől függetlenül megnevezzük, és a játék a rádión kiírja az előadót és a címet.
+A magyar népdalok kivételével (lásd lent) minden szám **közkincs (CC0 1.0 / public domain)**: szabadon felhasználható, módosítható és terjeszthető, kereskedelmi célra is, a szerző megnevezése nem kötelező. A szerzőket ettől függetlenül megnevezzük, és a játék a rádión kiírja az előadót és a címet.
 
 Ismert, jogdíjas slágerek nincsenek és nem is lehetnek a játékban.
 
@@ -21,18 +21,23 @@ Ismert, jogdíjas slágerek nincsenek és nem is lehetnek a játékban.
 | `lost-on-the-freeway.mp3` | HoliznaCC0 – Lost On The Freeway | Free Music Archive | Ipari Hullám 101.5 |
 | `city-in-the-rearview.mp3` | HoliznaCC0 – City In The Rearview | Free Music Archive | Ipari Hullám 101.5 |
 | `back-in-the-80s.mp3` | HoliznaCC0 – Back In The 80s | Free Music Archive | Ipari Hullám 101.5 |
-| `balkan-gypsy-party.mp3` | John Bartmann – Balkan Gypsy Party | Free Music Archive | Mulatós Rádió 89.9 |
-| `bouncy-gypsy-beats.mp3` | John Bartmann – Bouncy Gypsy Beats | Free Music Archive | Mulatós Rádió 89.9 |
-| `robot-gypsy-jazz.mp3` | John Bartmann – Robot Gypsy Jazz | Free Music Archive | Mulatós Rádió 89.9 |
-| `drunken-party.mp3` | Kevin MacLeod – Drunken Party | FreePD.com | Mulatós Rádió 89.9 |
-| `dancing-at-the-inn.mp3` | Kevin MacLeod – Dancing at the Inn | FreePD.com | Mulatós Rádió 89.9 |
+| `tavaszi-szel.mp3` | Locsoló Népi Zenekar – Tavaszi szél vizet áraszt (magyar népdal) | saját hangszerelés és felvétel (`tools/nepzene.py`) | Mulatós Rádió 89.9 |
+| `hull-a-szilva.mp3` | Locsoló Népi Zenekar – Hull a szilva a fáról (magyar népdal) | saját hangszerelés és felvétel (`tools/nepzene.py`) | Mulatós Rádió 89.9 |
+| `szeles-a-balaton.mp3` | Locsoló Népi Zenekar – Széles a Balaton vize (magyar népdal) | saját hangszerelés és felvétel (`tools/nepzene.py`) | Mulatós Rádió 89.9 |
+| `a-horgosi-csarda.mp3` | Locsoló Népi Zenekar – A horgosi csárda (magyar népdal) | saját hangszerelés és felvétel (`tools/nepzene.py`) | Mulatós Rádió 89.9 |
+| `kocsmarosne.mp3` | Locsoló Népi Zenekar – Kocsmárosné (magyar népdal) | saját hangszerelés és felvétel (`tools/nepzene.py`) | Mulatós Rádió 89.9 |
+| `osszel-erik.mp3` | Locsoló Népi Zenekar – Ősszel érik, babám (magyar népdal) | saját hangszerelés és felvétel (`tools/nepzene.py`) | Mulatós Rádió 89.9 |
+| `hazasodik-a-tucsok.mp3` | Locsoló Népi Zenekar – Házasodik a tücsök (magyar népdal) | saját hangszerelés és felvétel (`tools/nepzene.py`) | Mulatós Rádió 89.9 |
+| `megrakjak-a-tuzet.mp3` | Locsoló Népi Zenekar – Megrakják a tüzet (magyar népdal) | saját hangszerelés és felvétel (`tools/nepzene.py`) | Mulatós Rádió 89.9 |
+| `sarga-csikom.mp3` | Locsoló Népi Zenekar – Sárga csikó (magyar népdal) | saját hangszerelés és felvétel (`tools/nepzene.py`) | Mulatós Rádió 89.9 |
+| `a-vig-egri-kaszarnyanak.mp3` | Locsoló Népi Zenekar – A víg egri kaszárnyának (magyar népdal) | saját hangszerelés és felvétel (`tools/nepzene.py`) | Mulatós Rádió 89.9 |
 | `hungarian-dance-1910.mp3` | Victor Herbert Orchestra – Hungarian Dance (Brahms, 1910-es felvétel) | Free Music Archive | Mulatós Rádió 89.9 |
 | `city-sunshine.mp3` | Kevin MacLeod – City Sunshine | FreePD.com | főmenü |
 
 - HoliznaCC0 a Free Music Archive-on (CC0 1.0): https://freemusicarchive.org/music/holiznacc0/
 - Hank – The Luck of the Singers (CC0 1.0): https://freemusicarchive.org/music/Hank/
-- John Bartmann (CC0 1.0): https://freemusicarchive.org/music/John_Bartmann/
 - Victor Herbert Orchestra, 1910-es hanglemezfelvétel (közkincs; a mű: Johannes Brahms, Magyar táncok): https://freemusicarchive.org/music/Victor_Herbert_Orchestra/
+- **Magyar népdalok** (Mulatós Rádió): a dallamok hagyományos népdalok (közkincs). A lejegyzés a `github.com/elek/abc` ABC-kottáiból való, a népi zenekari hangszerelést (prímás, klarinét, harmonika, kontra, cimbalom, bőgő) a `tools/nepzene.py` készíti és keveri. A hangszerhangok a FluidR3_GM hangmintái (Frank Wen; a `gleitz/midi-js-soundfonts` kiadásában, **CC BY 3.0**: https://creativecommons.org/licenses/by/3.0/us/).
 - FreePD.com (a szerzők által közkincsbe ajánlott zenék): https://freepd.com/
 - CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 
