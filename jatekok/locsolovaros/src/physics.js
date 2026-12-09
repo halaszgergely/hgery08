@@ -1,8 +1,8 @@
 // Saját járműfizika (árkád, de súlyos): kétnyomú autómodell tapadási határral és sodródással, ballisztikus ugrás, ütközés-impulzus,
 // sérülés (horpadás, szélvédő, füst, tűz), moped dőléssel, koaxiális helikopter, lánctalpas tank forgó toronnyal.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091949';
-import { VEH, buildVehicle, dent } from './vehicles.js?v=202612091949';
+import * as W from './world.js?v=202612092037';
+import { VEH, buildVehicle, dent } from './vehicles.js?v=202612092037';
 
 const G = 9.81, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 let UID = 1;
@@ -19,6 +19,7 @@ export function radius(b) { return Math.max(b.J.w, b.J.l) / 2; }
 /* --------- lépés --------- */
 export function stepVehicle(b, I, dt, env) {
   if (b.kind === 'heli') return stepHeli(b, I, dt, env);
+  if (b.kind === 'plane') return stepPlane(b, I, dt, env);
   const J = b.J, T = b.tune, alive = !b.wrecked && b.hp > 0 && b.sink < 1;
   const fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw), rx = Math.cos(b.yaw), rz = -Math.sin(b.yaw);
   let vf = b.vel.x * fx + b.vel.z * fz, vr = b.vel.x * rx + b.vel.z * rz;
@@ -70,6 +71,30 @@ export function stepVehicle(b, I, dt, env) {
   b.speed = Math.hypot(b.vel.x, b.vel.z);
   if (b.hp < 1 && !b.wrecked) { b.burnT += dt; if (b.burnT > 6) { b.wrecked = true; env.onExplode?.(b); } }
 }
+/* Kisrepülő (árkád): gáz → sebesség, 30 m/s fölött a Szóközzel elemelkedik; levegőben a kormány bedönti és fordítja, az átesési sebesség alatt süllyed. */
+const PV = new THREE.Vector3();
+function stepPlane(b, I, dt, env) {
+  const on = !!b.driver && !b.wrecked && b.hp > 0, fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw), VS = 24;
+  I = { thr: I.thr || 0, brk: I.brk || 0, steer: I.steer || 0, up: I.up || 0, down: I.down || 0 };
+  let v = b.vel.x * fx + b.vel.z * fz; const gy = W.surfaceY(b.pos.x, b.pos.z, b.pos.y, .8), ground = b.pos.y <= gy + .06;
+  const thr = on ? I.thr : 0; b.rotor = clamp(b.rotor + ((on ? .3 + .7 * Math.max(thr, ground ? 0 : .3) : 0) - b.rotor) * Math.min(1, dt * 1.6), 0, 1);
+  v += (thr * 9 - .0023 * v * Math.abs(v)) * dt;
+  if (ground) { const fr = (I.brk * 11 + (thr ? .15 : 1.2)) * dt; if (v > 0) v = Math.max(0, v - fr); else if (on && I.brk && !thr) v = Math.max(-4, v - 2.5 * dt); else v = Math.min(0, v + fr); }
+  else v -= I.brk * 4 * dt;
+  const lift = clamp((v - VS) / 8, 0, 1);
+  if (ground) { b.yr = I.steer * clamp(v / 9, -1, 1) * .95 * (1 - lift * .5); b.vy = lift > .6 && I.up > 0 ? 3 : 0; if (!b.vy) b.pos.y = gy; }
+  else { b.yr += (I.steer * .62 * clamp((v - 12) / 18, .15, 1) - b.yr) * Math.min(1, dt * 2.4); const vt = (I.up - I.down) * 12 * lift - (1 - lift) * 16 - Math.abs(b.roll) * 2.5 * lift; b.vy += (vt - b.vy) * Math.min(1, dt * 1.5); }
+  b.yaw += b.yr * dt; b.roll += ((ground ? 0 : b.yr * 1.15) - b.roll) * Math.min(1, dt * 3); b.pitch += ((ground ? (lift > .6 && I.up > 0 ? .12 : 0) : Math.atan2(b.vy, Math.max(10, v)) * .9) - b.pitch) * Math.min(1, dt * 3);
+  b.vel.set(-Math.sin(b.yaw) * v, 0, -Math.cos(b.yaw) * v); b.pos.x += b.vel.x * dt; b.pos.z += b.vel.z * dt; b.pos.y += b.vy * dt;
+  const g2 = W.surfaceY(b.pos.x, b.pos.z, b.pos.y + 1, 1.5);
+  if (b.pos.y < g2) { const imp = -b.vy, fal = g2 - b.pos.y > 1.4 && !ground; b.pos.y = g2; if (b.vy < 0) b.vy = 0; if (imp > 6.5) hurt(b, (imp - 6.5) * 150, env); if (fal) { hurt(b, v * 30, env); env.onCrash?.(b, v); v *= .3; b.vel.multiplyScalar(.3); } }
+  PV.set(b.pos.x, 0, b.pos.z); const hit = W.pushCircle(PV, 2.6, b.pos.y + .3, 2.4);
+  if (hit && !hit.c.prop) { b.pos.x = PV.x; b.pos.z = PV.z; const vn = b.vel.x * hit.nx + b.vel.z * hit.nz; if (vn < 0) { b.vel.x -= vn * hit.nx; b.vel.z -= vn * hit.nz; b.vel.multiplyScalar(.5); impact(b, -vn * (ground ? 1 : 3), hit.nx, hit.nz, 0, env); } }
+  else if (hit) { hit.c.y1 = -99; hit.c.prop.broken = true; env.onProp?.(hit.c.prop); }
+  b.pos.y = Math.min(b.pos.y, 420); const far = Math.hypot(b.pos.x - 300, b.pos.z) - 2300; if (far > 0) { const to = Math.atan2(b.pos.x - 300, b.pos.z); let d = to - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += d * Math.min(1, dt * .8); }   // a világ szélén visszafordul
+  b.air = !ground; b.speed = Math.abs(v); b.vf = v; b.skid = 0; b.steer = I.steer * .4;
+  if (b.hp < b.maxHp * .35 && !b.wrecked) b.burnT += dt;
+}
 function stepHeli(b, I, dt, env) {
   const J = b.J, on = !!b.driver && !b.wrecked && b.hp > 0; b.rotor = clamp(b.rotor + (on ? .45 : -.25) * dt, 0, 1);
   const fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw), rx = Math.cos(b.yaw), rz = -Math.sin(b.yaw), lift = b.rotor > .7 ? (b.rotor - .7) / .3 : 0;
@@ -112,7 +137,7 @@ export function impact(b, v, nx, nz, off, env) {
 }
 /* jármű–jármű ütközés (kör–kör, tömegarányos impulzus) */
 export function collidePair(a, c, env) {
-  if (a.kind === 'heli' || c.kind === 'heli') { if (Math.abs(a.pos.y - c.pos.y) > 3) return; }
+  if (a.kind === 'heli' || c.kind === 'heli' || a.kind === 'plane' || c.kind === 'plane') { if (Math.abs(a.pos.y - c.pos.y) > 3) return; }
   else if (Math.abs(a.pos.y - c.pos.y) > 2.5) return;
   const na = Math.max(1, Math.round(a.J.l / a.J.w)), nc = Math.max(1, Math.round(c.J.l / c.J.w)), ra = a.J.w / 2, rc = c.J.w / 2;
   for (let i = 0; i < na; i++) { const oa = na === 1 ? 0 : (i / (na - 1) - .5) * (a.J.l - a.J.w), ax = a.pos.x - Math.sin(a.yaw) * oa, az = a.pos.z - Math.cos(a.yaw) * oa;
@@ -130,6 +155,7 @@ export function syncModel(b, t, dt) {
   const g = b.model.g; g.position.copy(b.pos); if (b.sink) g.position.y -= b.sink * .8; if (b.bump) g.position.y += b.bump;
   g.rotation.set(0, 0, 0); g.rotateY(b.yaw); g.rotateX(b.pitch); g.rotateZ(b.roll + b.lean);
   for (const w of b.model.wheels) { if (w.front) w.pivot.rotation.y = b.steer * (b.kind === 'bike' ? .6 : 1); w.mesh.rotation.x -= b.vf * dt / b.J.r; }
+  if (b.model.prop) { b.model.prop.rotation.z += b.rotor * dt * 48; b.model.disc.visible = b.rotor > .45; }
   if (b.model.rotors) { b.model.rotors[0].rotation.y += b.rotor * dt * 40; b.model.rotors[1].rotation.y -= b.rotor * dt * 40; }
   if (b.model.turret && b.kind === 'tank') { b.model.turret.rotation.y = b.turretYaw; b.model.gun.rotation.x = b.gunPitch; }
   if (b.model.siren) { const on = b.siren, ph = (t * 4) % 2 < 1; b.model.siren[0].material.emissiveIntensity = on && ph ? 3 : 0; b.model.siren[1].material.emissiveIntensity = on && !ph ? 3 : 0; }

@@ -1,9 +1,10 @@
 // Részecskék (víz, permet, füst, tűz, szikra, eső-csobbanás) egyetlen pontfelhőben pool-lal; lövedékek (vízcseppek) találatvizsgálattal.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091949';
+import * as W from './world.js?v=202612092037';
 
 const VS = `attribute float size; attribute vec4 rgba; varying vec4 vC; uniform float uScale;
-void main(){ vC = rgba; vec4 mv = modelViewMatrix * vec4(position,1.); gl_PointSize = size * uScale / max(.1,-mv.z); gl_Position = projectionMatrix * mv; }`;
+#include <common>
+void main(){ vC = rgba; vec4 mv = viewMatrix * vec4(lvWarp((modelMatrix * vec4(position,1.)).xyz, vec3(0.)), 1.); gl_PointSize = size * uScale / max(.1,-mv.z); gl_Position = projectionMatrix * mv; }`;
 const FS = `varying vec4 vC; uniform float uSoft; void main(){ vec2 d = gl_PointCoord - .5; float r = length(d); if (r > .5) discard; float a = vC.a * smoothstep(.5, .5 - uSoft, r); gl_FragColor = vec4(vC.rgb, a); }`;
 function pool(scene, N, additive) {
   const g = new THREE.BufferGeometry(), pos = new Float32Array(N * 3), size = new Float32Array(N), rgba = new Float32Array(N * 4);

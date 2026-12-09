@@ -1,13 +1,14 @@
 // Kezelőfelület: HUD (forgó minitérkép útvonallal, élet/páncél, pénz, csillagok), nagy térkép (zoom, útpont), telefon (küldetések, névjegyek, HGWS Banki App),
 // fegyverkerék, menük (főmenü HGWS STUDIOS intróval, szünet, beállítások, irányítás), átvezetők feliratai, értesítések.
-import * as W from './world.js?v=202612091949';
-import { WEAPONS } from './weapons.js?v=202612091949';
-import { MAIN } from './missions.js?v=202612091949';
-import { VEH } from './vehicles.js?v=202612091949';
+import * as W from './world.js?v=202612092037';
+import { mapXZ, unmapXZ, mapAngle } from './warp.js?v=202612092037';
+import { WEAPONS } from './weapons.js?v=202612092037';
+import { MAIN } from './missions.js?v=202612092037';
+import { VEH } from './vehicles.js?v=202612092037';
 
 const $ = (h, p) => { const d = document.createElement('div'); d.innerHTML = h.trim(); const e = d.firstChild; p && p.appendChild(e); return e; };
 const fmt = n => Math.round(n).toLocaleString('hu') + ' Ft';
-const MAPS = 2048, M0 = -1024;   // térkép-textúra: 1 px = 1 m
+const MAPS = 2048, MAPW = 2816, M0 = -1024;   // térkép-textúra: 1 px = 1 m
 export function createUI(ctx) {
   const root = document.getElementById('ui'), S = ctx.save;
   const hud = $(`<div id="hud" class="hide">
@@ -23,17 +24,21 @@ export function createUI(ctx) {
   const q = s => root.querySelector(s), E = { money: q('#money'), stars: q('#stars'), clock: q('#clock'), wi: q('#weap .i'), wn: q('#weap .n'), wa: q('#weap .a'), hp: q('#hpb i'), ar: q('#arb i'), obj: q('#obj'), prompt: q('#prompt'), timer: q('#timer'), prog: q('#prog'), progI: q('#prog i'), toasts: q('#toasts'), banner: q('#banner'), cross: q('#cross'), zone: q('#zone'), vehn: q('#vehn'), speed: q('#speed'), dist: q('#dist'), wet: q('#wet'), dmg: q('#dmg'), devb: q('#devb'), sub: q('#sub'), skip: q('#skip') };
   const mm = q('#mm'), mx = mm.getContext('2d');
   /* ---------- térkép-alap ---------- */
-  const base = document.createElement('canvas'); base.width = base.height = MAPS; const bx = base.getContext('2d');
+  const base = document.createElement('canvas'); base.width = MAPW; base.height = MAPS; const bx = base.getContext('2d');
   { const DC = { belvaros: '#3c4046', panel: '#3a3e3a', ipari: '#47423a', kertes: '#2f4430', avas: '#2c4a2c', folyo: '#33503a' };
-    bx.fillStyle = '#26382a'; bx.fillRect(0, 0, MAPS, MAPS);
-    for (const B of W.BLOCKS) { bx.fillStyle = DC[B.dist] || '#333'; bx.fillRect(B.cx - 50 - M0, B.cz - 50 - M0, 100, 100); }
-    bx.fillStyle = '#2a6fa8'; bx.fillRect(0, W.RIV0 - M0, MAPS, W.RIV1 - W.RIV0);
+    bx.fillStyle = '#26382a'; bx.fillRect(0, 0, MAPW, MAPS);
+    for (const B of W.BLOCKS) { if (B.out) continue; bx.fillStyle = B.park ? '#2f6a3a' : DC[B.dist] || '#333'; bx.fillRect(B.cx - 50 - M0, B.cz - 50 - M0, 100, 100); }
+    bx.fillStyle = '#2a6fa8'; bx.fillRect(0, W.RIV0 - M0, 1000 - M0, W.RIV1 - W.RIV0);
+    bx.strokeStyle = '#6f8f5e'; bx.lineWidth = 5; bx.lineCap = 'butt'; for (const P of W.PROMS) { bx.beginPath(); bx.moveTo(P.x0 - M0, P.z0 - M0); bx.lineTo(P.x1 - M0, P.z1 - M0); bx.stroke(); }
+    { const A = W.AIR, r = (x0, z0, x1, z1, c) => { bx.fillStyle = c; bx.fillRect(x0 - M0, z0 - M0, x1 - x0, z1 - z0); };   // repülőtér
+      r(A.apron.x0, A.apron.z0, A.apron.x1, A.apron.z1, '#6b7078'); r(A.taxi.x0, A.taxi.z - 9, A.taxi.x1, A.taxi.z + 9, '#6b7078'); r(A.park.x0, A.park.z0, A.park.x1, A.park.z1, '#6b7078'); r(A.rw.x - 18, A.rw.z0, A.rw.x + 18, A.rw.z1, '#4a4f57'); r(A.rw.x - 1, A.rw.z0 + 20, A.rw.x + 1, A.rw.z1 - 20, '#e8e8e8');
+      r(A.term.x - A.term.w / 2, A.term.z - A.term.d / 2, A.term.x + A.term.w / 2, A.term.z + A.term.d / 2, '#3a8fc8'); for (const H of A.hangars) r(H.x - H.w / 2, H.z - H.d / 2, H.x + H.w / 2, H.z + H.d / 2, '#5a5f66'); }
     bx.strokeStyle = '#8d939a'; bx.lineCap = 'square'; for (const r of W.ROADS) { bx.lineWidth = r.hw ? 22 : 14; bx.strokeStyle = r.hw ? '#c8a43a' : '#8d939a'; bx.beginPath(); bx.moveTo(r.a[0] - M0, r.a[1] - M0); bx.lineTo(r.b[0] - M0, r.b[1] - M0); bx.stroke(); }
     bx.strokeStyle = '#c8b25a'; bx.lineWidth = 2; bx.beginPath(); bx.moveTo(-700 - M0, -M0); bx.lineTo(700 - M0, -M0); bx.stroke();
     for (const B of W.BLOCKS) for (const o of B.b) { if (o.pipes) continue; bx.fillStyle = o.style === 'hgws' || o.style === 'hgwsg' ? '#2a9bd8' : o.tank ? '#7a8288' : o.style === 'szerviz' ? '#d8a82a' : o.style === 'house' || o.style === 'villa' ? '#7a6a5a' : '#5a5f66';
       if (o.tank) { bx.beginPath(); bx.arc(o.x - M0, o.z - M0, o.r, 0, 6.3); bx.fill(); } else if (o.w) bx.fillRect(o.x - o.w / 2 - M0, o.z - o.d / 2 - M0, o.w, o.d); else if (o.tower) { bx.beginPath(); bx.arc(o.x - M0, o.z - M0, 5, 0, 6.3); bx.fill(); } }
     bx.font = '900 30px Arial'; bx.textAlign = 'center'; bx.fillStyle = 'rgba(255,255,255,.28)';
-    for (const [n, x, z] of [['BELVÁROS', 0, -150], ['PANELNEGYED', -560, 0], ['IPARI ZÓNA', 560, 120], ['AVAS', 500, -560], ['SAJÓ', -300, 452], ['KERTVÁROS', 0, 650], ['KERTVÁROS', -500, -600], ['AUTÓPÁLYA', -860, -300]]) bx.fillText(n, x - M0, z - M0); }
+    for (const [n, x, z] of [['BELVÁROS', 0, -150], ['PANELNEGYED', -560, 0], ['IPARI ZÓNA', 560, 120], ['AVAS', 500, -560], ['SAJÓ', -300, 452], ['KERTVÁROS', 0, 650], ['KERTVÁROS', -500, -600], ['AUTÓPÁLYA', -860, -300], ['REPÜLŐTÉR', 1190, 360], ['NÉPKERT', -500, 310]]) bx.fillText(n, x - M0, z - M0); }
   /* ---------- állapot ---------- */
   const U = { menuOpen: false, mapOpen: false, phoneOpen: false, wheelOpen: false, screen: null, waypoint: null, routeT: 0, route: [], toastQ: [], zoneT: 0, lastZone: '', bannerT: 0 };
   let menuSel = 0, menuItems = [], menuClose = null;
@@ -79,7 +84,14 @@ export function createUI(ctx) {
   const mapEl = $(`<div id="map" class="hide"><canvas></canvas><div id="maptl">LOCSOLÓ VÁROS</div><div id="maplg">
     <div><i style="background:#ffd23a"></i>Küldetés / cél</div><div><i style="background:#37e07a"></i>HGWS mellékmunka</div><div><i style="background:#3a9bff"></i>Garázs / ingatlan</div><div><i style="background:#ff8a2a"></i>Locsolófej Szerviz</div><div><i style="background:#ff3ad2"></i>Verseny / ugrató</div><div><i style="background:#b27bff"></i>Útpont</div></div></div>`, root);
   const mc = mapEl.querySelector('canvas'), mcx = mc.getContext('2d'); let mz = 1, mpx = 0, mpz = 0, drag = null;
-  const m2w = (sx, sy) => { const s = Math.min(innerWidth, innerHeight) / 1700 * mz; return [mpx + (sx - innerWidth / 2) / s, mpz + (sy - innerHeight / 2) / s]; };
+  const m2w = (sx, sy) => { const s = Math.min(innerWidth, innerHeight) / 1700 * mz; return unmapXZ(mpx + (sx - innerWidth / 2) / s, mpz + (sy - innerHeight / 2) / s); };
+  // a nagy térkép a meghajlított várost mutatja: az egyenes rácsú alaptérképet kis cellánként, a helyi elforgatással és nagyítással rakjuk át
+  let wb = null; function warped() { if (wb) return wb; const K = .75, CELL = 64; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (let i = 0; i <= MAPW; i += CELL) for (let j = 0; j <= MAPS; j += CELL) { const [x, z] = mapXZ(i + M0, j + M0); x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
+    const cv = document.createElement('canvas'); cv.width = Math.ceil((x1 - x0) * K); cv.height = Math.ceil((z1 - z0) * K); const c = cv.getContext('2d'); c.fillStyle = '#26382a'; c.fillRect(0, 0, cv.width, cv.height);
+    for (let i = 0; i < MAPW; i += CELL) for (let j = 0; j < MAPS; j += CELL) { const a = mapXZ(i + M0, j + M0), b = mapXZ(i + CELL + M0, j + M0), d = mapXZ(i + M0, j + CELL + M0);
+      c.setTransform((b[0] - a[0]) / CELL * K, (b[1] - a[1]) / CELL * K, (d[0] - a[0]) / CELL * K, (d[1] - a[1]) / CELL * K, (a[0] - x0) * K, (a[1] - z0) * K); c.drawImage(base, i, j, CELL + 2, CELL + 2, 0, 0, CELL + 2, CELL + 2); }
+    return wb = { cv, x0, z0, w: x1 - x0, h: z1 - z0 }; }
   mc.addEventListener('wheel', e => { mz = Math.max(.6, Math.min(6, mz * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); e.preventDefault(); }, { passive: false });
   mc.addEventListener('mousedown', e => { drag = { x: e.clientX, y: e.clientY, px: mpx, pz: mpz, moved: 0, b: e.button }; });
   addEventListener('mousemove', e => { if (!drag || !U.mapOpen) return; const s = Math.min(innerWidth, innerHeight) / 1700 * mz; mpx = drag.px - (e.clientX - drag.x) / s; mpz = drag.pz - (e.clientY - drag.y) / s; drag.moved += Math.abs(e.movementX) + Math.abs(e.movementY); });
@@ -87,15 +99,15 @@ export function createUI(ctx) {
   mc.addEventListener('contextmenu', e => { e.preventDefault(); U.waypoint = null; });
   function drawMap() {
     mc.width = innerWidth; mc.height = innerHeight; const s = Math.min(innerWidth, innerHeight) / 1700 * mz, c = mcx, pl = ctx.player, p = pl.veh ? pl.veh.pos : pl.pos;
-    c.fillStyle = '#0a1018'; c.fillRect(0, 0, mc.width, mc.height); c.save(); c.translate(innerWidth / 2, innerHeight / 2); c.scale(s, s); c.translate(-mpx + M0, -mpz + M0); c.drawImage(base, 0, 0);
-    if (U.route.length > 1) { c.strokeStyle = '#ffd23a'; c.lineWidth = 5; c.beginPath(); U.route.forEach(([x, z], i) => i ? c.lineTo(x - M0, z - M0) : c.moveTo(x - M0, z - M0)); c.stroke(); }
-    const dot = (x, z, col, r, t) => { c.save(); c.translate(x - M0, z - M0); c.scale(1 / s, 1 / s); c.fillStyle = col; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, r, 0, 6.3); c.fill(); c.stroke(); if (t) { c.fillStyle = '#fff'; c.font = '700 13px Arial'; c.textAlign = 'left'; c.strokeStyle = 'rgba(0,0,0,.8)'; c.lineWidth = 3; c.strokeText(t, r + 5, 4); c.fillText(t, r + 5, 4); } c.restore(); };
+    c.fillStyle = '#0a1018'; c.fillRect(0, 0, mc.width, mc.height); c.save(); c.translate(innerWidth / 2, innerHeight / 2); c.scale(s, s); c.translate(-mpx, -mpz); { const w = warped(); c.drawImage(w.cv, w.x0, w.z0, w.w, w.h); }
+    if (U.route.length > 1) { c.strokeStyle = '#ffd23a'; c.lineWidth = 5; c.lineJoin = 'round'; c.beginPath(); let e = 0; for (let i = 0; i < U.route.length - 1; i++) { const [ax, az] = U.route[i], [bx2, bz2] = U.route[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx2 - ax, bz2 - az) / 50)); for (let k = i ? 1 : 0; k <= n; k++) { const q = mapXZ(ax + (bx2 - ax) * k / n, az + (bz2 - az) * k / n); e++ ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); } } c.stroke(); }
+    const dot = (x, z, col, r, t) => { const q = mapXZ(x, z); c.save(); c.translate(q[0], q[1]); c.scale(1 / s, 1 / s); c.fillStyle = col; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, r, 0, 6.3); c.fill(); c.stroke(); if (t) { c.fillStyle = '#fff'; c.font = '700 13px Arial'; c.textAlign = 'left'; c.strokeStyle = 'rgba(0,0,0,.8)'; c.lineWidth = 3; c.strokeText(t, r + 5, 4); c.fillText(t, r + 5, 4); } c.restore(); };
     for (const m of ctx.markers.list) if (m.blip) dot(m.x, m.z, blipCol[m.kind] || '#fff', m.kind === 'mission' || m.kind === 'obj' ? 9 : 6, mz > 1.6 || m.kind === 'mission' || m.kind === 'obj' ? m.label : '');
     dot(150, 50, '#2a9bd8', 10, 'HGWS-központ'); if (U.waypoint) dot(U.waypoint.x, U.waypoint.z, '#b27bff', 9, 'Útpont');
-    c.save(); c.translate(p.x - M0, p.z - M0); c.scale(1 / s, 1 / s); c.rotate(-(pl.veh ? pl.veh.yaw : pl.yaw)); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -16); c.lineTo(11, 12); c.lineTo(0, 6); c.lineTo(-11, 12); c.closePath(); c.stroke(); c.fill(); c.restore();
+    { const q = mapXZ(p.x, p.z); c.save(); c.translate(q[0], q[1]); } c.scale(1 / s, 1 / s); c.rotate(-(pl.veh ? pl.veh.yaw : pl.yaw) + mapAngle(p.x, p.z)); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -16); c.lineTo(11, 12); c.lineTo(0, 6); c.lineTo(-11, 12); c.closePath(); c.stroke(); c.fill(); c.restore();
     c.restore();
   }
-  U.toggleMap = on => { U.mapOpen = on ?? !U.mapOpen; mapEl.classList.toggle('hide', !U.mapOpen); if (U.mapOpen) { const p = ctx.player.veh ? ctx.player.veh.pos : ctx.player.pos; mpx = p.x; mpz = p.z; mz = 1.4; document.exitPointerLock?.(); } };
+  U.toggleMap = on => { U.mapOpen = on ?? !U.mapOpen; mapEl.classList.toggle('hide', !U.mapOpen); if (U.mapOpen) { const p = ctx.player.veh ? ctx.player.veh.pos : ctx.player.pos; [mpx, mpz] = mapXZ(p.x, p.z); mz = 1.4; document.exitPointerLock?.(); } };
   /* ---------- telefon ---------- */
   const phone = $(`<div id="phone" class="hide"><div class="scr"><div class="top"><span id="ptime"></span><span>HGWS Mobil ▮▮▮</span></div><div class="body" style="flex:1;display:flex;flex-direction:column"></div></div></div>`, root);
   const pbody = phone.querySelector('.body'); let papp = null, psel = 0, prow = [];
@@ -144,7 +156,7 @@ export function createUI(ctx) {
   const scr = $(`<div class="scrn hide"><div class="box"></div></div>`, root), sbox = scr.querySelector('.box'); let sItems = [], sSel = 0;
   const KEYS = [['Mozgás / vezetés', 'W A S D', 'bal kar'], ['Kamera', 'egér', 'jobb kar'], ['Futás', 'Shift', 'A'], ['Ugrás', 'Szóköz', 'X'], ['Be- / kiszállás', 'F', 'Y'], ['Cselekvés', 'E', 'B (gyalog) / X (járműben)'], ['Tüzelés', 'bal egérgomb', 'RT'], ['Célzás', 'jobb egérgomb', 'LT'], ['Fegyverkerék', 'Tab (nyomva)', 'LB (nyomva)'], ['Fegyverváltás', '1–6 / görgő', 'D-pad ← →'], ['Térkép', 'M', 'Back'], ['Telefon', '↑', 'D-pad ↑'], ['Szünet', 'Esc', 'Start'], ['Kamera távolság', 'C', 'R3'],
     ['Gáz / fék, hátramenet', 'W / S', 'RT / LT'], ['Kézifék', 'Szóköz', 'A'], ['Rádióadó váltás', 'Q / E', 'D-pad ← →'], ['Kürt / sziréna', 'H', 'B'], ['Fényszóró', 'L', '–'], ['Jármű-fecskendő (locsolókocsi, tank)', 'bal egérgomb', 'RB'],
-    ['Helikopter: emelkedés / süllyedés', 'Szóköz / Shift', 'RB / LB'], ['Helikopter: előre, fordulás', 'W S / A D', 'bal kar'], ['Helikopter: oldalazás', 'Q / E', 'jobb kar'], ['Teljes képernyő', 'F11', '–']];
+    ['Helikopter: emelkedés / süllyedés', 'Szóköz / Shift', 'RB / LB'], ['Helikopter: előre, fordulás', 'W S / A D', 'bal kar'], ['Helikopter: oldalazás', 'Q / E', 'jobb kar'], ['Repülő: gáz / fék', 'W / S', 'RT / LT'], ['Repülő: emelkedés / süllyedés', 'Szóköz / Shift', 'RB / LB'], ['Repülő: forduló', 'A / D', 'bal kar'], ['Teljes képernyő', 'F11', '–']];
   function screen(kind) {
     U.screen = kind; scr.classList.toggle('hide', !kind); if (!kind) return; document.exitPointerLock?.(); sSel = 0; const st = ctx.settings; let h = '', it = [];
     const has = ctx.hasSave();

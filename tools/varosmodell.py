@@ -239,6 +239,29 @@ def vehicle(src, out, scale, paint_mats=(), paint_cols=(), glass_mats=('Windows'
     size = (mx_ - mn_); root['extras'] = {'w': round(float(size[0]), 3), 'h': round(float(size[1]), 3), 'l': round(float(size[2]), 3), 'wheels': wl}
     sz = o.save(out); print(os.path.basename(out), sz // 1024, 'KB', root['extras']['w'], root['extras']['h'], root['extras']['l'], 'groups', {g: d['n'] for g, d in G.items()}, 'wheels', [(w['x'], w['z'], w['r']) for w in wl])
 
+# ------------------------------------------------------------------ kisrepülő (Quaternius – Airplane Pack, SmallPlane)
+# Részek anyag szerint: Body → paint (a játék fényezi), Bottom → rest (világosszürke), Windows → glass, a légcsavar külön csomópont (prop), hogy foroghasson.
+def plane(src, out, scale=1.25):
+    j, b = load(src); world = node_mats(j); G = {}
+    for i, n in enumerate(j['nodes']):
+        if 'mesh' not in n: continue
+        M = world(i)
+        for pr in j['meshes'][n['mesh']]['primitives']:
+            P = (acc(j, b, pr['attributes']['POSITION']).astype(float) @ M[:3, :3].T + M[:3, 3]) * np.array([-1, 1, -1]) * scale     # az orr −Z felé
+            I = acc(j, b, pr['indices'])[:, 0].astype(np.int64) if 'indices' in pr else np.arange(len(P))
+            I = I.reshape(-1, 3)[:, [0, 1, 2]].reshape(-1)
+            mn = j['materials'][pr.get('material', 0)].get('name', ''); g = {'Body': 'paint', 'Bottom': 'rest', 'Windows': 'glass'}.get(mn, 'prop')
+            d = G.setdefault(g, {'P': [], 'I': [], 'n': 0}); d['P'].append(P); d['I'].append(I + d['n']); d['n'] += len(P)
+    allP = np.vstack([np.vstack(d['P']) for d in G.values()]); off = np.array([0, allP[:, 1].min(), (allP[:, 2].min() + allP[:, 2].max()) / 2])
+    o = Out(); root = {'name': 'gep', 'children': []}; o.j['nodes'].append(root); o.j['scenes'][0]['nodes'] = [0]; ex = {}
+    for g in sorted(G):
+        P = np.vstack(G[g]['P']) - off; I = np.concatenate(G[g]['I']); nd = {'name': g}
+        if g == 'prop': c = (P.min(0) + P.max(0)) / 2; P = P - c; nd['translation'] = [float(x) for x in c]; ex['prop'] = [round(float(x), 3) for x in c]
+        C = np.tile(np.array({'rest': [.62, .64, .66], 'prop': [.03, .03, .035], 'glass': [.02, .03, .05]}.get(g, [1, 1, 1])), (len(P), 1))
+        nd['mesh'] = o.mesh(P, I, C, g); o.j['nodes'].append(nd); root['children'].append(len(o.j['nodes']) - 1)
+    size = allP.max(0) - allP.min(0); ex.update({'w': round(float(size[0]), 3), 'h': round(float(size[1]), 3), 'l': round(float(size[2]), 3)}); root['extras'] = ex
+    print(os.path.basename(out), o.save(out) // 1024, 'KB', ex, {g: d['n'] for g, d in G.items()})
+
 # ------------------------------------------------------------------ fa (Quaternius – Ultimate Stylized Nature)
 # A törzs csúcsszínt kap (a 20 MB-os kéregtextúra helyett), a lomb a levéltextúrát használja (zöldre színezve, 512 px).
 def tree(src, tex, out, out_tex, height=7.2):
@@ -260,6 +283,7 @@ def tree(src, tex, out, out_tex, height=7.2):
     print(os.path.basename(out), o.save(out) // 1024, 'KB', {k: d['n'] for k, d in parts.items()}, os.path.basename(out_tex), os.path.getsize(out_tex) // 1024, 'KB')
 
 if __name__ == '__main__':
+    plane(os.environ.get('VAROS_REPULO', 'forras/quaternius-airplane/SmallPlane.glb'), f'{OUT}/kisgep.glb')
     tree(f'{SRC_N}/glTF/MapleTree_1.gltf', f'{SRC_N}/Textures/MapleTree_Leaves.png', f'{OUT}/fa.glb', f'{OUT}/lomb.png')
     M, Wn = SRC_M, SRC_W
     for src, name, an, hat, *egy in [(f'{M}/Worker.gltf', 'munkas', True, ('Worker_Yellow',)), (f'{M}/Individual Characters/glTF/Casual_2.gltf', 'laza', False, ()), (f'{M}/Individual Characters/glTF/Casual_Hoodie.gltf', 'kapucnis', False, ()),

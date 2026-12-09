@@ -1,12 +1,12 @@
 // Küldetésmotor (async lépések, figyelők, időzítő, jelölők) és a 8 fő küldetés átvezető jelenetekkel.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091949';
+import * as W from './world.js?v=202612092037';
 
 /* ---------- világ-jelölők: fényoszlop + földi gyűrű ---------- */
 export function createMarkers(scene) {
   const list = [], beamG = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true), ringG = new THREE.RingGeometry(.86, 1, 40).rotateX(-Math.PI / 2);
   const beamMat = c => new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(c) }, t: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    vertexShader: 'varying vec2 vU;\n#include <common>\nvoid main(){ vU=uv; gl_Position=projectionMatrix*viewMatrix*vec4(lvWarp((modelMatrix*vec4(position,1.)).xyz, modelMatrix[3].xyz),1.); }',
     fragmentShader: 'uniform vec3 c; uniform float t; varying vec2 vU; void main(){ float a=(1.-vU.y)*.55*(.75+.25*sin(t*3.+vU.y*8.)); gl_FragColor=vec4(c*a,a); }' });
   const COL = { mission: 0xffd23a, obj: 0xffd23a, job: 0x37e07a, prop: 0x3a9bff, shop: 0xff8a2a, enemy: 0xff3a3a, race: 0xff3ad2, way: 0xa86bff };
   return { list,

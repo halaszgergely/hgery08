@@ -1,8 +1,8 @@
 // Víz-fegyverek: vízpisztoly, locsolótömlő, vízbomba, öntözőpuska, vízágyú (+ a locsolókocsi és a tank fecskendője). Találat: elázás, nem vér.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091949';
-import { hurt } from './physics.js?v=202612091949';
-import { playOnce } from './models.js?v=202612091949';
+import * as W from './world.js?v=202612092037';
+import { hurt } from './physics.js?v=202612092037';
+import { playOnce } from './models.js?v=202612092037';
 
 export const WEAPONS = [
   { id: 'kez', n: 'Puszta kéz', icon: '✋', rate: 2, ammo: Infinity },
@@ -79,6 +79,7 @@ export function createWeapons(ctx) {
       if (!fire) { b.sprayT = 0; return; } b.sprayT = (b.sprayT || 0) + dt * 26; let n = Math.min(8, Math.floor(b.sprayT)); b.sprayT -= n; if (!n) return;
       let mx, my, mz, d;
       if (b.kind === 'tank') { const yaw = b.yaw + b.turretYaw, p = b.gunPitch; d = V.set(-Math.sin(yaw) * Math.cos(p), Math.sin(-p) * -1, -Math.cos(yaw) * Math.cos(p)); const L = 4.9; mx = b.pos.x - Math.sin(yaw) * L; my = b.pos.y + 1.75; mz = b.pos.z - Math.cos(yaw) * L; d.set(-Math.sin(yaw), Math.sin(p) + .02, -Math.cos(yaw)).normalize(); }
+      else if (b.kind === 'plane') { mx = b.pos.x; my = b.pos.y + .8; mz = b.pos.z; d = V.set(0, -.35, 0); n *= 2; }   // locsolórepülő: a víz a gép alól hullik
       else { const yaw = b.yaw + (b.nozzleYaw || 0); mx = b.pos.x - Math.sin(b.yaw) * (b.J.l / 2 + .4); my = b.pos.y + 2.7; mz = b.pos.z - Math.cos(b.yaw) * (b.J.l / 2 + .4); d = V.set(-Math.sin(yaw), .12 + (cam ? Math.max(-.2, cam.dir.y) : 0), -Math.cos(yaw)).normalize(); }
       const w = WEAPONS[5]; for (let i = 0; i < 2 * n; i++) fx.water(mx, my, mz, d.x * w.speed + b.vel.x, d.y * w.speed, d.z * w.speed + b.vel.z, 1, w.spread, w.size, w.dmg, ctx.player, 'agyu');
       ctx.audio?.spray(true);

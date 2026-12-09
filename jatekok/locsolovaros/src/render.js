@@ -1,10 +1,12 @@
 // Megjelenítés: renderer, ég (napszakciklus), nap + árnyék (a kamerát követő kaszkád), köd, eső, utófeldolgozás (bloom, GTAO), minőségi szintek
 import * as THREE from 'three';
-import { EffectComposer } from '../lib/addons/postprocessing/EffectComposer.js?v=202612091949';
-import { RenderPass } from '../lib/addons/postprocessing/RenderPass.js?v=202612091949';
-import { UnrealBloomPass } from '../lib/addons/postprocessing/UnrealBloomPass.js?v=202612091949';
-import { OutputPass } from '../lib/addons/postprocessing/OutputPass.js?v=202612091949';
-import { GTAOPass } from '../lib/addons/postprocessing/GTAOPass.js?v=202612091949';
+import { initWarp, setCamera } from './warp.js?v=202612092037';
+initWarp();
+import { EffectComposer } from '../lib/addons/postprocessing/EffectComposer.js?v=202612092037';
+import { RenderPass } from '../lib/addons/postprocessing/RenderPass.js?v=202612092037';
+import { UnrealBloomPass } from '../lib/addons/postprocessing/UnrealBloomPass.js?v=202612092037';
+import { OutputPass } from '../lib/addons/postprocessing/OutputPass.js?v=202612092037';
+import { GTAOPass } from '../lib/addons/postprocessing/GTAOPass.js?v=202612092037';
 
 export const QUALITY = {
   alacsony: { px: .75, shadow: 0, bloom: 0, ao: 0, far: 900, detail: 170, props: 150, peds: 26, cars: 16 },
@@ -92,6 +94,6 @@ export function createRender(canvas) {
       rp[i * 6] = x; rp[i * 6 + 1] = y; rp[i * 6 + 2] = z; rp[i * 6 + 3] = x + .08; rp[i * 6 + 4] = y - .9; rp[i * 6 + 5] = z + .05; }
     rg.attributes.position.needsUpdate = true;
   }
-  function render(t) { skyU.t.value = t; sky.position.copy(camera.position); sky.scale.setScalar(camera.far * .9); if (composer) composer.render(); else renderer.render(scene, camera); }
+  function render(t) { setCamera(camera.position.x, camera.position.z); skyU.t.value = t; sky.position.copy(camera.position); sky.scale.setScalar(camera.far * .9); if (composer) composer.render(); else renderer.render(scene, camera); }
   return { renderer, scene, camera, sun, hemi, setQuality, resize, setTime, updateRain, render, env, get Q() { return Q; } };
 }

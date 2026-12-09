@@ -1,9 +1,11 @@
 // A város megjelenítése: domborzat, folyó, utak, járdák, épületek (chunkonként, LOD-dal), utcabútor (instancing, a játékos körül újratöltve)
 import * as THREE from 'three';
-import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612091949';
-import { MODELS } from './models.js?v=202612091949';
-import * as W from './world.js?v=202612091949';
-import { facadeMat, FACADE, groundMats, signTex, graffitiTex, shopMat, SHOPS } from './textures.js?v=202612091949';
+import { warpUniforms } from './warp.js?v=202612092037';
+import { createAirport } from './airport.js?v=202612092037';
+import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612092037';
+import { MODELS } from './models.js?v=202612092037';
+import * as W from './world.js?v=202612092037';
+import { facadeMat, FACADE, groundMats, signTex, graffitiTex, shopMat, SHOPS } from './textures.js?v=202612092037';
 const BOLTOS = { old: 1, old2: 1, panel: 1, brick: 1, office: 1 };
 const PLAKAT = [['HGWS – ha szárad a kert', '#1f8fd6', '#fff'], ['LOCSOLÓ RÁDIÓ 101.1', '#d9822b', '#fff'], ['GYROS 0–24', '#b02a2a', '#ffe9a8'], ['VÍZÜGY: FIGYELÜNK', '#10202e', '#f2c230'], ['LOCSOLÓFEJ SZERVIZ', '#f2c230', '#10202e'], ['SZILÁRD NEM ALSZIK', '#2a1414', '#ff5a4a']];
 
@@ -31,17 +33,17 @@ export function createCity(scene, Q) {
   const concrete = new THREE.MeshStandardMaterial({ color: 0x9c9a94, roughness: .9 }), darkM = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: .7, metalness: .3 });
   const parapetM = new THREE.MeshStandardMaterial({ color: 0x8a8780, roughness: .95 }), roofFlat = new THREE.MeshStandardMaterial({ map: M.gravel.map, color: 0xa09e98, roughness: 1 });
   /* ---------- domborzat ---------- */
-  { const S = 2600, n = 260, g = new THREE.PlaneGeometry(S, S, n, n); g.rotateX(-Math.PI / 2); const p = g.attributes.position, col = [];
+  { const S = 2600, n = 260, g = new THREE.PlaneGeometry(S + 800, S, n + 80, n); g.rotateX(-Math.PI / 2); g.translate(400, 0, 0); const p = g.attributes.position, col = [];   // keletre a repülőtérig ér
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), h = W.terrain(x, z); p.setY(i, h - .12); const av = Math.hypot(x - W.AVAS.x, z - W.AVAS.z) < W.AVAS.r * 1.1, riv = h < -.6;
       const c = riv ? [.55, .5, .42] : av ? [.78, .9, .7] : Math.abs(x) > W.HALF + 30 || Math.abs(z) > W.HALF + 30 ? [.9, .95, .8] : [1, 1, 1]; col.push(...c); }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * S / 12, uv.getY(i) * S / 12);
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 12, -p.getZ(i) / 12);
     const m = M.grass.clone(); m.vertexColors = true; const t = new THREE.Mesh(g, m); t.receiveShadow = true; root.add(t); }
   /* ---------- folyó ---------- */
-  { const g = new THREE.PlaneGeometry(2400, W.RIV1 - W.RIV0 + 30, 1, 1); g.rotateX(-Math.PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 120, uv.getY(i) * 4);
-    const w = new THREE.Mesh(g, M.water); w.position.set(0, -1.4, (W.RIV0 + W.RIV1) / 2); w.renderOrder = 1; root.add(w); M.water.map.offset.set(0, 0); }
+  { const g = new THREE.PlaneGeometry(2400, W.RIV1 - W.RIV0 + 30, 96, 3); g.rotateX(-Math.PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 120, uv.getY(i) * 4);
+    g.translate(0, -1.4, (W.RIV0 + W.RIV1) / 2); const w = new THREE.Mesh(g, M.water); w.renderOrder = 1; root.add(w); M.water.map.offset.set(0, 0); }
   // rakpart-fal
-  { const P = P0(); for (const zz of [W.RIV0 - 2, W.RIV1 + 2]) boxG(-1200, -4, zz - 1, 1200, .25, zz + 1, P, 3); const g = geo(P.pos, P.uv, P.nrm); const m = new THREE.Mesh(g, concrete); m.receiveShadow = true; root.add(m);
-    const R = P0(); for (const zz of [W.RIV0 - 1, W.RIV1 + 1]) { let xs = -1200; for (const b of [...W.BRIDGES, 1200]) { const xe = b - W.ROADW / 2 - 1.5; if (xe > xs) { boxG(xs, .25, zz - .06, xe, 1.1, zz + .06, R, 2); for (let x = xs; x < xe; x += 2.5) boxG(x, .25, zz - .05, x + .1, 1.1, zz + .05, R); } xs = b + W.ROADW / 2 + 1.5; } }
+  { const P = P0(); for (const zz of [W.RIV0 - 2, W.RIV1 + 2]) for (let x = -1200; x < 1200; x += 20) boxG(x, -4, zz - 1, x + 20.02, .25, zz + 1, P, 3);   // rövid darabokban, hogy a hajlítást kövesse const g = geo(P.pos, P.uv, P.nrm); const m = new THREE.Mesh(g, concrete); m.receiveShadow = true; root.add(m);
+    const R = P0(); for (const zz of [W.RIV0 - 1, W.RIV1 + 1]) { let xs = -1200; for (const b of [...W.BRIDGES, 1200]) { const xe = b - W.ROADW / 2 - 1.5; if (xe > xs) { for (let x = xs; x < xe; x += 10) boxG(x, .25, zz - .06, Math.min(xe, x + 10.02), 1.1, zz + .06, R, 2); for (let x = xs; x < xe; x += 2.5) boxG(x, .25, zz - .05, x + .1, 1.1, zz + .05, R); } xs = b + W.ROADW / 2 + 1.5; } }
     root.add(new THREE.Mesh(geo(R.pos, R.uv, R.nrm), darkM)); }
   // hidak
   { const P = P0(), Rl = P0(); for (const b of W.BRIDGES) { for (let z = W.RIV0 - 14; z < W.RIV1 + 14; z += 2) { const y = W.deckAt(z + 1); boxG(b - W.ROADW / 2 - 1.5, y - 1.2, z, b + W.ROADW / 2 + 1.5, y - .02, z + 2.02, P, 4); }
@@ -56,6 +58,7 @@ export function createCity(scene, Q) {
       for (let i = 0; i < n; i++) { const k0 = i / n, k1 = (i + 1) / n, x0 = ax + (bx - ax) * k0, z0 = az + (bz - az) * k0, x1 = ax + (bx - ax) * k1, z1 = az + (bz - az) * k1;
         const y = (x, z) => W.groundY(x, z) + lift; const a = [x0 - nx, y(x0 - nx, z0 - nz), z0 - nz], b = [x0 + nx, y(x0 + nx, z0 + nz), z0 + nz], c = [x1 + nx, y(x1 + nx, z1 + nz), z1 + nz], d = [x1 - nx, y(x1 - nx, z1 - nz), z1 - nz];
         quad(P.pos, P.uv, P.nrm, a, b, c, d, [0, k0 * L / vLen], [uScale, k0 * L / vLen], [uScale, k1 * L / vLen], [0, k1 * L / vLen], [0, 1, 0]); } };
+    const h0 = W.ROADW / 2 + W.SIDEW;
     for (const r of W.ROADS) { const [ax, az] = r.a, [bx, bz] = r.b, h = r.w / 2, dx = Math.sign(bx - ax), dz = Math.sign(bz - az);
       // a kereszteződés négyzete nélkül
       const s = r.hw ? 0 : h; strip(r.hw ? byMat.hw : byMat.road, ax + dx * s, az + dz * s, bx - dx * s, bz - dz * s, r.w, .07, 1, r.w);
@@ -66,7 +69,12 @@ export function createCity(scene, Q) {
       if (n.light) quad(P.pos, P.uv, P.nrm, [n.x - h, W.groundY(n.x - h, n.z + h) + .09, n.z + h], [n.x + h, W.groundY(n.x + h, n.z + h) + .09, n.z + h], [n.x + h, W.groundY(n.x + h, n.z - h) + .09, n.z - h], [n.x - h, W.groundY(n.x - h, n.z - h) + .09, n.z - h], [0, 1], [1, 1], [1, 0], [0, 0], [0, 1, 0]);
       else { const T = byMat.road; quad(T.pos, T.uv, T.nrm, [n.x - h, W.groundY(n.x - h, n.z + h) + .09, n.z + h], [n.x + h, W.groundY(n.x + h, n.z + h) + .09, n.z + h], [n.x + h, W.groundY(n.x + h, n.z - h) + .09, n.z - h], [n.x - h, W.groundY(n.x - h, n.z - h) + .09, n.z - h], [.06, .3], [.12, .3], [.12, .32], [.06, .32], [0, 1, 0]); }
       // sarok-járdák
-      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const cx = n.x + sx * (h + W.SIDEW / 2), cz = n.z + sz * (h + W.SIDEW / 2); strip(byMat.walk, cx, cz - W.SIDEW / 2, cx, cz + W.SIDEW / 2, W.SIDEW, .2, .8, 4); } void y; }
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const cx = n.x + sx * (h + W.SIDEW / 2), cz = n.z + sz * (h + W.SIDEW / 2); strip(byMat.walk, cx, cz - W.SIDEW / 2, cx, cz + W.SIDEW / 2, W.SIDEW, .2, .8, 4); } void y;
+      // ahol a kereszteződésből nem indul út, ott a járda és a szegély átfut a torkolat előtt
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (n.n.some(m => Math.sign(m.x - n.x) === dx && Math.sign(m.z - n.z) === dz)) continue; const ox = dx * (h + W.SIDEW / 2), oz = dz * (h + W.SIDEW / 2), kx = dx * (h + .1), kz = dz * (h + .1);
+        strip(byMat.walk, n.x + ox - dz * h, n.z + oz - dx * h, n.x + ox + dz * h, n.z + oz + dx * h, W.SIDEW, .2, W.SIDEW / 4, 4); strip(byMat.curb, n.x + kx - dz * h, n.z + kz - dx * h, n.x + kx + dz * h, n.z + kz + dx * h, .25, .2, .1, 2); } }
+    // sétányok: keskeny burkolt út a fák között (ahol nincs úttest)
+    for (const P of W.PROMS) { const ax = P.dir === 'x', e0 = W.NODES.has(P.x0 + ',' + P.z0) ? h0 : 0, e1 = W.NODES.has(P.x1 + ',' + P.z1) ? h0 : 0; strip(byMat.walk, P.x0 + (ax ? e0 : 0), P.z0 + (ax ? 0 : e0), P.x1 - (ax ? e1 : 0), P.z1 - (ax ? 0 : e1), 4.4, .05, 1.1, 4); }
     // autópálya terelőkorlát
     const bar = P0(); for (const s of [-1, 1]) for (let z = -W.HALF; z < W.HALF; z += 10) boxG(W.MOTOR_X + s * 11.3 - .15, W.groundY(W.MOTOR_X, z) + .1, z, W.MOTOR_X + s * 11.3 + .15, W.groundY(W.MOTOR_X, z) + .85, z + 10.05, bar, 2);
     for (let z = -W.HALF; z < W.HALF; z += 10) boxG(W.MOTOR_X - .2, W.groundY(W.MOTOR_X, z) + .1, z, W.MOTOR_X + .2, W.groundY(W.MOTOR_X, z) + .95, z + 10.05, bar, 2);
@@ -90,7 +98,7 @@ export function createCity(scene, Q) {
   const visData = new Uint8Array(16 * 16 * 4), visTex = new THREE.DataTexture(visData, 16, 16); visTex.needsUpdate = true;
   const loU = { vis: { value: visTex }, night: { value: 0 } };
   const loMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  loMat.onBeforeCompile = sh => { Object.assign(sh.uniforms, loU);
+  loMat.onBeforeCompile = sh => { Object.assign(sh.uniforms, loU); warpUniforms(sh);
     sh.vertexShader = 'attribute float cid; uniform sampler2D vis; varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP = position; vWN = normal; if (texture2D(vis, vec2((mod(cid, 16.) + .5) / 16., (floor(cid / 16.) + .5) / 16.)).r < .5) gl_Position = vec4(2., 2., 2., 1.);');
     sh.fragmentShader = 'uniform float night; varying vec3 vWP; varying vec3 vWN;\nfloat hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if (abs(vWN.y) < .5) { float a = abs(vWN.x) > .5 ? vWP.z : vWP.x; vec2 c = vec2(a / 3.4, vWP.y / 3.2); vec2 f = fract(c); float win = step(.22, f.x) * step(f.x, .78) * step(.3, f.y) * step(f.y, .8);
@@ -233,6 +241,7 @@ export function createCity(scene, Q) {
       const on = [!myGreen && !myYellow, myYellow, myGreen];
       ['bulbR', 'bulbY', 'bulbG'].forEach((b, i) => { const k = L.idx[i]; if (k < 0) return; const im = IM[b]; if (!L.m) L.m = []; if (!L.m[i]) { L.m[i] = new THREE.Matrix4(); im.getMatrixAt(k, L.m[i]); } im.setMatrixAt(k, on[i] ? L.m[i] : hide); im.instanceMatrix.needsUpdate = true; }); }
   }
+  const airport = createAirport(root, M); let lastT = null;
   /* ---------- chunk-kezelés ---------- */
   let statueRef = null, statueHidden = false, initial = true;
   function update(cam, env, t) {
@@ -251,6 +260,7 @@ export function createCity(scene, Q) {
     for (const st of ['office', 'hgws', 'panel', 'old', 'old2', 'brick', 'warehouse', 'house', 'villa', 'garage', 'szerviz', 'hgwsg']) facadeMat(st).emissiveIntensity = env.night * (st === 'office' ? 1.1 : .9);
     if (statueRef) { statueRef.visible = !statueHidden; if (statueRef.userData.arm) statueRef.userData.arm.rotation.y = t * 1.5; }
     M.water.map.offset.x = t * .01;
+    airport.update(lastT === null ? 0 : Math.min(.1, Math.max(0, t - lastT)), env.night > .5); lastT = t;
   }
   return { root, update, refreshProps, chunks, get statue() { return statueRef; }, setStatueVisible(v) { statueHidden = !v; if (statueRef) statueRef.visible = v; }, statueModel: () => statue(goldM), goldM };
 }

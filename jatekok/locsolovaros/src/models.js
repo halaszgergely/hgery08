@@ -1,7 +1,7 @@
 // Külső, szabadon felhasználható (CC0) 3D-modellek: animált emberalakok és autók betöltése, példányosítása.
 // Források és licencek: ../CREDITS.md. Ha a betöltés nem sikerül, a játék a kódból rajzolt alakokra és autókra vált vissza.
 import * as THREE from 'three';
-import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612091949';
+import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612092037';
 
 const VER = new URL(import.meta.url).searchParams.get('v');
 const url = n => new URL(`../modell/${n}.glb${VER ? '?v=' + VER : ''}`, import.meta.url).href;
@@ -19,6 +19,8 @@ export async function loadModels() {
     const res = await Promise.race([Promise.all(all.map(n => L.loadAsync(url(n)))), new Promise((_, r) => setTimeout(() => r(new Error('időtúllépés')), 30000))]);
     // fa: törzs (csúcsszín) + lomb (levéltextúra, átlátszóság-vágással); ha nem jön le, marad a kódból rajzolt fa
     try { const [g, tex] = await Promise.all([L.loadAsync(url('fa')), new THREE.TextureLoader().loadAsync(url('lomb').replace('.glb', '.png'))]); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 4; const pr = {}; g.scene.traverse(o => { if (o.isMesh) pr[o.name] = o.geometry; }); linCol(pr.torzs); MODELS.tree = { trunk: pr.torzs, leaves: pr.lomb, tex }; } catch (e) { console.warn('Locsoló Város: a famodell nem töltődött be.', e); }
+    // kisrepülő (ha nem jön le, a kódból rajzolt gép marad)
+    try { const g = await L.loadAsync(url('kisgep')), pr = {}; g.scene.traverse(o => { if (o.isMesh) { pr[o.name] = o.geometry; linCol(o.geometry); } }); MODELS.plane = { parts: pr, prop: (g.scene.children[0] || g.scene).userData.prop }; } catch (e) { console.warn('Locsoló Város: a repülőmodell nem töltődött be.', e); }
     res.forEach((g, i) => { const n = all[i]; if (i < CHARS.length) MODELS.chars[n] = prepChar(n, g); else MODELS.cars[n] = prepCar(g); });
     for (const grp of [MEN, WOMEN]) { const an = grp.map(n => MODELS.chars[n]).find(c => c.clips.size); for (const n of grp) MODELS.chars[n].clips = an.clips; }   // a mozgások csoportonként egy fájlban vannak, a csontváz közös
     MODELS.ok = true;
@@ -110,6 +112,12 @@ function prepCar(gltf) { const root = gltf.scene.children[0] || gltf.scene, part
 /* a jármű adatlapját a modell méreteihez igazítjuk, hogy a fizika és a látvány egyezzen */
 export function fitVehicles(VEH) { if (!MODELS.ok) return; for (const id in VEH) { const J = VEH[id], c = MODELS.cars[J.glb]; if (c) Object.assign(J, c.dims); } }
 /* out: a buildVehicle eredménye, amelybe a modell részei kerülnek (festék, üveg, lámpák, sziréna, kerekek) */
+export function planeParts(body, paint, out) {
+  const P = MODELS.plane; if (!P) return false; const add = (k, m, par = body) => { const o = new THREE.Mesh(P.parts[k], m); o.castShadow = true; par.add(o); return o; };
+  paint.flatShading = true; paint.needsUpdate = true;   // a modell hálóiban nincs normálvektor
+  add('paint', paint); add('rest', REST); add('glass', GLASS); const pv = new THREE.Group(); pv.position.fromArray(P.prop); body.add(pv); add('prop', REST, pv); out.prop = pv;
+  out.disc = new THREE.Mesh(new THREE.CircleGeometry(1.2, 20), new THREE.MeshBasicMaterial({ color: 0x20242a, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false })); out.disc.position.z = -.1; pv.add(out.disc); return true;
+}
 export function carParts(J, body, g, paint, out) {
   const c = MODELS.cars[J.glb], P = c.parts, add = (k, m) => { if (!P[k]) return null; const o = new THREE.Mesh(P[k].geometry, m); o.castShadow = true; body.add(o); return o; };
   add('paint', paint); add('rest', REST); add('glass', GLASS);

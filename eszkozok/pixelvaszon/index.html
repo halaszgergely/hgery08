@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- HGWS – Online eszközeink: Közös pixelvászon (r/place-szerű). Szerver: tools/cf-pixelvaszon (Cloudflare Worker + Durable Object), WebSocket: /pixel-api/ws -->
 <html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>Pixelvászon · HGWS</title>
-<link rel="stylesheet" href="../kozos.css?v=202612091949">
+<link rel="stylesheet" href="../kozos.css?v=202612092037">
 <style>
   html,body{height:100%}
   body{padding:0;display:flex;flex-direction:column;overflow:hidden;background:#0a0f1a}
@@ -37,13 +37,13 @@
 </div>
 <div class="also"><div class="paletta" id="paletta"></div><div class="cd"><span class="lab" id="cdLab">Következő pixel</span><div class="big" id="cd">–</div></div></div>
 <script type="module">
-import { $, $$, toast, tar, esc } from '../kozos.js?v=202612091949';
+import { $, $$, toast, tar, esc } from '../kozos.js?v=202612092037';
 let adminInstant = false, W = 0, H = 0, PAL = [], RGB = [], adat = null, img = null, off = null, offx = null, ws = null, kov = 0, cdMax = 30000, szin = tar.get('hgws_pixel_szin', 5), racs = tar.get('hgws_pixel_racs', true), tiltott = false;
 // pixelt csak bejelentkezett (megerősített, nem vendég) HGWS-fiók rakhat le; a szerver a Firebase ID-tokent ellenőrzi
 let fiok = 'var', sajatUid = '';   // 'var' | 'ok' | 'vendeg' | 'nincs'
 async function azonosit() {
   try {
-    const core = await import('../../js/core.js?v=202612091949'); if (!core.auth) throw 0; await core.auth.authStateReady(); const u = core.auth.currentUser;
+    const core = await import('../../js/core.js?v=202612092037'); if (!core.auth) throw 0; await core.auth.authStateReady(); const u = core.auth.currentUser;
     if (!u || u.isAnonymous || !u.emailVerified) { fiok = u ? 'vendeg' : 'nincs'; cdKiir(); return null; }
     sajatUid = u.uid; let nev = u.displayName || '';
     try { nev = (await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid))).data()?.name || nev; } catch (_) {}

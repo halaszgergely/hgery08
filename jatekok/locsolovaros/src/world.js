@@ -4,6 +4,16 @@ export const RIV0 = 425, RIV1 = 475;                                            
 export const BRIDGES = [-600, -200, 200, 600];                                   // hidak x-e
 export const AVAS = { x: 500, z: -500, r: 230, h: 64 };                          // Avas-domb
 export const MOTOR_X = -860;                                                     // autópálya
+// Repülőtér a város keleti szélén (a rácson kívül): bekötőút-hurok, parkoló, terminál, torony, hangárok, előtér, gurulóút, kifutó
+export const AIR = { x0: 800, x1: 1530, z0: -520, z1: 400, y: .25,
+  rw: { x: 1425, z0: -480, z1: 380, w: 36 }, taxi: { x0: 1240, x1: 1407, z: -40, w: 18 }, apron: { x0: 1010, z0: -190, x1: 1240, z1: 300 },
+  term: { x: 980, z: 150, w: 50, d: 124, h: 13 }, tower: { x: 1000, z: 52, h: 30 }, park: { x0: 850, z0: 114, x1: 926, z1: 186 },
+  hangars: [{ x: 1060, z: -150, w: 54, d: 44, h: 13 }, { x: 1140, z: -150, w: 54, d: 44, h: 13 }],
+  gates: [{ x: 1046, z: 115 }, { x: 1046, z: 195 }],
+  spots: [{ id: 'kisgep', x: 1060, z: -106, yaw: Math.PI }, { id: 'permetezo', x: 1140, z: -106, yaw: Math.PI }, { id: 'kisgep', x: 1205, z: -70, yaw: -Math.PI / 2 }] };
+const AIRPAV = [[800, 93, 947, 107, 'x'], [933, 93, 947, 207, 'z'], [800, 193, 947, 207, 'x'], [AIR.park.x0, AIR.park.z0, AIR.park.x1, AIR.park.z1], [947, 84, 1010, 216],
+  [AIR.apron.x0, AIR.apron.z0, AIR.apron.x1, AIR.apron.z1], [AIR.taxi.x0, AIR.taxi.z - 9, AIR.taxi.x1, AIR.taxi.z + 9], [AIR.rw.x - 18, AIR.rw.z0, AIR.rw.x + 18, AIR.rw.z1]];
+export const airPaved = (x, z) => AIRPAV.find(r => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) || null;
 export const LINES = Array.from({ length: N + 1 }, (_, i) => -HALF + i * PITCH);
 
 export function rng(seed) { let s = seed | 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -17,6 +27,7 @@ export function terrain(x, z) {
   h += Math.sin(x * .004) * Math.cos(z * .0035) * 1.2;
   const out = Math.max(Math.abs(x) - HALF - 40, Math.abs(z) - HALF - 40);
   if (out > 0) h += 70 * (1 - Math.exp(-out / 140)) * (1 + .3 * Math.sin(Math.atan2(z, x) * 7 + x * .002)) + out * .02;   // a város széle körül dombok
+  if (x > AIR.x0 - 30) { const d = Math.max(AIR.x0 - x, x - AIR.x1, AIR.z0 - z, z - AIR.z1), m = 1 - smooth(0, 420, d); h = h * (1 - m) + AIR.y * m; }   // a repülőtér sík
   const rz = (RIV0 + RIV1) / 2, rw = (RIV1 - RIV0) / 2, rd = Math.abs(z - rz);
   if (rd < rw + 6 && Math.abs(x) < HALF + 200) h = Math.min(h, -1 - 4 * (1 - smooth(rw - 10, rw + 4, rd)));
   return h;
@@ -37,29 +48,69 @@ export function district(cx, cz) {
   if (cx > 300 && cz > -260) return 'ipari';
   return 'kertes';
 }
-export const DNAME = { belvaros: 'Belváros', panel: 'Panelnegyed', ipari: 'Ipari zóna', kertes: 'Kertváros', avas: 'Avas', folyo: 'Sajó-part', autopalya: 'Autópálya' };
-export function districtAt(x, z) { if (x < -HALF - 20) return 'autopalya'; const cx = Math.floor((x + HALF) / PITCH) * PITCH - HALF + 50, cz = Math.floor((z + HALF) / PITCH) * PITCH - HALF + 50; return district(cx, cz); }
+export const DNAME = { belvaros: 'Belváros', panel: 'Panelnegyed', ipari: 'Ipari zóna', kertes: 'Kertváros', avas: 'Avas', folyo: 'Sajó-part', autopalya: 'Autópálya', repter: 'Repülőtér', park: 'Park' };
+export function districtAt(x, z) { if (x < -HALF - 20) return 'autopalya'; if (x > HALF + 8) return x < AIR.x1 + 60 && z > AIR.z0 - 60 && z < AIR.z1 + 60 ? 'repter' : 'kertes'; const cx = Math.floor((x + HALF) / PITCH) * PITCH - HALF + 50, cz = Math.floor((z + HALF) / PITCH) * PITCH - HALF + 50; return cellPark(Math.floor((x + HALF) / PITCH), Math.floor((z + HALF) / PITCH)) ? 'park' : district(cx, cz); }
 
 /* ---------- utak ---------- */
 // vízszintes (z = állandó) és függőleges (x = állandó) szakaszok két kereszteződés között
-export function roadExists(a, b) {   // a, b: rácspontok [x, z]
-  const [x0, z0] = a, [x1, z1] = b;
-  if (x0 === x1) { const lo = Math.min(z0, z1), hi = Math.max(z0, z1); if (lo < RIV1 && hi > RIV0) return BRIDGES.includes(x0); return true; }
-  return true;
+// A város nem szabályos sakktábla: a széleken kimaradnak tömbök (határ), két nagy park áll össze 2×2 tömbből,
+// és az utcaszakaszok egy része sétány (nincs úttest). A cellák: i = oszlop (x), j = sor (z), 0…15.
+const OUTC = new Set(['0,0', '1,0', '2,0', '0,1', '6,0', '7,0', '15,0', '15,5', '15,6', '15,13', '15,14', '15,15', '14,15', '13,15', '8,15', '9,15', '0,15', '1,15', '2,15', '0,14', '0,13', '0,4', '0,5']);
+export const PARKS = [{ i: 2, j: 10, n: 'Népkert' }, { i: 10, j: 13, n: 'Kertvárosi liget' }];     // bal felső cella; 2×2 tömb
+const PARKC = new Map(); for (const P of PARKS) for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) PARKC.set((P.i + a) + ',' + (P.j + b), P);
+const inGrid = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
+export const cellOut = (i, j) => !inGrid(i, j) || OUTC.has(i + ',' + j);
+export const cellPark = (i, j) => PARKC.get(i + ',' + j) || null;
+// fontos helyek, amelyek mellett az utca megmarad (küldetések, telephelyek, megbízók, ugratók)
+const KEEP = [[150, 50], [-250, -150], [350, -350], [550, 150], [650, -150], [650, 250], [-550, 150], [-50, -50], [-450, -50], [-350, 550], [450, 50], [650, -650], [-150, 206], [250, -206], [40, 106], [-394, -130], [-30, -107], [110, 610], [310, -390], [-390, -90],
+  [-700, -330], [-400, 620], [380, 120], [720, -40], [-120, -720], [130, 680], [600, -260], [553, 127], [578, 145], [540, 182]];
+// OV[i][j]: az x = LINES[i] vonal szakasza z = LINES[j]…LINES[j+1] között; OH[i][j]: a z = LINES[j] vonal szakasza x = LINES[i]…LINES[i+1] között
+const OV = Array.from({ length: N + 1 }, () => new Array(N).fill(false)), OH = Array.from({ length: N }, () => new Array(N + 1).fill(false));
+export const PROMS = [];   // sétányok: { x0, z0, x1, z1, dir }
+{ const r = rng(20261209), near = (mx, mz) => KEEP.some(([x, z]) => Math.hypot(x - mx, z - mz) < 85);
+  const closed = [];
+  for (let i = 0; i <= N; i++) for (let j = 0; j < N; j++) { const x = LINES[i], z0 = LINES[j], z1 = LINES[j + 1], A = !cellOut(i - 1, j), B = !cellOut(i, j);
+    if (!A && !B) continue; if (z0 < RIV1 && z1 > RIV0 && !BRIDGES.includes(x)) continue;
+    const pa = cellPark(i - 1, j), pb = cellPark(i, j); if (pa && pa === pb) continue;                         // a park belsejében nincs út
+    const lock = BRIDGES.includes(x) || !A || !B || pa || pb || near(x, (z0 + z1) / 2) || (z0 >= 300 && z1 <= 600);
+    if (!lock && r() < .44) { closed.push(['v', i, j]); continue; } OV[i][j] = true; }
+  for (let i = 0; i < N; i++) for (let j = 0; j <= N; j++) { const z = LINES[j], x0 = LINES[i], A = !cellOut(i, j - 1), B = !cellOut(i, j);
+    if (!A && !B) continue; const pa = cellPark(i, j - 1), pb = cellPark(i, j); if (pa && pa === pb) continue;
+    const lock = z === 0 || z === -100 || z === 400 || z === 500 || !A || !B || pa || pb || near(x0 + 50, z);
+    if (!lock && r() < .44) { closed.push(['h', i, j]); continue; } OH[i][j] = true; }
+  // javítás: ne legyen zsákutca és ne szakadjon szét a hálózat
+  const deg = (i, j) => (j > 0 && OV[i][j - 1] ? 1 : 0) + (j < N && OV[i][j] ? 1 : 0) + (i > 0 && OH[i - 1][j] ? 1 : 0) + (i < N && OH[i][j] ? 1 : 0);
+  const ends = ([d, i, j]) => d === 'v' ? [[i, j], [i, j + 1]] : [[i, j], [i + 1, j]], open = s => { (s[0] === 'v' ? OV : OH)[s[1]][s[2]] = true; closed.splice(closed.indexOf(s), 1); };
+  for (let pass = 0; pass < 6; pass++) for (const s of [...closed]) if (ends(s).some(([i, j]) => deg(i, j) === 1)) open(s);
+  for (;;) { const seen = new Set(['10,8']), q = [[10, 8]];
+    while (q.length) { const [i, j] = q.pop(); for (const [ni, nj, ok] of [[i, j - 1, j > 0 && OV[i][j - 1]], [i, j + 1, j < N && OV[i][j]], [i - 1, j, i > 0 && OH[i - 1][j]], [i + 1, j, i < N && OH[i][j]]]) if (ok && !seen.has(ni + ',' + nj)) { seen.add(ni + ',' + nj); q.push([ni, nj]); } }
+    const s = closed.find(s => { const [a, b] = ends(s).map(([i, j]) => seen.has(i + ',' + j)); return a !== b && ends(s).every(([i, j]) => deg(i, j) > 0); }); if (!s) break; open(s); }
+  // a határ felé kinyúló csonkok levágása
+  for (let pass = 0; pass < 16; pass++) for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) if (deg(i, j) === 1) { if (j > 0) OV[i][j - 1] = false; if (j < N) OV[i][j] = false; if (i > 0) OH[i - 1][j] = false; if (i < N) OH[i][j] = false; }
+  for (const P of PARKS) { const x = LINES[P.i + 1], z = LINES[P.j + 1]; PROMS.push({ x0: x, z0: z - PITCH, x1: x, z1: z + PITCH, dir: 'z', park: 1 }, { x0: x - PITCH, z0: z, x1: x + PITCH, z1: z, dir: 'x', park: 1 }); }
+  for (const [d, i, j] of closed) PROMS.push(d === 'v' ? { x0: LINES[i], z0: LINES[j], x1: LINES[i], z1: LINES[j + 1], dir: 'z' } : { x0: LINES[i], z0: LINES[j], x1: LINES[i + 1], z1: LINES[j], dir: 'x' }); }
+const li = v => Math.round((v + HALF) / PITCH), ci = v => Math.max(0, Math.min(N - 1, Math.floor((v + HALF) / PITCH)));
+export const openV = (x, z) => { const i = li(x); return i >= 0 && i <= N && OV[i][ci(z)]; };      // van-e úttest az x vonalán a z magasságában
+export const openH = (z, x) => { const j = li(z); return j >= 0 && j <= N && OH[ci(x)][j]; };
+export function roadExists(a, b) {   // a, b: szomszédos rácspontok [x, z]
+  const [x0, z0] = a, [x1, z1] = b; return x0 === x1 ? OV[li(x0)][li(Math.min(z0, z1))] : OH[li(Math.min(x0, x1))][li(z0)];
 }
 export const ROADS = [];      // { a:[x,z], b:[x,z], dir:'x'|'z', w, hw (autópálya) }
 export const NODES = new Map();
 const key = (x, z) => x + ',' + z;
-for (const x of LINES) for (const z of LINES) NODES.set(key(x, z), { x, z, n: [] });
+for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) if ((j > 0 && OV[i][j - 1]) || (j < N && OV[i][j]) || (i > 0 && OH[i - 1][j]) || (i < N && OH[i][j])) NODES.set(key(LINES[i], LINES[j]), { x: LINES[i], z: LINES[j], n: [] });
 for (let i = 0; i < LINES.length; i++) for (let j = 0; j < LINES.length; j++) {
   const x = LINES[i], z = LINES[j];
-  if (i < N && NODES.has(key(x, z)) && NODES.has(key(LINES[i + 1], z)) && roadExists([x, z], [LINES[i + 1], z])) ROADS.push({ a: [x, z], b: [LINES[i + 1], z], dir: 'x', w: ROADW });
-  if (j < N && roadExists([x, z], [x, LINES[j + 1]])) ROADS.push({ a: [x, z], b: [x, LINES[j + 1]], dir: 'z', w: ROADW, bridge: z === 400 ? 1 : 0 });
+  if (i < N && OH[i][j]) ROADS.push({ a: [x, z], b: [LINES[i + 1], z], dir: 'x', w: ROADW });
+  if (j < N && OV[i][j]) ROADS.push({ a: [x, z], b: [x, LINES[j + 1]], dir: 'z', w: ROADW, bridge: z === 400 ? 1 : 0 });
 }
 // autópálya + lehajtó (z = -100)
 for (const z of LINES) if (z < HALF) ROADS.push({ a: [MOTOR_X, z], b: [MOTOR_X, z + PITCH], dir: 'z', w: 22, hw: 1 });
 ROADS.push({ a: [MOTOR_X, -100], b: [-HALF, -100], dir: 'x', w: ROADW, ramp: 1 });
 for (const z of LINES) NODES.set(key(MOTOR_X, z), { x: MOTOR_X, z, n: [], hw: 1 });
+// a repülőtér bekötőút-hurka
+NODES.set(key(940, 100), { x: 940, z: 100, n: [], air: 1 }); NODES.set(key(940, 200), { x: 940, z: 200, n: [], air: 1 });
+ROADS.push({ a: [800, 100], b: [940, 100], dir: 'x', w: ROADW, ramp: 1 }, { a: [940, 100], b: [940, 200], dir: 'z', w: ROADW, ramp: 1 }, { a: [800, 200], b: [940, 200], dir: 'x', w: ROADW, ramp: 1 });
 for (const r of ROADS) { const A = NODES.get(key(...r.a)), B = NODES.get(key(...r.b)); if (A && B) { A.n.push(B); B.n.push(A); r.A = A; r.B = B; } }
 export const nodeAt = (x, z) => NODES.get(key(x, z));
 // jelzőlámpás kereszteződések: ahol legalább 3 út fut be, a belvárosban/panelben/iparban
@@ -70,8 +121,9 @@ export function lightState(n, t) { const c = (t + n.light.ph) % 26; return c < 1
 
 /* ---------- utak közelsége ---------- */
 export function roadAt(x, z) {   // van-e út a ponton (útburkolat), és ha igen melyik tengely
-  for (const L of LINES) { if (Math.abs(x - L) < ROADW / 2) { const zz = Math.max(-HALF, Math.min(HALF, z)); if (Math.abs(zz - z) < 1 && !(z > RIV0 && z < RIV1 && !BRIDGES.includes(L))) return 'z'; } }
-  for (const L of LINES) { if (Math.abs(z - L) < ROADW / 2 && Math.abs(x) <= HALF + ROADW / 2) return 'x'; }
+  if (Math.abs(x) <= HALF + ROADW / 2 && Math.abs(z) <= HALF + ROADW / 2) { const X = Math.round((x + HALF) / PITCH) * PITCH - HALF, Z = Math.round((z + HALF) / PITCH) * PITCH - HALF, dx = Math.abs(x - X) < ROADW / 2, dz = Math.abs(z - Z) < ROADW / 2;
+    if (dx && openV(X, z) && !(z > RIV0 && z < RIV1 && !BRIDGES.includes(X))) return 'z'; if (dz && openH(Z, x)) return 'x'; if (dx && dz && NODES.has(key(X, Z))) return 'x'; }
+  if (x > HALF) { const r = airPaved(x, z); return r && r[4] || null; }
   if (Math.abs(x - MOTOR_X) < 11 && Math.abs(z) <= HALF) return 'z';
   if (Math.abs(z + 100) < ROADW / 2 && x < -HALF && x > MOTOR_X) return 'x';
   return null;
@@ -112,6 +164,13 @@ function genBlock(cx, cz) {
   const bld = (x, z, w, d, h, style, roof = 'flat', extra = {}) => { const y0 = Math.min(terrain(x - w / 2, z - d / 2), terrain(x + w / 2, z - d / 2), terrain(x - w / 2, z + d / 2), terrain(x + w / 2, z + d / 2), terrain(x, z)) - .3; const o = { x, z, w, d, h, y0, style, roof, ...extra }; B.b.push(o); addColl({ x0: x - w / 2, z0: z - d / 2, x1: x + w / 2, z1: z + d / 2, y0, y1: y0 + h + (roof === 'flat' ? .9 : 0), roof: roof === 'flat', b: o }); return o; };
   const prop = (t, x, z, a = 0, s = 1) => B.props.push({ t, x, z, a, s, y: groundY(x, z) });
   const trees = (n, margin = 4) => { for (let i = 0; i < n; i++) prop('tree', x0 + margin + r() * (x1 - x0 - margin * 2), z0 + margin + r() * (z1 - z0 - margin * 2), r() * 6.28, .8 + r() * .6); };
+  const ci = Math.round((cx + HALF - 50) / PITCH), cj = Math.round((cz + HALF - 50) / PITCH), park = cellPark(ci, cj);
+  if (cellOut(ci, cj)) { B.out = 1; const n = 2 + Math.floor(r() * 5); for (let i = 0; i < n; i++) prop('tree', cx + (r() - .5) * 90, cz + (r() - .5) * 90, r() * 6.28, .9 + r() * .8); return B; }   // határ: mező néhány fával
+  if (park) { B.park = park; B.dist = 'park'; const a = ci - park.i, b = cj - park.j, mx = LINES[park.i + 1], mz = LINES[park.j + 1];
+    for (let i = 0; i < 16; i++) { const x = cx + (r() - .5) * 104, z = cz + (r() - .5) * 104; if (Math.abs(x - mx) < 6 || Math.abs(z - mz) < 6 || Math.hypot(x - mx, z - mz) < 16) continue; prop('tree', x, z, r() * 6.28, .9 + r() * .7); }
+    for (let k = 0; k < 2; k++) { const t = 14 + k * 30; prop('bench', mx + (a ? t : -t), mz + (b ? 4.2 : -4.2), b ? Math.PI : 0); prop('bench', mx + (a ? 4.2 : -4.2), mz + (b ? t : -t), a ? -Math.PI / 2 : Math.PI / 2); prop('lamp', mx + (a ? t + 8 : -t - 8), mz + (b ? 3.4 : -3.4), b ? Math.PI : 0); }
+    if (!a && !b) prop('fountain', mx, mz); if (a && !b) prop('playground', cx + 8, cz - 6); if (!a && b) prop('pool', cx - 6, cz + 10, 0, 2.2);
+    for (const q of B.props) if (q.t === 'bench' || q.t === 'lamp') q.y -= .18; return B; }
   // utcabútor a járdán
   if (dist !== 'folyo') for (let k = 0; k < 4; k++) { const s = k < 2 ? -1 : 1, alongX = k % 2 === 0;
     for (let t = -34; t <= 34; t += 34) { const px = alongX ? cx + t : cx + s * (43 - 1), pz = alongX ? cz + s * (43 - 1) : cz + t; prop('lamp', px, pz, alongX ? (s > 0 ? 0 : Math.PI) : (s > 0 ? Math.PI / 2 : -Math.PI / 2)); }
@@ -172,19 +231,29 @@ function genBlock(cx, cz) {
   return B;
 }
 for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) BLOCKS.push(genBlock(LINES[i] + 50, LINES[j] + 50));
+// sétányok fasora és padjai (a két szomszédos tömb kellékei közé)
+for (const P of PROMS) { if (P.park) continue; const ax = P.dir === 'x', r = rng(P.x0 * 31 + P.z0 * 17 + 5); for (let t = 14; t <= 86; t += 18) for (const s of [-1, 1]) { const x = ax ? P.x0 + t : P.x0 + s * 6.4, z = ax ? P.z0 + s * 6.4 : P.z0 + t, B = BLOCKS[ci(x) * N + ci(z)]; if (!B) continue;
+    if ((t === 32 || t === 68) && s > 0) B.props.push({ t: 'bench', x: ax ? x : P.x0 + 3.2, z: ax ? P.z0 + 3.2 : z, a: ax ? Math.PI : -Math.PI / 2, s: 1, y: groundY(x, z) - .18 }); B.props.push({ t: 'tree', x, z, a: r() * 6.28, s: .85 + r() * .4, y: groundY(x, z) }); } }
 export const blockAt = (x, z) => { const i = Math.floor((x + HALF) / PITCH), j = Math.floor((z + HALF) / PITCH); return i >= 0 && j >= 0 && i < N && j < N ? BLOCKS[i * N + j] : null; };
 // folyópart korlátja (a hidak kivételével) – ütköző
 for (const zz of [RIV0 - 1, RIV1 + 1]) { let xs = -HALF - 60; for (const b of [...BRIDGES, HALF + 60]) { const xe = b - ROADW / 2 - 1.5; if (xe > xs) addColl({ x0: xs, z0: zz - .3, x1: xe, z1: zz + .3, y0: 0, y1: 1.1, rail: 1 }); xs = b + ROADW / 2 + 1.5; } }
 for (const b of BRIDGES) for (const s of [-1, 1]) addColl({ x0: b + s * (ROADW / 2 + .8) - .3, z0: RIV0 - 8, x1: b + s * (ROADW / 2 + .8) + .3, z1: RIV1 + 8, y0: 0, y1: deckY + 1.1, rail: 1 });
+// a repülőtér épületei (ütközők; a látványt a city.js rajzolja)
+{ const T = AIR.term; addColl({ x0: T.x - T.w / 2, z0: T.z - T.d / 2, x1: T.x + T.w / 2, z1: T.z + T.d / 2, y0: 0, y1: AIR.y + T.h, roof: true });
+  for (const H of AIR.hangars) addColl({ x0: H.x - H.w / 2, z0: H.z - H.d / 2, x1: H.x + H.w / 2, z1: H.z + H.d / 2, y0: 0, y1: AIR.y + H.h });
+  addColl({ x0: AIR.tower.x - 4, z0: AIR.tower.z - 4, x1: AIR.tower.x + 4, z1: AIR.tower.z + 4, y0: 0, y1: AIR.y + AIR.tower.h + 6, round: 4 });
+  for (const G of AIR.gates) addColl({ x0: G.x - 19, z0: G.z - 2.3, x1: G.x + 19, z1: G.z + 2.3, y0: 0, y1: AIR.y + 6.6 }); }
 // ugratók (kaszkadőr)
 export const JUMPS = [[-700, -330, 0], [-400, 620, 1], [380, 120, 0], [720, -40, 1], [-120, -720, 0], [130, 680, 1], [-830, 300, 1], [600, -260, 0]].map(([x, z, ax], i) => ({ id: i, x, z, ax: ax ? 'z' : 'x', y: groundY(x, z) }));
 for (const j of JUMPS) RAMPS.push({ x0: j.x - (j.ax === 'x' ? 6 : 3), z0: j.z - (j.ax === 'z' ? 6 : 3), x1: j.x + (j.ax === 'x' ? 6 : 3), z1: j.z + (j.ax === 'z' ? 6 : 3), ax: j.ax, h0: j.y, h1: j.y + 2.6, jump: j });
 
 /* ---------- járható magasság (gyalogos, jármű) ---------- */
 export function curb(x, z) {   // járda (+0,2 m) és útburkolat (+0,07 m) a domborzat fölött
-  if (Math.abs(x) > HALF + ROADW || Math.abs(z) > HALF + ROADW) return Math.abs(x - MOTOR_X) < 11 ? .07 : 0;
-  const dx = Math.abs(x - Math.round((x + HALF) / PITCH) * PITCH + HALF), dz = Math.abs(z - Math.round((z + HALF) / PITCH) * PITCH + HALF), h = ROADW / 2;
-  if (dx < h || dz < h) return (z > RIV0 && z < RIV1 && !onBridge(x, z)) ? 0 : .07; if (dx < h + SIDEW || dz < h + SIDEW) return (z > RIV0 - 2 && z < RIV1 + 2) ? 0 : .2; return 0;
+  if (Math.abs(x) > HALF + ROADW || Math.abs(z) > HALF + ROADW) return Math.abs(x - MOTOR_X) < 11 || (x > HALF && airPaved(x, z)) ? .07 : 0;
+  const X = Math.round((x + HALF) / PITCH) * PITCH - HALF, Z = Math.round((z + HALF) / PITCH) * PITCH - HALF, dx = Math.abs(x - X), dz = Math.abs(z - Z), h = ROADW / 2, s = h + SIDEW;
+  const v = dx < s && openV(X, z), u = dz < s && openH(Z, x), nd = dx < s && dz < s && NODES.has(key(X, Z));
+  if ((v && dx < h) || (u && dz < h) || (nd && dx < h && dz < h)) return (z > RIV0 && z < RIV1 && !onBridge(x, z)) ? 0 : .07;
+  if (v || u || nd) return (z > RIV0 - 2 && z < RIV1 + 2) ? 0 : .2; return 0;
 }
 export function surfaceY(x, z, y, step = .6) {    // a legmagasabb felület a ponton, ami a y+step alatt van
   let g = groundY(x, z) + curb(x, z);

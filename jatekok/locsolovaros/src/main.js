@@ -1,27 +1,27 @@
 // HGWS: Locsoló Város – főciklus és összekötés
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091949';
-import { initTextures } from './textures.js?v=202612091949';
-import { createRender } from './render.js?v=202612091949';
-import { createCity } from './city.js?v=202612091949';
-import { createInput } from './input.js?v=202612091949';
-import { createPlayer, pose, equipWeapons } from './player.js?v=202612091949';
-import { makeVehicle, stepVehicle, syncModel, collidePair, radius } from './physics.js?v=202612091949';
-import { VEH, repair } from './vehicles.js?v=202612091949';
-import { createPeds } from './npc.js?v=202612091949';
-import { createTraffic } from './traffic.js?v=202612091949';
-import { createFX } from './fx.js?v=202612091949';
-import { createWeapons, WEAPONS } from './weapons.js?v=202612091949';
-import { createActors } from './actors.js?v=202612091949';
-import { createWanted } from './wanted.js?v=202612091949';
-import { createAudio } from './audio.js?v=202612091949';
-import { createMarkers, createMissions, MAIN } from './missions.js?v=202612091949';
-import { createJobs } from './jobs.js?v=202612091949';
-import { createUI } from './ui.js?v=202612091949';
-import { createCamera, createCine } from './cine.js?v=202612091949';
-import { createDev } from './dev.js?v=202612091949';
-import { loadModels, fitVehicles } from './models.js?v=202612091949';
-import { createSide } from './side.js?v=202612091949';
+import * as W from './world.js?v=202612092037';
+import { initTextures } from './textures.js?v=202612092037';
+import { createRender } from './render.js?v=202612092037';
+import { createCity } from './city.js?v=202612092037';
+import { createInput } from './input.js?v=202612092037';
+import { createPlayer, pose, equipWeapons } from './player.js?v=202612092037';
+import { makeVehicle, stepVehicle, syncModel, collidePair, radius } from './physics.js?v=202612092037';
+import { VEH, repair } from './vehicles.js?v=202612092037';
+import { createPeds } from './npc.js?v=202612092037';
+import { createTraffic } from './traffic.js?v=202612092037';
+import { createFX } from './fx.js?v=202612092037';
+import { createWeapons, WEAPONS } from './weapons.js?v=202612092037';
+import { createActors } from './actors.js?v=202612092037';
+import { createWanted } from './wanted.js?v=202612092037';
+import { createAudio } from './audio.js?v=202612092037';
+import { createMarkers, createMissions, MAIN } from './missions.js?v=202612092037';
+import { createJobs } from './jobs.js?v=202612092037';
+import { createUI } from './ui.js?v=202612092037';
+import { createCamera, createCine } from './cine.js?v=202612092037';
+import { createDev } from './dev.js?v=202612092037';
+import { loadModels, fitVehicles } from './models.js?v=202612092037';
+import { createSide } from './side.js?v=202612092037';
 
 const SAVE_KEY = 'hgws-locsolovaros-v1', SET_KEY = 'hgws-locsolovaros-settings';
 const newSave = () => ({ v: 1, money: 500, mission: 0, props: {}, garage: {}, jumps: {}, zero: 0, stats: { time: 0, dist: 0 }, log: [], weapons: null, pos: { x: 136, z: 27 }, tod: 9, day: 1 });
@@ -197,8 +197,8 @@ function step(dt, wheelHeld) {
     v.brakeOn = In.brk > .1 && v.vf > .5; for (let i = 0; i < sub; i++) stepVehicle(v, In, h, ctx.env);
     if (v.kind === 'tank') { let d = ctx.cam.yaw - v.yaw - v.turretYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); v.turretYaw += Math.max(-dt * 1.2, Math.min(dt * 1.2, d)); v.gunPitch = Math.max(-.1, Math.min(.4, ctx.cam.pitch + .22)); }
     if (v.J.sprayer) { let d = ctx.cam.yaw - v.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); v.nozzleYaw = Math.max(-1.2, Math.min(1.2, d)); if (v.model.nozzle) v.model.nozzle.rotation.y = v.nozzleYaw; }
-    if ((v.kind === 'tank' || v.J.sprayer) && !cin) ctx.weapons.vehicleSpray(v, dt, I.lmb || (P.rb > .5 && v.kind !== 'heli') || (P.x > .5), ctx.cam);
-    const rpm = v.kind === 'heli' ? v.rotor : Math.min(1, Math.abs(v.vf) / v.J.vmax) * .85 + A.thr * .15; ctx.audio.engine(!v.wrecked, rpm, v.kind); ctx.audio.skid(v.skid);
+    if ((v.kind === 'tank' || v.J.sprayer) && !cin) ctx.weapons.vehicleSpray(v, dt, I.lmb || (P.rb > .5 && v.kind !== 'heli' && v.kind !== 'plane') || (P.x > .5), ctx.cam);
+    const rpm = v.kind === 'heli' || v.kind === 'plane' ? v.rotor : Math.min(1, Math.abs(v.vf) / v.J.vmax) * .85 + A.thr * .15; ctx.audio.engine(!v.wrecked, rpm, v.kind); ctx.audio.skid(v.skid);
     const rp = W.rampAt(v.pos.x, v.pos.z); if (rp?.jump && !v.air) v.jumpFrom = rp.jump; else if (!v.air && !rp) v.jumpFrom = null;
     pl.pos.copy(v.pos); S.stats.dist += v.speed * dt;
     if (v.kind === 'bike') { const m = pl.model; m.position.set(v.pos.x, v.pos.y + .25, v.pos.z); m.rotation.set(0, 0, 0); m.rotateY(v.yaw); m.rotateZ(v.lean); m.rotateX(v.pitch); pose(m, 'sit', 0, dt); m.userData.hips.position.y = .62; }
@@ -221,7 +221,7 @@ function step(dt, wheelHeld) {
   // jármű-jármű ütközés
   const VL = ctx.vehicles; for (let i = 0; i < VL.length; i++) for (let j = i + 1; j < VL.length; j++) { const a = VL[i], c = VL[j]; const r = radius(a) + radius(c); if (Math.abs(a.pos.x - c.pos.x) < r && Math.abs(a.pos.z - c.pos.z) < r) collidePair(a, c, ctx.env); }
   // elütések
-  for (const b of VL) { if (b.speed < 3 || b.kind === 'heli' && b.pos.y - W.groundY(b.pos.x, b.pos.z) > 2) continue; const rr = radius(b) + .4, c = Math.cos(b.yaw), s = Math.sin(b.yaw);
+  for (const b of VL) { if (b.speed < 3 || (b.kind === 'heli' || b.kind === 'plane') && b.pos.y - W.groundY(b.pos.x, b.pos.z) > 2) continue; const rr = radius(b) + .4, c = Math.cos(b.yaw), s = Math.sin(b.yaw);
     const inside = (x, z, y) => { const dx = x - b.pos.x, dz = z - b.pos.z; if (Math.abs(dx) > rr || Math.abs(dz) > rr || Math.abs(y - b.pos.y) > 2) return false; const lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < b.J.w / 2 + .35 && Math.abs(lz) < b.J.l / 2 + .35; };
     for (const q of ctx.peds.list) if (q.st !== 'down' && inside(q.x, q.z, q.y)) { ctx.peds.soak(q, b.vel.x, b.vel.z, 2); q.x += b.vel.x * .08; q.z += b.vel.z * .08; ctx.audio.crash(4, b.pos); if (b === v) ctx.crime('runover', q.x, q.z); }
     for (const a of ctx.actors.list) if (a.hp > 0 && inside(a.pos.x, a.pos.z, a.pos.y)) { ctx.actors.damage(a, b.speed * 6, b.pos.x, b.pos.z, b === v ? pl : null); a.pos.x += b.vel.x * .1; a.pos.z += b.vel.z * .1; }
