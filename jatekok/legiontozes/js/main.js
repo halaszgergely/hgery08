@@ -1,22 +1,22 @@
 /* HGWS Légi Öntözés – főprogram: betöltés, renderelés, játékhurok, kamerák, töltés, küldetések, feloldások. */
 import * as THREE from 'three';
-import { GEPEK, GEP, REPTER, REPTEREK, KULDETESEK, FORGO, ZERO_HELY, GAME, W_MAX, H_MAX } from './config.js?v=202612092037';
-import * as GEO from './geo.js?v=202612092037';
-import { createTerrain } from './terep.js?v=202612092037';
-import { createWorld } from './vilag.js?v=202612092037';
-import { createOSM } from './osm.js?v=202612092037';
-import { createRocket } from './titok.js?v=202612092037';
-import { buildModel, animate } from './modellek.js?v=202612092037';
-import { createBody, placeOn, step } from './fizika.js?v=202612092037';
-import { createSpray } from './permet.js?v=202612092037';
-import { createMission } from './kuldetes.js?v=202612092037';
-import { createAudio } from './hang.js?v=202612092037';
-import { createControls } from './iranyitas.js?v=202612092037';
-import { createHud, setMapImage, drawMap } from './hud.js?v=202612092037';
-import * as HUDM from './hud.js?v=202612092037';
-import { createUI } from './ui.js?v=202612092037';
-import * as RL from './ranglista.js?v=202612092037';
-import { createPost } from './utofeldolgozas.js?v=202612092037';
+import { GEPEK, GEP, REPTER, REPTEREK, KULDETESEK, FORGO, ZERO_HELY, GAME, W_MAX, H_MAX } from './config.js?v=202612092101';
+import * as GEO from './geo.js?v=202612092101';
+import { createTerrain } from './terep.js?v=202612092101';
+import { createWorld } from './vilag.js?v=202612092101';
+import { createOSM } from './osm.js?v=202612092101';
+import { createRocket } from './titok.js?v=202612092101';
+import { buildModel, animate, betoltValodi } from './modellek.js?v=202612092101';
+import { createBody, placeOn, step } from './fizika.js?v=202612092101';
+import { createSpray } from './permet.js?v=202612092101';
+import { createMission } from './kuldetes.js?v=202612092101';
+import { createAudio } from './hang.js?v=202612092101';
+import { createControls } from './iranyitas.js?v=202612092101';
+import { createHud, setMapImage, drawMap } from './hud.js?v=202612092101';
+import * as HUDM from './hud.js?v=202612092101';
+import { createUI } from './ui.js?v=202612092101';
+import * as RL from './ranglista.js?v=202612092101';
+import { createPost } from './utofeldolgozas.js?v=202612092101';
 
 const $ = s => document.querySelector(s);
 const LS = 'hgws_legi_v1', TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -347,5 +347,6 @@ let devBuf = '', devTaps = []; addEventListener('keydown', e => { if (state !== 
 document.querySelector('#menu .logo').addEventListener('pointerdown', () => { const t = performance.now(); devTaps = devTaps.filter(x => t - x < 2500); devTaps.push(t); if (devTaps.length >= 7) { devTaps = []; if (!DEV.on) setDev(1); ui.dev(); } });
 const app = { get save() { return save; }, SET, audio, touch: TOUCH, canUse, unlocked, persist, start, preview, applySettings, restart, respawn, resume, toMenu, get mode() { return mode; }, get indito() { return !!(b && b.gep.indito); }, get DEV() { return DEV; }, setDev, persistDev };
 window.__legi = { get b() { return b; }, get state() { return state; }, get mission() { return mission; }, app, GEO, get world() { return world; }, get osm() { return osm; }, cam, scene, renderer, start, setState: s => state = s, GAME };
-if (DEBUG) window.__legi = { get b() { return b; }, get save() { return save; }, get rocket() { return rocket; }, get state() { return state; }, get cam() { return cam; }, GEO, get model() { return model; }, get orbit() { return orbit; }, get pm() { return previewModel; }, get ur() { return [urSik, urKorul]; } };
+betoltValodi().then(ok => { if (ok && state === 'menu') preview(previewId || save.gep); });   // a valódi modellek megérkeztével a hangárban álló gép is lecserélődik
+if (DEBUG) window.__legi = { app, get b() { return b; }, get save() { return save; }, get rocket() { return rocket; }, get state() { return state; }, get cam() { return cam; }, GEO, get model() { return model; }, get orbit() { return orbit; }, get pm() { return previewModel; }, get ur() { return [urSik, urKorul]; } };
 boot();

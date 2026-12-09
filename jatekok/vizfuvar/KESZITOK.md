@@ -6,9 +6,10 @@
 - A fuvarcélok, a telephely és a benzinkutak helye: `tools/vizfuvar_celok.py` számolja az OSM-adatokból (`adat/celok.json`).
 
 ## 3D modellek
-Jelenleg minden modell a játék saját, kódból épített **ideiglenes** modellje (licencgond nélkül):
-Babettó, Rigó-13, Trabó 601, motoros figura, 20 literes ballon, a miskolci telephely épületei, benzinkút.
-A beszerzendő glTF-modellek listája és a keresőszavak: `assets/manifest.json` → `hianyzik`.
+- **Motoros figura:** [Quaternius – Ultimate Modular Men](https://quaternius.com/packs/ultimatemodularmen.html) (Worker), **CC0** – a Locsoló Város modellkészletéből (`jatekok/locsolovaros/modell`), ülő pózban.
+- **A telephely épületei** (iroda, garázs, szivattyúház, tartály): [Kenney – City Kit Industrial](https://kenney.nl/assets/city-kit-industrial), **CC0** – `assets/modell/`.
+- A járművek (Babettó, Rigó-13, Trabó 601), a ballon, a víztorony, a töltőállás és a benzinkút a játék saját, kódból épített modelljei: mopedhez és belső teres kisautóhoz nem találtunk szabadon felhasználható modellt.
+- `?rajzolt` paraméterrel minden a kódból épített változatban jelenik meg.
 
 ## Rádió
 Az állomáslista: `radio/allomasok.json`. Ha egy állomásnak van `stream` címe, a forrásállomás élő adása szól, a nevével és honlapjával feltüntetve.

@@ -1,6 +1,6 @@
 /* Menük: főmenü, új játék (Babettó vagy Rigó-13), cég / garázs, fuvarpiac, ranglista, beállítások, irányítás, készítők, titkos dev menü.
    Felugró böngészőablak helyett minden megerősítés a játékon belül jelenik meg. */
-import { KIOSZTAS_NEV, ALAP_KIOSZTAS } from './iranyitas.js?v=202612092037';
+import { KIOSZTAS_NEV, ALAP_KIOSZTAS } from './iranyitas.js?v=202612092101';
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ft = n => Math.round(n).toLocaleString('hu-HU') + ' Ft';
 const STAT = { babetto: [40, 1, .55, 2.0, .3], rigo: [38, 2, .62, 2.2, .35], trabo: [100, 12, .45, 7.2, .35] };   // végsebesség, kapacitás, kezelhetőség, fogyasztás, terepjárás
@@ -96,7 +96,7 @@ export function createUI(app) {
   async function keszitok() { const st = app.radio.list();
     sheet('Készítők', `<p><b>HGWS Vízfuvar</b> – a Halász Gergely Watering Solutions játéka a HGWS Arcade-ban.</p>
       <h3>Térkép és domborzat</h3><p class="mut">Úthálózat, épületek, vizek, helynevek: © OpenStreetMap-közreműködők (ODbL), a Holtváros vármegyei térképeiből. Domborzat: Viewfinder Panoramas (J. de Ferranti) 3"-es adatai; az országhatáron túl: AWS Terrain Tiles (Mapzen, SRTM és mások).</p>
-      <h3>3D modellek</h3><p class="mut">A járművek és a telephely jelenleg a játék saját, kódból épített ideiglenes modelljei (Babettó, Rigó-13, Trabó 601, figura, ballon, telephely, benzinkút). A végleges glTF-modellek helyét az assets/manifest.json írja le.</p>
+      <h3>3D modellek</h3><p class="mut">Motoros figura: Quaternius – Ultimate Modular Men (CC0). A telephely épületei: Kenney – City Kit Industrial (CC0). A járművek, a ballon és a benzinkút a játék saját, kódból épített modelljei.</p>
       <h3>Rádió</h3><p class="mut">${st.map(s => `${esc(s.nev)}: ${s.stream ? 'élő adás – forrás: ' + esc(s.forras) + ' (' + esc(s.honlap) + ')' : s.mufaj === 'beszelgetos' ? 'saját, kitalált műsor (felolvasás: a böngésző magyar hangja)' : 'saját, a játékban generált zene (' + esc(s.mufaj) + ')'}`).join('<br>')}</p>
       <h3>Hangok</h3><p class="mut">A motorok, a duda, a víz és a többi hang a böngészőben, Web Audióval készül, felvett minta nélkül.</p>
       <p class="mut">Minden jármű, cég és szereplő kitalált; a valódi járművekre csak a formájuk és a hangulatuk utal.</p>`); }

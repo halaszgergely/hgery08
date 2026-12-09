@@ -1,22 +1,22 @@
 /* HGWS Vízfuvar – főprogram: betöltés (a Légi Öntözés domborzata, terepe, égboltja és OSM-világa), játékhurok rögzített 120 Hz-es fizikával,
    kamerák, fuvarok, töltés és lerakás, tankolás, rádió, mentés, ranglista, dev mód. */
 import * as THREE from 'three';
-import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612092037';
-import { epitJarmu, salAnim } from './jarmuvek.js?v=202612092037';
-import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612092037';
-import { createPlaces } from './helyszinek.js?v=202612092037';
-import { createAudio } from './hang.js?v=202612092037';
-import { createRadio } from './radio.js?v=202612092037';
-import { createHud } from './hud.js?v=202612092037';
-import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612092037';
-import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612092037';
-import { createUI } from './ui.js?v=202612092037';
-import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon } from './gazdasag.js?v=202612092037';
-import { ballon as ballonMesh } from './modellkit.js?v=202612092037';
-import * as RL from './ranglista.js?v=202612092037';
-import { createStreetLights } from './kozvilagitas.js?v=202612092037';
-import * as DG from './dolgozok.js?v=202612092037';
-import { createRouter } from './utvonal.js?v=202612092037';
+import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612092101';
+import { epitJarmu, salAnim, poseModel, loadChars } from './jarmuvek.js?v=202612092101';
+import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612092101';
+import { createPlaces } from './helyszinek.js?v=202612092101';
+import { createAudio } from './hang.js?v=202612092101';
+import { createRadio } from './radio.js?v=202612092101';
+import { createHud } from './hud.js?v=202612092101';
+import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612092101';
+import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612092101';
+import { createUI } from './ui.js?v=202612092101';
+import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon } from './gazdasag.js?v=202612092101';
+import { ballon as ballonMesh } from './modellkit.js?v=202612092101';
+import * as RL from './ranglista.js?v=202612092101';
+import { createStreetLights } from './kozvilagitas.js?v=202612092101';
+import * as DG from './dolgozok.js?v=202612092101';
+import { createRouter } from './utvonal.js?v=202612092101';
 
 // a Légi Öntözés világa egyetlen, verziózott belépési ponton át (így a modulok mindig összetartoznak)
 const K = await import(new URL('../../legiontozes/js/vilagkit.js', import.meta.url).href); const GEO = K.GEO; setGeo(GEO);
@@ -194,7 +194,7 @@ function drive(rdt) { const J = v.J; ctlI = ctl.read(rdt); const I = { ...ctlI }
   if (v.kind === 'moped' && DEV.on && DEV.god && v.fallen && v.fallT > .6) { v.fallen = false; v.lean = 0; }
   if (save.munka?.kezd) jobT += rdt;
   // modell
-  const p = v.pos; if (v.kind === 'moped') { mdl.g.position.copy(p); mdl.g.quaternion.copy(v.q); mdl.kerek.forEach(k => k.rotation.x = -v.wheelRot); if (mdl.kormany) mdl.kormany.rotation.y = -v.steer * .35; salAnim(mdl.sal, performance.now() / 1000, v.speed); }
+  const p = v.pos; if (v.kind === 'moped') { mdl.g.position.copy(p); mdl.g.quaternion.copy(v.q); mdl.kerek.forEach(k => k.rotation.x = -v.wheelRot); if (mdl.kormany) mdl.kormany.rotation.y = -v.steer * .35; salAnim(mdl.sal, performance.now() / 1000, v.speed); if (mdl.alak) poseModel(mdl.alak, 'sit', 0, rdt); }
   else { mdl.g.position.copy(p).addScaledVector(TMP.set(0, 1, 0).applyQuaternion(v.q), -v.cg); mdl.g.quaternion.copy(v.q);
     v.wheels.forEach((w, i) => { const k = mdl.kerek[i]; k.position.y = .28 + (w.a.y + v.cg - .28) - w.len - .0; k.rotation.set(-w.rot, w.front ? -v.steer : 0, 0, 'YXZ'); }); if (mdl.kormany) mdl.kormany.rotation.z = v.steer * 2.6; }
   // fények, index
@@ -265,5 +265,6 @@ const app = { get save() { return save; }, SET, DEV, JARMUVEK, JARMU, D, get v()
   devIdo() { world.setTime(((world.tod ?? 13) + 3) % 24); },
   devTeleport() { if (!v || !save.munka) return hud.say('Nincs aktív fuvar vagy jármű.'); const m = save.munka; dropProps(); spawn(save.aktiv, m.px + 8, m.pz + 8, yawOf()); setCargo(Math.max(v.cargo, m.n)); snapCam(); hud.say('DEV teleport', 'ok'); },
   fps: () => Math.round(fps) };
+loadChars(['munkas']).then(ok => { if (!ok) return; if (previewMdl && previewId) preview(previewId); else if (mdl && v && state !== 'drive') { /* a következő beszálláskor már a valódi alak ül a mopeden */ } });
 window.__vf = DEBUG ? { app, get v() { return v; }, env, GEO, get osm() { return osm; }, places: () => places, cam, get router() { return router; } } : undefined;
 boot();

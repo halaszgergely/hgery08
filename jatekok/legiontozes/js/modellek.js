@@ -1,7 +1,8 @@
 /* A gépek kódból épített low-poly modelljei (HGWS sárga–zöld–vízkék). Orr: −Z, fel: +Y, jobb: +X, méterben.
    Minden modell { g, prop[], rotor[], gear, flap[], burner, ramp, eye, spray[], hook, len } – a fizika és a kamera ezeket használja. */
 import * as THREE from 'three';
-import { SZIN } from './config.js?v=202612092037';
+import { SZIN } from './config.js?v=202612092101';
+import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612092101';
 
 const MC = new Map();
 // fényes festék (PBR), a környezeti térkép az égboltból jön (scene.environment)
@@ -357,7 +358,51 @@ function navLights(o) { if (o.noNav) return; const skip = new Set([...o.prop, ..
   const put = (v, m, dx = 0, dz = 0) => { const l = new THREE.Mesh(NAVG, m); l.position.set(v.x + dx, v.y, v.z + dz); l.castShadow = false; o.g.add(l); return l; };
   if (mx.x - mn.x > 2.5) { put(mn, NAVM.r, -.08); put(mx, NAVM.g, .08); o.strobe.push(put(mn, NAVM.w, -.08, .25), put(mx, NAVM.w, .08, .25)); }
   put(bk, NAVM.w, 0, .1); }
-export function buildModel(id) { const o = B[id](); navLights(o); o.g.traverse(m => { if (m.isMesh && !m.material.transparent) m.receiveShadow = false; }); o.g.userData.model = o; return o; }
+/* ---------- valódi (CC0) modellek: Quaternius kisgép, utasszállító és vadászgép, kazuma helikoptere, An–2 (OpenGameArt) ----------
+   A modell/ mappa GLB-it a tools/legimodell.py állítja elő. Ha egy fájl nem töltődik be (vagy az URL-ben ?rajzolt áll), a kódból épített gép marad. */
+const VS = {}, s2l = v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+const VM = () => { if (!MC.has('valodi')) MC.set('valodi', new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .34, metalness: .14, envMapIntensity: 1.1 })); return MC.get('valodi'); };
+const VG = () => { if (!MC.has('valodiuveg')) MC.set('valodiuveg', new THREE.MeshStandardMaterial({ color: 0x0e2430, flatShading: true, roughness: .05, metalness: .7, envMapIntensity: 1.8 })); return MC.get('valodiuveg'); };
+export async function betoltValodi() {
+  if (new URLSearchParams(location.search).has('rajzolt')) return false; const L = new GLTFLoader(), U = n => new URL(`../modell/${n}.glb`, import.meta.url).href;
+  const lista = { kisgep: new URL('../../locsolovaros/modell/kisgep.glb', import.meta.url).href, utasszallito: U('utasszallito'), vadasz: U('vadasz'), helikopter: U('helikopter'), an2: U('an2') };
+  await Promise.all(Object.entries(lista).map(async ([k, u]) => { try { const g = await L.loadAsync(u), pr = {}; g.scene.updateMatrixWorld(true);
+    g.scene.traverse(m => { if (!m.isMesh) return; const ge = m.geometry; if (k === 'an2') { ge.applyMatrix4(m.matrixWorld); ge.rotateY(-Math.PI / 2); const mt = m.material; mt.roughness = .5; mt.metalness = .1; mt.color.setScalar(1.6);   // a sötét textúra világosabb
+      pr[m.name] = { geo: ge, mat: mt }; return; }
+      const c = ge.attributes.color; if (c) { const a = new Float32Array(c.count * 3); for (let i = 0; i < c.count; i++) { a[i * 3] = s2l(c.getX(i)); a[i * 3 + 1] = s2l(c.getY(i)); a[i * 3 + 2] = s2l(c.getZ(i)); } ge.setAttribute('color', new THREE.BufferAttribute(a, 3)); } ge.computeBoundingBox(); pr[m.name] = ge; });
+    VS[k] = { pr, ex: (g.scene.children[0] || g.scene).userData || {} }; } catch (e) { console.warn('Légi Öntözés: nem töltődött be a modell:', k, e); } }));
+  return true;
+}
+const vadd = (g, geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m; };
+const szoro = (g, o, w, y, z, lep = 1.5) => { add(g, box(w * 2 + 1, .07, .07), M(SZIN.kek), 0, y, z); for (let i = -w; i <= w + .01; i += lep) { add(g, box(.05, .18, .05), M(SZIN.fem), i, y - .1, z); o.spray.push([i, y - .18, z]); } };
+const VAL = {
+  /* Quaternius SmallPlane: felsőszárnyas kisgép szórókerettel */
+  permetezo() { const S = VS.kisgep; if (!S) return null; const g = new THREE.Group(), o = { prop: [], rotor: [], flap: [], spray: [], eye: [0, .78, -.45], len: 11, gearH: 1.3, noGear: true }, k = new THREE.Group(); k.position.y = -1.3; g.add(k);
+    const pm = M(SZIN.sarga, { flatShading: true }); vadd(k, S.pr.paint, pm); vadd(k, S.pr.rest, VM()); vadd(k, S.pr.glass, VG());
+    o.prop.push(prop(g, 0, -.14, -5.5, 1.2, 2)); szoro(g, o, 4.5, -.62, .9); for (const s of [-1, 1]) tube(g, [s * 1.2, .55, .6], [s * 3.2, -.58, .9], .03, M(SZIN.fem));
+    decal(g, .62, .05, 2.3, Math.PI / 2, 1.5); decal(g, -.62, .05, 2.3, -Math.PI / 2, 1.5); o.g = g; return o; },
+  /* An–2 (OpenGameArt, CC0), saját textúrával; a légcsavar forog, a kormánylapok a fékszárny állását követik */
+  ancsa() { const S = VS.an2; if (!S) return null; const g = new THREE.Group(), o = { prop: [], rotor: [], flap: [], spray: [], eye: [-.3, 1.05, -.55], len: 12.6, gearH: 2.1, noGear: true };
+    for (const [n, p] of Object.entries(S.pr)) { if (n === 'Prop') { p.geo.computeBoundingBox(); const c = p.geo.boundingBox.getCenter(new THREE.Vector3()), pv = new THREE.Group(); pv.position.copy(c); g.add(pv); if (!p.kozep) { p.geo.translate(-c.x, -c.y, -c.z); p.kozep = c.clone(); } else pv.position.copy(p.kozep); vadd(pv, p.geo, p.mat);
+        const disc = add(pv, new THREE.CircleGeometry(1.75, 24), M(0xcccccc, { transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide }), 0, 0, -.1); disc.userData.disc = 1; disc.visible = false; disc.castShadow = false; o.prop.push(pv); }
+      else vadd(g, p.geo, p.mat); }
+    szoro(g, o, 6, -.78, .9); o.g = g; return o; },
+  /* Quaternius Military Airplane: deltaszárnyú vadászgép utánégetővel */
+  vadasz() { const S = VS.vadasz; if (!S) return null; const g = new THREE.Group(), o = { prop: [], rotor: [], flap: [], spray: [], len: 14.1, gearH: 1.2, noGear: true }, gb = S.pr.glass.boundingBox;
+    vadd(g, S.pr.body, VM()); vadd(g, S.pr.glass, VG()); o.eye = [0, gb.max.y - .28, (gb.min.z + gb.max.z) / 2 - .2];
+    const bu = add(g, new THREE.ConeGeometry(.5, 3.6, 16, 1, true).rotateX(Math.PI / 2), M(0xffa040, { emissive: 0xff6a10, transparent: true, opacity: .85, depthWrite: false }), 0, .15, 8.6); bu.visible = false; bu.castShadow = false; o.burner = bu;
+    szoro(g, o, 3.6, -.55, 2.2, 1.2); o.g = g; return o; },
+  /* Quaternius Commercial Airplane: kéthajtóműves utasszállító */
+  jumbo() { const S = VS.utasszallito; if (!S) return null; const g = new THREE.Group(), o = { prop: [], rotor: [], flap: [], spray: [], len: 70.7, gearH: 6.9, noGear: true }, gb = S.pr.glass.boundingBox;
+    vadd(g, S.pr.body, VM()); vadd(g, S.pr.glass, VG()); o.eye = [0, gb.max.y - .6, gb.min.z + .8];
+    for (let i = -1; i <= 1; i += .25) o.spray.push([i * 22, -1.6, 6]); decal(g, 3.4, 1.6, -16, Math.PI / 2, 7); decal(g, -3.4, 1.6, -16, -Math.PI / 2, 7); o.g = g; return o; },
+  /* kazuma helikoptere: a forgószárnyakat a játék rajzolja a modell rotoragyára */
+  kopter() { const S = VS.helikopter; if (!S) return null; const g = new THREE.Group(), o = { prop: [], rotor: [], flap: [], spray: [], len: 10.9, gearH: 1.4, noGear: true, hook: [0, -.9, -1.6] }, gb = S.pr.glass.boundingBox;
+    vadd(g, S.pr.body, VM()); vadd(g, S.pr.glass, VG()); o.eye = [.3, gb.max.y - .45, gb.min.z + 1.1];
+    tube(g, [0, 1.0, -1.8], [0, 1.8, -1.8], .09, M(SZIN.fem)); o.rotor.push(rotor(g, 0, 1.82, -1.8, 4.75, 3)); const tr = rotor(g, .32, .75, 4.75, .8, 2); tr.rotation.z = Math.PI / 2; o.tail = tr;
+    add(g, box(2.4, .04, .04), M(SZIN.kek), 0, -1.0, -1.6); for (let i = -1; i <= 1; i += .5) o.spray.push([i * 1.1, -1.05, -1.6]); o.g = g; return o; }
+};
+export function buildModel(id) { const o = (VAL[id] && VAL[id]()) || B[id](); navLights(o); o.g.traverse(m => { if (m.isMesh && !m.material.transparent) m.receiveShadow = false; }); o.g.userData.model = o; return o; }
 export function animate(o, st, dt) { o.t = (o.t || 0) + dt; if (o.strobe) { const on = o.t % 1.3 < .06; for (const l of o.strobe) l.visible = on; }
   for (const p of o.prop) { p.rotation.z += dt * (st.rpm || 0) * 40 * (p.rotation.y ? -1 : 1); for (const c of p.children) if (c.userData.disc) c.visible = (st.rpm || 0) > .35; }
   for (const r of o.rotor) { r.rotation.y += dt * (st.rotor || 0) * 26 * (r.userData.rev ? -1 : 1); for (const c of r.children) if (c.userData.disc) c.visible = (st.rotor || 0) > .5; }
