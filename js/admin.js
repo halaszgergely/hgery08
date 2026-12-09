@@ -1,11 +1,11 @@
 // HGWS – kezelőfelület: tagok és rangok, tagek, filmek, zenék, csatornák, jóváhagyások, rangok szerkesztése
-import { FB, db, $, $$, esc, ROLES, roleOf, PERMS, SYSTEM_ROLES, OWNER_UID, rolesSorted, notify, audit, avatar, toDate, timeLabel, isOnline, ytId, toast, errText, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason } from './core.js?v=202612090758';
-import { modal, confirmBox, compress, STAGES } from './ui.js?v=202612090758';
-import { githubRepo } from '../firebase-config.js?v=202612090758';
-import { JATEKOK, KATEGORIAK } from './arcade-manifest.js?v=202612090758';
-import * as JB from './jatek-beall.js?v=202612090758';
-import * as EB from './eszkoz-beall.js?v=202612090758';
-import { ESZKOZOK } from '../eszkozok/lista.js?v=202612090758';
+import { FB, db, $, $$, esc, ROLES, roleOf, PERMS, SYSTEM_ROLES, OWNER_UID, rolesSorted, notify, audit, avatar, toDate, timeLabel, isOnline, ytId, toast, errText, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason } from './core.js?v=202612090808';
+import { modal, confirmBox, compress, STAGES } from './ui.js?v=202612090808';
+import { githubRepo } from '../firebase-config.js?v=202612090808';
+import { JATEKOK, KATEGORIAK } from './arcade-manifest.js?v=202612090808';
+import * as JB from './jatek-beall.js?v=202612090808';
+import * as EB from './eszkoz-beall.js?v=202612090808';
+import { ESZKOZOK } from '../eszkozok/lista.js?v=202612090808';
 
 let C = null, current = null;
 /* e-mail címek: csak adminok és a tulaj olvashatják (emails/{uid}); a lista megnyitásakor egyszer töltjük be */
@@ -291,7 +291,7 @@ let mq = '';
 /* vendégfiókok: a jelenlétüket (guests) és a lefoglalt/moderátor által adott nevüket (guestnames) mutatja; innen át is nevezhetők */
 /* ---------- gyanús eredmények (időmanipuláció stb.): a játék nem engedte ranglistára, itt ellenőrizhetők ---------- */
 const SUS = { list: [], at: 0, fail: false, names: {} };
-async function loadSuspects() { FB.getDocs(FB.collection(db, 'lbflags')).then(f => { SUS.flags = f.docs.map(d => ({ id: d.id, ...d.data() })); if (current === 'gyanus' && SUS.v) suspectsPage(SUS.v, true); }).catch(() => {}); const [s, b] = await Promise.all([FB.getDocs(FB.query(FB.collection(db, 'suspects'), FB.orderBy('at', 'desc'), FB.limit(300))).catch(() => null), import('./browse.js?v=202612090758').catch(() => null)]);
+async function loadSuspects() { FB.getDocs(FB.collection(db, 'lbflags')).then(f => { SUS.flags = f.docs.map(d => ({ id: d.id, ...d.data() })); if (current === 'gyanus' && SUS.v) suspectsPage(SUS.v, true); }).catch(() => {}); const [s, b] = await Promise.all([FB.getDocs(FB.query(FB.collection(db, 'suspects'), FB.orderBy('at', 'desc'), FB.limit(300))).catch(() => null), import('./browse.js?v=202612090808').catch(() => null)]);
   SUS.fail = !s; SUS.list = s ? s.docs.map(d => ({ id: d.id, ...d.data() })) : []; if (b) for (const g of b.GAMES) SUS.names[g.id] = g; SUS.at = Date.now(); }
 const WHY = { ido: 'Időmanipuláció (lassítás/gyorsítás)' };
 function suspectsPage(v, again) {
@@ -1035,6 +1035,7 @@ async function statsPage(v) {
       <section class="sbox"><h3>Tagok rangok szerint</h3>${hbars(roles, ' fő')}</section>
       <section class="sbox"><h3>Ötletek állapota</h3><div id="stIdea"><div class="skl"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div></section>
       <section class="sbox"><h3>Arcade – játékosok száma</h3><div id="stArc"><div class="skl"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div></section>
+      <section class="sbox wide" id="stHiba"><div class="up-fej"><h3>Hibák</h3><span class="hint" id="hbOssz"></span><span style="flex:1"></span><button class="btn plain sm" id="hbFris"><i class="ic ic-refresh-cw"></i> Frissítés</button></div><div id="hbL"><div class="skl"><div class="skel"></div><div class="skel"></div></div></div></section>
       <section class="sbox wide" id="stUp"><div class="up-fej"><h3>Elérhetőség</h3><span class="hint" id="upUt"></span><span style="flex:1"></span><button class="btn plain sm" id="upMost"><i class="ic ic-refresh-cw"></i> Ellenőrzés most</button><button class="btn plain sm" id="upSzerk"><i class="ic ic-settings"></i> Figyelt címek</button></div>
         <div id="upAdmin" hidden></div><div id="upL"><div class="skl"><div class="skel"></div><div class="skel"></div></div></div></section>
     </div></div>`;
@@ -1055,9 +1056,26 @@ async function statsPage(v) {
     const st = { nyitott: ['Nyitott', '#6cc6ff'], folyamatban: ['Folyamatban', '#ffa94d'], kesz: ['Kész', '#5ee08a'], elutasitva: ['Elutasítva', '#ff7a6e'] };
     $('#stIdea').innerHTML = s.size ? hbars(Object.entries(st).map(([k, [l, c]]) => [l, s.docs.filter(d => d.data().status === k).length, c]), ' db') : '<div class="estate"><i class="ic ic-lightbulb"></i><b>Még nincs beküldött ötlet</b></div>';
   }).catch(() => { $('#stIdea').innerHTML = '<p class="hint">Nem elérhető.</p>'; });
-  import('./browse.js?v=202612090758').then(({ GAMES }) => Promise.all(GAMES.map(g => FB.getDocs(lbScores(g.id)).then(s => [g.name, s.size]).catch(() => [g.name, 0]))))
+  import('./browse.js?v=202612090808').then(({ GAMES }) => Promise.all(GAMES.map(g => FB.getDocs(lbScores(g.id)).then(s => [g.name, s.size]).catch(() => [g.name, 0]))))
     .then(l => { $('#stArc').innerHTML = hbars(l, ' játékos'); });
-  uptime();
+  uptime(); hibak();
+}
+
+/* ---------- JavaScript-hibák (js/hibagyujto.js gyűjti a főoldalról és a játékokból, eszközökből) ---------- */
+async function hibak() {
+  const L = $('#hbL'); if (!L) return;
+  $('#hbFris').onclick = hibak;
+  try {
+    const s = await FB.getDocs(FB.query(FB.collection(db, 'hibak'), FB.orderBy('utolso', 'desc'), FB.limit(60)));
+    const l = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    $('#hbOssz').textContent = l.length ? `${l.length} különböző · ${l.reduce((a, x) => a + (x.db || 0), 0)} előfordulás` : '';
+    if (!l.length) { L.innerHTML = '<div class="estate"><i class="ic ic-circle-check"></i><b>Nincs bejelentett hiba</b></div>'; return; }
+    L.innerHTML = `<div class="hb-l">${l.map(x => `<div class="hb-s" data-id="${esc(x.id)}"><b class="hb-db" title="Előfordulás">${x.db || 1}×</b>
+      <div class="hb-t"><code>${esc(x.msg)}</code><small><span class="hb-hol">${esc(x.hol || '?')}</span>${x.src ? ` · ${esc(x.src)}${x.sor ? ':' + x.sor : ''}` : ''} · ${esc(x.ua || '')} · utoljára ${upIdo(toDate(x.utolso)?.getTime() || 0)}${x.elso ? ' · először ' + upIdo(toDate(x.elso).getTime()) : ''}</small></div>
+      <button class="btn plain sm" data-a="kesz" title="Javítva – törlés a listából"><i class="ic ic-check"></i></button></div>`).join('')}</div>`;
+    L.onclick = async e => { const b = e.target.closest('[data-a="kesz"]'); if (!b) return; const r = b.closest('[data-id]'); b.disabled = true;
+      try { await FB.deleteDoc(FB.doc(db, 'hibak', r.dataset.id)); r.remove(); if (!L.querySelector('.hb-s')) hibak(); } catch (er) { b.disabled = false; toast(errText(er), true); } };
+  } catch (e) { L.innerHTML = `<p class="hint">${e?.code === 'permission-denied' ? 'A hibák olvasásához közzé kell tenni a firestore.rules új hibak-szabályát.' : 'Nem elérhető.'}</p>`; }
 }
 
 /* ---------- Elérhetőség (uptime): a tools/cf-uptime Worker ötpercenként méri a címeket, itt csak megjelenítjük ---------- */
