@@ -172,6 +172,8 @@ export default {
   'DEMO': 'DEMO', 'CLOSED BETA': 'CLOSED BETA', 'BÉTA': 'BETA',
   'Ügyességi': 'Skill', 'Szimulátor': 'Simulator', 'Szimulátorok': 'Simulators', 'Akció': 'Action', 'Verseny': 'Racing', 'Stratégia': 'Strategy', 'Stratégia és építés': 'Strategy and building',
   'Többjátékos': 'Multiplayer', 'Logikai': 'Puzzle', 'Űr': 'Space', 'Kaland': 'Adventure',
+  'Ügyességpróbák a sötétben: találd el a zónát, mielőtt Szilárd elkap.': 'Skill checks in the dark: hit the zone before Szilárd gets you.',
+  'Szivattyújavítás éjjel, véletlenül felugró, egyre nehezebb ügyességpróbákkal – három hiba után Szikkadt Szilárd elkap.': 'Repair pumps at night with random, ever harder skill checks – three mistakes and Szikkadt Szilárd catches you.',
   'Autós foci turbóval: lőj gólt botok ellen vagy online.': 'Car football with boost: score against bots or online.',
   'Autós foci turbóval és vetődéssel, botok ellen vagy online – rekord: a legjobb meccsed pontszáma.': 'Car football with boost and dodges, against bots or online – record: your best match score.',
   'Programozd a locsolódrónt: a kódod arat, ültet és locsol helyetted.': 'Program the sprinkler drone: your code harvests, plants and waters for you.',
