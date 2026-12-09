@@ -1,10 +1,10 @@
 /* HGWS LOCSOLÓLIGA – megjelenítés (Three.js): stadion, aréna, autók, labda, turbóláng, robbanások, kamera. A szimulációt csak olvassa. */
 import * as THREE from 'three';
-import { EffectComposer } from '../atemelotelep/lib/addons/postprocessing/EffectComposer.js?v=202612091036';
-import { RenderPass } from '../atemelotelep/lib/addons/postprocessing/RenderPass.js?v=202612091036';
-import { UnrealBloomPass } from '../atemelotelep/lib/addons/postprocessing/UnrealBloomPass.js?v=202612091036';
-import { ShaderPass } from '../atemelotelep/lib/addons/postprocessing/ShaderPass.js?v=202612091036';
-import { L, WD, H, R, GW, GH, GD, BR, PADS, MAXV, SUPER, CUT, arena } from './sim.js?v=202612091036';
+import { EffectComposer } from '../atemelotelep/lib/addons/postprocessing/EffectComposer.js?v=202612091323';
+import { RenderPass } from '../atemelotelep/lib/addons/postprocessing/RenderPass.js?v=202612091323';
+import { UnrealBloomPass } from '../atemelotelep/lib/addons/postprocessing/UnrealBloomPass.js?v=202612091323';
+import { ShaderPass } from '../atemelotelep/lib/addons/postprocessing/ShaderPass.js?v=202612091323';
+import { L, WD, H, R, GW, GH, GD, BR, PADS, MAXV, SUPER, CUT, arena } from './sim.js?v=202612091323';
 
 export const SZIN = [0x1f74ff, 0xff7a1a], SZINCSS = ['#2f8bff', '#ff8a2a'];
 const LANG = [0x59c8ff, 0xffb74a], GK = 'hgws-locsololiga-graf';
@@ -154,6 +154,8 @@ export class Rajz {
   elott(w) { this._e = w.cars.map(c => [c.p[0], c.p[1], c.p[2]]); this._b = [...w.b.p]; }
   utan(w) { w.cars.forEach((c, i) => { const a = this.autok[i], o = this._e[i]; if (!a || !o) return; a.e.x += o[0] - c.p[0]; a.e.y += o[1] - c.p[1]; a.e.z += o[2] - c.p[2]; if (a.e.lengthSq() > 30) a.e.set(0, 0, 0); });
     this.le.x += this._b[0] - w.b.p[0]; this.le.y += this._b[1] - w.b.p[1]; this.le.z += this._b[2] - w.b.p[2]; if (this.le.lengthSq() > 30) this.le.set(0, 0, 0); }
+  /* merre van a labda a képernyőn (egységvektor a közepétől); null, ha jól látszik */
+  labdaIrany() { const v = this.lp.clone().project(this.cam), mog = v.z > 1; if (!mog && Math.abs(v.x) < .82 && Math.abs(v.y) < .8) return null; let x = v.x, y = -v.y; if (mog) { x = -x; y = -y; } const l = Math.hypot(x, y) || 1; return { x: x / l, y: y / l }; }
   szor(x, y, z, vx, vy, vz, r, g, b, el) { const i = this.pi = (this.pi + 1) % NP, k = i * 3; this.pp[k] = x; this.pp[k + 1] = y; this.pp[k + 2] = z; this.pv[k] = vx; this.pv[k + 1] = vy; this.pv[k + 2] = vz; this.pk[k] = r; this.pk[k + 1] = g; this.pk[k + 2] = b; this.pl[i] = el; }
   robban(p, szin, n = 520, ero = 26) { const c = new THREE.Color(szin); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, u = Math.random() * 2 - 1, s = Math.sqrt(1 - u * u), v = ero * (.25 + Math.random()), fe = Math.random() < .25; this.szor(p[0], p[1], p[2], Math.cos(a) * s * v, Math.abs(u) * v, Math.sin(a) * s * v, fe ? 2 : c.r * 2, fe ? 2 : c.g * 2, fe ? 2 : c.b * 2, .8 + Math.random() * 1.1); }
     if (n > 200) { this.hullam.position.set(p[0], p[1], p[2]); this.hullam.material.color.set(szin); this.hullam.visible = true; this.hT = 0; this.villan.position.set(p[0], Math.max(3, p[1]), p[2]); this.villan.color.set(szin); } this.razas = Math.max(this.razas, n > 200 ? 1 : .4); }

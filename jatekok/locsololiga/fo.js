@@ -1,7 +1,7 @@
 /* HGWS LOCSOLÓLIGA – menü, bemenet, főciklus, hang, online (gazda-hiteles, a kliens előre lejátssza a saját bemenetét). */
-import { TPS, DT, newWorld, step, bot, pack, unpack, packIn, unpackIn, MAXV } from './sim.js?v=202612091036';
-import { Rajz, SZINCSS } from './rajz.js?v=202612091036';
-import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612091036';
+import { TPS, DT, newWorld, step, bot, pack, unpack, packIn, unpackIn, MAXV } from './sim.js?v=202612091323';
+import { Rajz, SZINCSS } from './rajz.js?v=202612091323';
+import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612091323';
 
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), LOCAL = Q.has('local'), GAME = 'locsololiga', HK = 'hgws-locsololiga-hang', BK = 'hgws-locsololiga-best', CK = 'hgws-locsololiga-beall';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,19 +26,22 @@ const Hang = { on: localStorage.getItem(HK) !== '0', c: null,
 addEventListener('pointerdown', () => { Hang.init(); if (Hang.c && Hang.c.state === 'suspended') Hang.c.resume(); }, true); addEventListener('keydown', () => Hang.init(), true);
 
 /* ---------------------------------------------------------------- bemenet */
-const bill = new Set(), erint = { s: 0, p: 0, akt: false, j: 0, b: 0, h: 0 }; let padElozo = {};
+const bill = new Set(), erint = { s: 0, p: 0, akt: false, j: 0, b: 0, h: 0 }, eger = { b: 0, j: 0 }; let padElozo = {};
 addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const k = e.code; bill.add(k);
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
-  if (e.repeat) return; if (k === 'KeyF' || k === 'KeyV') R.ballCam = !R.ballCam; else if (k === 'KeyM') Hang.valt(); else if (k === 'Escape' || k === 'KeyP') { if (mod !== 'demo') (szunet ? folytat : megallit)(); } });
-addEventListener('keyup', e => bill.delete(e.code)); addEventListener('blur', () => bill.clear());
+  if (e.repeat) return; if (k === 'Space' || k === 'KeyF') { if (mod !== 'demo' && !szunet) R.ballCam = !R.ballCam; } else if (k === 'KeyM') Hang.valt(); else if (k === 'Escape' || k === 'KeyP') { if (mod !== 'demo') (szunet ? folytat : megallit)(); } });
+addEventListener('keyup', e => bill.delete(e.code)); addEventListener('blur', () => { bill.clear(); eger.b = eger.j = 0; });
+/* egér: bal gomb turbó, jobb gomb ugrás */
+{ const c = $('#c'), le = v => e => { if (e.pointerType !== 'mouse') return; if (e.button === 0) eger.b = v; else if (e.button === 2) eger.j = v; if (v) e.preventDefault(); };
+  c.addEventListener('pointerdown', le(1)); addEventListener('pointerup', le(0)); c.addEventListener('contextmenu', e => e.preventDefault()); }
 function bemenet() {
-  const k = c => bill.has(c) ? 1 : 0; let t = (k('KeyW') || k('ArrowUp')) - (k('KeyS') || k('ArrowDown')), s = (k('KeyD') || k('ArrowRight')) - (k('KeyA') || k('ArrowLeft')), p = t, j = k('Space'), b = k('ShiftLeft') || k('ShiftRight'), h = k('KeyX') || k('KeyQ') || k('KeyC');
+  const k = c => bill.has(c) ? 1 : 0; let t = (k('KeyW') || k('ArrowUp')) - (k('KeyS') || k('ArrowDown')), s = (k('KeyD') || k('ArrowRight')) - (k('KeyA') || k('ArrowLeft')), p = t, j = eger.j || k('KeyK'), b = eger.b || k('KeyJ'), h = k('ShiftLeft') || k('ShiftRight'), r = k('KeyE') - k('KeyQ');
   if (erint.akt) { s = erint.s; p = erint.p; t = erint.p < -.55 ? -1 : 1; } j = j || erint.j; b = b || erint.b; h = h || erint.h; if (erint.b && !erint.akt) t = 1;
   const gp = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(g => g && g.connected && g.buttons.length > 7);
   if (gp) { const ax = v => Math.abs(v) < .14 ? 0 : v, B = i => gp.buttons[i] && gp.buttons[i].pressed ? 1 : 0, gt = (gp.buttons[7].value || 0) - (gp.buttons[6].value || 0);
-    if (ax(gp.axes[0])) s = ax(gp.axes[0]); if (ax(gp.axes[1])) p = -ax(gp.axes[1]); if (gt) t = gt; j = j || B(0); b = b || B(1); h = h || B(2);
+    if (ax(gp.axes[0])) s = ax(gp.axes[0]); if (ax(gp.axes[1])) p = -ax(gp.axes[1]); if (gt) t = gt; j = j || B(0); b = b || B(1); h = h || B(2); if (B(5) - B(4)) r = B(5) - B(4);
     if (B(3) && !padElozo.y) R.ballCam = !R.ballCam; if (B(9) && !padElozo.st && mod !== 'demo') (szunet ? folytat : megallit)(); padElozo = { y: B(3), st: B(9) }; }
-  return unpackIn(packIn({ t, s, p, j, b, h }));
+  return unpackIn(packIn({ t, s, p, j, b, h, r }));
 }
 if (matchMedia('(pointer:coarse)').matches) { $('#erinto').hidden = false; const kar = $('#kar'), gomb = kar.firstElementChild; let id = null, ox = 0, oy = 0;
   const mozg = e => { const dx = Math.max(-1, Math.min(1, (e.clientX - ox) / 55)), dy = Math.max(-1, Math.min(1, (e.clientY - oy) / 55)); erint.s = dx; erint.p = -dy; gomb.style.transform = `translate(${dx * 40}px,${dy * 40}px)`; };
@@ -90,6 +93,7 @@ function hud(dt) {
   if (c && W.st !== 0) { const d = n => c[n] - (P['_' + n] ?? c[n]), uj = d('goals') > 0 ? ['Gól', 100] : d('ass') > 0 ? ['Gólpassz', 50] : d('saves') > 0 ? ['Védés', 50] : d('shots') > 0 ? ['Kapura lövés', 20] : c.pts - (P._pts ?? c.pts) === 10 ? ['Bontás', 10] : null;
     if (uj) { const e = document.createElement('div'); e.innerHTML = `${uj[0]} <b>+${uj[1]}</b>`; $('#pontok').prepend(e); setTimeout(() => e.remove(), 2600); } }
   if (c) for (const n of ['goals', 'ass', 'saves', 'shots', 'pts']) P['_' + n] = c[n];
+  { const ny = $('#nyil'), ir = !R.ballCam && !b.gone && c && c.dead <= 0 && W.st !== 3 ? R.labdaIrany() : null; if (!ir) { if (!ny.hidden) ny.hidden = true; } else { const rx = innerWidth * .5 - 46, ry = innerHeight * .5 - 46, m = Math.min(rx / Math.abs(ir.x || 1e-6), ry / Math.abs(ir.y || 1e-6)); ny.hidden = false; ny.style.transform = `translate(${innerWidth / 2 + ir.x * m - 17}px,${innerHeight / 2 + ir.y * m - 17}px) rotate(${Math.atan2(ir.y, ir.x) + Math.PI / 2}rad)`; } }
   const k = $('#kozep'), mutat = (h, szin) => { k.innerHTML = h; k.style.color = szin || '#fff'; k.hidden = false; k.style.animation = 'none'; void k.offsetWidth; k.style.animation = ''; };
   if (W.st === 0) { const n = Math.ceil(W.cd); if (n !== P.cd) { P.cd = n; if (n > 0) { mutat(n); Hang.hang(440, .15, 'square', .15); } } }
   else if (P.st === 0 && W.st === 1) { mutat('RAJT!', '#6cf0ff'); Hang.hang(880, .4, 'square', .18); P.cd = 9; P.el = 1; }
@@ -125,7 +129,7 @@ function beallit(online) {
     <div class="sor"><button class="g" data-a="vissza">Vissza</button><button class="g fo" data-a="go">${online ? 'Szoba nyitása' : 'Kezdés'}</button></div>`,
   a => { if (a === 'vissza') fomenu(); else if (a === 'go') { if (online) ujSzoba(false); else botMeccs(); } else if (a.startsWith('b:')) { const [, k, v] = a.split(':'); B[k] = +v; r(); } }); r();
 }
-function iranyitas(vissza) { rajzLap(`<h2>Irányítás</h2><div class="bill"><kbd>W A S D</kbd><span>gáz, fék, kormány – levegőben bólintás és fordulás</span><kbd>Szóköz</kbd><span>ugrás · levegőben újra: dupla ugrás, iránnyal együtt vetődés</span><kbd>Shift</kbd><span>turbó</span><kbd>X / Q</kbd><span>farolás · levegőben orsó</span><kbd>F</kbd><span>labdakamera</span><kbd>Esc</kbd><span>menü</span><kbd>M</kbd><span>hang</span><kbd>🎮</kbd><span>RT gáz, LT fék, A ugrás, B turbó, X farolás, Y kamera</span></div><div class="sor"><button class="g" data-a="v">Vissza</button></div>`, () => vissza()); }
+function iranyitas(vissza) { rajzLap(`<h2>Irányítás</h2><div class="bill"><kbd>W A S D</kbd><span>gáz, fék, kormány – levegőben bólintás és fordulás</span><kbd>Bal klikk</kbd><span>turbó (vagy J)</span><kbd>Jobb klikk</kbd><span>ugrás · levegőben újra: dupla ugrás, iránnyal vetődés (vagy K)</span><kbd>Shift</kbd><span>driftelés</span><kbd>Q / E</kbd><span>pörgés a levegőben balra / jobbra</span><kbd>Szóköz</kbd><span>kameraváltás: labdakamera / sima kamera nyíllal</span><kbd>Esc</kbd><span>menü</span><kbd>M</kbd><span>hang</span><kbd>🎮</kbd><span>RT gáz, LT fék, A ugrás, B turbó, X drift, LB/RB pörgés, Y kamera</span></div><div class="sor"><button class="g" data-a="v">Vissza</button></div>`, () => vissza()); }
 function megallit() { if (mod === 'demo') return; szunet = true; rajzLap(`<h2>Szünet</h2><div class="gombok"><button class="g fo" data-a="f">Folytatás</button><button class="g" data-a="k">${R.ballCam ? '🎥 Labdakamera: be' : '🎥 Labdakamera: ki'}</button><button class="g" data-a="h">${Hang.on ? '🔊 Hang: be' : '🔇 Hang: ki'}</button><button class="g" data-a="g">${R.minoseg > 1 ? '✨ Grafika: szép' : '⚡ Grafika: gyors'}</button><button class="g" data-a="i">⌨️ Irányítás</button>${roomId ? '<button class="g" data-a="l">🔗 Meghívó link másolása</button>' : ''}<button class="g" data-a="x">Kilépés a menübe</button></div>`,
   a => { if (a === 'f') folytat(); else if (a === 'k') { R.ballCam = !R.ballCam; megallit(); } else if (a === 'h') { Hang.valt(); megallit(); } else if (a === 'g') { R.valt(); megallit(); } else if (a === 'i') iranyitas(megallit); else if (a === 'l') link(); else if (a === 'x') kilep(); }); }
 function folytat() { szunet = false; $('#menu').hidden = true; }
@@ -148,7 +152,7 @@ let me = { uid: 'vendeg', name: 'Vendég' }, core = null, sig = null, net = null
 const sorok = new Map();   // gazda: uid → { q: [{ seq, my }], utolso }
 async function boot() {
   if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 7), name: Q.get('name') || 'Teszt' }; sig = localSignal('hgws_ll'); return kesz(); }
-  try { core = await import('../../js/core.js?v=202612091036'); } catch (e) { console.warn(e); }
+  try { core = await import('../../js/core.js?v=202612091323'); } catch (e) { console.warn(e); }
   if (!core || core.notConfigured || !core.auth) return kesz();
   core.FB.onAuthStateChanged(core.auth, async u => { if (u && !u.isAnonymous) { me = { uid: u.uid, name: u.displayName || 'Tag' }; try { const s = await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid)); if (s.exists()) me.name = s.data().name || me.name; } catch (_) {} sig = fireSignal(core.FB, core.db); } else sig = null; kesz(); });
 }

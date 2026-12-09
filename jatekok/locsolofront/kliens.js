@@ -3,11 +3,11 @@
 //   gazda → mindenki  { e:'t', n, c:[parancsok] }       vendég → gazda  { e:'c', c:parancs }
 //   ellenőrzés: 50 körönként állapot-hash, eltérésnél a gazda teljes állapotot küld (e:'sn' darabokban) – a deszinkron magától javul.
 //   gazdaváltáskor az új gazda bekéri a társaktól a nála hiányzó köröket (e:'mig' / e:'have'), és onnan folytatja.
-import { T, LANG } from './nyelv.js?v=202612091036';
-import { TPS } from './sim.js?v=202612091036';
-import { TERKEPEK, CSOPORT, botNev, torzsNevek, torzsAjanlott } from './terkepek.js?v=202612091036';
-import { startGame, stopGame, feedTurns, saveState, loadState, chatIn, pingIn, toast, score, game, setPaused, replayWho, QUICK } from './jatek.js?v=202612091036';
-import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612091036';
+import { T, LANG } from './nyelv.js?v=202612091323';
+import { TPS } from './sim.js?v=202612091323';
+import { TERKEPEK, CSOPORT, botNev, torzsNevek, torzsAjanlott } from './terkepek.js?v=202612091323';
+import { startGame, stopGame, feedTurns, saveState, loadState, chatIn, pingIn, toast, score, game, setPaused, replayWho, QUICK } from './jatek.js?v=202612091323';
+import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612091323';
 
 const VER = (v => v ? '?v=' + v : '')(new URL(import.meta.url).searchParams.get('v'));   // a térképfájlok gyorsítótár-kulcsa (a verzio.py által frissített ?v= alapján), előtaggal együtt
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), LOCAL = Q.has('local'), GAME = 'locsolofront';
@@ -64,7 +64,7 @@ async function makeCfg({ map, humans, bots, botN, diff, teams, gold, bombs, spaw
 /* =================================================================== indulás, azonosítás */
 async function boot() {
   if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 7), name: Q.get('name') || 'Teszt', guest: false }; sig = localSignal('hgws_lf'); return ready(); }
-  try { core = await import('../../js/core.js?v=202612091036'); } catch (e) { console.warn(e); }
+  try { core = await import('../../js/core.js?v=202612091323'); } catch (e) { console.warn(e); }
   if (!core || core.notConfigured || !core.auth) return ready();
   core.FB.onAuthStateChanged(core.auth, async u => {
     if (u && !u.isAnonymous) { me = { uid: u.uid, name: u.displayName || 'Tag', guest: false }; try { const s = await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid)); if (s.exists()) me.name = s.data().name || me.name; } catch (_) {} sig = fireSignal(core.FB, core.db); }

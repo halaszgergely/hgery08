@@ -46,3 +46,4 @@ td{padding:6px;text-align:right;font-weight:700;border-top:1px solid rgba(140,18
 #turbo{box-shadow:0 0 0 3px rgba(8,14,26,.9),0 8px 26px rgba(0,0,0,.5);background:conic-gradient(from 225deg,#ffb338 calc(var(--t,33)*.75%),rgba(255,255,255,.12) 0 75%,transparent 0)}
 #turbo::after{content:"TURBÓ";position:absolute;bottom:17px;font-size:9px;font-weight:800;letter-spacing:.18em;color:var(--mut)}
 @media(pointer:coarse){#turbo::after{display:none}#pontok{top:22%;font-size:14px}}
+#nyil{position:absolute;left:0;top:0;width:34px;height:34px;will-change:transform}#nyil::before{content:"";position:absolute;inset:0;background:#fff;clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%);filter:drop-shadow(0 2px 6px rgba(0,0,0,.7))}

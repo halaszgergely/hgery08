@@ -2,8 +2,8 @@
    Egységek: méter-szerű (az autó kb. 1,3 hosszú, a labda sugara 0,93), x: szélesség, y: fel, z: hossz. A kék csapat (0) a −z kaput védi és +z felé támad. */
 export const TPS = 60, DT = 1 / TPS;
 export const CUT = 11;   // a pálya sarkaiból ennyit vág le a ferde fal (mindkét tengely mentén)
-export const L = 46, WD = 36, H = 18, R = 5, GW = 8.9, GH = 6.4, GD = 8, BR = 0.93, RIDE = 0.36;
-export const MAXV = 23, DRIVE = 14.1, GRAV = 6.5, SUPER = 21.5;
+export const L = 46, WD = 36, H = 18, R = 5, GW = 8.9, GH = 6.4, GD = 8, BR = 1.3, RIDE = 0.36;
+export const MAXV = 23, DRIVE = 14.1, GRAV = 6.5, SUPER = 21.5, DEMO = 16;   // DEMO: ennél gyorsabban, turbózva ütközve az ellenfél szétrobban
 const HX = .46, HY = .24, HZ = .7, CR = .62;   // az autó ütköződoboza (fél méretek) és az autó–autó ütközés sugara
 /* turbótöltők: [x, z, nagy] – a nagy 100-at ad (10 mp), a kicsi 12-t (4 mp) */
 export const PADS = [];
@@ -47,11 +47,11 @@ export function arena(x, y, z) {
 const KICK = [[-18, -23], [18, -23], [-2.3, -34.5], [2.3, -34.5], [0, -40]];
 /* cfg: { len: mp (0 = szabad edzés, nincs óra), cars: [{ name, team, bot, diff }] } */
 export function newWorld(cfg) {
-  const w = { tick: 0, st: 0, cd: 3, t: cfg.len || 0, free: cfg.len ? 0 : 1, ot: 0, sc: [0, 0], gt: 0, kn: -1, scorer: -1,
+  const w = { tick: 0, st: 0, cd: 3, t: cfg.len || 0, free: cfg.len ? 0 : 1, ot: 0, zero: 0, sc: [0, 0], gt: 0, kn: -1, scorer: -1,
     b: { p: [0, BR, 0], v: [0, 0, 0], hit: 0, hs: 0, last: -1, prev: -1, lt: 0, gone: 0 }, pads: PADS.map(() => 0), cars: [], bm: [] };
   const cnt = [0, 0];
   for (const c of cfg.cars) w.cars.push({ name: c.name, team: c.team, bot: c.bot ? 1 : 0, diff: c.diff | 0, slot: cnt[c.team]++, p: [0, RIDE, 0], v: [0, 0, 0], q: [0, 0, 0, 1], w: [0, 0, 0],
-    in: { t: 0, s: 0, p: 0, j: 0, b: 0, h: 0 }, boost: 33, gnd: 1, jt: 0, jumped: 0, dj: 0, flipT: 0, airT: 0, dead: 0, pj: 0, bst: 0, ack: 0, pts: 0, goals: 0, ass: 0, saves: 0, shots: 0 });
+    in: { t: 0, s: 0, p: 0, j: 0, b: 0, h: 0, r: 0 }, boost: 33, gnd: 1, jt: 0, jumped: 0, dj: 0, flipT: 0, airT: 0, dead: 0, pj: 0, bst: 0, ack: 0, pts: 0, goals: 0, ass: 0, saves: 0, shots: 0 });
   kickoff(w); return w;
 }
 function place(c, x, z) { const s = c.team ? -1 : 1; c.p = [s * x, RIDE, s * z]; c.v = [0, 0, 0]; c.w = [0, 0, 0]; const f = norm([-c.p[0], 0, -c.p[2]]); c.q = qbasis(cross([0, 1, 0], f), [0, 1, 0], f);
@@ -60,6 +60,8 @@ function kickoff(w) { w.st = 0; w.cd = 3; w.kn++; w.b.p = [0, BR, 0]; w.b.v = [0
   for (const c of w.cars) { const k = KICK[(c.slot * 2 + w.kn) % KICK.length]; place(c, k[0], k[1]); c.boost = 33; c.dead = 0; } }
 
 /* a labda a kapu felé tart-e (sz: +1 / −1 kapu) */
+/* lefújás a rendes játékidő után: döntetlennél hosszabbítás (aranygól) */
+function lefuj(w) { w.zero = 0; if (w.sc[0] !== w.sc[1]) w.st = 3; else { w.ot = 1; kickoff(w); } }
 function onTarget(b, sz) { const vz = b.v[2] * sz; if (vz < 2) return false; const t = (sz * L - b.p[2]) * sz / vz; if (t < 0 || t > 3) return false;
   return Math.abs(b.p[0] + b.v[0] * t) < GW - .5 && Math.max(BR, b.p[1] + b.v[1] * t - GRAV * t * t / 2) < GH - .4; }
 
@@ -94,7 +96,8 @@ function ballStep(w, dt) {
   // falak
   const a = arena(b.p[0], b.p[1], b.p[2]); if (a.d < BR) { const n = a.n; add(b.p, n, BR - a.d); const vn = dot(b.v, n);
     if (vn < 0) { if (vn > -.7) add(b.v, n, -vn); else { add(b.v, n, -1.6 * vn); b.v[0] *= .985; b.v[1] *= .985; b.v[2] *= .985; if (vn < -6) { b.hit++; b.hs = Math.min(.6, -vn / 40); } } }
-    const k = 1 - .1 * dt; b.v[0] *= k; b.v[2] *= k; }
+    const k = 1 - .1 * dt; b.v[0] *= k; b.v[2] *= k;
+    if (w.zero && w.st === 1 && n[1] > .7 && b.p[1] < BR + .2 && Math.abs(b.p[2]) < L) { lefuj(w); return; } }
   if (Math.abs(b.p[2]) > L + BR * .7 && Math.abs(b.p[0]) < GW && b.p[1] < GH && w.st === 1 && !w.free) goal(w, b.p[2] > 0 ? 0 : 1);
   else if (Math.abs(b.p[2]) > L + GD - BR - .05 && w.free) { b.p = [0, 6, 0]; b.v = [0, 0, 0]; }   // szabad edzés: a kapuba ment labda középről indul újra
 }
@@ -131,7 +134,7 @@ function carStep(w, c, dt) {
         add(c.v, fh, dp * (dp > 0 ? 5 : 5.33)); add(c.v, xh, -ds * 5 * (1 + .9 * sp)); if (c.v[1] > 0) c.v[1] *= .45;
         c.flipT = .65; const xl = qrot(c.q, [1, 0, 0]), ax = norm([xl[0] * dp + f[0] * ds, xl[1] * dp + f[1] * ds, xl[2] * dp + f[2] * ds]); c.w = [ax[0] * 9.67, ax[1] * 9.67, ax[2] * 9.67]; } }
     if (c.flipT > 0) { c.flipT -= dt; if (c.flipT <= 0) c.w = [0, 0, 0]; }
-    else { const xl = qrot(c.q, [1, 0, 0]); add(c.w, xl, i.p * 12.5 * dt); if (i.h) add(c.w, f, i.s * 38 * dt); else add(c.w, up, -i.s * 9.1 * dt);
+    else { const xl = qrot(c.q, [1, 0, 0]); add(c.w, xl, i.p * 12.5 * dt); add(c.w, up, -i.s * 9.1 * dt); if (i.r) add(c.w, f, i.r * 38 * dt);
       const k = Math.exp(-4.5 * dt); c.w[0] *= k; c.w[1] *= k; c.w[2] *= k; const wl = len(c.w); if (wl > 5.5) { c.w[0] *= 5.5 / wl; c.w[1] *= 5.5 / wl; c.w[2] *= 5.5 / wl; } }
     if (boosting) add(c.v, f, 9.92 * dt); else if (i.t) add(c.v, f, i.t * .66 * dt);
     const wl = len(c.w); if (wl > 1e-4) c.q = qnorm(qmul(qaxis([c.w[0] / wl, c.w[1] / wl, c.w[2] / wl], wl * dt), c.q));
@@ -148,46 +151,49 @@ function carStep(w, c, dt) {
 export function step(w) {
   const dt = DT; w.tick++; if (w.st === 3) return;
   if (w.st === 0) { w.cd -= dt; if (w.cd <= 0) w.st = 1; return; }
-  if (w.st === 1 && !w.ot && !w.free) { w.t -= dt; if (w.t <= 0) { w.t = 0; if (w.sc[0] !== w.sc[1]) { w.st = 3; return; } w.ot = 1; kickoff(w); return; } }
+  if (w.st === 1 && !w.ot && !w.free && w.t > 0) { w.t -= dt; if (w.t <= 0) { w.t = 0; w.zero = 1; } }      // lejárt az idő: a labda földet éréséig még megy a játék
   for (const c of w.cars) carStep(w, c, dt);
   // autó–autó: lökés; hangsebességnél az ellenfél szétrobban (3 mp múlva éled újra)
   for (let i = 0; i < w.cars.length; i++) for (let j = i + 1; j < w.cars.length; j++) { const a = w.cars[i], b = w.cars[j]; if (a.dead > 0 || b.dead > 0) continue;
     const d = [b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]], l = len(d); if (l >= CR * 2 || l < 1e-4) continue; const n = [d[0] / l, d[1] / l, d[2] / l], ov = (CR * 2 - l) / 2; add(a.p, n, -ov); add(b.p, n, ov);
     const rv = dot([b.v[0] - a.v[0], b.v[1] - a.v[1], b.v[2] - a.v[2]], n); if (rv >= 0) continue;
-    if (a.team !== b.team && rv < -9) { const sa = dot(a.v, n), sb = -dot(b.v, n); if (sa > SUPER && sa > sb) { b.dead = 3; a.pts += 10; continue; } if (sb > SUPER && sb > sa) { a.dead = 3; b.pts += 10; continue; } }
-    add(a.v, n, rv * .65); add(b.v, n, -rv * .65); }
+    const sa = dot(a.v, n), sb = -dot(b.v, n);
+    if (a.team !== b.team && rv < -9) { if (a.bst && sa > DEMO && sa > sb) { b.dead = 3; a.pts += 10; continue; } if (b.bst && sb > DEMO && sb > sa) { a.dead = 3; b.pts += 10; continue; } }
+    add(a.v, n, rv * .65); add(b.v, n, -rv * .65);
+    if (a.team !== b.team && rv < -6) { const al = sa > sb ? b : a, ir = sa > sb ? 1 : -1, e = Math.min(1, -rv / 20); add(al.v, n, ir * 5 * e); al.v[1] += 3 + 5 * e; al.gnd = 0; al.jumped = 1; al.jt = 0; al.dj = 1;   // turbó nélkül: az ütközés fellöki a lassabbat
+      const tg = cross(n, [0, 1, 0]); al.w = [tg[0] * 5 * e * ir, 0, tg[2] * 5 * e * ir]; } }
   if (!w.b.gone) { ballStep(w, dt / 2); if (!w.b.gone) ballStep(w, dt / 2); }
   for (let k = 0; k < w.pads.length; k++) if (w.pads[k] > 0) w.pads[k] = Math.max(0, w.pads[k] - dt);
-  if (w.st === 2) { w.gt -= dt; if (w.gt <= 0) { if (w.ot || (w.t <= 0 && !w.free)) w.st = 3; else kickoff(w); } }
+  if (w.st === 2) { w.gt -= dt; if (w.gt <= 0) { if (w.ot) w.st = 3; else if (w.zero) lefuj(w); else kickoff(w); } }
 }
 
 /* ---------- pillanatkép (hálózat): minden mozgó állapot egy Float32Array-ben ---------- */
-const CF = ['boost', 'gnd', 'jt', 'jumped', 'dj', 'flipT', 'airT', 'dead', 'pj', 'bst', 'ack', 'pts', 'goals', 'ass', 'saves', 'shots'], HEAD = 22, PER = 19 + CF.length;
+const CF = ['boost', 'gnd', 'jt', 'jumped', 'dj', 'flipT', 'airT', 'dead', 'pj', 'bst', 'ack', 'pts', 'goals', 'ass', 'saves', 'shots'], HEAD = 23, PER = 20 + CF.length;
 export function pack(w) {
   const a = new Float32Array(HEAD + PADS.length + w.cars.length * PER), b = w.b; let k = 0;
-  a[k++] = w.tick; a[k++] = w.st; a[k++] = w.cd; a[k++] = w.t; a[k++] = w.ot; a[k++] = w.sc[0]; a[k++] = w.sc[1]; a[k++] = w.gt; a[k++] = w.kn; a[k++] = w.scorer;
+  a[k++] = w.tick; a[k++] = w.st; a[k++] = w.cd; a[k++] = w.t; a[k++] = w.ot; a[k++] = w.sc[0]; a[k++] = w.sc[1]; a[k++] = w.gt; a[k++] = w.kn; a[k++] = w.scorer; a[k++] = w.zero;
   a[k++] = b.p[0]; a[k++] = b.p[1]; a[k++] = b.p[2]; a[k++] = b.v[0]; a[k++] = b.v[1]; a[k++] = b.v[2]; a[k++] = b.hit; a[k++] = b.hs; a[k++] = b.last; a[k++] = b.prev; a[k++] = b.lt; a[k++] = b.gone;
   for (const p of w.pads) a[k++] = p;
   for (const c of w.cars) { for (const v of [c.p, c.v, c.w]) { a[k++] = v[0]; a[k++] = v[1]; a[k++] = v[2]; } a[k++] = c.q[0]; a[k++] = c.q[1]; a[k++] = c.q[2]; a[k++] = c.q[3];
-    a[k++] = c.in.t; a[k++] = c.in.s; a[k++] = c.in.p; a[k++] = c.in.j; a[k++] = c.in.b; a[k++] = c.in.h; for (const f of CF) a[k++] = c[f]; }
+    a[k++] = c.in.t; a[k++] = c.in.s; a[k++] = c.in.p; a[k++] = c.in.j; a[k++] = c.in.b; a[k++] = c.in.h; a[k++] = c.in.r || 0; for (const f of CF) a[k++] = c[f]; }
   return a;
 }
 export function unpack(w, a) {
   if (a.length !== HEAD + PADS.length + w.cars.length * PER) return false; const b = w.b; let k = 0;
-  w.tick = a[k++]; w.st = a[k++]; w.cd = a[k++]; w.t = a[k++]; w.ot = a[k++]; w.sc[0] = a[k++]; w.sc[1] = a[k++]; w.gt = a[k++]; w.kn = a[k++]; w.scorer = a[k++];
+  w.tick = a[k++]; w.st = a[k++]; w.cd = a[k++]; w.t = a[k++]; w.ot = a[k++]; w.sc[0] = a[k++]; w.sc[1] = a[k++]; w.gt = a[k++]; w.kn = a[k++]; w.scorer = a[k++]; w.zero = a[k++];
   b.p = [a[k++], a[k++], a[k++]]; b.v = [a[k++], a[k++], a[k++]]; b.hit = a[k++]; b.hs = a[k++]; b.last = a[k++]; b.prev = a[k++]; b.lt = a[k++]; b.gone = a[k++];
   for (let i = 0; i < w.pads.length; i++) w.pads[i] = a[k++];
   for (const c of w.cars) { c.p = [a[k++], a[k++], a[k++]]; c.v = [a[k++], a[k++], a[k++]]; c.w = [a[k++], a[k++], a[k++]]; c.q = [a[k++], a[k++], a[k++], a[k++]];
-    c.in = { t: a[k++], s: a[k++], p: a[k++], j: a[k++], b: a[k++], h: a[k++] }; for (const f of CF) c[f] = a[k++]; }
+    c.in = { t: a[k++], s: a[k++], p: a[k++], j: a[k++], b: a[k++], h: a[k++], r: a[k++] }; for (const f of CF) c[f] = a[k++]; }
   return true;
 }
 /* bemenet ↔ egy egész szám (a kliens is a kerekített bemenettel számol, hogy ugyanazt kapja, mint a gazda) */
-export const packIn = i => Math.round((clamp(i.t, -1, 1) + 1) * 100) | Math.round((clamp(i.s, -1, 1) + 1) * 100) << 8 | Math.round((clamp(i.p, -1, 1) + 1) * 100) << 16 | (i.j ? 1 : 0) << 24 | (i.b ? 1 : 0) << 25 | (i.h ? 1 : 0) << 26;
-export const unpackIn = n => ({ t: (n & 255) / 100 - 1, s: (n >> 8 & 255) / 100 - 1, p: (n >> 16 & 255) / 100 - 1, j: n >> 24 & 1, b: n >> 25 & 1, h: n >> 26 & 1 });
+export const packIn = i => Math.round((clamp(i.t, -1, 1) + 1) * 100) | Math.round((clamp(i.s, -1, 1) + 1) * 100) << 8 | Math.round((clamp(i.p, -1, 1) + 1) * 100) << 16 | (i.j ? 1 : 0) << 24 | (i.b ? 1 : 0) << 25 | (i.h ? 1 : 0) << 26 | (i.r < 0 ? 1 : 0) << 27 | (i.r > 0 ? 1 : 0) << 28;
+export const unpackIn = n => ({ t: (n & 255) / 100 - 1, s: (n >> 8 & 255) / 100 - 1, p: (n >> 16 & 255) / 100 - 1, j: n >> 24 & 1, b: n >> 25 & 1, h: n >> 26 & 1, r: (n >> 28 & 1) - (n >> 27 & 1) });
 
 /* ---------- bot: a labda mögé áll a kapu irányába, turbózik, vetődik; több bot közül a hátsó a kapu előtt marad ---------- */
 export function bot(w, idx) {
-  const c = w.cars[idx], m = w.bm[idx] || (w.bm[idx] = { t: 0, aim: [0, 0], mode: 0, jt: 0, jh: 0 }), df = c.diff, b = w.b, atk = c.team ? -1 : 1, inp = { t: 0, s: 0, p: 0, j: 0, b: 0, h: 0 };
+  const c = w.cars[idx], m = w.bm[idx] || (w.bm[idx] = { t: 0, aim: [0, 0], mode: 0, jt: 0, jh: 0 }), df = c.diff, b = w.b, atk = c.team ? -1 : 1, inp = { t: 0, s: 0, p: 0, j: 0, b: 0, h: 0, r: 0 };
   if (c.dead > 0 || w.st === 0 || w.st === 3) { m.jt = m.jh = 0; return inp; }
   const hd = o => Math.hypot(b.p[0] - o.p[0], b.p[2] - o.p[2]), dist = hd(c), spd = len(c.v);
   m.t -= DT; if (m.t <= 0) { m.t = [.4, .16, .05][df];
@@ -197,7 +203,7 @@ export function bot(w, idx) {
     if (keeper) { m.mode = 2; m.aim = [tx * .35, -atk * (L - 8)]; }
     else if ((tz - c.p[2]) * atk < -.6 && w.kn >= 0 && dist > 2) { m.mode = 1; m.aim = [tx + (c.p[0] > tx ? 4 : -4), tz - atk * 8]; }            // a labda mögöttem: megkerülöm
     else { m.mode = 0; const cx = tx - c.p[0], cz = tz - c.p[2], al = (cx * dx + cz * dz) / (Math.hypot(cx, cz) || 1);          // mennyire állok a labda mögött a kapu irányában
-      if (al > .8 || (Math.abs(b.p[0]) < .1 && Math.abs(b.p[2]) < .1)) m.aim = [tx + dx * .4, tz + dz * .4]; else { const off = 1.6 + (1 - al) * 3.2; m.aim = [tx - dx * off, tz - dz * off]; } }
+      if (al > .8 || (Math.abs(b.p[0]) < .1 && Math.abs(b.p[2]) < .1)) m.aim = [tx + dx * .4, tz + dz * .4]; else { const off = BR + .7 + (1 - al) * 3.2; m.aim = [tx - dx * off, tz - dz * off]; } }
     if (df === 0) { m.aim[0] += (Math.random() - .5) * 3; m.aim[1] += (Math.random() - .5) * 3; }
   }
   const f = qrot(c.q, [0, 0, 1]), x = qrot(c.q, [1, 0, 0]), ex = m.aim[0] - c.p[0], ez = m.aim[1] - c.p[2], ang = Math.atan2(x[0] * ex + x[2] * ez, f[0] * ex + f[2] * ez), ad = Math.hypot(ex, ez);
@@ -209,8 +215,8 @@ export function bot(w, idx) {
   if (!c.gnd && c.p[1] > 1) { inp.p = 0; inp.s = 0; }
   // ugrás a magas labdáért, vetődés a közeli labdába
   const bx = b.p[0] - c.p[0], bz = b.p[2] - c.p[2], ba = Math.atan2(x[0] * bx + x[2] * bz, f[0] * bx + f[2] * bz);
-  if (!m.jt && !m.jh && c.gnd) { if (df > 0 && dist < 2.9 + spd * .09 && Math.abs(ba) < .45 && b.p[1] < 2.4 && spd > 5 && m.mode === 0) m.jt = .26;
-    else if (b.p[1] > 2 && b.p[1] < (df > 1 ? 5.2 : 3.6) && dist < 2.8 && b.v[1] < 2) m.jh = .3; }
+  if (!m.jt && !m.jh && c.gnd) { if (df > 0 && dist < BR + 2 + spd * .09 && Math.abs(ba) < .45 && b.p[1] < BR + 1.5 && spd > 5 && m.mode === 0) m.jt = .26;
+    else if (b.p[1] > BR + 1.1 && b.p[1] < (df > 1 ? 5.4 : 3.9) && dist < BR + 1.9 && b.v[1] < 2) m.jh = .3; }
   if (m.jt > 0) { m.jt = Math.max(0, m.jt - DT); inp.j = m.jt > .2 || m.jt < .1 ? 1 : 0; inp.p = 1; inp.t = 1; inp.s = 0; }
   if (m.jh > 0) { m.jh = Math.max(0, m.jh - DT); inp.j = 1; }
   return inp;
