@@ -1,6 +1,6 @@
 // Procedurális textúrák (vásznon): homlokzatok éjszakai ablakfénnyel, tetők, aszfalt, útburkolati jelek, járda, fű, víz
 import * as THREE from 'three';
-import { rng } from './world.js?v=202612090758';
+import { rng } from './world.js?v=202612091036';
 
 const cv = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 const tex = (c, rep = true, srgb = true) => { const t = new THREE.CanvasTexture(c); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
@@ -23,7 +23,7 @@ const STY = {
   villa: { bg: '#f1ece2', win: '#2f3d4a', frame: '#7a5a3a', old: 1 }
 };
 function facade(name) {
-  const S = STY[name], [c, x] = cv(256), [e, y] = cv(256), r = rng(name.length * 977);
+  const S = STY[name], [c, x] = cv(512), [e, y] = cv(512), r = rng(name.length * 977); x.scale(2, 2); y.scale(2, 2);
   x.fillStyle = S.bg; x.fillRect(0, 0, 256, 256); y.fillStyle = '#000'; y.fillRect(0, 0, 256, 256);
   if (S.brick) { for (let j = 0; j < 64; j++) for (let i = 0; i < 17; i++) { x.fillStyle = `hsl(${12 + r() * 8},${40 + r() * 15}%,${30 + r() * 10}%)`; x.fillRect(((i * 16 + (j % 2) * 8) % 272) - 8, j * 4, 15, 3); } }
   if (S.corr) { for (let i = 0; i < 256; i += 4) { x.fillStyle = i % 8 ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.1)'; x.fillRect(i, 0, 2, 256); } }
@@ -42,8 +42,13 @@ function facade(name) {
     const g = x.createLinearGradient(wx, wy, wx + ww, wy + wh); g.addColorStop(0, S.win); g.addColorStop(1, S.glass ? '#7fa6c4' : '#5b6672'); x.fillStyle = g; x.fillRect(wx, wy, ww, wh);
     if (!S.glass) { x.fillStyle = S.frame; x.fillRect(wx + ww / 2 - 1, wy, 2, wh); x.fillRect(wx, wy + wh * .35, ww, 2); }
     else { x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(wx, wy, ww * .4, wh); }
+    if (!S.glass && !S.corr) { const f = r(); if (f < .6) { x.fillStyle = f < .3 ? 'rgba(235,228,210,.55)' : 'rgba(150,170,190,.4)'; x.fillRect(wx, wy, ww * (f < .15 ? 1 : .42), wh * (f < .15 ? .3 : 1)); }                 // függöny / roló
+      x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(wx - 3, wy + wh + 3, ww + 6, 2); const cs = x.createLinearGradient(0, wy + wh + 5, 0, wy + wh + 22); cs.addColorStop(0, 'rgba(40,30,20,.22)'); cs.addColorStop(1, 'rgba(40,30,20,0)'); x.fillStyle = cs; x.fillRect(wx + 2, wy + wh + 5, ww - 4, 17);   // párkány árnyéka, lecsorgás
+      if ((S.panel || S.old) && r() < .22) { x.fillStyle = '#d9dcdf'; x.fillRect(wx + ww + 4, wy + wh - 9, 11, 8); x.fillStyle = '#6f777d'; x.fillRect(wx + ww + 5, wy + wh - 7, 9, 1); x.fillRect(wx + ww + 5, wy + wh - 4, 9, 1); } }                                   // klíma
+    else if (S.glass) { x.fillStyle = 'rgba(190,220,245,.1)'; x.beginPath(); x.moveTo(wx + ww * .55, wy); x.lineTo(wx + ww * .8, wy); x.lineTo(wx + ww * .45, wy + wh); x.lineTo(wx + ww * .2, wy + wh); x.fill(); }                                                 // ég tükröződése
     if (lit) { y.fillStyle = lc; y.fillRect(wx, wy, ww, wh); if (!S.glass) { y.fillStyle = '#000'; y.fillRect(wx + ww / 2 - 1, wy, 2, wh); } }
   }
+  if (S.old || S.brick) { for (let j = 0; j < 4; j++) { x.fillStyle = 'rgba(255,255,255,.16)'; x.fillRect(0, j * 64, 256, 2); x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(0, j * 64 + 2, 256, 1.5); } x.fillStyle = 'rgba(30,30,30,.5)'; x.fillRect(1, 0, 2.5, 256); }   // emeletpárkány, ereszcsatorna
   if (S.stripe) { x.fillStyle = S.stripe; x.fillRect(0, 60, 256, 4); x.fillRect(0, 188, 256, 4); }
   return { map: tex(c), emissive: tex(e) };
 }
@@ -54,6 +59,23 @@ export function facadeMat(name) {
   return cache[name] = new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissive, emissive: 0xffffff, emissiveIntensity: 0, roughness: S.glass ? .35 : .85, metalness: S.glass ? .35 : S.corr ? .4 : 0 });
 }
 export const FACADES = Object.keys(STY);
+export const SHOPS = [['ABC', '#c0392b'], ['KOCSMA', '#6b4a2a'], ['GYROS', '#d9822b'], ['PÉKSÉG', '#b9893a'], ['DOHÁNY', '#3a6b3a'], ['PATIKA', '#1f8a5a'], ['LOCSOLÓBOLT', '#1f8fd6'], ['ZÁLOGHÁZ', '#5a3a7a'],
+  ['FODRÁSZ', '#b03a7a'], ['LÁNGOS', '#c9a020'], ['VIRÁG', '#3a9a6a'], ['KÁVÉZÓ', '#4a342a'], ['HGWS SHOP', '#1f6fb0'], ['VASBOLT', '#55606a'], ['KÖNYV', '#7a4a2a'], ['NONSTOP', '#b02a2a']];
+let shop = null;
+export function shopMat() {
+  if (shop) return shop; const [c, x] = cv(2048, 512), [e, y] = cv(2048, 512), r = rng(4242); y.fillStyle = '#000'; y.fillRect(0, 0, 2048, 512);
+  SHOPS.forEach(([nev, szin], i) => { const X = (i % 8) * 256, Y = Math.floor(i / 8) * 256, ponyva = r() < .45, ajto = r() < .5 ? 20 : 176;
+    x.fillStyle = '#2a2d31'; x.fillRect(X, Y, 256, 256); x.fillStyle = '#3b3f45'; x.fillRect(X, Y + 236, 256, 20);                                   // lábazat
+    x.fillStyle = szin; x.fillRect(X, Y, 256, 62); x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(X, Y + 58, 256, 4); x.fillStyle = 'rgba(255,255,255,.14)'; x.fillRect(X, Y, 256, 5);   // cégtábla
+    x.font = `900 ${nev.length > 8 ? 30 : 40}px Arial,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText(nev, X + 128, Y + 32, 236); y.font = x.font; y.textAlign = 'center'; y.textBaseline = 'middle'; y.fillStyle = '#fff'; y.fillText(nev, X + 128, Y + 32, 236); y.fillStyle = szin; y.globalAlpha = .55; y.fillRect(X, Y, 256, 62); y.globalAlpha = 1;
+    const kx = ajto < 100 ? 78 : 14, kw = 164; x.fillStyle = '#cfd5da'; x.fillRect(X + kx - 4, Y + 78, kw + 8, 150); const g = x.createLinearGradient(X + kx, Y + 82, X + kx + kw, Y + 224); g.addColorStop(0, '#22384a'); g.addColorStop(1, '#5d7f96'); x.fillStyle = g; x.fillRect(X + kx, Y + 82, kw, 142);   // kirakat
+    for (let k = 0; k < 6; k++) { x.fillStyle = `hsl(${r() * 360},55%,${45 + r() * 25}%)`; const bw = 12 + r() * 16, bh = 14 + r() * 34; x.fillRect(X + kx + 8 + k * 25 + r() * 6, Y + 224 - bh, bw, bh); }                                   // áru a kirakatban
+    x.fillStyle = 'rgba(255,255,255,.1)'; x.beginPath(); x.moveTo(X + kx + kw * .5, Y + 82); x.lineTo(X + kx + kw * .75, Y + 82); x.lineTo(X + kx + kw * .35, Y + 224); x.lineTo(X + kx + kw * .1, Y + 224); x.fill();
+    x.fillStyle = '#cfd5da'; x.fillRect(X + ajto - 4, Y + 78, 68, 160); x.fillStyle = '#1b2a36'; x.fillRect(X + ajto, Y + 82, 60, 154); x.fillStyle = '#e8c860'; x.fillRect(X + ajto + 48, Y + 160, 5, 14);          // ajtó
+    if (ponyva) for (let k = 0; k < 16; k++) { x.fillStyle = k % 2 ? '#f2f2f2' : szin; x.beginPath(); x.moveTo(X + k * 16, Y + 62); x.lineTo(X + k * 16 + 16, Y + 62); x.lineTo(X + k * 16 + 16, Y + 86); x.lineTo(X + k * 16, Y + 86); x.fill(); }
+    y.fillStyle = `hsl(${36 + r() * 16},70%,62%)`; y.globalAlpha = .7; y.fillRect(X + kx, Y + (ponyva ? 88 : 82), kw, ponyva ? 136 : 142); y.fillRect(X + ajto, Y + 88, 60, 148); y.globalAlpha = 1; });
+  return shop = new THREE.MeshStandardMaterial({ map: tex(c, false), emissiveMap: tex(e, false), emissive: 0xffffff, emissiveIntensity: .15, roughness: .7 });
+}
 
 function simple(w, draw, rep = true) { const [c, x] = cv(w); draw(x, w); return tex(c, rep); }
 export const TEX = {};
