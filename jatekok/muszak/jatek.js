@@ -1,5 +1,5 @@
 /* HGWS ÉJSZAKAI MŰSZAK – szivattyúkat javítasz éjjel; véletlenül ügyességpróbák ugranak fel, egyre gyorsabbak és trükkösebbek. Három hiba után Szikkadt Szilárd elkap. */
-import { nehezseg, ujProba, itel, lekeste, zonaEleje, NEV } from './logika.js?v=202612092322';
+import { nehezseg, ujProba, itel, lekeste, zonaEleje, NEV } from './logika.js?v=202612092305';
 
 const $ = s => document.querySelector(s), c = $('#c'), g = c.getContext('2d'), GAME = 'muszak', BK = 'hgws-muszak-best', HK = 'hgws-muszak-hang', TAU = Math.PI * 2;
 const ERINTO = matchMedia('(pointer:coarse)').matches, rnd = (a, b) => a + Math.random() * (b - a), fmt = n => Math.round(n).toLocaleString('hu-HU');

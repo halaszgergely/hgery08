@@ -1234,7 +1234,7 @@ const Birodalom = (() => {
   }
   const locX = () => isKol(S.loc) ? kolMul(S.loc).max(1e-300) : ONE;
   const kolEff = id => { const { gi } = kolOf(id); return GR && GR.gal && GR.gal[gi] ? GR.gal[gi].eff : 1; };
-  const kolInc = id => S.loc === id ? B(NET.inc) : S.lr && S.lr[id] ? B(S.lr[id][0]) : ZERO;
+  const kolInc = id => S.loc === id && NET ? B(NET.inc) : S.lr && S.lr[id] ? B(S.lr[id][0]) : ZERO;
   function kolLoc(id) {
     if (LOCS[id]) return LOCS[id]; const { st, pi, p } = kolOf(id); if (!p) return null; const P = PCLS[p.c], set = KSET[p.c] || 'earth', base = LOCS[set];
     return (LOCS[id] = { n: st.name + ' ' + ROM[pi], ic: P.ic, cost: 0, nk: 0, set, kol: 1, pal: base.pal, sky: base.sky, ff: base.ff, stars: set === 'earth' ? 0 : 1, kind: base.kind, get tm() { return kolMul(id); } });
