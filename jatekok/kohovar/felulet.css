@@ -54,6 +54,8 @@ h4::after{content:'';display:block;height:3px;background:var(--acc);margin-top:4
 #mtitle .lg1{font-size:72px;color:var(--acc);letter-spacing:6px;text-shadow:0 6px 0 #8a5a1a,0 10px 0 rgba(0,0,0,.6)}
 #mtitle .ver{margin-top:10px;font-size:16px;color:rgba(255,255,255,.73)}
 @media (max-width:900px){#mtitle{left:calc(10vw + 230px)}#mtitle .lg1{font-size:44px}}
+/* telefon (álló): felül a cím, alatta a menü, az almenü a menü alatt */
+@media (max-width:600px){#mtitle{left:0;top:22px}#mtitle .lg1{font-size:40px;letter-spacing:4px}#mtitle .ver{font-size:14px;margin-top:6px}#mcol,#msub{left:8vw;right:8vw;width:auto;bottom:auto}#mcol{top:130px}#msub{top:418px}#mcol .fb,#msub .fb{height:64px}}
 
 /* HUD */
 #hud{position:fixed;inset:0;pointer-events:none;zoom:var(--ui)}#hud>*{pointer-events:auto}
