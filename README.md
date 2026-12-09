@@ -15,6 +15,7 @@ Statikus oldal (GitHub Pages + Cloudflare), háttér: Firebase (`hgws-7629e`).
 | `jatekok/` | az Arcade játékai, mindegyik a saját mappájában |
 | `jatekok/arcade/` | az Arcade közös kerete (`mag.js`) és a játéklista, ranglista (`arcade.js`) |
 | `jatekok/muszak/` | **HGWS Éjszakai Műszak**: ügyességpróbás reflexjáték (a Dead by Daylight próbáinak mintájára) – `logika.js`: nehézség, próbák, ítélet; `jatek.js`: rajz, hang, menet. Teszt: `node tools/muszakteszt.mjs` |
+| `jatekok/licit/` | **HGWS Licit**: árverés-draft játék bot ellen és online (`jatek.js` – szabályok, döntő, botok: a kezdő ökölszabállyal, a profi és a mester a licitjátékok küszöbelméletéből számolt egyensúlyi árral licitál; `fo.js` – menü, megjelenítés, hang, hálózat: gazda-hiteles a `js/net.js`-en, a vendég csak a lépéseit küldi; ha valaki kilép, bot fejezi be helyette). Teszt: `node tools/licitteszt.mjs`. |
 | `jatekok/locsololiga/` | **HGWS Locsolóliga**: 3D autós foci (Rocket League-szerű) botok ellen és online (`sim.js` – aréna, labda, autók, botok, pillanatkép; `rajz.js` – Three.js megjelenítés; `fo.js` – menü, bemenet, hang, hálózat: gazda-hiteles WebRTC a `js/net.js`-en, a kliens előre lejátssza a saját bemenetét). A Three.js-t az `atemelotelep/lib`-ből tölti. Teszt: `node tools/locsololigateszt.mjs` |
 | `jatekok/dronkert/` | **HGWS Drónkert**: programozós kertjáték (`nyelv.js` – Python-szerű nyelv értelmezője; `vilag.js` – a kert szimulációja és a drón függvényei; `rajz.js` – canvas; `fo.js` – szerkesztő, főciklus, mentés; `kieg.js` – kódkiegészítés; `formaz.js` – kódformázó; `adat.js` – növények, feloldások, célok, kézikönyv, oktató). A drón függvényei az eredeti játék angol neveit követik (`harvest()`, `move(North)`, `plant(Entities.Carrot)`…). Mentés: `hgws-dronkert-v1`. Teszt: `node tools/dronkertteszt.mjs` |
 | `jatekok/gozszivattyu/` | **HGWS Gőzszivattyú-telep**: gőzgépes szivattyútelep-szimulátor (`index.html`, `ui.css`; `fo.js` – indítás, főciklus, bemenet, felület, mentés; `sim.js` – fizika és gazdaság DOM nélkül, fix lépésközzel, determinisztikusan; `rajz.js` – canvas-rajz; `hang.js` – Web Audio; `adat.js` – állandók, szerződések, fejlesztések). Mentés: `hgws-gozszivattyu-v1`, hang: `hgws-gozszivattyu-hang`. Szimulációs teszt: `node tools/gozszivattyuteszt.mjs` |
@@ -73,6 +74,8 @@ Automatikusan **december 1. és január 6.** között aktív. Kikapcsolva semmit
 - **Új szezonális téma** (pl. húsvét): egy új bejegyzés a `js/tema.js` `TEMAK` listájában (időszak + saját CSS/JS), a kapcsolók és a beállítások maguktól működnek.
 
 ## Firestore-szabályok – közzététel
+
+A `rooms` szabály bővült a HGWS Licittel (`licit` játék, nyilvános szobák a gyors meccshez) – közzététel nélkül az online része nem tud szobát nyitni.
 
 A `rooms` szabály bővült a HGWS Locsolóligával (`locsololiga` játék, nyilvános szobák a gyors meccshez) – közzététel nélkül a játék online része nem tud szobát nyitni.
 
