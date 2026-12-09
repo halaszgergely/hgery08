@@ -1,27 +1,27 @@
 // HGWS: Locsoló Város – főciklus és összekötés
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091938';
-import { initTextures } from './textures.js?v=202612091938';
-import { createRender } from './render.js?v=202612091938';
-import { createCity } from './city.js?v=202612091938';
-import { createInput } from './input.js?v=202612091938';
-import { createPlayer, pose, equipWeapons } from './player.js?v=202612091938';
-import { makeVehicle, stepVehicle, syncModel, collidePair, radius } from './physics.js?v=202612091938';
-import { VEH, repair } from './vehicles.js?v=202612091938';
-import { createPeds } from './npc.js?v=202612091938';
-import { createTraffic } from './traffic.js?v=202612091938';
-import { createFX } from './fx.js?v=202612091938';
-import { createWeapons, WEAPONS } from './weapons.js?v=202612091938';
-import { createActors } from './actors.js?v=202612091938';
-import { createWanted } from './wanted.js?v=202612091938';
-import { createAudio } from './audio.js?v=202612091938';
-import { createMarkers, createMissions, MAIN } from './missions.js?v=202612091938';
-import { createJobs } from './jobs.js?v=202612091938';
-import { createUI } from './ui.js?v=202612091938';
-import { createCamera, createCine } from './cine.js?v=202612091938';
-import { createDev } from './dev.js?v=202612091938';
-import { loadModels, fitVehicles } from './models.js?v=202612091938';
-import { createSide } from './side.js?v=202612091938';
+import * as W from './world.js?v=202612091949';
+import { initTextures } from './textures.js?v=202612091949';
+import { createRender } from './render.js?v=202612091949';
+import { createCity } from './city.js?v=202612091949';
+import { createInput } from './input.js?v=202612091949';
+import { createPlayer, pose, equipWeapons } from './player.js?v=202612091949';
+import { makeVehicle, stepVehicle, syncModel, collidePair, radius } from './physics.js?v=202612091949';
+import { VEH, repair } from './vehicles.js?v=202612091949';
+import { createPeds } from './npc.js?v=202612091949';
+import { createTraffic } from './traffic.js?v=202612091949';
+import { createFX } from './fx.js?v=202612091949';
+import { createWeapons, WEAPONS } from './weapons.js?v=202612091949';
+import { createActors } from './actors.js?v=202612091949';
+import { createWanted } from './wanted.js?v=202612091949';
+import { createAudio } from './audio.js?v=202612091949';
+import { createMarkers, createMissions, MAIN } from './missions.js?v=202612091949';
+import { createJobs } from './jobs.js?v=202612091949';
+import { createUI } from './ui.js?v=202612091949';
+import { createCamera, createCine } from './cine.js?v=202612091949';
+import { createDev } from './dev.js?v=202612091949';
+import { loadModels, fitVehicles } from './models.js?v=202612091949';
+import { createSide } from './side.js?v=202612091949';
 
 const SAVE_KEY = 'hgws-locsolovaros-v1', SET_KEY = 'hgws-locsolovaros-settings';
 const newSave = () => ({ v: 1, money: 500, mission: 0, props: {}, garage: {}, jumps: {}, zero: 0, stats: { time: 0, dist: 0 }, log: [], weapons: null, pos: { x: 136, z: 27 }, tod: 9, day: 1 });
@@ -85,7 +85,11 @@ ctx.freeSpot = freeSpot;
 ctx.spawnNear = id => { const p = pl.veh ? pl.veh.pos : pl.pos, yaw = pl.veh ? pl.veh.yaw : pl.yaw, [sx, sz] = freeSpot(p.x, p.z, yaw, Math.max(VEH[id].l, VEH[id].w) / 2 + .5), b = ctx.addVehicle(id, sx, sz, yaw); b.keep = 1; if (b.kind === 'heli') b.pos.y = W.surfaceY(b.pos.x, b.pos.z, p.y + 3, 2); return b; };
 ctx.callTaxi = () => { const p = pl.pos, n = W.nearestNode(p.x, p.z); const b = ctx.addVehicle('taxi', n.x + 3.5, n.z + 14, 0); b.keep = 1; b.lights = R.env.lampsOn; ctx.ui.waypoint = { x: b.pos.x, z: b.pos.z, kind: 'way' }; };
 ctx.teleport = (x, z) => { const y = W.surfaceY(x, z, 999, 0); if (pl.veh) { pl.veh.pos.set(x, y + .5, z); pl.veh.vel.set(0, 0, 0); } else { pl.pos.set(x, y + .2, z); pl.vy = 0; } ctx.city.refreshProps(x, z, R.Q.props); };
-ctx.fullscreen = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
+ctx.fullscreen = on => { const van = !!document.fullscreenElement; if (on === van) return; if (van) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
+// Billentyűzár: teljes képernyőn a böngésző a Ctrl+W, Ctrl+T, Ctrl+N kombinációkat is a játéknak adja (az Esc röviden a szünetmenü, hosszan nyomva kilép a teljes képernyőből).
+document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) navigator.keyboard?.lock?.().catch(() => {}); else navigator.keyboard?.unlock?.(); });
+// Ablakban a Ctrl+W-t semmi sem tudja letiltani: ilyenkor legalább rákérdez a böngésző, mielőtt bezárná a játékot.
+addEventListener('beforeunload', e => { if (ctx.playing && (I.down('ControlLeft') || I.down('ControlRight'))) { ctx.autosave?.(true); e.preventDefault(); e.returnValue = ''; } });
 ctx.setSetting = (k, v) => { settings[k] = v; localStorage.setItem(SET_KEY, JSON.stringify(settings)); if (k === 'quality' || k === 'ssao') R.setQuality(settings.quality, settings.ssao); if (['master', 'sfx', 'music'].includes(k)) ctx.audio.setVol(k, v); };
 for (const k of ['master', 'sfx', 'music']) ctx.audio.setVol(k, settings[k]);
 ctx.autosave = force => { if (ctx.dev.on || !ctx.playing) return; if (!force && ctx.missions.cur) return; const p = pl.veh ? pl.veh.pos : pl.pos; if (!ctx.missions.cur) S.pos = { x: p.x, z: p.z }; S.tod = ctx.tod;
@@ -102,7 +106,7 @@ ctx.enterVehicle = b => {
   if (b.ai?.mode === 'traffic') { const i = ctx.traffic.cars.indexOf(b); if (i >= 0) ctx.traffic.cars.splice(i, 1); }
   if (ctx.wanted.units.includes(b)) ctx.wanted.units.splice(ctx.wanted.units.indexOf(b), 1);
   b.ai = null; b.driver = pl; b.keep = 1; pl.veh = b; pl.fly = false; b.siren = false; b.lights = R.env.lampsOn; pl.model.visible = b.kind === 'bike';
-  if (b.J.radio) ctx.audio.radio(b.J.radio === 'retro' ? 0 : b.J.radio === 'pop' ? 1 : 2); ctx.audio.blip();
+  if (b.J.radio) ctx.audio.radio(Math.max(0, ['retro', 'pop', 'techno', 'mulatos'].indexOf(b.J.radio))); ctx.audio.blip();
 };
 ctx.exitVehicle = (force) => {
   const b = pl.veh; if (!b) return; if (!force && b.speed > 6 && b.kind !== 'heli') return;
@@ -122,10 +126,10 @@ function applySave() {
   const w = S.weapons; if (w) { ctx.weapons.st.owned = w.owned; ctx.weapons.st.ammo = w.ammo.map(a => a === -1 ? Infinity : a); ctx.weapons.st.clip = w.clip; } else { ctx.weapons.st.owned = [1, 1, 0, 0, 0, 0]; ctx.weapons.st.ammo = [Infinity, 120, 0, 0, 0, 0]; ctx.weapons.st.clip = [0, 12, 0, 0, 6, 0]; }
   ctx.weapons.st.cur = 1; ctx.tod = S.tod ?? 9; pl.hp = 100; pl.armor = 0; ctx.teleport(S.pos.x, S.pos.z); pl.yaw = Math.PI; ctx.cam.yaw = Math.PI; ctx.cam.pitch = -.15;
 }
-ctx.start = fresh => { ctx.audio.init(); ctx.audio.menu(false); if (fresh) { localStorage.removeItem(SAVE_KEY); Object.keys(S).forEach(k => delete S[k]); Object.assign(S, newSave()); }
-  applySave(); ctx.ui.showScreen(null); ctx.ui.showHud(true); ctx.playing = true; ctx.paused = false; ctx.jobs.refresh(); canvas.requestPointerLock?.(); ctx.autosave(true);
+ctx.start = fresh => { ctx.audio.init(); ctx.audio.menu(false); ctx.fullscreen(true); if (fresh) { localStorage.removeItem(SAVE_KEY); Object.keys(S).forEach(k => delete S[k]); Object.assign(S, newSave()); }
+  applySave(); ctx.ui.showScreen(null); ctx.ui.showHud(true); ctx.playing = true; ctx.paused = false; ctx.jobs.refresh(); canvas.requestPointerLock?.()?.catch?.(() => {}); ctx.autosave(true);
   if (fresh) ctx.ui.banner('LOCSOLÓ VÁROS', 'Halász Gergely Watering Solutions'); };
-ctx.resume = () => { ctx.paused = false; ctx.ui.showScreen(null); ctx.ui.showHud(true); canvas.requestPointerLock?.(); };
+ctx.resume = () => { ctx.paused = false; ctx.ui.showScreen(null); ctx.ui.showHud(true); canvas.requestPointerLock?.()?.catch?.(() => {}); };
 ctx.toMenu = () => { ctx.autosave(true); ctx.missions.abort('Kiléptél'); ctx.playing = false; ctx.paused = false; if (pl.veh) ctx.exitVehicle(true); ctx.ui.showHud(false); ctx.ui.showScreen('main'); ctx.audio.radio(-1); ctx.audio.engine(false, 0); ctx.audio.menu(true); };
 /* ---------- bemenet (egyszeri gombok) ---------- */
 const I = ctx.input;
@@ -146,7 +150,7 @@ function onceKeys() {
   if (I.hit('KeyC') || P.pr3) ctx.cam.zoom = (ctx.cam.zoom + 1) % 3;
   if (I.hit('KeyF') || P.py) { if (pl.veh) ctx.exitVehicle(); else if (!pl.dead && pl.downT <= 0) { const b = nearestEnterable(); if (b) ctx.enterVehicle(b); } }
   const v = pl.veh;
-  if (v) { if (v.J.radio && v.kind !== 'heli') { const st = ctx.audio.station; if (I.hit('KeyE') && !ctx.jobs.prompt || P.pright) ctx.audio.radio(st >= 2 ? -1 : st + 1); if (I.hit('KeyQ') || P.pleft) ctx.audio.radio(st <= -1 ? 2 : st - 1); }
+  if (v) { if (v.J.radio && v.kind !== 'heli') { const st = ctx.audio.station, NST = ctx.audio.STATIONS.length; if (I.hit('KeyE') && !ctx.jobs.prompt || P.pright) ctx.audio.radio(st >= NST - 1 ? -1 : st + 1); if (I.hit('KeyQ') || P.pleft) ctx.audio.radio(st <= -1 ? NST - 1 : st - 1); }
     if (I.hit('KeyH') || P.pb) { if (v.J.cop) v.siren = !v.siren; else ctx.audio.horn(v.pos); ctx.peds.scare(v.pos.x, v.pos.z, 10); }
     if (I.hit('KeyL')) v.lights = !v.lights; }
   else { for (let i = 0; i < 6; i++) if (I.hit('Digit' + (i + 1))) ctx.weapons.select(i); if (I.wheel) ctx.weapons.cycle(I.wheel > 0 ? 1 : -1); if (P.pleft) ctx.weapons.cycle(-1); if (P.pright) ctx.weapons.cycle(1); }
