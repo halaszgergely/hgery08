@@ -1,7 +1,7 @@
 // Külső, szabadon felhasználható (CC0) 3D-modellek: animált emberalakok és autók betöltése, példányosítása.
 // Források és licencek: ../CREDITS.md. Ha a betöltés nem sikerül, a játék a kódból rajzolt alakokra és autókra vált vissza.
 import * as THREE from 'three';
-import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612092037';
+import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612092101';
 
 const VER = new URL(import.meta.url).searchParams.get('v');
 const url = n => new URL(`../modell/${n}.glb${VER ? '?v=' + VER : ''}`, import.meta.url).href;
@@ -12,6 +12,13 @@ const CS = .965;   // a modellek ~1,85 m magasak
 const ROLE = [null, 'skin', 'shirt', 'pants', 'hair', 'hatCol', 'shoes']; // a csúcsszín alfája ezt a szerepet kódolja
 const lum = (r, g, b) => .2126 * r + .7152 * g + .0722 * b, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+// más játékoknak (Vízfuvar): csak a megadott alakok betöltése; a mozgások a 'munkas' / 'munkasno' fájlban vannak
+export async function loadChars(names) {
+  if (new URLSearchParams(location.search).has('rajzolt')) return false; const L = new GLTFLoader();
+  try { const res = await Promise.all(names.map(n => L.loadAsync(url(n)))); res.forEach((g, i) => { MODELS.chars[names[i]] = prepChar(names[i], g); });
+    const an = names.map(n => MODELS.chars[n]).find(c => c.clips.size); for (const n of names) if (an && !MODELS.chars[n].clips.size) MODELS.chars[n].clips = an.clips; return true; }
+  catch (e) { console.warn('az alakmodellek nem töltődtek be', e); return false; }
+}
 export async function loadModels() {
   const L = new GLTFLoader(), all = [...CHARS, ...CARS];
   if (new URLSearchParams(location.search).has('rajzolt')) return false;   // összehasonlításhoz: a régi, kódból rajzolt alakok és autók

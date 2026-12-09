@@ -2,11 +2,17 @@
    Közös felület: { g, kerek[], kormany, szem, kulso, ballonHely[], ballonok[], fenyek{elso, hatso, fek, index[]}, lovas?, sal? }.
    A modell origója a talajon, a jármű közepén; orr −Z. */
 import * as THREE from 'three';
-import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, ballon } from './modellkit.js?v=202612092037';
-import { SZIN } from './config.js?v=202612092037';
+import { MODELS, makeHuman, poseModel, loadChars } from '../../locsolovaros/src/models.js?v=202612092101';
+export { poseModel, loadChars };
+import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, ballon } from './modellkit.js?v=202612092101';
+import { SZIN } from './config.js?v=202612092101';
 
 /* ---- motoros figura: bukósisak, kabát, sál ---- */
-function lovas(par, kabat = SZIN.zold, sisak = SZIN.sarga) { const g = new THREE.Group(); par.add(g); const bor = M(0xe0b08a), nadrag = M(0x2b3440), cipo = M(0x1d1d1f), kab = M(kabat, { roughness: .7 });
+function lovas(par, kabat = SZIN.zold, sisak = SZIN.sarga) { const g = new THREE.Group(); par.add(g);
+  if (MODELS.chars.munkas) {   // valódi alak (Quaternius, CC0): ülő póz, sisak, a kabát a jármű színében
+    const h = makeHuman({ ch: 'munkas', skin: 0xe0b08a, shirt: kabat, pants: 0x2b3440, shoes: 0x1d1d1f, hair: 0x3b2a1c, hatCol: sisak }, true); h.position.set(0, .13, .2); g.add(h); poseModel(h, 'sit', 0, .016);
+    const n = 8, sg = new THREE.PlaneGeometry(.09, .5, 1, n).translate(0, -.25, 0).rotateX(-Math.PI / 2 + .2), sal = new THREE.Mesh(sg, M(0xd9413a, { side: THREE.DoubleSide, roughness: .8 })); sal.position.set(.05, 1.3, .3); g.add(sal);
+    sal.userData.base = Float32Array.from(sg.attributes.position.array); return { g, sal, alak: h }; } const bor = M(0xe0b08a), nadrag = M(0x2b3440), cipo = M(0x1d1d1f), kab = M(kabat, { roughness: .7 });
   hull(g, [[-.13, .05, .05, .05, 1.08], [-.1, .17, .2, .14, 1.12, 2.4], [.08, .19, .26, .16, 1.12, 2.6], [.13, .05, .05, .05, 1.1]], kab, { seg: 16, sub: 3 });   // törzs (ülő, kissé előredőlve)
   const torzs = g.children[g.children.length - 1]; torzs.rotation.x = -.28; torzs.position.set(0, .0, .12);
   lathe(g, [[0, 0], [.02, .07], [.12, .1], [.2, .095], [.24, .05], [.25, 0]], M(sisak, { roughness: .25, metalness: .1 }), 18, 0, 1.47, -.02);   // sisak
@@ -39,7 +45,7 @@ function babetto(sz) { const g = new THREE.Group(), f = FEST(sz[1]), f2 = FEST(s
   hull(g, [[.25, .07, .04, .0, .5], [.5, .075, .04, .0, .62], [.78, .06, .03, .0, .56]], f, { seg: 12, sub: 2 });   // hátsó sárvédő
   const hl = add(g, new THREE.BoxGeometry(.07, .04, .02), LAMPA(0xd01010, .2), 0, .74, .84); o.fenyek.hatso.push(hl); o.fenyek.fek.push(hl);
   logo(g, .162, .6, .1, Math.PI / 2, .26); logo(g, -.162, .6, .1, -Math.PI / 2, .26);
-  const L = lovas(g); o.lovas = L.g; o.sal = L.sal;
+  const L = lovas(g); o.lovas = L.g; o.sal = L.sal; o.alak = L.alak;
   o.szem = [0, 1.62, -.02]; o.kulso = { tav: 4.2, mag: 1.7 }; return o; }
 
 /* ---- Rigó-13: hagyományosabb vázas moped, tank a váz felett, oldalkosár a második ballonnak ---- */
