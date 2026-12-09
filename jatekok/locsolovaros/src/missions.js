@@ -1,6 +1,6 @@
 // Küldetésmotor (async lépések, figyelők, időzítő, jelölők) és a 8 fő küldetés átvezető jelenetekkel.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091332';
+import * as W from './world.js?v=202612091344';
 
 /* ---------- világ-jelölők: fényoszlop + földi gyűrű ---------- */
 export function createMarkers(scene) {
@@ -50,8 +50,10 @@ export function createMissions(ctx) {
   }
   async function run(def, kind = 'main') {
     if (cur) return; const M = makeM(def); cur = M; ctx.ui.banner(def.n, kind === 'main' ? `${def.i + 1}. küldetés` : 'Mellékmunka'); ctx.audio.blip();
-    try { await def.run(M, ctx); M.cleanup(); cur = null; if (kind === 'main') { S.mission = Math.max(S.mission, def.i + 1); } def.reward && ctx.money(def.reward, def.n); ctx.audio.pass(); ctx.ui.passed(def.n, def.reward); def.after?.(ctx); ctx.autosave(true); }
-    catch (e) { if (!M.failed) console.error(e); M.cleanup(); cur = null; ctx.cine.stop(); ctx.audio.fail(); ctx.ui.failed(M.reason || 'Megszakítva'); }
+    try { await def.run(M, ctx); M.cleanup(); cur = null; if (kind === 'main') { S.mission = Math.max(S.mission, def.i + 1); } def.reward && ctx.money(def.reward, def.n); ctx.audio.pass(); ctx.ui.passed(def.n, def.reward); def.after?.(ctx); ctx.jobs?.refresh?.();
+      if (kind === 'main' && S.mission < MAIN.length) { const m = MAIN[S.mission]; ctx.ui.waypoint = { x: m.start.x, z: m.start.z, kind: 'way' }; setTimeout(() => ctx.ui.toast?.('Új küldetés a térképen: ' + m.n), 4500); }   // a következő küldetés jelölője azonnal megjelenik, az útvonal odavezet
+      ctx.autosave(true); }
+    catch (e) { if (!M.failed) console.error(e); M.cleanup(); cur = null; ctx.cine.stop(); ctx.audio.fail(); ctx.ui.failed(M.reason || 'Megszakítva'); ctx.jobs?.refresh?.(); }   // bukás után is visszakerül a küldetés jelölője
   }
   const api = { get cur() { return cur; }, run, makeM,
     update(dt) {
