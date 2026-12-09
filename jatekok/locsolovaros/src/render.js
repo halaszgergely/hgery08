@@ -1,10 +1,10 @@
 // Megjelenítés: renderer, ég (napszakciklus), nap + árnyék (a kamerát követő kaszkád), köd, eső, utófeldolgozás (bloom, GTAO), minőségi szintek
 import * as THREE from 'three';
-import { EffectComposer } from '../lib/addons/postprocessing/EffectComposer.js?v=202612091938';
-import { RenderPass } from '../lib/addons/postprocessing/RenderPass.js?v=202612091938';
-import { UnrealBloomPass } from '../lib/addons/postprocessing/UnrealBloomPass.js?v=202612091938';
-import { OutputPass } from '../lib/addons/postprocessing/OutputPass.js?v=202612091938';
-import { GTAOPass } from '../lib/addons/postprocessing/GTAOPass.js?v=202612091938';
+import { EffectComposer } from '../lib/addons/postprocessing/EffectComposer.js?v=202612091949';
+import { RenderPass } from '../lib/addons/postprocessing/RenderPass.js?v=202612091949';
+import { UnrealBloomPass } from '../lib/addons/postprocessing/UnrealBloomPass.js?v=202612091949';
+import { OutputPass } from '../lib/addons/postprocessing/OutputPass.js?v=202612091949';
+import { GTAOPass } from '../lib/addons/postprocessing/GTAOPass.js?v=202612091949';
 
 export const QUALITY = {
   alacsony: { px: .75, shadow: 0, bloom: 0, ao: 0, far: 900, detail: 170, props: 150, peds: 26, cars: 16 },
