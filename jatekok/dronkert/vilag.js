@@ -1,6 +1,6 @@
 /* HGWS DRÓNKERT – a kert szimulációja és a drónok beépített függvényei. DOM nélkül, node-ban is fut. Az állapot (this.s) sima JSON. */
-import { Hiba, alapok } from './nyelv.js?v=202612090758';
-import { TARGY, NOVENY, MERETEK, DRONOK, FOLD, CELOK } from './adat.js?v=202612090758';
+import { Hiba, alapok } from './nyelv.js?v=202612090819';
+import { TARGY, NOVENY, MERETEK, DRONOK, FOLD, CELOK } from './adat.js?v=202612090819';
 
 const IRANY = { Eszak: [0, 1, 1], Kelet: [1, 0, 2], Del: [0, -1, 4], Nyugat: [-1, 0, 8] }, SZEMBEN = { 1: 4, 2: 8, 4: 1, 8: 2 };
 /* állandók: egy belső kulcshoz egy objektum, így Entities.Carrot == Items.Carrot == Repa */
