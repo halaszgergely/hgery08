@@ -1,7 +1,7 @@
 /* MÉLYNYOMÁS – a külvilág rajza: víz, sziklafal (előre kiszámolt csempékben), állomások, roncs, élőlények. */
-import { TS } from './szint.js?v=202612091443';
-import { LENY } from './adat.js?v=202612091443';
-import { rr, folt as foltS } from './rajz-hajo.js?v=202612091443';
+import { TS } from './szint.js?v=202612091541';
+import { LENY } from './adat.js?v=202612091541';
+import { rr, folt as foltS } from './rajz-hajo.js?v=202612091541';
 
 export const CS = 48, PR = 16, N = CS * PR;                 // egy szikladarab mérete (m), felbontása (képpont/m)
 const mkRnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647, clamp = (v, a, b) => v < a ? a : v > b ? b : v;

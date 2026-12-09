@@ -1,8 +1,8 @@
 // Víz-fegyverek: vízpisztoly, locsolótömlő, vízbomba, öntözőpuska, vízágyú (+ a locsolókocsi és a tank fecskendője). Találat: elázás, nem vér.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612091443';
-import { hurt } from './physics.js?v=202612091443';
-import { playOnce } from './models.js?v=202612091443';
+import * as W from './world.js?v=202612091541';
+import { hurt } from './physics.js?v=202612091541';
+import { playOnce } from './models.js?v=202612091541';
 
 export const WEAPONS = [
   { id: 'kez', n: 'Puszta kéz', icon: '✋', rate: 2, ammo: Infinity },
@@ -62,7 +62,7 @@ export function createWeapons(ctx) {
     update(dt, A, cam, pl) {
       st.cool = Math.max(st.cool - dt, -dt); if (st.reloadT > 0) { st.reloadT -= dt; if (st.reloadT <= 0) { const w = WEAPONS[st.cur]; st.clip[st.cur] = Math.min(w.clip, st.ammo[st.cur]); } return; }
       const w = WEAPONS[st.cur]; if (!A.fire || st.cool > 0 || pl.veh || pl.swim || pl.downT > 0) return;
-      if (w.id === 'kez') { st.cool = .5; pl.aimT = .4; playOnce(pl.model, 'Punch', .6); const fx2 = -Math.sin(pl.yaw), fz2 = -Math.cos(pl.yaw);
+      if (w.id === 'kez') { st.cool = .5; pl.aimT = .4; playOnce(pl.model, 'Punch_Right', .7); const fx2 = -Math.sin(pl.yaw), fz2 = -Math.cos(pl.yaw);
         for (const q of ctx.peds.list) if (Math.hypot(q.x - pl.pos.x - fx2, q.z - pl.pos.z - fz2) < 1.2) { ctx.peds.soak(q, fx2, fz2, .3); ctx.crime('ped', q.x, q.z); }
         for (const a of ctx.actors.list) if (Math.hypot(a.pos.x - pl.pos.x - fx2, a.pos.z - pl.pos.z - fz2) < 1.2) ctx.actors.damage(a, 15, pl.pos.x, pl.pos.z, pl); return; }
       if (st.ammo[st.cur] <= 0) { if (st.cool <= 0) { ctx.audio?.click(); st.cool = .4; } return; }
