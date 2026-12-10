@@ -22,7 +22,7 @@
 export const ESZKOZOK = [
   { id: 'hydra', cim: 'Hydra AI', rovid: 'A HGWS saját mesterséges intelligenciája. Kérdezz tőle bármit – locsolás, PLC, élet.', ikon: 'droplet', szin: '#3aa7ff', statusz: 'uj', hozzaadva: '2026-12-02' },
   { id: 'videoszerkeszto', cim: 'Videószerkesztő', rovid: 'Több sávos vágás, feliratozás, áttűnés és tömörítés megadott fájlméretre – közvetlenül a böngészőben.', ikon: 'film', szin: '#e8b656', statusz: 'uj', hozzaadva: '2026-12-02' },
-  { id: 'gifkeszito', cim: 'GIF-készítő', rovid: 'Videókból GIF, egyszerre több fájlból is – vágás, méret, sebesség, oda-vissza. Minden a böngészőben fut.', ikon: 'clapperboard', szin: '#ff8ad8', statusz: 'uj', hozzaadva: '2026-12-03' },
+  { id: 'gifkeszito', cim: 'GIF-készítő', rovid: 'Videókból vagy képekből GIF, egyszerre több fájlból is – vágás, méret, sebesség, oda-vissza. Minden a böngészőben fut.', ikon: 'clapperboard', szin: '#ff8ad8', statusz: 'uj', hozzaadva: '2026-12-03' },
   { id: 'fajlkuldo', cim: 'Fájlküldő', rovid: 'Fájlok közvetlenül egyik böngészőből a másikba – link vagy QR-kód, kétoldali elfogadás, ellenőrzőkód.', ikon: 'send', szin: '#5ee08a', statusz: 'uj', hozzaadva: '2026-12-02' },
   { id: 'feliratozo', cim: 'Feliratozó', rovid: 'Automatikus magyar felirat a videóhoz: beszédfelismerés a böngészőben, szerkesztés idővonalon, fordítás angolra, SRT/VTT és beégetés.', ikon: 'languages', szin: '#ffd35a', statusz: 'uj', hozzaadva: '2026-12-05' },
   { id: 'kozosnezes', cim: 'Közös nézés', rovid: 'YouTube-videó, videólink vagy saját fájl együtt, szinkronban – csevegéssel, kóddal vagy linkkel csatlakozva.', ikon: 'popcorn', szin: '#ff7a6e', statusz: 'beta', hozzaadva: '2026-12-05' },

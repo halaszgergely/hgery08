@@ -1,8 +1,8 @@
 /* A gépek kódból épített low-poly modelljei (HGWS sárga–zöld–vízkék). Orr: −Z, fel: +Y, jobb: +X, méterben.
    Minden modell { g, prop[], rotor[], gear, flap[], burner, ramp, eye, spray[], hook, len } – a fizika és a kamera ezeket használja. */
 import * as THREE from 'three';
-import { SZIN } from './config.js?v=202612092326';
-import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612092326';
+import { SZIN } from './config.js?v=202612102130';
+import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612102130';
 
 const MC = new Map();
 // fényes festék (PBR), a környezeti térkép az égboltból jön (scene.environment)
