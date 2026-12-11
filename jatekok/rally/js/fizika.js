@@ -5,7 +5,7 @@
    - kerekenként fék (a terheléssel arányos fékerőelosztás: hamarabb nem blokkol a hátsó), kézifék a hátsó kerekekre, hátramenet
    - kormány caster-visszatéréssel (elengedve a haladási irány felé áll), ugratás, ütközés
    A belső lépés 1/480 s (a hívó 1/120 s-onként hív, négy allépés). */
-import { FELULET } from './adat.js?v=202612112026';
+import { FELULET } from './adat.js?v=202612112036';
 const G = 9.81, szorit = (v, a, b) => v < a ? a : v > b ? b : v, ALL = 4;
 /* felületenkénti gumijellemzők: kp = hosszirányú csúcsszlip, ap = csúcs-csúszási szög (rad), C = alaktényező (nagyobb → a csúcs után jobban esik) */
 const GUMI = { aszfalt: { kp: .11, ap: .14, C: 1.42 }, murva: { kp: .2, ap: .24, C: 1.18 }, 'hó': { kp: .24, ap: .27, C: 1.1 }, 'sár': { kp: .24, ap: .26, C: 1.12 }, 'útszél': { kp: .22, ap: .26, C: 1.14 } };
@@ -29,7 +29,7 @@ export function lepes(c, be, P, dt) { const A = c.A, q = P.kozel(c.x, c.z, c.pi)
   let sy = Math.sin(c.yaw), cy = Math.cos(c.yaw); const fx0 = sy, fz0 = -cy, rx0 = cy, rz0 = sy;
   const he = P.h(c.x + fx0 * 1.3, c.z + fz0 * 1.3, c.pi), hh = P.h(c.x - fx0 * 1.3, c.z - fz0 * 1.3, c.pi), hj = P.h(c.x + rx0 * .8, c.z + rz0 * .8, c.pi), hb = P.h(c.x - rx0 * .8, c.z - rz0 * .8, c.pi), lejtE = (he - hh) / 2.6, lejtO = (hj - hb) / 1.6;
   // kormány: sebességfüggő legnagyobb szög, véges sebesség; elengedve a caster a haladás irányába húzza (megfogja a farolást)
-  const seb0 = Math.hypot(c.u, c.v), dmax = .52 / (1 + seb0 * seb0 / 1400) + .1, bem = szorit(be.kormany, -1, 1), beta = seb0 > 3 ? Math.atan2(c.v + c.a * c.r, Math.max(1, Math.abs(c.u))) * (c.u >= 0 ? 1 : -1) : 0;
+  const seb0 = Math.hypot(c.u, c.v), dmax = Math.min(.52 / (1 + seb0 * seb0 / 1400) + .1, A.L * mu0 * G / Math.max(1, seb0 * seb0) + gm.ap * 1.15),   /* teljes kormánynál az első kerék a tapadás csúcsán marad, nem tolja a kocsit */ bem = szorit(be.kormany, -1, 1), beta = seb0 > 3 ? Math.atan2(c.v + c.a * c.r, Math.max(1, Math.abs(c.u))) * (c.u >= 0 ? 1 : -1) : 0;
   const cel = bem * dmax + szorit(beta, -.5, .5) * .75 * (1 - Math.abs(bem)) * szorit(seb0 / 8, 0, 1); c.kormany += szorit(cel - c.kormany, -dt * 3.4, dt * 3.4); const d = c.kormany, cd = Math.cos(d), sd = Math.sin(d);
   // hátramenet: állva fékre hátramegy, amíg a féket nyomja
   if (!c.hatra && be.fek > .3 && be.gaz < .05 && c.u < .4 && c.u > -.5 && Math.abs(c.K[2].w * c.R) < .6) c.hatra = true; if (c.hatra && (be.fek < .05 || be.gaz > .1) && c.u > -.6) c.hatra = false;
@@ -59,7 +59,7 @@ export function lepes(c, be, P, dt) { const A = c.A, q = P.kozel(c.x, c.z, c.pi)
     // kerekenként: sebesség a kerék síkjában, szlip, erő, szögsebesség (félimplicit)
     let FX = 0, FY = 0, MZ = 0; const fzOssz = c.K[0].fz + c.K[1].fz + c.K[2].fz + c.K[3].fz, fekT = fek * 4700 * (A.tomeg + 150) / 1300, elFek = .64;
     for (let i = 0; i < 4; i++) { const k = c.K[i], kor = k.e ? d : 0, ck = Math.cos(kor), sk = Math.sin(kor), uw = c.u - c.r * k.x, vw = c.v + c.r * k.z, ul = uw * ck + vw * sk, vl = -uw * sk + vw * ck;
-      const Iw = 1.3 + (k.hajt > 0 ? Iadd * k.hajt * hajtott : 0), den = Math.max(Math.abs(ul), 3.5), mu = mu0 * (k.e ? .98 : 1.03) * (1 - .08 * (k.fz / (c.m * G / 4) - 1));   /* hátul kicsit több tapadás: alapból enyhén alulkormányzott, de kézifékkel, gázzal fordítható */
+      const Iw = 1.3 + (k.hajt > 0 ? Iadd * k.hajt * hajtott : 0), den = Math.max(Math.abs(ul), 3.5), mu = mu0 * (k.e ? (A.hajtas === 'rwd' ? .99 : 1.03) : 1) * (1 - .08 * (k.fz / (c.m * G / 4) - 1));   /* elöl kicsit több tapadás: az orr befordul, a far gázelvétellel, kézifékkel kimozdítható */
       let fx = 0, fy = 0, dF = 0;
       if (k.fz > 0) { const kap = (k.w * c.R - ul) / den, tga = vl / den, sx = kap / gm.kp, sy2 = tga / Math.tan(gm.ap), rho = Math.hypot(sx, sy2);
         if (rho > 1e-6) { const Fm = mu * k.fz * Math.sin(gm.C * Math.atan(Bp * rho)); fx = Fm * sx / rho; fy = -Fm * sy2 / rho; } else { fx = 0; fy = 0; }
