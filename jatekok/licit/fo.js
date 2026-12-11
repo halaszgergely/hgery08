@@ -1,6 +1,6 @@
 /* HGWS LICIT – menü, megjelenítés, hang, bot-meccs és online (gazda-hiteles: a gazda futtatja az árverést, a vendég a lépéseit küldi). */
-import { ujJatek, lep, tovabb, botLep, minLicit, lap, pontszam, HELYEK, STATOK, RITKA, LEPES, IDO } from './jatek.js?v=202612111617';
-import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612111617';
+import { ujJatek, lep, tovabb, botLep, minLicit, lap, pontszam, HELYEK, STATOK, RITKA, LEPES, IDO } from './jatek.js?v=202612111633';
+import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612111633';
 
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), LOCAL = Q.has('local'), GAME = 'licit', HK = 'hgws-licit-hang', BK = 'hgws-licit-best', SK = 'hgws-licit-szint';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -108,7 +108,7 @@ function botMeccs() { halozatZar(); kezd([me.name === 'Vendég' ? 'Te' : me.name
 let me = { uid: 'vendeg', name: 'Vendég' }, core = null, sig = null, net = null, roomId = null, friends = null, hbT = 0, vendeg = null; const szobak = { pub: [], fr: [] };
 async function boot() {
   if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 7), name: Q.get('name') || 'Teszt' }; sig = localSignal('hgws_licit'); return kesz(); }
-  try { core = await import('../../js/core.js?v=202612111617'); } catch (e) { console.warn(e); }
+  try { core = await import('../../js/core.js?v=202612111633'); } catch (e) { console.warn(e); }
   if (!core || core.notConfigured || !core.auth) return kesz();
   core.FB.onAuthStateChanged(core.auth, async u => { if (u && !u.isAnonymous) { me = { uid: u.uid, name: u.displayName || 'Tag' }; try { const s = await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid)); if (s.exists()) me.name = s.data().name || me.name; } catch (_) {} sig = fireSignal(core.FB, core.db); } else sig = null; kesz(); });
 }
@@ -170,7 +170,7 @@ function szabalyok() { lap0.innerHTML = `<h1><small>💧 HGWS</small>SZABÁLYOK<
     <div>Billentyűk: <b>Szóköz</b> licit, <b>1–4</b> emelés, <b>P</b> passz.</div></div><button class="mg" data-m="menu">Vissza</button>`; }
 lap0.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m;
   if (m === 'bot') botMeccs(); else if (m.startsWith('szint')) { szint = +m.slice(5); localStorage.setItem(SK, szint); fomenu(); } else if (m === 'gyors') gyors(); else if (m === 'barat') ujSzoba(false); else if (m.startsWith('be:')) belep(m.slice(3));
-  else if (m === 'szab') szabalyok(); else if (m === 'hang') { Hang.valt(); fomenu(); } else if (m === 'vissza') location.href = '../../arcade.html'; else if (m === 'menu') (S ? ($('#menu').hidden = true) : fomenu()); else if (m === 'link') link(); else if (m === 'megse') kilep(); else if (m === 'folyt') $('#menu').hidden = true; else if (m === 'felad') kilep(); });
+  else if (m === 'szab') szabalyok(); else if (m === 'hang') { Hang.valt(); fomenu(); } else if (m === 'vissza') location.href = '../../#/arcade'; else if (m === 'menu') (S ? ($('#menu').hidden = true) : fomenu()); else if (m === 'link') link(); else if (m === 'megse') kilep(); else if (m === 'folyt') $('#menu').hidden = true; else if (m === 'felad') kilep(); });
 $('#bMenu').addEventListener('click', () => { lap0.innerHTML = `<h1><small>💧 HGWS</small>LI<span>CIT</span></h1><button class="mg fo" data-m="folyt">Folytatás</button><button class="mg" data-m="szab">Szabályok</button><button class="mg" data-m="hang">Hang<small>${Hang.on ? 'be' : 'ki'}</small></button>${roomId && net && net.isHost() ? '<button class="mg" data-m="link">Meghívó link másolása</button>' : ''}<button class="mg" data-m="felad">Kilépés a meccsből</button>`; $('#menu').hidden = false; });
 
 globalThis.HGWS_LICIT = { get S() { return S; }, get mod() { return mod; }, get en() { return en; }, get net() { return net; }, botMeccs, lepes: enLepek, ujSzoba, belep, get szobak() { return szobak; }, LEPES };

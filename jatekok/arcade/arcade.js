@@ -54,9 +54,11 @@ const LocsoloVaros = { id: 'locsolovaros', name: 'HGWS: LOCSOLÓ VÁROS', ext: '
   desc: 'Nyitott világú akciójáték egy kitalált, Miskolc ihlette városban: Halász Gergelyként vízfegyverekkel szállsz szembe Szilárddal, vezetsz Trabantot, Ikarust, helikoptert – és egy tankot.' };
 const WaterBlast = { id: 'waterblast', name: 'HGWS WATER BLAST', ext: 'jatekok/waterblast/index.html', tag: 'ÚJ', lbx: 1, icon: '💧', fmt: v => Math.floor(v).toLocaleString('hu-HU') + ' p',
   desc: 'Blokk-kirakós 8×8-as táblán, HGWS-víztömbökkel: rakd le a három elemet, a teli sorok és oszlopok vízzé válnak. Kombók, sorozatok, tiszta tábla.' };
+const Sakk = { id: 'sakk', name: 'SAKK', ext: 'jatekok/sakk/index.html', tag: 'ÚJ', lbx: 1, icon: '♟️', fmt: v => Math.floor(v).toLocaleString('hu-HU') + ' pont',
+  desc: 'Sakk 3D táblán a víz fölött: négy erősségű gép ellen, online vagy ketten egy gépen.' };
 const Licit = { id: 'licit', name: 'LICIT', ext: 'jatekok/licit/index.html', tag: 'ÚJ', lbx: 1, icon: '🔨', fmt: v => Math.floor(v).toLocaleString('hu-HU') + ' pont',
   desc: 'Árverés-draft: licitálj szivattyúra, locsolófejre, szerelőre, aztán a döntőben a jobb brigád nyer. Bot ellen vagy online.' };
-const GAMES = [Locsolo, Nyomas, Anya, Vizagyu, Csepp, Ugro, Torony, Birodalom, BoOnline, AszalyBeta, AszalyDlc, ...(Drift ? [Drift] : []), ...(Zombi ? [Zombi] : []), AranyLocsolofej, Atemelotelep, Vasut, Szerver, Formagyar, Gozszivattyu, Dronkert, Locsololiga, Licit, Muszak, Tozsde, Locsolofront, Orbitharc, Kohovar, LegiOntozes, Vizfuvar, LocsoloVaros, WaterBlast, LocsoloHaboru, VizagyuIo, ZeroSpace, ZeroChip, ZeroQuest, Olomtel, Melynyomas];
+const GAMES = [Locsolo, Nyomas, Anya, Vizagyu, Csepp, Ugro, Torony, Birodalom, BoOnline, AszalyBeta, AszalyDlc, ...(Drift ? [Drift] : []), ...(Zombi ? [Zombi] : []), AranyLocsolofej, Atemelotelep, Vasut, Szerver, Formagyar, Gozszivattyu, Dronkert, Locsololiga, Licit, Sakk, Muszak, Tozsde, Locsolofront, Orbitharc, Kohovar, LegiOntozes, Vizfuvar, LocsoloVaros, WaterBlast, LocsoloHaboru, VizagyuIo, ZeroSpace, ZeroChip, ZeroQuest, Olomtel, Melynyomas];
 const NOSPON = ['locsolo', 'vizagyu', 'csepp', 'vizfuvar'];
 GAMES.forEach(g => { if (NOSPON.includes(g.id)) delete g.sponsor; else g.sponsor = 'A Zerosites támogatásával'; });
 const launch = gm => { if (gm.lock && !gm.ext && !window.HGZQ_OK) { zqWait = window.HGZQ_SEEN ? false : gm; return; } if (window.top !== window) parent.postMessage({ hgws: 'play', game: gm.id }, location.origin); openGame(gm); };
