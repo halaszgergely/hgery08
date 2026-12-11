@@ -24,6 +24,7 @@ BLASTER = JAM + '/kenney-blaster-kit/3D/space-scifi/Models/GLB format/'
 NATURE = JAM + '/kenney-nature-kit/3D/nature/Models/GLTF format/'
 SURV = JAM + '/kenney-survival-kit/3D/nature/Models/GLB format/'
 MONSTER = JAM + '/quaternius-ultimate-monsters/3D/monster/'
+RACING = JAM + '/kenney-racing-kit/3D/vehicles-racing/Models/GLTF format/'
 
 # ---------------------------------------------------------------- glTF olvasás
 CT = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
@@ -189,6 +190,14 @@ def fit(P, height=None, length=None, ground=True, center=True, flip=False, axis_
     if ground: flat[:, 1] -= mn[1]
     flat *= k; return flat.reshape(P.shape), k
 
+def noveny(nev, fajl, mag):
+    """Kenney Nature Kit modell a pályákhoz hangolt színekkel; a visszaadott T a lomb (zöld) csúcsait jelöli"""
+    P, C, I, _ = static_mesh(NATURE + fajl + '.glb'); zold = (C[:, 1] > C[:, 0] * 1.1) & (C[:, 2] > C[:, 0] * 1.05)
+    C = hsv_shift(C, dh=-.1 if 'kaktusz' not in nev else -.05, ks=.92, kv=.8, mask=zold)
+    if nev.startswith('szikla') or nev == 'ko': C[~zold] = (lum(C[~zold])[:, None] ** .8) * np.array([.9, .86, .8])   # a kövek szürkésbarnák
+    if nev[:2] in ('fa', 'fe', 'pa', 'to', 'ke', 'ta'): C[~zold] *= np.array([.66, .56, .5])   # a kéreg és a deszka barnább
+    P, _ = fit(P, height=mag); return P, C, I, zold.astype(float)
+
 # ---------------------------------------------------------------- a készlet
 def main():
     pk = Pack()
@@ -224,14 +233,18 @@ def main():
                            ('bokor', 'plant_bushLarge', 1.1), ('bokor2', 'plant_bushDetailed', 1.0), ('fu', 'grass_large', .55), ('virag1', 'flower_redA', .55), ('virag2', 'flower_yellowA', .5), ('virag3', 'flower_purpleA', .5),
                            ('szikla', 'rock_largeA', 1.1), ('szikla2', 'rock_largeB', 1.6), ('szikla3', 'rock_tallB', 3.2), ('ko', 'rock_smallA', .45), ('kaktuszfa', 'cactus_tall', 3.1), ('kaktuszfa2', 'cactus_short', 2.0),
                            ('farakas', 'log_stack', .9), ('tonk', 'stump_round', .55), ('cserep', 'pot_large', .7), ('kerites', 'fence_planks', 1.1), ('gomba', 'mushroom_redGroup', .45), ('tabla', 'sign', 1.3), ('tok', 'crop_pumpkin', .5), ('sator', 'tent_detailedOpen', 2.2)]:
-        P, C, I, _ = static_mesh(NATURE + fajl + '.glb'); zold = (C[:, 1] > C[:, 0] * 1.1) & (C[:, 2] > C[:, 0] * 1.05)
-        C = hsv_shift(C, dh=-.1 if 'kaktusz' not in nev else -.05, ks=.92, kv=.8, mask=zold)
-        if nev.startswith('szikla') or nev == 'ko': C[~zold] = (lum(C[~zold])[:, None] ** .8) * np.array([.9, .86, .8])   # a kövek szürkésbarnák
-        if nev[:2] in ('fa', 'fe', 'pa', 'to', 'ke', 'ta'): C[~zold] *= np.array([.66, .56, .5])   # a kéreg és a deszka barnább
-        P, _ = fit(P, height=mag); pk.add(nev, P, C, np.zeros(len(C)), I)
+        P, C, I, T = noveny(nev, fajl, mag); pk.add(nev, P, C, T, I)
     # --- telepi kellékek (Kenney – Survival Kit)
     for nev, fajl, mag in [('hordo', 'barrel', 1.15), ('doboz', 'box', .8), ('doboz2', 'box-large', 1.1), ('vodor', 'bucket', .45), ('satu', 'workbench', 1.0), ('deszka', 'resource-planks', .4)]:
         P, C, I, _ = static_mesh(SURV + fajl + '.glb'); P, _ = fit(P, height=mag); pk.add(nev, P, C, np.zeros(len(C)), I)
     pk.write(KI)
+    # --- a HGWS Rally tájkészlete: ugyanazok a növények és kövek (a lomb színezhető: havas, őszi, sivatagi pályákhoz), plusz pályaszéli kellékek (Kenney – Racing Kit)
+    rp = Pack()
+    for nev, fajl, mag in [('fa1', 'tree_oak', 7.5), ('fa2', 'tree_detailed', 8), ('fa3', 'tree_fat', 7), ('fa4', 'tree_default', 8.5), ('fenyo', 'tree_pineRoundC', 10), ('fenyo2', 'tree_pineTallA_detailed', 12), ('palma', 'tree_palmTall', 7), ('bokor', 'plant_bushLarge', 1.3), ('bokor2', 'plant_bushDetailed', 1.1),
+                           ('szikla', 'rock_largeA', 1.4), ('szikla2', 'rock_largeB', 2.2), ('szikla3', 'rock_tallB', 4.5), ('ko', 'rock_smallA', .5), ('kaktuszfa', 'cactus_tall', 3.4), ('farakas', 'log_stack', 1.1), ('kerites', 'fence_planks', 1.1), ('sator', 'tent_detailedOpen', 2.4)]:
+        P, C, I, T = noveny(nev, fajl, mag); rp.add(nev, P, C, T, I)
+    for nev, fajl, mag in [('kapu', 'overheadRoundColored', 6.5), ('zaszlo', 'flagCheckers', 4.2), ('korlat', 'barrierRed', 1.0), ('korlat2', 'barrierWhite', 1.0), ('lelato', 'grandStand', 5), ('nezosator', 'tentClosed', 3.4), ('torony', 'bannerTowerRed', 7.5), ('boja', 'pylon', .75), ('plakat', 'billboard', 5.5)]:
+        P, C, I, _ = static_mesh(RACING + fajl + '.glb'); P, _ = fit(P, height=mag); rp.add(nev, P, C, np.zeros(len(C)), I)
+    rp.write(os.path.join(REPO, 'jatekok/rally/modell/taj.bin'))
 
 if __name__ == '__main__': main()

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>HGWS Rally</title>
+<link rel="stylesheet" href="ui.css?v=202612111717">
+<script type="importmap">{"imports":{"three":"../atemelotelep/lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+  <div id="ora"><b id="ido">0:00.0</b><span id="bunt"></span><small id="szakasz"></small></div>
+  <div id="itiner"></div>
+  <ol id="allas"></ol>
+  <div id="muszer"><div id="ford"><i></i></div><b id="seb">0</b><small>km/h</small><em id="fok">1</em><span id="seru"></span></div>
+  <div id="halad"><i id="celj"></i></div>
+  <div id="kozep" hidden></div>
+  <div id="lampak" hidden><i></i><i></i><i></i></div>
+  <nav id="sarok"><button data-g="kamera" aria-label="Kamera">◉</button><button data-g="vissza" aria-label="Visszahelyezés">↺</button><button data-g="szunet" aria-label="Szünet">Ⅱ</button></nav>
+  <div id="erint" hidden><button data-e="bal">◀</button><button data-e="jobb">▶</button><button data-e="kezi">P</button><button data-e="fek">FÉK</button><button data-e="gaz">GÁZ</button></div>
+</div>
+<div id="tolt" hidden><div><b id="toltNev"></b><div class="sav"><i id="toltSav"></i></div></div></div>
+<div id="menu"><div class="lap" id="lap"></div></div>
+<div id="toast"></div>
+<script type="module" src="fo.js?v=202612111717"></script>
+</body>
+</html>

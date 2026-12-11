@@ -1,6 +1,6 @@
 // Kamera: harmadik személyű követés (ütközés-elkerüléssel, járműmögé igazodással, célzáskor vállkamera) és átvezető jelenetek (kamerautak + feliratok).
 import * as THREE from 'three';
-import * as W from './world.js?v=202612111633';
+import * as W from './world.js?v=202612111717';
 
 const ss = k => k * k * (3 - 2 * k);
 export function createCamera(camera) {
