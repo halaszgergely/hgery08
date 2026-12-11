@@ -1,9 +1,9 @@
 // HGWS – felugró ablakok, emoji-választó, képtömörítés
-import { $, esc } from './core.js?v=202612111841';
+import { $, esc } from './core.js?v=202612112057';
 
 export const EMOJIS = ['👍', '❤️', '😂', '🔥', '💧', '😮', '😢', '😡', '🎉', '👏', '🙏', '💯', '😎', '🤔', '👀', '🤣',
   '😍', '🥲', '😅', '🙃', '🤝', '💪', '🚿', '🌱', '🌊', '🏆', '⭐', '✅', '❌', '🍿', '🎬', '🎮'];
-export const QUICK = ['👍', '❤️', '😂', '🔥', '💧', '😮'];
+export const QUICK = [':like:', ':dislike:', ':plagopt:', '❤️', '😂', '🔥', '💧', '😮'];
 
 /* modális ablak */
 export function modal({ title, body = '', foot = '', cls = '', onClose } = {}) {

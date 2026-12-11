@@ -1,10 +1,10 @@
 /* HGWS RALLY – a játék: menük, futam, gépi ellenfelek, bajnokság, online szobák, műszerfal, bevitel. */
-import { AUTOK, AUTO, OSZTALYOK, SZAKASZOK, SZAKASZ, BAJNOKSAGOK, PONTOK, BOTNEVEK, FELULET, GAME } from './js/adat.js?v=202612111841';
-import { epitPalya, sebessegProfil, alapido, DS } from './js/palya.js?v=202612111841';
-import { ujAuto, lepes, botVezet, visszahelyez } from './js/fizika.js?v=202612111841';
-import { keszitRajz } from './js/vilag.js?v=202612111841';
-import * as HANG from './js/hang.js?v=202612111841';
-import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612111841';
+import { AUTOK, AUTO, OSZTALYOK, SZAKASZOK, SZAKASZ, BAJNOKSAGOK, PONTOK, BOTNEVEK, FELULET, GAME } from './js/adat.js?v=202612112057';
+import { epitPalya, sebessegProfil, alapido, DS } from './js/palya.js?v=202612112057';
+import { ujAuto, lepes, botVezet, visszahelyez } from './js/fizika.js?v=202612112057';
+import { keszitRajz } from './js/vilag.js?v=202612112057';
+import * as HANG from './js/hang.js?v=202612112057';
+import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612112057';
 
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), LOCAL = Q.has('local'), TESZT = Q.has('teszt'), VER = new URL(import.meta.url).searchParams.get('v');
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem('hgws_rally_' + k); localStorage.setItem('hgws_rally_' + k, v); } catch (_) { return null; } };
@@ -114,7 +114,7 @@ function bajRajt(id) { const B = BAJNOKSAGOK.find(b => b.id === id), st = JS('ba
 /* ---------------------------------------------------------------- online */
 let me = { uid: 'en', name: 'Te' }, core = null, sig = null, net = null, roomId = null, friends = null, figyel = false, L = null, hbT = 0; const szobak = { pub: [], fr: [] };
 async function boot() { if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 7), name: Q.get('name') || 'Teszt' }; sig = localSignal('hgws_rally'); return kesz(); }
-  try { core = await import('../../js/core.js?v=202612111841'); } catch (e) { console.warn(e); } if (!core || core.notConfigured || !core.auth) return kesz();
+  try { core = await import('../../js/core.js?v=202612112057'); } catch (e) { console.warn(e); } if (!core || core.notConfigured || !core.auth) return kesz();
   core.FB.onAuthStateChanged(core.auth, async u => { if (u && !u.isAnonymous) { me = { uid: u.uid, name: u.displayName || 'Tag' }; try { const s = await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid)); if (s.exists()) me.name = s.data().name || me.name; } catch (_) {} sig = fireSignal(core.FB, core.db); } else sig = null; kesz(); }); }
 function kesz() { if (!V && !net && oldal === 'fo') fomenu(); if (!sig || figyel) return; figyel = true;
   const friss = r => { const t = r.updatedAt && (r.updatedAt.toMillis ? r.updatedAt.toMillis() : +r.updatedAt); return !t || Date.now() - t < 3 * 60e3; }, jo = r => r.game === GAME && r.host !== me.uid && r.members.length < r.max && r.state === 'lobby' && friss(r), ujra = () => { if (!V && !net && (oldal === 'online' || oldal === 'fo')) (oldal === 'online' ? onlineLap : fomenu)(); };
