@@ -71,7 +71,7 @@ aside h3{font-size:11px;letter-spacing:.14em;color:var(--mut);font-weight:900;ma
 .mg small{font-weight:700;color:var(--mut);font-size:12px}.mg.fo{background:linear-gradient(180deg,#ffd955,#eeb515);color:#1c1503;border:0}.mg.fo small{color:#5c4706}.mg[disabled]{opacity:.45;pointer-events:none}
 .szintek{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.szintek .mg{justify-content:center;padding:10px}.szintek .mg.akt{border-color:var(--y);color:var(--y)}
 .szab{display:grid;gap:8px;font-size:14px;font-weight:600;color:#cfdbea;line-height:1.4}.szab b{color:var(--y)}
-#toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-140%);background:#0d2238;border:1px solid var(--ln);padding:10px 16px;border-radius:12px;font-weight:800;font-size:14px;transition:transform .25s;z-index:9;max-width:92vw;text-align:center}#toast.on{transform:translate(-50%,0)}
+#toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-260%);background:#0d2238;border:1px solid var(--ln);padding:10px 16px;border-radius:12px;font-weight:800;font-size:14px;transition:transform .25s;z-index:9;max-width:92vw;text-align:center}#toast.on{transform:translate(-50%,0)}
 @keyframes beuszik{from{transform:translateY(40px) scale(.9) rotate(-3deg);opacity:0}}@keyframes lebeg{50%{transform:translateY(-8px)}}@keyframes belyeg{from{transform:rotate(-12deg) scale(2.4);opacity:0}}
 @keyframes ugrik{50%{transform:scale(1.25)}}@keyframes villan{50%{color:#fff;transform:scale(1.15)}}@keyframes pottyan{from{transform:scale(.2);opacity:0}}
 /* keskeny képernyő */

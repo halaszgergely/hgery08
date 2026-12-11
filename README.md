@@ -15,6 +15,7 @@ Statikus oldal (GitHub Pages + Cloudflare), háttér: Firebase (`hgws-7629e`).
 | `jatekok/` | az Arcade játékai, mindegyik a saját mappájában |
 | `jatekok/arcade/` | az Arcade közös kerete (`mag.js`) és a játéklista, ranglista (`arcade.js`) |
 | `jatekok/muszak/` | **HGWS Éjszakai Műszak**: ügyességpróbás reflexjáték (a Dead by Daylight próbáinak mintájára) – `logika.js`: nehézség, próbák, ítélet; `jatek.js`: rajz, hang, menet. Teszt: `node tools/muszakteszt.mjs` |
+| `jatekok/sakk/` | **HGWS Sakk**: teljes szabályú sakk 3D táblán (`sakk.js` – 0x88-as tábla, lépésgenerálás, magyar jelölés, gépi ellenfél: alfa-béta nyugalmi kereséssel és állástáblával, négy szint; `szal.js` – a keresés munkaszála; `fo.js` – Three.js tábla és bábuk, 2D nézet, óra, hang, hálózat: a gazda vezeti a partit a `js/net.js`-en). Teszt: `node tools/sakkteszt.mjs` (perft, mattkeresés, szintek). |
 | `jatekok/licit/` | **HGWS Licit**: árverés-draft játék bot ellen és online (`jatek.js` – szabályok, döntő, botok: a kezdő ökölszabállyal, a profi és a mester a licitjátékok küszöbelméletéből számolt egyensúlyi árral licitál; `fo.js` – menü, megjelenítés, hang, hálózat: gazda-hiteles a `js/net.js`-en, a vendég csak a lépéseit küldi; ha valaki kilép, bot fejezi be helyette). Teszt: `node tools/licitteszt.mjs`. |
 | `jatekok/locsolohaboru/` | **Locsolóháború**: belső nézetű vízicsata botok ellen és online, saját kis WebGL-megjelenítővel (`motor.js`: csúcsszínes hálók, napfény árnyéktérképpel, égbolt, köd). A játékosok, a kaktuszok, a fegyverek és a pályák díszei a `modell/keszlet.bin` készletből jönnek (`modell.js` tölti be; előállítás: `python3 tools/haborumodell.py`, források és licenc: `modell/LICENC.md`); `?rajzolt` mellett minden kódból rajzolt marad. |
 | `jatekok/locsololiga/` | **HGWS Locsolóliga**: 3D autós foci (Rocket League-szerű) botok ellen és online (`sim.js` – aréna, labda, autók, botok, pillanatkép; `rajz.js` – Three.js megjelenítés; `fo.js` – menü, bemenet, hang, hálózat: gazda-hiteles WebRTC a `js/net.js`-en, a kliens előre lejátssza a saját bemenetét). A Three.js-t az `atemelotelep/lib`-ből tölti. Teszt: `node tools/locsololigateszt.mjs` Az autók a Locsoló Város modelljei (`locsolovaros/src/models.js`: `loadCars`, `makeCar`); `?rajzolt` mellett a kódból rajzolt kocsi marad. |
@@ -75,6 +76,8 @@ Automatikusan **december 1. és január 6.** között aktív. Kikapcsolva semmit
 - **Új szezonális téma** (pl. húsvét): egy új bejegyzés a `js/tema.js` `TEMAK` listájában (időszak + saját CSS/JS), a kapcsolók és a beállítások maguktól működnek.
 
 ## Firestore-szabályok – közzététel
+
+A `rooms` szabály bővült a HGWS Sakkal és a HGWS Rallyval (`sakk`, `rally` játék, nyilvános szobák a gyors meccshez) – közzététel nélkül az online részük nem tud szobát nyitni.
 
 A `rooms` szabály bővült a HGWS Licittel (`licit` játék, nyilvános szobák a gyors meccshez) – közzététel nélkül az online része nem tud szobát nyitni.
 

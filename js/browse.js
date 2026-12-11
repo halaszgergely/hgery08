@@ -1,17 +1,17 @@
 // HGWS – Netflix-stílusú filmes felület: kezdőlap, filmtár, saját lista, keresés, részletek, lejátszó
-import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612111617';
-import { stageHtml, confirmBox, modal } from './ui.js?v=202612111617';
-import * as Player from './player.js?v=202612111617';
-import * as Party from './party.js?v=202612111617';
-import * as Premier from './premier.js?v=202612111617';
-import * as VP from './vplayer.js?v=202612111617';
-import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612111617';
-import * as Promo from './promo.js?v=202612111617';
-import * as ArcL from './arcade-lista.js?v=202612111617';
-import { JATEKOK } from './arcade-manifest.js?v=202612111617';
-import * as JB from './jatek-beall.js?v=202612111617';
-import * as Tabs from './tabs.js?v=202612111617';
-import { unlistedHtml as eszkozUnl } from './eszkozok.js?v=202612111617';
+import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612111633';
+import { stageHtml, confirmBox, modal } from './ui.js?v=202612111633';
+import * as Player from './player.js?v=202612111633';
+import * as Party from './party.js?v=202612111633';
+import * as Premier from './premier.js?v=202612111633';
+import * as VP from './vplayer.js?v=202612111633';
+import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612111633';
+import * as Promo from './promo.js?v=202612111633';
+import * as ArcL from './arcade-lista.js?v=202612111633';
+import { JATEKOK } from './arcade-manifest.js?v=202612111633';
+import * as JB from './jatek-beall.js?v=202612111633';
+import * as Tabs from './tabs.js?v=202612111633';
+import { unlistedHtml as eszkozUnl } from './eszkozok.js?v=202612111633';
 
 let C = null;
 export function init(ctx) { C = ctx; Promo.setup({ videos: () => C.S.videos, open: id => detail(id) }); }
@@ -290,6 +290,7 @@ export const GAMES = [
   { id: 'locsolofront', name: 'HGWS Locsolófront', icon: '🗺️', unit: 'p', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' p', desc: 'Valós idejű területfoglaló stratégia – rekord: a legnagyobb elért terület (‰) és a győzelmi bónusz.', c: '#4aa8ff' },
   { id: 'tozsde', name: 'HGWS Tőzsde', icon: '📈', unit: 'H$', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' H$', desc: 'Kereskedés kitalált HGWS-részvényekkel 1 000 000 H$-ból – rekord: a valaha elért legnagyobb nettó vagyon.', c: '#ffb000' },
   { id: 'muszak', name: 'HGWS Éjszakai Műszak', icon: '🔧', unit: 'pont', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' pont', desc: 'Szivattyújavítás éjjel, véletlenül felugró, egyre nehezebb ügyességpróbákkal – három hiba után Szikkadt Szilárd elkap.', c: '#d6312b' },
+  { id: 'sakk', name: 'HGWS Sakk', icon: '♟️', unit: 'pont', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' pont', desc: 'Sakk gép ellen és online – rekord: a legjobb győzelmed pontszáma (erősebb ellenfél és gyorsabb matt többet ér).', c: '#2f8bff' },
   { id: 'licit', name: 'HGWS Licit', icon: '🔨', unit: 'pont', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' pont', desc: 'Árverés-draft bot ellen vagy online: licitálj brigádot, nyerd meg a döntőt – rekord: a legjobb meccsed pontszáma.', c: '#f2c230' },
   { id: 'locsololiga', name: 'HGWS Locsolóliga', icon: '⚽', unit: 'pont', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' pont', desc: 'Autós foci turbóval és vetődéssel, botok ellen vagy online – rekord: a legjobb meccsed pontszáma.', c: '#2f8bff' },
   { id: 'dronkert', name: 'HGWS Drónkert', icon: '🛸', unit: 'pont', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' pont', desc: 'Programozós kertjáték: a drónt a saját kódod vezérli – rekord: minél hamarabb megszerzett Arany Locsolófej.', c: '#5ee08a' },
