@@ -1,29 +1,29 @@
 /* HGWS Vízfuvar – főprogram: betöltés (a Légi Öntözés domborzata, terepe, égboltja és OSM-világa), játékhurok rögzített 120 Hz-es fizikával,
    kamerák, fuvarok, töltés és lerakás, tankolás, rádió, mentés, ranglista, dev mód. */
 import * as THREE from 'three';
-import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612111841';
-import { epitJarmu, salAnim, poseModel, loadChars } from './jarmuvek.js?v=202612111841';
-import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612111841';
-import { createPlaces } from './helyszinek.js?v=202612111841';
-import { createStreetScene } from './utcakep.js?v=202612111841';
-import { createAudio } from './hang.js?v=202612111841';
-import { createRadio } from './radio.js?v=202612111841';
-import { createHud } from './hud.js?v=202612111841';
-import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612111841';
-import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612111841';
-import { createUI } from './ui.js?v=202612111841';
-import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon, migral, kapacitas, ballonAr, literAr, toltoSeb, hangolas, feltetel, garazsHely, maxSofor, javitasAr, tuningAr, tuningSzint, engedelyFelt, szint as fSzint } from './gazdasag.js?v=202612111841';
-import { FEJLESZTESEK, ENGEDELYEK, TUNING, KATEGORIAK } from './config.js?v=202612111841';
-import { epitPotkocsi } from './jarmuvek.js?v=202612111841';
-import { createTrailer, stepTrailer } from './potkocsi.js?v=202612111841';
-import { createGold } from './arany.js?v=202612111841';
-import { createSpray } from './vizfx.js?v=202612111841';
-import { mergeGeometries } from '../../../eszkozok/lib/three-addons/utils/BufferGeometryUtils.js?v=202612111841';
-import { ballon as ballonMesh } from './modellkit.js?v=202612111841';
-import * as RL from './ranglista.js?v=202612111841';
-import { createStreetLights } from './kozvilagitas.js?v=202612111841';
-import * as DG from './dolgozok.js?v=202612111841';
-import { createRouter } from './utvonal.js?v=202612111841';
+import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612112026';
+import { epitJarmu, salAnim, poseModel, loadChars } from './jarmuvek.js?v=202612112026';
+import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612112026';
+import { createPlaces } from './helyszinek.js?v=202612112026';
+import { createStreetScene } from './utcakep.js?v=202612112026';
+import { createAudio } from './hang.js?v=202612112026';
+import { createRadio } from './radio.js?v=202612112026';
+import { createHud } from './hud.js?v=202612112026';
+import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612112026';
+import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612112026';
+import { createUI } from './ui.js?v=202612112026';
+import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon, migral, kapacitas, ballonAr, literAr, toltoSeb, hangolas, feltetel, garazsHely, maxSofor, javitasAr, tuningAr, tuningSzint, engedelyFelt, szint as fSzint } from './gazdasag.js?v=202612112026';
+import { FEJLESZTESEK, ENGEDELYEK, TUNING, KATEGORIAK } from './config.js?v=202612112026';
+import { epitPotkocsi } from './jarmuvek.js?v=202612112026';
+import { createTrailer, stepTrailer } from './potkocsi.js?v=202612112026';
+import { createGold } from './arany.js?v=202612112026';
+import { createSpray } from './vizfx.js?v=202612112026';
+import { mergeGeometries } from '../../../eszkozok/lib/three-addons/utils/BufferGeometryUtils.js?v=202612112026';
+import { ballon as ballonMesh } from './modellkit.js?v=202612112026';
+import * as RL from './ranglista.js?v=202612112026';
+import { createStreetLights } from './kozvilagitas.js?v=202612112026';
+import * as DG from './dolgozok.js?v=202612112026';
+import { createRouter } from './utvonal.js?v=202612112026';
 
 // a Légi Öntözés világa egyetlen, verziózott belépési ponton át (így a modulok mindig összetartoznak)
 const K = await import(new URL('../../legiontozes/js/vilagkit.js', import.meta.url).href); const GEO = K.GEO; setGeo(GEO);
