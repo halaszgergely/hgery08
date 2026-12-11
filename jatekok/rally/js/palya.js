@@ -1,6 +1,6 @@
 /* HGWS RALLY – a szakasz logikája (rajz nélkül; a böngésző, a botok és a Node-teszt is ezt használja):
    középvonal mintákban (2,5 m), magasság, görbület, a terep és az úttest magassága, legközelebbi útpont keresése, fák és kövek (ütközéshez), itiner, sebességprofil. */
-import { FELULET } from './adat.js?v=202612112057';
+import { FELULET } from './adat.js?v=202612112120';
 export const DS = 2.5;
 export const rng = m => { let s = (m * 2654435761) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
 const h2 = (x, z, m) => { const v = Math.sin(x * 127.1 + z * 311.7 + m * 74.7) * 43758.5453; return v - Math.floor(v); };

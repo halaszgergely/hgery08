@@ -1,10 +1,10 @@
 /* HGWS RALLY – a játék: menük, futam, gépi ellenfelek, bajnokság, online szobák, műszerfal, bevitel. */
-import { AUTOK, AUTO, OSZTALYOK, SZAKASZOK, SZAKASZ, BAJNOKSAGOK, PONTOK, BOTNEVEK, FELULET, GAME } from './js/adat.js?v=202612112057';
-import { epitPalya, sebessegProfil, alapido, DS } from './js/palya.js?v=202612112057';
-import { ujAuto, lepes, botVezet, visszahelyez } from './js/fizika.js?v=202612112057';
-import { keszitRajz } from './js/vilag.js?v=202612112057';
-import * as HANG from './js/hang.js?v=202612112057';
-import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612112057';
+import { AUTOK, AUTO, OSZTALYOK, SZAKASZOK, SZAKASZ, BAJNOKSAGOK, PONTOK, BOTNEVEK, FELULET, GAME } from './js/adat.js?v=202612112120';
+import { epitPalya, sebessegProfil, alapido, DS } from './js/palya.js?v=202612112120';
+import { ujAuto, lepes, botVezet, visszahelyez } from './js/fizika.js?v=202612112120';
+import { keszitRajz } from './js/vilag.js?v=202612112120';
+import * as HANG from './js/hang.js?v=202612112120';
+import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612112120';
 
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), LOCAL = Q.has('local'), TESZT = Q.has('teszt'), VER = new URL(import.meta.url).searchParams.get('v');
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem('hgws_rally_' + k); localStorage.setItem('hgws_rally_' + k, v); } catch (_) { return null; } };
@@ -12,7 +12,7 @@ const JS = (k, alap) => { try { const v = JSON.parse(LS(k)); return v ?? alap; }
 const szorit = (v, a, b) => v < a ? a : v > b ? b : v, esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const idoSz = (t, szazad) => t == null || !isFinite(t) ? '–' : `${Math.floor(t / 60)}:${(t % 60).toFixed(szazad ? 2 : 1).padStart(szazad ? 5 : 4, '0')}`;
 const ERINTO = matchMedia('(pointer: coarse)').matches, SZINT = [['Kezdő', .8], ['Haladó', .88], ['Profi', .94], ['Legenda', .99]], FNEV = { aszfalt: 'aszfalt', murva: 'murva', ho: 'hó', sar: 'sár' }, HAJT = { awd: '4×4', rwd: 'hátsókerék', fwd: 'elsőkerék' };
-const beall = Object.assign({ min: ERINTO ? 1 : 2, hang: true, navi: true, nezet: 0 }, JS('beall', {})), M = Object.assign({ oszt: 'grb', auto: 'kvattro', szakasz: 'locsolovolgy', szint: 1, botok: 5 }, JS('menu', {}));
+const beall = Object.assign({ min: ERINTO ? 1 : 2, hang: true, navi: true, nezet: 0, valto: 'auto' }, JS('beall', {})), M = Object.assign({ oszt: 'grb', auto: 'kvattro', szakasz: 'locsolovolgy', szint: 1, botok: 5 }, JS('menu', {}));
 if (!AUTO[M.auto]) M.auto = 'kvattro'; if (!SZAKASZ[M.szakasz]) M.szakasz = 'locsolovolgy'; M.oszt = AUTO[M.auto].oszt;
 const R = keszitRajz($('#c')); R.minoseg = beall.min; R.meret(); HANG.hangBe(beall.hang); HANG.beszedBe(beall.navi);
 let toastT = 0; function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('be'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('be'), 2600); }
@@ -22,30 +22,31 @@ const PALYAK = {}; async function palya(id) { if (PALYAK[id]) return PALYAK[id];
 const BEMUTATO = { id: 'bemutato', nev: '', tipus: 'kitalalt', felulet: 'aszfalt', tema: 'erdo', ido: 'nappal', mag: 3, hossz: 240, hw: 5, kanyar: [90, 140], egyenes: [60, 100], hajtu: 0, domb: 5 };
 let bem = null, bemSor = 0, V = null;
 async function bemutat(A) { const sor = ++bemSor; if (V) return; if (!bem) bem = { P: epitPalya(BEMUTATO), c: null, vis: null, A: null }; if (R.P !== bem.P) { bem.vis = null; await R.betolt(bem.P); if (sor !== bemSor || V) return; }
-  if (bem.A === A && bem.vis) return; await R.elolt([A.modell]); if (sor !== bemSor || V || R.P !== bem.P) return; if (bem.vis) bem.vis.torol(); const c = ujAuto(A, bem.P), i = 40; c.x = bem.P.X[i]; c.z = bem.P.Z[i]; c.y = bem.P.Y[i]; c.yaw = Math.atan2(bem.P.TX[i], -bem.P.TZ[i]); c.pi = i; bem.A = A; bem.c = c; bem.vis = R.auto(A, 1, true); bem.vis.frissit(c, 0); R.kameraVissza(); }
+  if (bem.A === A && bem.vis) return; await R.elolt([A.modell], [A.id]); if (sor !== bemSor || V || R.P !== bem.P) return; if (bem.vis) bem.vis.torol(); const c = ujAuto(A, bem.P), i = 40; c.x = bem.P.X[i]; c.z = bem.P.Z[i]; c.y = bem.P.Y[i]; c.yaw = Math.atan2(bem.P.TX[i], -bem.P.TZ[i]); c.pi = i; bem.A = A; bem.c = c; bem.vis = R.auto(A, 1, true); bem.vis.frissit(c, 0); R.kameraVissza(); }
 
 /* ---------------------------------------------------------------- bevitel */
-const bill = {}, erint = { bal: 0, jobb: 0, gaz: 0, fek: 0, kezi: 0 };
-addEventListener('keydown', e => { if (e.repeat) return; bill[e.code] = 1; HANG.hangIndit(); if (!V) return; if (e.code === 'Escape' || e.code === 'KeyP') szunet(); else if (e.code === 'KeyR') kezzelVissza(); else if (e.code === 'KeyC') kamera(); if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); });
+const bill = {}, erint = { bal: 0, jobb: 0, gaz: 0, fek: 0, kezi: 0, fel: 0, le: 0 };
+addEventListener('keydown', e => { if (e.repeat) return; bill[e.code] = 1; HANG.hangIndit(); if (!V) return; if (e.code === 'Escape' || e.code === 'KeyP') szunet(); else if (e.code === 'KeyR') kezzelVissza(); else if (e.code === 'KeyC') kamera(); else if (e.code === 'KeyE') valtKer = 1; else if (e.code === 'KeyQ') valtKer = -1; if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', e => { bill[e.code] = 0; }); addEventListener('blur', () => { for (const k in bill) bill[k] = 0; });
 for (const b of document.querySelectorAll('#erint button')) { const k = b.dataset.e, le = e => { e.preventDefault(); erint[k] = 1; b.classList.add('le'); HANG.hangIndit(); try { b.setPointerCapture(e.pointerId); } catch (_) {} }, fel = () => { erint[k] = 0; b.classList.remove('le'); }; b.addEventListener('pointerdown', le); b.addEventListener('pointerup', fel); b.addEventListener('pointercancel', fel); b.addEventListener('lostpointercapture', fel); }
 /* billentyűnél és érintőgombnál a kormány és a gáz fokozatosan épül fel, nagy sebességnél kisebb a kitérés; a kontroller karja közvetlen */
-let kSima = 0, gSima = 0;
+let kSima = 0, gSima = 0, valtKer = 0, gpElozo = [0, 0], erElozo = [0, 0];
 function bemenet(be) { const kd = szorit((bill.ArrowRight || bill.KeyD ? 1 : 0) - (bill.ArrowLeft || bill.KeyA ? 1 : 0) + erint.jobb - erint.bal, -1, 1), gd = bill.ArrowUp || bill.KeyW || erint.gaz ? 1 : 0; let ka = 0, ga = 0, f = bill.ArrowDown || bill.KeyS || erint.fek ? 1 : 0, kz = bill.Space || erint.kezi ? 1 : 0;
-  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null; if (gp) { const x = gp.axes[0] || 0, b = i => gp.buttons[i] ? gp.buttons[i].value || (gp.buttons[i].pressed ? 1 : 0) : 0; if (Math.abs(x) > .08) ka = Math.sign(x) * ((Math.abs(x) - .08) / .92) ** 1.5; ga = Math.max(b(7), b(0)); f = Math.max(f, b(6), b(2)); kz = kz || b(1) > .5 || b(5) > .5 ? 1 : 0; if (b(14)) ka -= 1; if (b(15)) ka += 1; }
+  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null; if (gp) { const x = gp.axes[0] || 0, b = i => gp.buttons[i] ? gp.buttons[i].value || (gp.buttons[i].pressed ? 1 : 0) : 0; if (Math.abs(x) > .08) ka = Math.sign(x) * ((Math.abs(x) - .08) / .92) ** 1.5; ga = Math.max(b(7), b(0)); f = Math.max(f, b(6), b(2)); kz = kz || b(1) > .5 || b(5) > .5 ? 1 : 0; if (b(14)) ka -= 1; if (b(15)) ka += 1; const fel = b(3) > .5 ? 1 : 0, le = b(4) > .5 ? 1 : 0; if (fel && !gpElozo[0]) valtKer = 1; if (le && !gpElozo[1]) valtKer = -1; gpElozo = [fel, le]; }   /* Y: felváltás, LB: visszaváltás */
+  if (erint.fel && !erElozo[0]) valtKer = 1; if (erint.le && !erElozo[1]) valtKer = -1; erElozo = [erint.fel, erint.le];
   const c = V && V.sajat ? V.sajat.c : null, seb = c ? c.seb : 0, celK = kd * (.6 + .24 / (1 + seb * seb / 350)), lep = H * (celK === 0 || celK * kSima < 0 ? 4.5 : 2.3); kSima += szorit(celK - kSima, -lep, lep); gSima += szorit(gd - gSima, -H * 9, H * 3.2); if (c && gd && c.porges > .25 && c.csuszas > .24) gSima = Math.min(gSima, .72);   /* kipörgő, sodródó kocsinál a gázsegéd visszavesz */
-  be.kormany = szorit(kSima + ka, -1, 1); be.gaz = Math.max(gSima, ga); be.fek = f; be.kezi = kz; return be; }
+  be.kormany = szorit(kSima + ka, -1, 1); be.gaz = Math.max(gSima, ga); be.fek = f; be.kezi = kz; if (valtKer) { be.valt = valtKer; valtKer = 0; } return be; }
 
 /* ---------------------------------------------------------------- futam */
 const H = 1 / 120, ALL = () => ({ kormany: 0, gaz: 0, fek: 0, kezi: 0 });
 /* az ellenfelek áttetszők, amíg közel vannak (nincs ütközés köztük) */
 function szellem(vis) { const uj = new Map(), l = []; vis.g.traverse(m => { if (!m.isMesh) return; let a = uj.get(m.material); if (!a) { a = m.material.clone(); a.transparent = true; a.userData.alap = a.opacity; uj.set(m.material, a); l.push(a); } m.material = a; m.castShadow = false; m.renderOrder = 3; }); vis.anyag = l; vis.atl = 1; }   /* az útszalag (átlátszó szélű) után rajzolódnak, különben az eltakarná őket */
 async function indit(opt) { bemSor++; if (bem) bem.vis = null; $('#menu').hidden = true; $('#hud').hidden = true; $('#tolt').hidden = false; $('#toltNev').textContent = SZAKASZ[opt.szakasz].nev; $('#toltSav').style.width = '2%'; V = { toltes: true, mod: opt.mod }; hudSzunet(false);
-  let P; try { P = await palya(opt.szakasz); await R.elolt([AUTO[opt.auto].modell, ...opt.ellen.map(e => AUTO[e.auto].modell)]); await R.betolt(P, f => { $('#toltSav').style.width = Math.round(f * 100) + '%'; }); } catch (e) { console.error(e); V = null; $('#tolt').hidden = true; toast('A szakasz nem töltődött be.'); if (net) szobaLap(); else fomenu(); return; }
+  let P; try { P = await palya(opt.szakasz); await R.elolt([AUTO[opt.auto].modell, ...opt.ellen.map(e => AUTO[e.auto].modell)], [opt.auto, ...opt.ellen.map(e => e.auto)]); await R.betolt(P, f => { $('#toltSav').style.width = Math.round(f * 100) + '%'; }); } catch (e) { console.error(e); V = null; $('#tolt').hidden = true; toast('A szakasz nem töltődött be.'); if (net) szobaLap(); else fomenu(); return; }
   const A = AUTO[opt.auto], sajat = { azon: me.uid, nev: me.name, A, c: ujAuto(A, P), vis: R.auto(A, 1, true), be: ALL(), tipus: 'en' };
   const tobbi = opt.ellen.map((e, i) => { const Ae = AUTO[e.auto], o = { ...e, A: Ae, c: ujAuto(Ae, P), vis: R.auto(Ae, i + 2, false), be: ALL(), prof: e.tipus === 'bot' ? sebessegProfil(P, Ae, 1) : null, cel: null, vegIdo: null }; szellem(o.vis); return o; });
   V = { ...opt, P, A, sajat, tobbi, t: -3.8, all: opt.mod === 'online' ? 'var' : 'szamol', halmoz: 0, jegyI: 0, mondva: -1, szunet: false, kuldT: 0, hudT: 0, rosszT: 0, utElozo: 0, gazElozo: 0, lampa: -1, celT: 0, kesz: new Set(), ref: alapido(P, A, 1) };
-  for (const j of [sajat, ...tobbi]) j.vis.frissit(j.c, 0); R.kameraVissza(); hudKezd(); $('#tolt').hidden = true; $('#hud').hidden = false; $('#erint').hidden = !ERINTO;
+  for (const j of [sajat, ...tobbi]) j.vis.frissit(j.c, 0); R.kameraVissza(); hudKezd(); $('#tolt').hidden = true; $('#hud').hidden = false; $('#erint').hidden = !ERINTO; valtoBe();
   if (opt.mod === 'online') { if (opt.gazda) { V.kesz.add(me.uid); V.varT = performance.now(); gazdaVar(); } else { net.send(JSON.stringify({ e: 'kesz' }), true); if (opt.mehet) mehet(); else uzen('Várakozás a többiekre…', 60); } } }
 function mehet() { if (!V || V.all !== 'var') return; V.all = 'szamol'; V.t = -3.8; uzen('', 0); }
 function becsul(j) { const c = j.c; if (c.kesz) return c.ido + c.buntetes; if (j.vegIdo != null) return j.vegIdo; if (j.tipus !== 'bot') return null; let t = 0; for (let i = Math.max(c.pi, V.P.kezd); i < V.P.cel; i++) t += DS / Math.max(2, j.prof[i] * j.ugy); return c.ido + c.buntetes + t * 1.04; }
@@ -75,7 +76,7 @@ function lampak(l) { const el = $('#lampak'); el.hidden = l < 0; el.className = 
 function hudKezd() { const P = V.P; $('#szakasz').textContent = P.def.nev; $('#bunt').textContent = ''; $('#halad').innerHTML = '<i id="celj"></i>' + V.tobbi.map((_, i) => `<i class="p" data-i="${i}"></i>`).join('') + '<i class="p en"></i>'; V.pontok = [...$('#halad').querySelectorAll('.p')]; lampak(-1); uzen('', 0); $('#itiner').innerHTML = ''; $('#allas').innerHTML = ''; V.itKulcs = ''; }
 function jegySzoveg(j) { return j.tip === 'u' ? 'ugrató' : (j.tip === 'j' ? 'jobb ' : 'bal ') + (j.fok === 1 ? 'hajtű' : SZAM[j.fok]) + (j.hosszu ? ', hosszú' : ''); }
 function hud(dt) { const s = V.sajat, c = s.c, P = V.P, fmax = c.A.ford[2];
-  $('#ido').textContent = idoSz(V.all === 'megy' || V.all === 'cel' ? c.ido : 0); $('#seb').textContent = Math.round(Math.abs(c.seb) * 3.6); $('#fok').textContent = c.u < -.5 ? 'R' : c.fokozat + 1; const f = $('#ford').firstElementChild; f.style.width = szorit(c.ford / fmax * 100, 0, 100) + '%'; f.className = c.ford > fmax * .93 ? 'piros' : c.ford > fmax * .8 ? 'sarga' : '';
+  $('#ido').textContent = idoSz(V.all === 'megy' || V.all === 'cel' ? c.ido : 0); $('#seb').textContent = Math.round(Math.abs(c.seb) * 3.6); $('#fok').textContent = c.fokozat < 0 || c.hatra ? 'R' : c.fokozat + 1; const f = $('#ford').firstElementChild; f.style.width = szorit(c.ford / fmax * 100, 0, 100) + '%'; f.className = c.ford > fmax * .93 ? 'piros' : c.ford > fmax * .8 ? 'sarga' : '';
   V.pontok[V.pontok.length - 1].style.left = szorit((c.pi - P.kezd) / (P.cel - P.kezd) * 100, 0, 100) + '%';
   /* ütés, lefújás, itiner felolvasása */
   if (c.utes > V.utElozo + .12) HANG.utes(c.utes); V.utElozo = c.utes; if (c.A.turbo && V.gazElozo > .5 && s.be.gaz < .1 && c.toltes > .55) HANG.lefuj(); V.gazElozo = s.be.gaz;
@@ -91,7 +92,9 @@ function hud(dt) { const s = V.sajat, c = s.c, P = V.P, fmax = c.A.ford[2];
 function rajzFutam(dt) { const s = V.sajat; s.vis.frissit(s.c, dt, s.be); for (const b of V.tobbi) { b.vis.frissit(b.c, dt, b.be); const tav = Math.hypot(b.c.x - s.c.x, b.c.z - s.c.z), tavK = Math.hypot(b.c.x - R.kam.position.x, b.c.z - R.kam.position.z), a = Math.min(szorit((tav - 3) / 13, 0, 1), szorit((tavK - 4.5) / 8, 0, 1)); b.vis.g.visible = a > .03; if (Math.abs(a - b.vis.atl) > .02) { b.vis.atl = a; for (const m of b.vis.anyag) { m.opacity = m.userData.alap * a; m.depthWrite = a > .9; } } }   /* a rajtnál egymáson álló kocsik nem látszanak, távolodva tűnnek elő */
   R.kep(s.c, dt, beall.nezet); hud(dt); HANG.hangFrissit(V.szunet && V.mod !== 'online' ? null : s.c, s.be.gaz); }
 function szunet(ki) { if (!V || V.toltes || V.tabla) return; V.szunet = ki === undefined ? !V.szunet : ki; hudSzunet(V.szunet); }
-function hudSzunet(be) { if (!be) { if (V && !V.tabla) $('#menu').hidden = true; return; } lap(`<h2>SZÜNET</h2><div class="fo"><button class="mg" data-m="folytat">Folytatás</button>${V.mod === 'online' ? '' : '<button class="mg" data-m="ujra">Újrakezdés</button>'}<button class="mg" data-m="felad">Kilépés</button></div>`, 'keskeny'); }
+function hudSzunet(be) { if (!be) { if (V && !V.tabla) $('#menu').hidden = true; return; } lap(`<h2>SZÜNET</h2><div class="fo"><button class="mg" data-m="folytat">Folytatás</button>${V.mod === 'online' ? '' : '<button class="mg" data-m="ujra">Újrakezdés</button>'}<button class="mg" data-m="valto">Váltó: ${beall.valto === 'kezi' ? 'kézi' : 'automata'}</button><button class="mg" data-m="felad">Kilépés</button></div>`, 'keskeny'); }
+/* kézi / automata váltó: a saját kocsira és az érintőgombokra */
+function valtoBe() { const k = beall.valto === 'kezi'; if (V && V.sajat) V.sajat.c.kezV = k; for (const b of document.querySelectorAll('#erint [data-e=fel], #erint [data-e=le]')) b.hidden = !k; }
 
 /* ---------------------------------------------------------------- cél, eredmény, bajnokság */
 let kuldve = 0;
@@ -114,7 +117,7 @@ function bajRajt(id) { const B = BAJNOKSAGOK.find(b => b.id === id), st = JS('ba
 /* ---------------------------------------------------------------- online */
 let me = { uid: 'en', name: 'Te' }, core = null, sig = null, net = null, roomId = null, friends = null, figyel = false, L = null, hbT = 0; const szobak = { pub: [], fr: [] };
 async function boot() { if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 7), name: Q.get('name') || 'Teszt' }; sig = localSignal('hgws_rally'); return kesz(); }
-  try { core = await import('../../js/core.js?v=202612112057'); } catch (e) { console.warn(e); } if (!core || core.notConfigured || !core.auth) return kesz();
+  try { core = await import('../../js/core.js?v=202612112120'); } catch (e) { console.warn(e); } if (!core || core.notConfigured || !core.auth) return kesz();
   core.FB.onAuthStateChanged(core.auth, async u => { if (u && !u.isAnonymous) { me = { uid: u.uid, name: u.displayName || 'Tag' }; try { const s = await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid)); if (s.exists()) me.name = s.data().name || me.name; } catch (_) {} sig = fireSignal(core.FB, core.db); } else sig = null; kesz(); }); }
 function kesz() { if (!V && !net && oldal === 'fo') fomenu(); if (!sig || figyel) return; figyel = true;
   const friss = r => { const t = r.updatedAt && (r.updatedAt.toMillis ? r.updatedAt.toMillis() : +r.updatedAt); return !t || Date.now() - t < 3 * 60e3; }, jo = r => r.game === GAME && r.host !== me.uid && r.members.length < r.max && r.state === 'lobby' && friss(r), ujra = () => { if (!V && !net && (oldal === 'online' || oldal === 'fo')) (oldal === 'online' ? onlineLap : fomenu)(); };
@@ -185,9 +188,9 @@ function szobaLap() { oldal = 'szoba'; if (!L) return lap('<h2>SZOBA</h2><p clas
   <h3>AUTÓ</h3>${autoValaszto(szabad ? AUTO[auto].oszt : L.oszt, auto, !szabad)}
   ${gazda ? `<h3>KATEGÓRIA</h3>${seg('loszt', L.oszt, [['szabad', 'Szabad'], ...OSZTALYOK.map(o => [o.id, o.rovid])])}<h3>SZAKASZ</h3>${szakaszLista(L.sz)}<h3>GÉPI VERSENYZŐK</h3>${seg('lbot', L.botok, [[0, '0'], [2, '2'], [4, '4']])}${seg('lszint', L.szint, SZINT.map((s, i) => [i, s[0]]))}` : `<p class="hely"><b>${esc(SZAKASZ[L.sz].nev)}</b> · ${SZAKASZ[L.sz].km.toFixed(1)} km · ${FNEV[SZAKASZ[L.sz].felulet]}</p>`}
   <div class="sorg">${gazda ? '<button class="rajt" data-m="oRajt">RAJT</button>' : `<span class="var">${L.fut ? 'Futam közben – a következőre beszállsz' : 'A gazda indít'}</span>`}<button class="mg" data-m="kilep">Kilépés</button></div>`, 'szeles'); }
-function beallLap() { oldal = 'beall'; lap(vissza('BEÁLLÍTÁSOK') + `<h3>MINŐSÉG</h3>${seg('min', beall.min, [[0, 'Alacsony'], [1, 'Közepes'], [2, 'Magas']])}<h3>HANG</h3>${seg('hang', beall.hang ? 1 : 0, [[1, 'Be'], [0, 'Ki']])}<h3>NAVIGÁTOR HANGJA</h3>${seg('navi', beall.navi ? 1 : 0, [[1, 'Be'], [0, 'Ki']])}<h3>KAMERA</h3>${seg('nezet', beall.nezet, [[0, 'Követő'], [1, 'Távoli'], [2, 'Motorháztető']])}`, 'keskeny'); }
+function beallLap() { oldal = 'beall'; lap(vissza('BEÁLLÍTÁSOK') + `<h3>MINŐSÉG</h3>${seg('min', beall.min, [[0, 'Alacsony'], [1, 'Közepes'], [2, 'Magas']])}<h3>HANG</h3>${seg('hang', beall.hang ? 1 : 0, [[1, 'Be'], [0, 'Ki']])}<h3>NAVIGÁTOR HANGJA</h3>${seg('navi', beall.navi ? 1 : 0, [[1, 'Be'], [0, 'Ki']])}<h3>KAMERA</h3>${seg('nezet', beall.nezet, [[0, 'Követő'], [1, 'Távoli'], [2, 'Motorháztető']])}<h3>VÁLTÓ</h3>${seg('valto', beall.valto === 'kezi' ? 1 : 0, [[0, 'Automata'], [1, 'Kézi']])}`, 'keskeny'); }
 const KEZ = { fo: fomenu, gyors: gyorsLap, bajnok: bajnokLista, online: onlineLap, beall: beallLap, rajt: gyorsRajt,
-  folytat: () => szunet(false), ujra: () => { const o = { mod: V.mod, szakasz: V.szakasz, auto: V.auto, ellen: V.tobbi.map(b => ({ azon: b.azon, nev: b.nev, auto: b.auto, ugy: b.ugy, tipus: 'bot' })), bajnok: V.bajnok }; if (o.mod === 'bajnok') return; futamVege(); indit(o); },
+  folytat: () => szunet(false), valto: () => { beall.valto = beall.valto === 'kezi' ? 'auto' : 'kezi'; JSI('beall', beall); valtoBe(); hudSzunet(true); }, ujra: () => { const o = { mod: V.mod, szakasz: V.szakasz, auto: V.auto, ellen: V.tobbi.map(b => ({ azon: b.azon, nev: b.nev, auto: b.auto, ugy: b.ugy, tipus: 'bot' })), bajnok: V.bajnok }; if (o.mod === 'bajnok') return; futamVege(); indit(o); },
   felad: () => { const m = V && V.mod, b = V && V.bajnok; if (m === 'online') return kilep(); futamVege(); if (m === 'bajnok') bajnokLap(b); else fomenu(); },
   bajTovabb: () => { const b = V.bajnok; futamVege(); bajnokLap(b); }, bajIndul: () => { JSI('baj_' + bajId, { auto: bajAuto, szint: M.szint, kor: 0, pont: {}, kesz: false }); JSI('menu', M); bajRajt(bajId); }, bajRajt: () => bajRajt(bajId), bajUj: () => { try { localStorage.removeItem('hgws_rally_baj_' + bajId); } catch (_) {} bajnokLap(bajId); },
   oGyors: () => { if (!sig) return toast(NINCS); const r = szobak.pub[0]; if (r) belep(r.id); else ujSzoba(true); }, oBarat: () => ujSzoba(false), oRajt: gazdaRajt, kilep, link, lezar: () => gazdaEllenor(true), szobaba: () => { futamVege(); szobaLap(); } };
@@ -198,7 +201,7 @@ $('#lap').addEventListener('click', e => { const b = e.target.closest('button,a'
   if (d.sz) { if (oldal === 'szoba') { if (net && net.isHost()) { L.sz = d.sz; lobbiKuld(); } return; } M.szakasz = d.sz; return gyorsLap(); }
   if (d.baj) return bajnokLap(d.baj); if (d.szoba) return belep(d.szoba);
   if (d.s) { const v = d.v; if (d.s === 'botok') { M.botok = +v; gyorsLap(); } else if (d.s === 'szint') { M.szint = +v; oldal === 'baj' ? bajnokLap(bajId) : gyorsLap(); } else if (d.s === 'loszt') { L.oszt = v; lobbiKuld(); } else if (d.s === 'lbot') { L.botok = +v; lobbiKuld(); } else if (d.s === 'lszint') { L.szint = +v; lobbiKuld(); }
-    else { if (d.s === 'min') { beall.min = +v; R.minoseg = +v; R.meret(); bem = null; } else if (d.s === 'hang') { beall.hang = v === '1'; HANG.hangBe(beall.hang); } else if (d.s === 'navi') { beall.navi = v === '1'; HANG.beszedBe(beall.navi); } else if (d.s === 'nezet') beall.nezet = +v; JSI('beall', beall); beallLap(); } } });
+    else { if (d.s === 'min') { beall.min = +v; R.minoseg = +v; R.meret(); bem = null; } else if (d.s === 'hang') { beall.hang = v === '1'; HANG.hangBe(beall.hang); } else if (d.s === 'navi') { beall.navi = v === '1'; HANG.beszedBe(beall.navi); } else if (d.s === 'nezet') beall.nezet = +v; else if (d.s === 'valto') { beall.valto = v === '1' ? 'kezi' : 'auto'; valtoBe(); } JSI('beall', beall); beallLap(); } } });
 function autoValt(a) { M.auto = a; if (net && net.isHost()) { L.j.find(j => j[0] === me.uid)[2] = a; lobbiKuld(); } else if (net) { net.send(JSON.stringify({ e: 'auto', auto: a }), true); const en = L && L.j.find(j => j[0] === me.uid); if (en) en[2] = a; szobaLap(); } }
 $('#sarok').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; if (g === 'kamera') kamera(); else if (g === 'vissza') kezzelVissza(); else szunet(); });
 

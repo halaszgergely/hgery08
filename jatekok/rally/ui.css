@@ -58,3 +58,4 @@ header{display:flex;align-items:center;gap:10px;margin-bottom:2px}header h2{flex
   #halad{bottom:auto;top:calc(4px + env(safe-area-inset-top));width:44vw;height:4px}#kozep{font-size:19px}#lampak i{width:32px;height:32px}
 }
 @media (max-width:760px) and (orientation:portrait){#itiner{top:calc(118px + env(safe-area-inset-top))}#allas{top:calc(58px + env(safe-area-inset-top))}}
+#erint [data-e=fel],#erint [data-e=le]{right:calc(214px + env(safe-area-inset-right));width:56px;height:56px;font-size:24px}#erint [data-e=fel]{bottom:calc(178px + env(safe-area-inset-bottom))}#erint [data-e=le]{bottom:calc(112px + env(safe-area-inset-bottom))}#erint [hidden]{display:none}

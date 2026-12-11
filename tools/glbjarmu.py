@@ -43,10 +43,27 @@ def node_matrix(n):
 def image_bytes(j, B, i):
     im = j['images'][i]; bv = j['bufferViews'][im['bufferView']]; o = bv.get('byteOffset', 0); return B[o:o + bv['byteLength']]
 
+def csoportosit(kerekdarab):
+    kd_ = sorted(kerekdarab, key=lambda k: -k[3]); kerekek = []
+    for kd in kd_:
+        for kk in kerekek:
+            if np.linalg.norm((kd[2] - kk['c'])[[1, 2]]) < kk['r'] * .5 and abs(kd[2][0] - kk['c'][0]) < kk['r'] * .9: kk['d'].append(kd); break
+        else:
+            if kd[3] > .2: kerekek.append({'c': kd[2], 'r': kd[3], 'w': kd[4], 'd': [kd]})
+    kerekek = [k for k in kerekek if k['c'][1] < k['r'] * 1.7]
+    if kerekek: alja = min(k['c'][1] - k['r'] for k in kerekek); kerekek = [k for k in kerekek if k['c'][1] - k['r'] < alja + max(.08, k['r'] * .35)]   # csak a talajon álló kerekek (a pótkerék nem)
+    tengelyek = []
+    for k in sorted(kerekek, key=lambda k: k['c'][2]):
+        for t in tengelyek:
+            if abs(t['z'] - k['c'][2]) < k['r'] * .6: t['k'].append(k); t['z'] = np.mean([q['c'][2] for q in t['k']]); break
+        else: tengelyek.append({'z': k['c'][2], 'k': [k]})
+    tengelyek = [t for t in tengelyek if any(q['c'][0] < 0 for q in t['k']) and any(q['c'][0] > 0 for q in t['k'])]
+    return kerekek, tengelyek
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('be'); ap.add_argument('ki'); ap.add_argument('--hossz', type=float, default=0); ap.add_argument('--fordit', action='store_true'); ap.add_argument('--forgat', type=float, default=0)
     ap.add_argument('--tex', type=int, default=1024); ap.add_argument('--max', type=int, default=120000); ap.add_argument('--kihagy', default=''); ap.add_argument('--csak', default=''); ap.add_argument('--kerek-nev', default='wheel,tire,tyre,rim,kolo,koleso,rueda,rad_')
-    ap.add_argument('--nincs-kerek', action='store_true'); ap.add_argument('--tengelyek', type=int, default=0)
+    ap.add_argument('--nincs-kerek', action='store_true'); ap.add_argument('--doboz', default=''); ap.add_argument('--torol', default=''); ap.add_argument('--kerekhely', default=''); ap.add_argument('--tengelyek', type=int, default=0)
     A = ap.parse_args(); j, B = load(A.be)
     kihagy = [s for s in A.kihagy.lower().split(',') if s]; csak = [s for s in A.csak.lower().split(',') if s]; knev = [s for s in A.kerek_nev.lower().split(',') if s]
     # --- bejárás: világkoordinátás primitívek
@@ -66,6 +83,15 @@ def main():
         for c in n.get('children', []): walk(c, M, nm)
     sc = j['scenes'][j.get('scene', 0)]
     for r in sc['nodes']: walk(r, np.eye(4), '')
+    if A.doboz:   # csak a dobozba eső háromszögek (eredeti koordináták): x1,x2,y1,y2,z1,z2
+        d = [float(v) for v in A.doboz.split(',')]
+        for p in prims:
+            C = p['P'][p['I']].mean(1); m = (C[:, 0] >= d[0]) & (C[:, 0] <= d[1]) & (C[:, 1] >= d[2]) & (C[:, 1] <= d[3]) & (C[:, 2] >= d[4]) & (C[:, 2] <= d[5]); p['I'] = p['I'][m]
+        prims = [p for p in prims if len(p['I'])]
+        for p in prims:   # csak a megmaradt csúcsok (különben a határoló doboz a teljes jelenet marad)
+            u, inv = np.unique(p['I'], return_inverse=True); p['P'] = p['P'][u]; p['I'] = inv.reshape(-1, 3)
+            if p['N'] is not None: p['N'] = p['N'][u]
+            if p['UV'] is not None: p['UV'] = p['UV'][u]
     allP = np.concatenate([p['P'] for p in prims]); mn, mx = allP.min(0), allP.max(0); ext = mx - mn
     # --- tájolás: Y fent (ha a Z a legkisebb kiterjedés és a Y nagy, Z-fel forrás), a hossz a Z tengelyen
     R = np.eye(3)
@@ -81,9 +107,10 @@ def main():
     s = A.hossz / (mx[2] - mn[2]) if A.hossz else 1.0
     c0 = np.array([(mn[0] + mx[0]) / 2, mn[1], (mn[2] + mx[2]) / 2])
     for p in prims: p['P'] = (p['P'] - c0) * s
-    L = (mx[2] - mn[2]) * s; H = (mx[1] - mn[1]) * s; W = (mx[0] - mn[0]) * s
+    L = (mx[2] - mn[2]) * s; H = (mx[1] - mn[1]) * s; W = (mx[0] - mn[0]) * s; L0 = L
     # --- kerekek: összefüggő részek, kör alakú oldalnézet, a talaj közelében
-    kerekdarab = []   # (prim index, háromszög-maszk, középpont, sugár)
+    kerekdarab = []   # (prim index, háromszög-maszk, középpont, sugár, szélesség)
+    darabok = []      # minden összefüggő rész: (pi, maszk, lo, hi)
     if not A.nincs_kerek:
         for pi, p in enumerate(prims):
             P, T = p['P'], p['I']; q = np.round(P / 1e-4).astype(np.int64); _, weld = np.unique(q, axis=0, return_inverse=True); weld = weld.ravel()
@@ -91,33 +118,44 @@ def main():
             rows = np.concatenate([tw[:, 0], tw[:, 1]]); cols = np.concatenate([tw[:, 1], tw[:, 2]])
             g = coo_matrix((np.ones(len(rows)), (rows, cols)), shape=(n, n)); nc, lab = connected_components(g, directed=False); tl = lab[tw[:, 0]]
             nevben = any(k in p['nev'] for k in knev)
+            order = np.argsort(tl, kind='stable'); hat = np.searchsorted(tl[order], np.arange(nc + 1))
             for c in range(nc):
-                m = tl == c
-                if not m.any(): continue
-                V = P[np.unique(T[m])]; lo, hi = V.min(0), V.max(0); d = hi - lo
+                idx = order[hat[c]:hat[c + 1]]
+                if not len(idx): continue
+                m = np.zeros(len(T), bool); m[idx] = True
+                V = P[np.unique(T[idx])]; lo, hi = V.min(0), V.max(0); d = hi - lo; darabok.append((pi, m, lo, hi))
                 if d[1] < .18 or d[1] > 2.4: continue
                 kerekszeru = abs(d[1] - d[2]) / max(d[1], d[2]) < .18 and d[0] < d[1] * .9 and lo[1] < d[1] * .25 + .05
                 if kerekszeru or (nevben and lo[1] < .2 and d[1] > .25): kerekdarab.append((pi, m, (lo + hi) / 2, d[1] / 2, d[0]))
-    # csoportosítás kerekekre: a legnagyobb darabok a gumik, a középponthoz közeli kisebb darabok (felni, csavarok) hozzájuk tartoznak
-    kerekdarab.sort(key=lambda k: -k[3]); kerekek = []
-    for kd in kerekdarab:
-        for kk in kerekek:
-            if np.linalg.norm((kd[2] - kk['c'])[[1, 2]]) < kk['r'] * .5 and abs(kd[2][0] - kk['c'][0]) < kk['r'] * .9: kk['d'].append(kd); break
-        else:
-            if kd[3] > .2: kerekek.append({'c': kd[2], 'r': kd[3], 'w': kd[4], 'd': [kd]})
-    kerekek = [k for k in kerekek if k['c'][1] < k['r'] * 1.3]
-    # páros kerekek (bal–jobb) tengelyekbe
-    tengelyek = []
-    for k in sorted(kerekek, key=lambda k: k['c'][2]):
-        for t in tengelyek:
-            if abs(t['z'] - k['c'][2]) < k['r'] * .6: t['k'].append(k); t['z'] = np.mean([q['c'][2] for q in t['k']]); break
-        else: tengelyek.append({'z': k['c'][2], 'k': [k]})
-    tengelyek = [t for t in tengelyek if any(q['c'][0] < 0 for q in t['k']) and any(q['c'][0] > 0 for q in t['k'])]
+        # második kör: kis darabokból összerakott kerekek (blokkos, alacsony poligonú modellek)
+        if len(csoportosit(kerekdarab)[1]) < 2:
+            kis = [i for i, (pi, m, lo, hi) in enumerate(darabok) if (hi - lo).max() < 1.3 and lo[1] < 1.6 and hi[1] < 2.6]
+            par = list(range(len(darabok)))
+            def gy(i):
+                while par[i] != i: par[i] = par[par[i]]; i = par[i]
+                return i
+            eps = .015 * max(1.0, L0)
+            K = np.array([[*darabok[i][2], *darabok[i][3]] for i in kis]) if kis else np.zeros((0, 6))
+            for a_, i in enumerate(kis):
+                if not len(K): break
+                o = (K[:, 0] <= K[a_, 3] + eps) & (K[:, 3] >= K[a_, 0] - eps) & (K[:, 1] <= K[a_, 4] + eps) & (K[:, 4] >= K[a_, 1] - eps) & (K[:, 2] <= K[a_, 5] + eps) & (K[:, 5] >= K[a_, 2] - eps)
+                for b_ in np.nonzero(o)[0]: ra, rb = gy(i), gy(kis[b_]); par[ra] = rb
+            csop = {}
+            for i in kis: csop.setdefault(gy(i), []).append(i)
+            for tag in csop.values():
+                lo = np.min([darabok[i][2] for i in tag], 0); hi = np.max([darabok[i][3] for i in tag], 0); d = hi - lo
+                if d[1] < .25 or d[1] > 2.4 or abs(d[1] - d[2]) / max(d[1], d[2]) > .2 or d[0] > d[1] * .9 or lo[1] > d[1] * .3 + .05: continue
+                for i in tag: pi, m, _, _ = darabok[i]; kerekdarab.append((pi, m, (lo + hi) / 2, d[1] / 2 if i == tag[0] else d[1] / 2 * .99, d[0]))
+    kerekek, tengelyek = csoportosit(kerekdarab)
     talaj = min([q['c'][1] - q['r'] for t in tengelyek for q in t['k']], default=0.0)
     for p in prims: p['P'][:, 1] -= talaj
     for t in tengelyek:
         for q in t['k']: q['c'] = q['c'] - np.array([0, talaj, 0])
-    zf = tengelyek[0]['z'] if tengelyek else -L / 3; zh = np.mean([t['z'] for t in tengelyek[1:]]) if len(tengelyek) > 1 else L / 3
+    kezi = [float(v) for v in A.kerekhely.split(',')] if A.kerekhely and not tengelyek else None   # első z, hátsó z (a doboz közepétől, orr −z), nyomtáv, sugár
+    if kezi:
+        allP = np.concatenate([p['P'] for p in prims]); talaj = allP[:, 1].min()
+        for p in prims: p['P'][:, 1] -= talaj
+    zf = tengelyek[0]['z'] if tengelyek else (kezi[0] if kezi else -L / 3); zh = np.mean([t['z'] for t in tengelyek[1:]]) if len(tengelyek) > 1 else (kezi[1] if kezi else L / 3)
     dz = (zf + zh) / 2
     for p in prims: p['P'][:, 2] -= dz
     for t in tengelyek:
@@ -139,7 +177,7 @@ def main():
         a = {'bufferView': view(arr.tobytes(), target), 'componentType': ct, 'count': len(arr), 'type': typ}
         if minmax: a['min'] = arr.min(0).tolist(); a['max'] = arr.max(0).tolist()
         out['accessors'].append(a); return len(out['accessors']) - 1
-    texmap = {}
+    texmap = {}; HASZNALT = set()
     def tex(ti):
         if ti in texmap: return texmap[ti]
         src = j['textures'][ti].get('source')
@@ -157,10 +195,15 @@ def main():
             m = j['materials'][mi]; pb = dict(m.get('pbrMetallicRoughness', {})); nm = {'name': m.get('name', ''), 'pbrMetallicRoughness': {}}
             for k in ('baseColorFactor', 'metallicFactor', 'roughnessFactor'):
                 if k in pb: nm['pbrMetallicRoughness'][k] = pb[k]
+            def ti(o):
+                r = {'index': tex(o['index'])}
+                if 'KHR_texture_transform' in o.get('extensions', {}): r['extensions'] = {'KHR_texture_transform': o['extensions']['KHR_texture_transform']}; HASZNALT.add('KHR_texture_transform')
+                if 'scale' in o: r['scale'] = o['scale']
+                return r
             for k in ('baseColorTexture', 'metallicRoughnessTexture'):
-                if k in pb and tex(pb[k]['index']) is not None: nm['pbrMetallicRoughness'][k] = {'index': tex(pb[k]['index'])}
+                if k in pb and tex(pb[k]['index']) is not None: nm['pbrMetallicRoughness'][k] = ti(pb[k])
             for k in ('normalTexture', 'emissiveTexture', 'occlusionTexture'):
-                if k in m and tex(m[k]['index']) is not None: nm[k] = {'index': tex(m[k]['index'])}
+                if k in m and tex(m[k]['index']) is not None: nm[k] = ti(m[k])
             for k in ('emissiveFactor', 'alphaMode', 'alphaCutoff', 'doubleSided'):
                 if k in m: nm[k] = m[k]
             ext = m.get('extensions', {})
@@ -198,7 +241,10 @@ def main():
         if not prs: return None
         out['meshes'].append({'primitives': prs}); return len(out['meshes']) - 1
     ossz = sum(len(p['I']) for p in prims); ritkit = min(1.0, A.max / max(1, ossz))
-    test = [(p, ~used_mask.get(i, np.zeros(len(p['I']), bool))) for i, p in enumerate(prims)]
+    def torolt(p):   # rakfelület levágása (kész koordinátákban: z1,z2,y1 → a z1..z2 sávban y1 fölött)
+        if not A.torol: return np.zeros(len(p['I']), bool)
+        z1, z2, y1 = [float(v) for v in A.torol.split(',')]; C = p['P'][p['I']].mean(1); return (C[:, 2] > z1) & (C[:, 2] < z2) & (C[:, 1] > y1)
+    test = [(p, ~used_mask.get(i, np.zeros(len(p['I']), bool)) & ~torolt(p)) for i, p in enumerate(prims)]
     mi = mesh_from(test, ritkit)
     if mi is not None: out['nodes'].append({'name': 'test', 'mesh': mi}); out['nodes'][0]['children'].append(len(out['nodes']) - 1)
     kl = []
@@ -211,12 +257,17 @@ def main():
             if mi is None: continue
             out['nodes'].append({'name': 'k%d' % len(kl), 'mesh': mi, 'translation': [float(x) for x in c]}); out['nodes'][0]['children'].append(len(out['nodes']) - 1)
             kl.append({'x': round(float(c[0]), 3), 'y': round(float(c[1]), 3), 'z': round(float(c[2]), 3), 'r': round(float(q['r']), 3), 'w': round(float(q['w']), 3), 't': ti})
-    allP = np.concatenate([p['P'] for p in prims]); mn, mx = allP.min(0), allP.max(0)
+    if kezi:   # a kerekek a testbe vannak sütve: csak a helyüket adjuk meg (a játék rak rájuk kereket)
+        for ti, z in enumerate([kezi[0] - dz, kezi[1] - dz]):
+            for x in (-kezi[2] / 2, kezi[2] / 2): kl.append({'x': round(x, 3), 'y': round(kezi[3], 3), 'z': round(z, 3), 'r': round(kezi[3], 3), 'w': round(kezi[3] * .7, 3), 't': ti, 'csak': 1})
+        tengelyek = [{'z': kezi[0] - dz, 'k': []}, {'z': kezi[1] - dz, 'k': []}]
+    allP = np.concatenate([p['P'][p['I'][m].ravel()] for p, m in test if m.any()] + [p['P'][p['I'][used_mask[i]].ravel()] for i, p in enumerate(prims) if i in used_mask]); mn, mx = allP.min(0), allP.max(0)
     ex = {'hossz': round(float(mx[2] - mn[2]), 3), 'szel': round(float(mx[0] - mn[0]), 3), 'mag': round(float(mx[1] - mn[1]), 3), 'eleje': round(float(mn[2]), 3), 'vege': round(float(mx[2]), 3),
-          'tengelyek': [round(float(t['z']), 3) for t in tengelyek], 'kerekek': kl}
+          'tengelyek': [round(float(t['z']), 3) for t in tengelyek], 'kerekek': kl, **({'torol': [float(v) for v in A.torol.split(',')]} if A.torol else {})}
     if len(tengelyek) >= 2: ex['tengelytav'] = round(float(np.mean([t['z'] for t in tengelyek[1:]]) - tengelyek[0]['z']), 3)
     if kl: ex['nyomtav'] = round(float(np.mean([abs(k['x']) for k in kl if k['t'] == 0]) * 2), 3); ex['kerekR'] = round(float(np.mean([k['r'] for k in kl])), 3)
     out['nodes'][0]['extras'] = ex
+    if HASZNALT: out['extensionsUsed'] = sorted(HASZNALT)
     for k in ('textures', 'images', 'samplers', 'materials'):
         if not out[k]: del out[k]
     while len(BIN) % 4: BIN.append(0)

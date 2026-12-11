@@ -1,7 +1,8 @@
 /* HGWS Vízfuvar – állandók, járművek, gazdaság. Koordináták: a Légi Öntözés országos vetülete (méter; x kelet, z dél, y fel). */
 export const GAME = 'vizfuvar';
 export const SZIN = { sarga: 0xf2c230, zold: 0x2f9e4f, kek: 0x2aa7d9, feher: 0xf3f1ea, sotet: 0x2a2f36, fem: 0x9aa3ad, krom: 0xd9dde2, piros: 0xd9413a, fekete: 0x15181c, gumi: 0x1b1c1e };
-import { TOVABBI, ARANY_HELYEK } from './jarmuadat.js?v=202612112057';
+import { TOVABBI, ARANY_HELYEK } from './jarmuadat.js?v=202612112120';
+import { meretAlkalmaz } from './jarmumodell.js?v=202612112120';
 export { ARANY_HELYEK };
 export const BALLON_KG = 20.5;   // egy 20 literes ballon tömege (víz + palack)
 
@@ -23,6 +24,7 @@ export const JARMUVEK = [
     szinek: [['HGWS', 0xf2c230, 0x2f9e4f], ['Papyrusweiß', 0xe8e2cf, 0xe8e2cf], ['Delfinkék', 0x6f93b5, 0xe8e2cf], ['Tundragrün', 0x7f8f63, 0xe8e2cf], ['Bordó', 0x7a2430, 0xe8e2cf]] },
   ...TOVABBI,
 ];
+meretAlkalmaz(JARMUVEK);   // a letöltött modellek méretei
 export const JARMU = Object.fromEntries(JARMUVEK.map(j => [j.id, j]));
 
 /* Gazdaság (Ft) */

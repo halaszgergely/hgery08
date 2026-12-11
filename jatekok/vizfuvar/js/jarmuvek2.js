@@ -3,7 +3,7 @@
    A kerekek a fizika sorrendjében (bal első, jobb első, bal hátsó, jobb hátsó); egy kerékcsoportban több gumi is lehet (iker- és tandemkerék),
    ezek a userData.forg listában forognak. */
 import * as THREE from 'three';
-import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, tabla } from './modellkit.js?v=202612112057';
+import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, tabla } from './modellkit.js?v=202612112120';
 
 const FEK = () => M(0x1a1b1d, { roughness: .6 }), SOTET = () => M(0x2a2c2f, { roughness: .5 }), MUA = () => M(0x23262b, { roughness: .75 }), ALVAZ = () => M(0x202326, { roughness: .6, metalness: .4 });
 const INOX = () => M(0xd4dae0, { roughness: .16, metalness: .92, envMapIntensity: 1.3 }), FELNI = () => M(0xc9ccd0, { metalness: .8, roughness: .3 }), TFELNI = () => M(0x8c9096, { metalness: .6, roughness: .45 });
@@ -13,7 +13,7 @@ function ures() { return { g: new THREE.Group(), kerek: [], fenyek: { elso: [], 
 
 /* ---------------- közös részek ---------------- */
 /* négy kerékcsoport a fizika helyein; opció: iker (ikerkerék hátul), elsoR (kisebb első kerék, traktor), felni, kullok */
-function kerekek(o, J, op = {}) { const r = J.kerekR, tr = J.nyomtav / 2, wb = J.tengelytav / 2, w = op.w || r * .62;
+export function kerekek(o, J, op = {}) { const r = J.kerekR, tr = J.nyomtav / 2, wb = J.tengelytav / 2, w = op.w || r * .62;
   for (const [x, z, front] of [[-tr, -wb, 1], [tr, -wb, 1], [-tr, wb, 0], [tr, wb, 0]]) {
     const p = new THREE.Group(); p.position.set(x, r, z); o.g.add(p); const subs = [], rr = front && op.elsoR ? op.elsoR : (!front && op.hatsoR ? op.hatsoR : r), ww = front && op.elsoW ? op.elsoW : (!front && op.hatsoW ? op.hatsoW : w);
     const zs = !front && J.tandem ? [-J.tandem / 2, J.tandem / 2] : [0], xs = !front && op.iker ? [-ww * .52, ww * .52] : [0];
@@ -202,7 +202,7 @@ function tartaly(g, z0, z1, y, W, H, mat, op = {}) { const L = z1 - z0, h = H / 
   tabla(g, 'IVÓVÍZ', .9, .3, '#f2f1ea', '#1f74b8', 0, y + h * .8, z1 + .03); return g; }
 function alvaz(g, J, z0, z1, y, W = 1) { for (const s of [-1, 1]) add(g, new THREE.BoxGeometry(.12, .22, z1 - z0), ALVAZ(), s * .45 * W, y, (z0 + z1) / 2); }
 // tartálykocsi felépítménye a teherautó alvázán (sárvédők, oldalvédő, pótkerék)
-function tartalyFelep(o, J, sz, z0, y, op = {}) { const g = o.g, [W, , L] = J.meret, z1 = L / 2 - .15, H = Math.min(1.55, J.meret[1] - y - .15), mat = op.arany ? ARANY() : op.festett ? FEST(sz[1]) : INOX();
+export function tartalyFelep(o, J, sz, z0, y, op = {}) { const g = o.g, [W, , L] = J.meret, z1 = L / 2 - .15, H = Math.min(1.55, J.meret[1] - y - .15), mat = op.arany ? ARANY() : op.festett ? FEST(sz[1]) : INOX();
   alvaz(g, J, z0 - .5, L / 2, J.kerekR + .1); alvazDisz(o, g, J, z0 - .4, L / 2 - .05, J.kerekR + .1); tartaly(g, z0, z1, y + .05, W * .94, H, mat);
   for (const s of [-1, 1]) { const wb = J.tengelytav / 2; add(g, rbox(.5, .05, J.tandem ? J.kerekR * 2 + J.tandem + .4 : J.kerekR * 2.6, .02), FEK(), s * (W / 2 - .25), J.kerekR * 2.1, wb);
     tube(g, [s * W * .47, .55, -J.tengelytav / 2 + J.kerekR + .25], [s * W * .47, .55, wb - J.kerekR - .2 - (J.tandem || 0) / 2], .03, M(0x9aa3ad, { metalness: .6 })); }
