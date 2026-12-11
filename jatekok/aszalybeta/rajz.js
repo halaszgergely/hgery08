@@ -545,5 +545,6 @@ function szl2(v='f',e='angry'){
 }
 export { szl2 };
 export const svgOf=(inner,vb='0 0 120 120')=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}"><defs>${DEFS}</defs>${inner}</svg>`;
+export { face as _face };
 export { O as _O, G as _G, gr as _gr, S as _S, Y as _Y, L as _L, B as _B, P as _P, R as _R, GL as _GL, st as _st, hood as _hood, robe as _robe, helm as _helm };
 export { EN, BI, kk, hf, stw, ldm, wdk, szl, god, pGh, pRl, pGt, pKt, pZr, pBt, sigil, sunHalo, drop };

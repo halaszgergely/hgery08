@@ -1,6 +1,6 @@
 /* HGWS LICIT – menü, megjelenítés, hang, bot-meccs és online (gazda-hiteles: a gazda futtatja az árverést, a vendég a lépéseit küldi). */
-import { ujJatek, lep, tovabb, botLep, minLicit, lap, pontszam, HELYEK, STATOK, RITKA, LEPES, IDO } from './jatek.js?v=202612111605';
-import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612111605';
+import { ujJatek, lep, tovabb, botLep, minLicit, lap, pontszam, HELYEK, STATOK, RITKA, LEPES, IDO } from './jatek.js?v=202612111549';
+import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612111549';
 
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), LOCAL = Q.has('local'), GAME = 'licit', HK = 'hgws-licit-hang', BK = 'hgws-licit-best', SK = 'hgws-licit-szint';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -108,7 +108,7 @@ function botMeccs() { halozatZar(); kezd([me.name === 'Vendég' ? 'Te' : me.name
 let me = { uid: 'vendeg', name: 'Vendég' }, core = null, sig = null, net = null, roomId = null, friends = null, hbT = 0, vendeg = null; const szobak = { pub: [], fr: [] };
 async function boot() {
   if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 7), name: Q.get('name') || 'Teszt' }; sig = localSignal('hgws_licit'); return kesz(); }
-  try { core = await import('../../js/core.js?v=202612111605'); } catch (e) { console.warn(e); }
+  try { core = await import('../../js/core.js?v=202612111549'); } catch (e) { console.warn(e); }
   if (!core || core.notConfigured || !core.auth) return kesz();
   core.FB.onAuthStateChanged(core.auth, async u => { if (u && !u.isAnonymous) { me = { uid: u.uid, name: u.displayName || 'Tag' }; try { const s = await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid)); if (s.exists()) me.name = s.data().name || me.name; } catch (_) {} sig = fireSignal(core.FB, core.db); } else sig = null; kesz(); });
 }

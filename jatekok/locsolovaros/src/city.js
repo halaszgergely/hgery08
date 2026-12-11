@@ -1,11 +1,11 @@
 // A város megjelenítése: domborzat, folyó, utak, járdák, épületek (chunkonként, LOD-dal), utcabútor (instancing, a játékos körül újratöltve)
 import * as THREE from 'three';
-import { warpUniforms } from './warp.js?v=202612111605';
-import { createAirport } from './airport.js?v=202612111605';
-import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612111605';
-import { MODELS } from './models.js?v=202612111605';
-import * as W from './world.js?v=202612111605';
-import { facadeMat, FACADE, groundMats, signTex, graffitiTex, shopMat, SHOPS } from './textures.js?v=202612111605';
+import { warpUniforms } from './warp.js?v=202612111549';
+import { createAirport } from './airport.js?v=202612111549';
+import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612111549';
+import { MODELS } from './models.js?v=202612111549';
+import * as W from './world.js?v=202612111549';
+import { facadeMat, FACADE, groundMats, signTex, graffitiTex, shopMat, SHOPS } from './textures.js?v=202612111549';
 const BOLTOS = { old: 1, old2: 1, panel: 1, brick: 1, office: 1 };
 const PLAKAT = [['HGWS – ha szárad a kert', '#1f8fd6', '#fff'], ['LOCSOLÓ RÁDIÓ 101.1', '#d9822b', '#fff'], ['GYROS 0–24', '#b02a2a', '#ffe9a8'], ['VÍZÜGY: FIGYELÜNK', '#10202e', '#f2c230'], ['LOCSOLÓFEJ SZERVIZ', '#f2c230', '#10202e'], ['SZILÁRD NEM ALSZIK', '#2a1414', '#ff5a4a']];
 
