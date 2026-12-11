@@ -1,17 +1,17 @@
 // HGWS – Netflix-stílusú filmes felület: kezdőlap, filmtár, saját lista, keresés, részletek, lejátszó
-import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612102130';
-import { stageHtml, confirmBox, modal } from './ui.js?v=202612102130';
-import * as Player from './player.js?v=202612102130';
-import * as Party from './party.js?v=202612102130';
-import * as Premier from './premier.js?v=202612102130';
-import * as VP from './vplayer.js?v=202612102130';
-import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612102130';
-import * as Promo from './promo.js?v=202612102130';
-import * as ArcL from './arcade-lista.js?v=202612102130';
-import { JATEKOK } from './arcade-manifest.js?v=202612102130';
-import * as JB from './jatek-beall.js?v=202612102130';
-import * as Tabs from './tabs.js?v=202612102130';
-import { unlistedHtml as eszkozUnl } from './eszkozok.js?v=202612102130';
+import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612111112';
+import { stageHtml, confirmBox, modal } from './ui.js?v=202612111112';
+import * as Player from './player.js?v=202612111112';
+import * as Party from './party.js?v=202612111112';
+import * as Premier from './premier.js?v=202612111112';
+import * as VP from './vplayer.js?v=202612111112';
+import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612111112';
+import * as Promo from './promo.js?v=202612111112';
+import * as ArcL from './arcade-lista.js?v=202612111112';
+import { JATEKOK } from './arcade-manifest.js?v=202612111112';
+import * as JB from './jatek-beall.js?v=202612111112';
+import * as Tabs from './tabs.js?v=202612111112';
+import { unlistedHtml as eszkozUnl } from './eszkozok.js?v=202612111112';
 
 let C = null;
 export function init(ctx) { C = ctx; Promo.setup({ videos: () => C.S.videos, open: id => detail(id) }); }
@@ -300,7 +300,7 @@ export const GAMES = [
   { id: 'birodalom', name: 'Öntöző Birodalom', icon: '🌱', unit: 'Ft', fmt: v => { let m, e; if (typeof v === 'string' && /e/i.test(v)) { [m, e] = v.split(/e/i).map(Number); } else { v = +v || 0; if (v < 1e6) return Math.floor(v).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' Ft'; e = Math.floor(Math.log10(v)); m = v / 10 ** e; } if (m >= 9.995) { m /= 10; e++; } return m.toFixed(2).replace('.', ',') + 'E' + e + ' Ft'; }, desc: 'Építs csőhálózatot, ültess kertet és ültetvényt – a kerted akkor is termel, amikor nem vagy itt.', c: '#6fcf6a' },
   { id: 'aszaly', name: 'Aszálytúlélő', icon: '🌵', desc: 'Hordatúlélő hat karakterrel, saját fegyverekkel, a Vízügyi Tanács próbáival és az Aszály Istenével – a ranglista a régi eredményekkel folytatódik.', c: '#ff8a2a' }
 ];
-const EXTRA = [{ id: 'boonline', name: 'Öntöző Birodalom Online', icon: '🌍', desc: 'Közös világ 13 régióval: telkek, piac, vezetékek, szövetkezetek, heti ostrom.', c: '#e8b656', href: '#/birodalom' }, { id: 'aranylocsolofej', name: 'Az Arany Locsolófej', icon: '🏆', desc: 'Filmes kalandjáték: szerezd vissza az Arany Locsolófejet Szikkadt Szilárdtól!', c: '#e8b656', demo: 1, tag: 'ÚJ' }, { id: 'locsolohaboru', name: 'Locsolóháború', icon: '💦', desc: 'Első személyű vízipisztoly-aréna 2–8 játékosnak – barátokkal vagy botok ellen.', c: '#4aa8ff', demo: 1, tag: 'ONLINE' }, { id: 'vizagyuio', name: 'Vízágyú.io', icon: '🔫', desc: 'Valós idejű locsolóaréna 2–8 játékosnak – barátokkal vagy botok ellen.', c: '#6cc6ff', demo: 1, tag: 'ONLINE' }, { id: 'zerochip', name: 'Zero Chip', icon: '🔌', desc: 'Építs áramköröket a tranzisztortól a processzorig – 61 küldetés.', c: '#3ecf8e', demo: 1 }, { id: 'zerospace', name: 'Zero Space Demo', icon: '🚀', desc: 'Építs űrhajót modulról modulra és vezesd csatába – korai demó, egyjátékos sandbox.', c: '#b2382a', demo: 1 }];
+const EXTRA = [{ id: 'aszalydlc', name: 'Aszálytúlélő: A Kiszáradt Korona', icon: '👑', desc: 'DLC béta: választható területek, új bossok, eskük, ereklyék, rúnakő-tornyok és módonkénti ranglista.', c: '#7ad0b0', tag: 'ZÁRT BÉTA' }, { id: 'boonline', name: 'Öntöző Birodalom Online', icon: '🌍', desc: 'Közös világ 13 régióval: telkek, piac, vezetékek, szövetkezetek, heti ostrom.', c: '#e8b656', href: '#/birodalom' }, { id: 'aranylocsolofej', name: 'Az Arany Locsolófej', icon: '🏆', desc: 'Filmes kalandjáték: szerezd vissza az Arany Locsolófejet Szikkadt Szilárdtól!', c: '#e8b656', demo: 1, tag: 'ÚJ' }, { id: 'locsolohaboru', name: 'Locsolóháború', icon: '💦', desc: 'Első személyű vízipisztoly-aréna 2–8 játékosnak – barátokkal vagy botok ellen.', c: '#4aa8ff', demo: 1, tag: 'ONLINE' }, { id: 'vizagyuio', name: 'Vízágyú.io', icon: '🔫', desc: 'Valós idejű locsolóaréna 2–8 játékosnak – barátokkal vagy botok ellen.', c: '#6cc6ff', demo: 1, tag: 'ONLINE' }, { id: 'zerochip', name: 'Zero Chip', icon: '🔌', desc: 'Építs áramköröket a tranzisztortól a processzorig – 61 küldetés.', c: '#3ecf8e', demo: 1 }, { id: 'zerospace', name: 'Zero Space Demo', icon: '🚀', desc: 'Építs űrhajót modulról modulra és vezesd csatába – korai demó, egyjátékos sandbox.', c: '#b2382a', demo: 1 }];
 /* Zero Quest – zárt béta: adminok és a „Béta-tesztelő” taggel rendelkezők */
 export const betaOk = () => { try { return !!C && !C.S.guest && (C.isAdmin() || (C.S.me?.tags || []).some(id => /b[eé]ta/i.test(C.S.tags.find(t => t.id === id)?.name || ''))); } catch (_) { return false; } };
 const ZQ = { id: 'zeroquest', name: 'Zero Quest', icon: '⚔️', desc: 'A Szikkadt Korona – komor akció-szerepjáték a kiszáradt Ázottföldön.', c: '#e8b656', demo: 1 };
@@ -592,6 +592,16 @@ export async function lbProfile(uid, nick) {
   box.innerHTML = has.length ? `<div style="display:grid;grid-template-columns:1fr auto auto;gap:.45rem 1.1rem;align-items:center"><small style="opacity:.6">JÁTÉK</small><small style="opacity:.6;text-align:right">MINDEN IDŐK</small><small style="opacity:.6;text-align:right">E HÉT</small>
     ${has.map(r => `<span>${r.g.icon} ${esc(r.g.name)}${r.a?.wins ? ` <span class="utag" style="--tc:#e8b656">🏆×${r.a.wins}</span>` : ''}</span><b style="text-align:right">${num(r.a, r.g)}</b><span style="text-align:right;opacity:.85">${num(r.w, r.g)}</span>`).join('')}</div>` : '<div class="empty">Még nincs rekordja.</div>';
 }
+const SUBLB = /^aszdlc_[a-z0-9_]{1,24}$/;
+async function saveSub(lb, score) {
+  score = Math.floor(+score || 0); if (!(score > 0) || score > 9e15 || !betaOk()) return; const nick = await nickFor(); if (nick === null) return;
+  const ref = FB.doc(db, 'leaderboards', lb, 'scores', C.uid());
+  try { const s = await FB.getDoc(ref), o = s.data() || {}; if (score > (o.best || 0)) await FB.setDoc(ref, { best: score, at: FB.serverTimestamp(), ...(o.wins ? { wins: o.wins } : {}), ...nick }); } catch (e) { console.warn('al-ranglista', e); }
+}
+async function sendSub(win, lbs) {
+  const boards = {}; await Promise.all(lbs.map(async lb => { boards[lb] = (await topOf(lb)).filter(r => !r.flag).map(r => ({ name: lbName(r.uid, r.nick), score: r.raw, me: r.uid === C.uid() })); }));
+  win?.postMessage({ hgws: 'sublb', game: 'aszalydlc', boards }, location.origin);
+}
 let synced = false; const syncBest = {}; // az első szinkron (régi helyi rekordok) csak az örök listára megy, a munkamenet közbeni új rekord a hetire is
 addEventListener('message', async e => {
   if (e.origin !== location.origin || !e.data?.hgws) return;
@@ -608,6 +618,9 @@ addEventListener('message', async e => {
   if (e.data.hgws === 'nickreq') { await renameNick(); sendBoards(fr.contentWindow); }
   if (e.data.hgws === 'lbprof') lbProfile(e.data.uid, e.data.nick);
   if (e.data.hgws === 'nav' && (e.data.to === '#/birodalom' || e.data.to === '#/arcade') && Tabs.leave(fr)) location.hash = e.data.to;
+  // játékon belüli al-ranglisták (pl. az Aszálytúlélő DLC módjai): leaderboards/aszdlc_* – az Arcade közös ranglistafalára nem kerülnek ki
+  if (e.data.hgws === 'subscore' && e.data.game === 'aszalydlc' && SUBLB.test(e.data.board)) { await saveSub(e.data.board, e.data.score); sendSub(fr.contentWindow, [e.data.board]); return; }
+  if (e.data.hgws === 'sublbreq' && e.data.game === 'aszalydlc' && Array.isArray(e.data.boards)) { sendSub(fr.contentWindow, e.data.boards.filter(b => SUBLB.test(b)).slice(0, 6)); return; }
   if (e.data.hgws === 'lbdel') { await delScore(e.data.game, e.data.uid); sendBoards(fr.contentWindow); }
   if (e.data.hgws === 'ghostreq') fr.contentWindow.postMessage({ hgws: 'ghosts', data: await ghostList(e.data.tracks), guest: guest() }, location.origin);
   if (e.data.hgws === 'ghostsave') await ghostSave(e.data);
