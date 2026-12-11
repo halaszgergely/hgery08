@@ -1,0 +1,6 @@
+# GitHub Pages (Jekyll): a nyers forrásadatok csak a tools/ szkriptekhez kellenek, az oldal futás közben nem tölti be őket.
+# Kizárva kb. 440 MB-tal kisebb a közzétett oldal, így a Pages-feltöltés nem fut ki az időből.
+exclude:
+  - "jatekok/holtvaros/terkep/*.pbf.part*"
+  - "adat/dem/*.zip"
+  - "tools"
