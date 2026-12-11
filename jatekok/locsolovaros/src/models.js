@@ -1,7 +1,7 @@
 // Külső, szabadon felhasználható (CC0) 3D-modellek: animált emberalakok és autók betöltése, példányosítása.
 // Források és licencek: ../CREDITS.md. Ha a betöltés nem sikerül, a játék a kódból rajzolt alakokra és autókra vált vissza.
 import * as THREE from 'three';
-import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612111717';
+import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612111841';
 
 const VER = new URL(import.meta.url).searchParams.get('v');
 const url = n => new URL(`../modell/${n}.glb${VER ? '?v=' + VER : ''}`, import.meta.url).href;

@@ -3,12 +3,13 @@
 ## Térkép és domborzat
 - Úthálózat, épületek, vizek, helynevek: © OpenStreetMap-közreműködők, ODbL – a Holtváros vármegyei térképeiből (`jatekok/holtvaros/terkep`).
 - Domborzat: Viewfinder Panoramas 3" (J. de Ferranti) – `jatekok/legiontozes/dem`; a határon túl AWS Terrain Tiles (Mapzen; SRTM, GMTED és mások).
-- A fuvarcélok, a telephely és a benzinkutak helye: `tools/vizfuvar_celok.py` számolja az OSM-adatokból (`adat/celok.json`).
+- A fuvarcélok, a telephely és a benzinkutak helye: `tools/vizfuvar_celok.py` számolja az OSM-adatokból (`adat/celok.json`); a tartályos célok (kertek, szántóföldek, üzemek, falvak): `tools/vizfuvar_tcelok.py` (`adat/tcelok.json`).
 
 ## 3D modellek
 - **Motoros figura:** [Quaternius – Ultimate Modular Men](https://quaternius.com/packs/ultimatemodularmen.html) (Worker), **CC0** – a Locsoló Város modellkészletéből (`jatekok/locsolovaros/modell`), ülő pózban.
 - **A telephely épületei** (iroda, garázs, szivattyúház, tartály): [Kenney – City Kit Industrial](https://kenney.nl/assets/city-kit-industrial), **CC0** – `assets/modell/`.
-- A járművek (Babettó, Rigó-13, Trabó 601), a ballon, a víztorony, a töltőállás és a benzinkút a játék saját, kódból épített modelljei: mopedhez és belső teres kisautóhoz nem találtunk szabadon felhasználható modellt.
+- A 33 jármű (mopedek, személyautók, furgonok, teherautók, busz, nyerges vontatók, traktorok, kétéltű, tank), a pótkocsik, a ballon, a víztorony, a töltőállások és a benzinkút a játék saját, kódból épített modelljei (`js/jarmuvek.js`, `js/jarmuvek2.js`).
+- Az Arany Locsolófejek helye: Miskolc és környéke nevezetes pontjai (`js/jarmuadat.js`).
 - `?rajzolt` paraméterrel minden a kódból épített változatban jelenik meg.
 
 ## Rádió

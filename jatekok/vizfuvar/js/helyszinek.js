@@ -1,9 +1,9 @@
 /* Helyszínek: a miskolci HGWS telephely (iroda, garázs, kút és víztöltő, víztorony, ballonraklapok, benzinkút, cégtábla),
    benzinkutak a főutak mellett, a fuvarcél jelölője és a HGWS iroda. Minden a talajhoz igazítva, a domborzati csempék betöltésekor újraigazítva. */
-import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612111717';
+import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612111841';
 import * as THREE from 'three';
-import { M, FEST, KROM, UVEG, LAMPA, add, tube, rbox, lathe, logo, tabla, ballon, hull } from './modellkit.js?v=202612111717';
-import { SZIN } from './config.js?v=202612111717';
+import { M, FEST, KROM, UVEG, LAMPA, add, tube, rbox, lathe, logo, tabla, ballon, hull } from './modellkit.js?v=202612111841';
+import { SZIN } from './config.js?v=202612111841';
 
 /* Valódi épületmodellek (Kenney – City Kit Industrial, CC0): betöltés után a kódból épített doboz helyére kerülnek, az alaprajzhoz méretezve. */
 const GL = new GLTFLoader(), MOD = n => new URL(`../assets/modell/${n}.glb`, import.meta.url).href, RAJZOLT = new URLSearchParams(location.search).has('rajzolt');
@@ -42,6 +42,10 @@ export function createPlaces(scene, ground, D) { const root = new THREE.Group();
   for (const x of [-2, 2]) tube(toltes, [x, 0, -.8], [x, 3.4, -.8], .08, steel); tabla(toltes, 'BALLONTÖLTŐ', 5.4, .8, '#2aa7d9', '#ffffff', 0, 3.1, 2.38, Math.PI);
   for (let p = 0; p < 4; p++) { const rp = new THREE.Group(); rp.position.set(-10 + p * 3.2, 0, 14); base.add(rp); add(rp, new THREE.BoxGeometry(1.2, .14, 1), M(0xb48a52, { roughness: .9 }), 0, .07, 0);
     for (let i = 0; i < 6; i++) { const b = ballon(rp); b.position.set(-.38 + (i % 3) * .38, .14 + Math.floor(i / 3) * .58, -.2 + (i % 2) * .4); } }
+  // tartálytöltő: kapuszerű állvány, a gémről lelógó töltőcsővel (a tartálykocsik ide állnak be)
+  { const tt = new THREE.Group(); tt.position.set(-2, 0, -9); base.add(tt); for (const x of [-4, 4]) tube(tt, [x, 0, 0], [x, 5.6, 0], .14, steel);
+    add(tt, new THREE.BoxGeometry(8.6, .4, .5), M(SZIN.kek, { roughness: .35, metalness: .3 }), 0, 5.6, 0); tube(tt, [0, 5.4, 0], [0, 5.4, 3.2], .12, steel); tube(tt, [0, 5.4, 3.2], [0, 3.6, 3.4], .09, M(0x2a2e33, { roughness: .6 }));
+    lathe(tt, [[0, 0], [0, .6], [.2, .7], [.6, .7], [.6, 0]], M(SZIN.kek, { roughness: .35 }), 16, -5.2, 0, -.6); tabla(tt, 'TARTÁLYTÖLTŐ', 5, .7, '#2aa7d9', '#ffffff', 0, 6.3, .26, 0); }
   // benzinkút a telephelyen
   add(base, new THREE.BoxGeometry(.8, 1.8, .5), M(SZIN.piros, { roughness: .4 }), -6, .9, 4); tabla(base, 'KEVERÉK', 1.6, .4, '#15181c', '#f2c230', -6, 2.1, 4.26, 0);
   // kerítés
@@ -51,7 +55,7 @@ export function createPlaces(scene, ground, D) { const root = new THREE.Group();
   tabla(base, 'HGWS VÍZFUVAR – MISKOLCI TELEPHELY', 10, 1.1, '#2f9e4f', '#ffffff', 10, 2.6, 28.2, 0); for (const x of [5.2, 14.8]) tube(base, [x, 0, 28.2], [x, 2.1, 28.2], .08, steel);
   // ütközési alaprajzok (a járműfizika az OSM-épületekkel együtt kezeli)
   const rings = []; const rr = (tw2, lx, lz, w, d) => rings.push([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => tw2(lx + a, lz + b)));
-  for (const [lx, lz, w, d] of [[-18, -18, 18, 10], [14, -16, 20, 14], [19.5, 10, 3, 3], [24, 10, 3, 3], [27, -2, 3.6, 3.6], [-6, 4, .8, .5], [6, 12.5, 6.4, .5]]) rr(toW, lx, lz, w, d);
+  for (const [lx, lz, w, d] of [[-18, -18, 18, 10], [14, -16, 20, 14], [19.5, 10, 3, 3], [24, 10, 3, 3], [27, -2, 3.6, 3.6], [-6, 4, .8, .5], [6, 12.5, 6.4, .5], [-6, -9, .4, .4], [2, -9, .4, .4], [-7.2, -9.6, 1.3, 1.3]]) rr(toW, lx, lz, w, d);
   // ---- benzinkutak ----
   for (const k of D.kutak || []) { const g = new THREE.Group(); g.rotation.y = k.rot; place(g, k.x, k.z); slab(k.x, k.z, 26, 22, k.rot, 0x5e5f61);
     for (const [x, z] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) add(g, new THREE.CylinderGeometry(.18, .18, 5, 10), M(0xe8e8e8), x, 2.5, z);
@@ -71,5 +75,5 @@ export function createPlaces(scene, ground, D) { const root = new THREE.Group();
     fixGround(bd) { for (const o of fix) { if (o.userData.upd) { o.userData.upd(); continue; } const [x, z, off] = o.userData.fy; if (x > bd[0] - 200 && x < bd[2] + 200 && z > bd[1] - 200 && z < bd[3] + 200) o.position.y = ground(x, z) + off; } if (mk.visible) mk.position.y = ground(mk.position.x, mk.position.z); },
     // a telephely helyi pontjai országos koordinátában
     toW, rot,
-    pontok: { toltes: toW(6, 6), kut: toW(-6, 6), garazs: toW(14, -4), bemutato: toW(14, 3), start: toW(0, 18) } };
+    pontok: { toltes: toW(6, 6), kut: toW(-6, 6), garazs: toW(14, -4), bemutato: toW(14, 3), start: toW(0, 18), tartaly: toW(-2, -6) } };
 }

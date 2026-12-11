@@ -1,7 +1,7 @@
 /* HGWS RALLY – látvány: terep (közeli és távoli rács), útszalag, fák és kövek példányosítva (modell/taj.bin), rajt- és célkapu, égbolt, köd, árnyék, por, autók. */
 import * as THREE from 'three';
-import { DS, fbm, rng } from './palya.js?v=202612111717';
-import { loadCars, makeCar } from '../../locsolovaros/src/models.js?v=202612111717';
+import { DS, fbm, rng } from './palya.js?v=202612111841';
+import { loadCars, makeCar } from '../../locsolovaros/src/models.js?v=202612111841';
 const VER = new URL(import.meta.url).searchParams.get('v');
 const szorit = (v, a, b) => v < a ? a : v > b ? b : v, kev = (a, b, t) => a + (b - a) * t;
 const C3 = h => new THREE.Color(h);

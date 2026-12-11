@@ -15,11 +15,12 @@ export function createAudio() {
     const w = noiseSrc(), wf = ctx.createBiquadFilter(), wg = ctx.createGain(); wf.type = 'lowpass'; wf.frequency.value = 500; wg.gain.value = 0; w.connect(wf); wf.connect(wg); wg.connect(sfx);
     const s = noiseSrc(), sf = ctx.createBiquadFilter(), sg = ctx.createGain(); sf.type = 'bandpass'; sf.frequency.value = 1100; sf.Q.value = 4; sg.gain.value = 0; s.connect(sf); sf.connect(sg); sg.connect(sfx);
     [o1, o2, n, lfo, w, s].forEach(x => x.start());
-    const cyl = type === 'moped' ? 1 : 2;
+    const cyl = type === 'moped' ? 1 : type === 'diesel' ? 3 : type === 'benzin' ? 4 : type === 'villany' ? 6 : 2;   /* kétütemű: egyenetlen; dízel: mély, kopogós; villany: sima búgás */
+    if (type === 'villany') { o1.type = 'sine'; o2.type = 'triangle'; lg.gain.value = .02; } else if (type === 'diesel' || type === 'benzin') lg.gain.value = type === 'diesel' ? .22 : .1;
     eng = { update(rpm, thr, spd, skid, inside) { const t = ctx.currentTime, fr = Math.max(8, rpm / 60 * cyl);
         o1.frequency.setTargetAtTime(fr, t, .03); o2.frequency.setTargetAtTime(fr * 2.01, t, .03); lfo.frequency.setTargetAtTime(fr / (type === 'moped' ? 3 : 2), t, .05);
         f.frequency.setTargetAtTime(300 + thr * 1800 + rpm * .25, t, .05); nf.frequency.setTargetAtTime(fr * 4, t, .05);
-        const on = rpm > 50 ? 1 : 0, k = inside ? .65 : 1; g.gain.setTargetAtTime(on * (.05 + thr * .1) * k * (type === 'moped' ? .8 : 1), t, .05); ng.gain.setTargetAtTime(on * (.02 + thr * .05) * k, t, .05);
+        const on = rpm > 50 ? 1 : 0, k = inside ? .65 : 1; g.gain.setTargetAtTime(on * (.05 + thr * .1) * k * (type === 'moped' ? .8 : type === 'villany' ? .35 : 1), t, .05); ng.gain.setTargetAtTime(on * (.02 + thr * .05) * k * (type === 'diesel' ? 1.6 : type === 'villany' ? .2 : 1), t, .05);
         wg.gain.setTargetAtTime(Math.min(.25, spd * spd * .00012) * (inside ? .5 : 1), t, .1); sg.gain.setTargetAtTime(Math.min(.25, skid * .25), t, .05); },
       stop() { const t = ctx.currentTime; [g, ng, wg, sg].forEach(x => x.gain.setTargetAtTime(0, t, .05)); setTimeout(() => [o1, o2, n, lfo, w, s].forEach(x => { try { x.stop(); } catch (_) {} }), 300); } }; }
   function tone(f, d, type = 'sine', gv = .2, slide = 0, at = 0) { if (!init()) return; const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f + slide), t + d);
