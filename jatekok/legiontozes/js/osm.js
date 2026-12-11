@@ -7,9 +7,9 @@
    A megyék határán kettőzés elkerülése: minden elem csak annál a megyénél jelenik meg, amelyiknek a körvonalán belül van a közepe (256 m-es maszk).
    A réteg a terep közeli (2 km-es) csonkjaihoz épül, időkerettel, és csak ha az alatta lévő domborzati csempe már betöltődött. */
 import * as THREE from 'three';
-import { ground, megyek, onTile, tileReady, inAirport } from './geo.js?v=202612111607';
-import { SU, withWorld } from './kozos.js?v=202612111607';
-import { NEVEZETES, P } from './config.js?v=202612111607';
+import { ground, megyek, onTile, tileReady, inAirport, G } from './geo.js?v=202612111617';
+import { SU, withWorld } from './kozos.js?v=202612111617';
+import { NEVEZETES, P } from './config.js?v=202612111617';
 
 const BASE = '../holtvaros/terkep/', T = 2048, LEAF = 2000, MASK = 256;
 const ROADW = [5.5, 7, 9, 12, 16, 24], ROADC = [[.4, .4, .39], [.33, .33, .33], [.31, .31, .32], [.29, .29, .3], [.27, .27, .28], [.25, .25, .27]];
@@ -96,8 +96,17 @@ export function createOSM(scene, opt = {}) {
     const pos = [], col = [], lamps = [], segs = [];
     const quad = (ax, az, ha, bx, bz, hb, w, c0) => { const rgb = lin(c0); const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1, nx = -dz / l * w / 2, nz = dx / l * w / 2;
       pos.push(ax + nx - x0, ha, az + nz - z0, bx + nx - x0, hb, bz + nz - z0, ax - nx - x0, ha, az - nz - z0, bx + nx - x0, hb, bz + nz - z0, bx - nx - x0, hb, bz - nz - z0, ax - nx - x0, ha, az - nz - z0); for (let k = 0; k < 6; k++) col.push(rgb[0], rgb[1], rgb[2]); };
-    const strip = (ax, az, bx, bz, w, rgb, lift, bridge) => { const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / STEP)); let px = ax, pz = az, ph = bridge ? bridge[0] : ground(ax, az) + lift;
-      for (let s = 1; s <= n; s++) { const t = s / n, qx = ax + (bx - ax) * t, qz = az + (bz - az) * t, qh = bridge ? bridge[0] + (bridge[1] - bridge[0]) * t : ground(qx, qz) + lift; quad(px, pz, ph, qx, qz, qh, w, rgb); px = qx; pz = qz; ph = qh; } };
+    /* a talajra terített útdarab: mind a négy sarka a saját helyén veszi fel a terep magasságát (lejtőn az út keresztben is követi a domboldalt, nem lóg bele a föld) */
+    const dquad = (ax, az, bx, bz, nx, nz, o0, o1, rgb, lift) => { const c = [[ax + nx * o1, az + nz * o1], [bx + nx * o1, bz + nz * o1], [ax + nx * o0, az + nz * o0], [bx + nx * o1, bz + nz * o1], [bx + nx * o0, bz + nz * o0], [ax + nx * o0, az + nz * o0]];
+      for (const [x, z] of c) { pos.push(x - x0, ground(x, z) + lift, z - z0); col.push(rgb[0], rgb[1], rgb[2]); } };
+    const strip = (ax, az, bx, bz, w, rgb, lift, bridge) => { const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / STEP));
+      if (bridge) { let px = ax, pz = az, ph = bridge[0]; for (let s = 1; s <= n; s++) { const t = s / n, qx = ax + (bx - ax) * t, qz = az + (bz - az) * t, qh = bridge[0] + (bridge[1] - bridge[0]) * t; quad(px, pz, ph, qx, qz, qh, w, rgb); px = qx; pz = qz; ph = qh; } return; }
+      // töréspontok: egyenletes lépések + ahol a szakasz átlépi a terep-háló éleit (rácsvonalak és a cellák átlója) – ott törik meg a talaj síkja
+      const ts = [0, 1]; for (let s = 1; s < n; s++) ts.push(s / n); const dx = bx - ax, dz = bz - az;
+      for (const [o, d] of [[ax, dx], [az, dz], [ax + az, dx + dz]]) { if (Math.abs(d) < 1e-6) continue; const k0 = Math.ceil(Math.min(o, o + d) / G), k1 = Math.floor(Math.max(o, o + d) / G); for (let k = k0; k <= k1; k++) { const t = (k * G - o) / d; if (t > .001 && t < .999) ts.push(t); } }
+      ts.sort((a, b) => a - b); const l = L || 1, nx = -dz / l, nz = dx / l, c = lin(rgb), ket = w >= 3 && STEP <= 12;   // széles úton (földközeli játékban) középső csúcssor is van
+      for (let i = 1; i < ts.length; i++) { if (ts[i] - ts[i - 1] < 1e-4) continue; const px = ax + dx * ts[i - 1], pz = az + dz * ts[i - 1], qx = ax + dx * ts[i], qz = az + dz * ts[i];
+        if (ket) { dquad(px, pz, qx, qz, nx, nz, 0, w / 2, c, lift); dquad(px, pz, qx, qz, nx, nz, -w / 2, 0, c, lift); } else dquad(px, pz, qx, qz, nx, nz, -w / 2, w / 2, c, lift); } };
     const bridgeH = (ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l; let h = -1e9; for (const k of [-320, -160, 0, l / 2, l, l + 160, l + 320]) h = Math.max(h, ground(ax + ux * k, az + uz * k)); return [h + 1.2, h + 1.2]; };
     for (const c of cs) { if (c.bst !== 2) continue; const [tx0, tx1, ty0, ty1] = tileRange(c, x0, z0, LEAF), DV = c.bin;
       for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) { const t = tx * c.TYN + ty, io = 8 + 12 * t, off = DV.getUint32(io, true); if (!off) continue; const nn = DV.getUint16(io + 4, true), ne = DV.getUint32(io + 8, true), A = nodes(c, t), nb = new Map();

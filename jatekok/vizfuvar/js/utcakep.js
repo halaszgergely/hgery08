@@ -2,13 +2,13 @@
    A modellek a Locsoló Város készletéből jönnek (Quaternius-fa, Rgsdev / Quaternius autók); ha nem töltődnek be, az utca üres marad, mint eddig.
    A helyek az útszakaszokból számolódnak, ezért mindig ugyanott vannak; a parkoló autóknak és a fatörzseknek ütközésük is van. */
 import * as THREE from 'three';
-import { loadCars, mergedCar, loadTree } from '../../locsolovaros/src/models.js?v=202612111607';
+import { loadCars, mergedCar, loadTree } from '../../locsolovaros/src/models.js?v=202612111617';
 
 const KOCSI = ['szedan', 'kombi', 'ferdehatu', 'kisauto', 'furgon', 'terepjaro', 'szedan2', 'platos'], SZIN = [0xb9bdc3, 0x202327, 0xeeeeea, 0x8a1c1c, 0x1c3d78, 0x2d6638, 0xc59f25, 0x666a71, 0x76472a, 0x3f7f9c];
 const MAXT = 900, MAXC = 60, RT = 420, RC = 300;
 export function createStreetScene(scene, osm, ground) {
   const root = new THREE.Group(); scene.add(root); let fa = null, kocsik = null, last = null, t = 0, gyuruk = [];
-  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(), P = new THREE.Vector3(), C = new THREE.Color();
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), N = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(), P = new THREE.Vector3(), C = new THREE.Color();
   const hash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
   loadTree().then(T => { if (!T) return; const im = (g, m) => { const o = new THREE.InstancedMesh(g, m, MAXT); o.count = 0; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; root.add(o); return o; };
     fa = { torzs: im(T.trunk, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, flatShading: true })), lomb: im(T.leaves, new THREE.MeshStandardMaterial({ map: T.tex, alphaTest: .42, side: THREE.DoubleSide, roughness: .9 })) }; last = null; });
@@ -28,7 +28,8 @@ export function createStreetScene(scene, osm, ground) {
       // parkoló autók: az egyik oldalon, az út mellett, menetirányban
       if (kocsik && cl <= 1) { const side = hash(hx, hz, 9) < .5 ? 1 : -1; for (let s = 11 + hash(hz, hx, 4) * 6; s < L - 11; s += 7.5) { if (hash(hx - s, hz + s, 6) > .3) continue; const ki = (hash(s, hx, 8) * kocsik.length) | 0, K = kocsik[ki]; if (nk[ki] >= MAXC) continue;
           const off = w / 2 + K.d.w / 2 + .35, x = ax + ux * s - uz * off * side, z = az + uz * s + ux * off * side; if (Math.hypot(x - p.x, z - p.z) > RC || !szabad(x, z, .7)) continue; const k = 'k' + Math.round(x / 5) + ':' + Math.round(z / 5); if (seen.has(k)) continue; seen.add(k);
-          const yaw = Math.atan2(-ux, -uz) + (side > 0 ? 0 : Math.PI); Q.setFromAxisAngle(Y, yaw); S.set(1, 1, 1); P.set(x, ground(x, z) + .02, z); M4.compose(P, Q, S); K.o.setMatrixAt(nk[ki], M4); K.o.setColorAt(nk[ki], C.set(SZIN[(hash(x, z, 11) * SZIN.length) | 0])); nk[ki]++;
+          const yaw = Math.atan2(-ux, -uz) + (side > 0 ? 0 : Math.PI); Q.setFromAxisAngle(Y, yaw); N.set(ground(x - 1.5, z) - ground(x + 1.5, z), 3, ground(x, z - 1.5) - ground(x, z + 1.5)).normalize(); Q.premultiply(Q2.setFromUnitVectors(Y, N));   // lejtőn a talajra simul
+          S.set(1, 1, 1); P.set(x, ground(x, z) + .02, z); M4.compose(P, Q, S); K.o.setMatrixAt(nk[ki], M4); K.o.setColorAt(nk[ki], C.set(SZIN[(hash(x, z, 11) * SZIN.length) | 0])); nk[ki]++;
           const hl = K.d.l / 2, hw = K.d.w / 2, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = fz, rz = -fx; gyuruk.push([[x + fx * hl + rx * hw, z + fz * hl + rz * hw], [x + fx * hl - rx * hw, z + fz * hl - rz * hw], [x - fx * hl - rx * hw, z - fz * hl - rz * hw], [x - fx * hl + rx * hw, z - fz * hl + rz * hw]]); } } }
     if (fa) for (const o of [fa.torzs, fa.lomb]) { o.count = nt; o.instanceMatrix.needsUpdate = true; }
     if (kocsik) kocsik.forEach((K, i) => { K.o.count = nk[i]; K.o.instanceMatrix.needsUpdate = true; if (K.o.instanceColor) K.o.instanceColor.needsUpdate = true; });
