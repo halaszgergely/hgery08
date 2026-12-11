@@ -88,7 +88,7 @@ service cloud.firestore {
     function stickerIds() { return ['szilard_nevet', 'szilard_duhos', 'szilard_azott', 'szilard_megszaritalak', 'szilard_laza', 'locsolofej_ragyog', 'locsolofej_megvan', 'locsolofej_sziv', 'csepp_boldog', 'csepp_sir', 'csepp_szivszem', 'csepp_nevet', 'csepp_gondolkodik', 'csepp_alszik', 'csepp_plusz1', 'novenyke', 'kaktusz_rip', 'hgws_approved', 'szlogen', 'locsolj', 'gg']; }
     // reakcióként csak a választó emojijai és a saját emojik kódjai használhatók (js/ui.js EMOJIS + stickers.json)
     function reactionKeys() { return ['👍', '❤️', '😂', '🔥', '💧', '😮', '😢', '😡', '🎉', '👏', '🙏', '💯', '😎', '🤔', '👀', '🤣', '😍', '🥲', '😅', '🙃', '🤝', '💪', '🚿', '🌱', '🌊', '🏆', '⭐', '✅', '❌', '🍿', '🎬', '🎮',
-      ':szilard:', ':szilard_duhos:', ':szilard_azott:', ':locsolofej:', ':csepp:', ':csepp_sir:', ':csepp_szivszem:', ':csepp_nevet:', ':hgws:', ':approved:', ':kaktusz:', ':novenyke:']; }
+      ':like:', ':dislike:', ':plagopt:', ':szilard:', ':szilard_duhos:', ':szilard_azott:', ':locsolofej:', ':csepp:', ':csepp_sir:', ':csepp_szivszem:', ':csepp_nevet:', ':hgws:', ':approved:', ':kaktusz:', ':novenyke:']; }
 
     // új üzenet formai ellenőrzése
     function validMsg() {

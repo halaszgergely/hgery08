@@ -5,7 +5,7 @@
    - kerekenként fék (a terheléssel arányos fékerőelosztás: hamarabb nem blokkol a hátsó), kézifék a hátsó kerekekre, hátramenet
    - kormány caster-visszatéréssel (elengedve a haladási irány felé áll), ugratás, ütközés
    A belső lépés 1/480 s (a hívó 1/120 s-onként hív, négy allépés). */
-import { FELULET } from './adat.js?v=202612112036';
+import { FELULET } from './adat.js?v=202612112057';
 const G = 9.81, szorit = (v, a, b) => v < a ? a : v > b ? b : v, ALL = 4;
 /* felületenkénti gumijellemzők: kp = hosszirányú csúcsszlip, ap = csúcs-csúszási szög (rad), C = alaktényező (nagyobb → a csúcs után jobban esik) */
 const GUMI = { aszfalt: { kp: .11, ap: .14, C: 1.42 }, murva: { kp: .2, ap: .24, C: 1.18 }, 'hó': { kp: .24, ap: .27, C: 1.1 }, 'sár': { kp: .24, ap: .26, C: 1.12 }, 'útszél': { kp: .22, ap: .26, C: 1.14 } };
