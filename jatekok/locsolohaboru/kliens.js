@@ -1,12 +1,14 @@
 // Locsolóháború – kliens: menü, váróterem, hálózat, előrejelzés, megjelenítés, HUD, hang, irányítás, beállítások.
-import { TICK, MODES, WEAPONS, GOLD, COLORS, TEAMC, ENT, newWorld, step, encodeSnap, decodeSnap, encodeInput, decodeInput, worldFromSnap } from './jatek.js?v=202612111112';
-import { MAPS, mapOf, movePlayer, raycast, pointSolid, eyeH, PR, PH, CH, B_JUMP, B_CROUCH, B_RUN, B_FIRE, B_RELOAD, B_AIM } from './vilag.js?v=202612111112';
-import { createRenderer, M4, hex } from './motor.js?v=202612111112';
-import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612111112';
+import { TICK, MODES, WEAPONS, GOLD, COLORS, TEAMC, ENT, newWorld, step, encodeSnap, decodeSnap, encodeInput, decodeInput, worldFromSnap } from './jatek.js?v=202612111605';
+import { MAPS, mapOf, movePlayer, raycast, pointSolid, eyeH, PR, PH, CH, B_JUMP, B_CROUCH, B_RUN, B_FIRE, B_RELOAD, B_AIM } from './vilag.js?v=202612111605';
+import { createRenderer, M4, hex } from './motor.js?v=202612111605';
+import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612111605';
+import { MOD, betolt, halo, mozgas, adat } from './modell.js?v=202612111605';
 
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), LOCAL = Q.has('local'), GAME = 'locsolohaboru';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cv = $('#c'), hc = $('#h'), h = hc.getContext('2d'), R = createRenderer(cv), TOUCH = matchMedia('(pointer: coarse)').matches;
+betolt(R).then(ok => { if (ok && G) R.setMap(G.M, MOD.lib); });   // ha meccs közben érkezik meg a modellkészlet, a pálya újraépül vele
 let me = { uid: '', name: 'Vendég', color: COLORS[0] }, core = null, sig = null, net = null, roomId = null, room = null, friends = null;
 let lobby = { cfg: { mode: 'ffa', map: 'kert', fill: 6 }, pl: [], st: 'lobby' }, G = null, practice = false;
 
@@ -30,7 +32,7 @@ for (const p of ['m', 'l']) { fillSel($('#' + p + 'Mode'), MODES.map(m => [m.id,
 async function boot() {
   if (!R) { $('#st').textContent = 'A böngésződ nem támogatja a WebGL-t, ezért a játék nem indítható.'; $('#mSolo').disabled = $('#mCreate').disabled = true; return; }
   if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 7), name: Q.get('name') || 'Teszt', color: COLORS[0] }; sig = localSignal('hgws_lh'); return ready(); }
-  try { core = await import('../../js/core.js?v=202612111112'); } catch (e) { console.warn(e); }
+  try { core = await import('../../js/core.js?v=202612111605'); } catch (e) { console.warn(e); }
   if (!core || core.notConfigured || !core.auth) return ready();
   core.FB.onAuthStateChanged(core.auth, async u => {
     if (u && !u.isAnonymous) { me = { uid: u.uid, name: u.displayName || 'Tag', color: COLORS[0] }; try { const s = await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid)); if (s.exists()) { me.name = s.data().name || me.name; if (COLORS.includes(s.data().color)) me.color = s.data().color; } } catch (_) {} sig = fireSignal(core.FB, core.db); }
@@ -165,9 +167,9 @@ function sample() { const paused = !$('#pause').hidden || !$('#sets').hidden; le
   const i = { mx, my, b, w: wsel, yaw: look.yaw, pitch: look.pitch, vt: G ? G.vt : 0 }; if (window.__bot && G) Object.assign(i, window.__bot(G, i)); return i; }
 
 /* ---------- meccs ---------- */
-function baseGame(cfg) { const M = mapOf(cfg.map), slot = cfg.slots.findIndex(s => s.uid === (me.uid || 'en')); R.setMap(M); buildMini(M);
+function baseGame(cfg) { const M = mapOf(cfg.map), slot = cfg.slots.findIndex(s => s.uid === (me.uid || 'en')); R.setMap(M, MOD.ok ? MOD.lib : null); buildMini(M);
   return { cfg, M, md: MODES.find(m => m.id === cfg.mode) || MODES[0], slot, host: false, W: null, snaps: [], last: null, own: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 1, cr: 0, alive: 0, px: 0, py: 0, pz: 0 }, pend: [], seq: 0, ex: 0, ey: 0, ez: 0,
-    parts: new Float32Array(8 * 3000), pl: [], decals: { l: [], dirty: 0, t: 0 }, fcd: {}, feedL: [], msg: null, note: null, stats: {}, ended: null, hold: 0, acc: 0, alpha: 0, zoom: 0, kick: 0, bob: 0, hm: 0, hmT: 0, vt: 0, wetFx: 0, deadT: 0, lastW: -1 }; }
+    parts: new Float32Array(8 * 3000), pl: [], decals: { l: [], dirty: 0, t: 0 }, fcd: {}, af: {}, feedL: [], msg: null, note: null, stats: {}, ended: null, hold: 0, acc: 0, alpha: 0, zoom: 0, kick: 0, bob: 0, hm: 0, hmT: 0, vt: 0, wetFx: 0, deadT: 0, lastW: -1 }; }
 function startHost(cfg) { G = baseGame(cfg); G.host = true; G.W = newWorld(cfg); const p = G.W.P[G.slot]; if (p) { look.yaw = p.yaw; look.pitch = 0; } wsel = 0; show(TOUCH || locked || practice ? '' : 'pause'); if (practice) show(''); status(''); banner(G.md.n.toUpperCase(), G.M.n); }
 function startGuest(cfg) { G = baseGame(cfg); wsel = 0; show(locked || TOUCH ? '' : 'pause'); status(''); banner(G.md.n.toUpperCase(), G.M.n); }
 function takeOver() { if (!G.last) { G.host = true; G.W = newWorld(G.cfg); return; } G.W = worldFromSnap(G.cfg, G.last, G.stats); G.host = true; G.hold = 2; G.snaps.length = 0;
@@ -251,8 +253,17 @@ function stepParts(dt, V) { const M = G.M, out = G.parts; let n = 0; const ps = 
 
 /* ---------- rajz ---------- */
 const C = { skin: hex(0xf0c9a0), dark: hex(0x2a2f38), tank: hex(0x2a7ac0), gold: hex(0xe8b656), green: hex(0x3f9a4a), orange: hex(0xc2571f), white: [1, 1, 1], red: hex(0xff5a4d) };
-function drawPlayer(p, t) { const col = hex(parseInt(colOf(p.slot).slice(1), 16)), wet = Math.min(1, p.wet / 100) * .8, yaw = p.yaw, h = p.cr ? .75 : 1, sy = Math.sin(yaw), cy = Math.cos(yaw), off = (ox, oz) => [p.x + cy * ox + sy * oz, p.z - sy * ox + cy * oz];
-  const glow = p.gold ? .35 + Math.sin(t * 10) * .15 : 0, walk = p.g ? Math.sin(t * 9 + p.slot) * Math.min(1, Math.hypot(p.vx, p.vz) / 5) * .35 : 0;
+const EMB = ['ember', 'ember2', 'ember3'], FEGY = ['pisztoly', 'shotgun', 'puska', 'tomlo', 'bomba']; let FDT = .016;
+/* arny: csak árnyékot vet (a saját, belső nézetben nem látszó alakunk) */
+function drawPlayer(p, t, arny = false) { const col = hex(parseInt(colOf(p.slot).slice(1), 16)), wet = Math.min(1, p.wet / 100) * .8, yaw = p.yaw, h = p.cr ? .75 : 1, sy = Math.sin(yaw), cy = Math.cos(yaw), off = (ox, oz) => [p.x + cy * ox + sy * oz, p.z - sy * ox + cy * oz];
+  const glow = p.gold ? .35 + Math.sin(t * 10) * .15 : 0, al = arny ? 0 : 1;
+  if (MOD.ok) { const nev = EMB[p.slot % 3], sp = Math.hypot(p.vx, p.vz), fut = sp > .9 || !p.g; let ph = G.af[p.slot] || 0; if (fut && p.g) ph += FDT * sp / 4.3; G.af[p.slot] = ph;
+    const mz = fut ? mozgas(nev, 'fut', p.g ? ph : .3) : mozgas(nev, 'all', 0); R.draw(mz.a, M4.trs(p.x, p.y, p.z, yaw, 0, 1, h, 1), p.gold ? C.gold : col, wet, glow, al, mz.b, mz.mix);
+    const K = adat(nev).kez, k0 = K[mz.i], k1 = K[mz.j] || k0, m = mz.b ? mz.mix : 0, [gx, gz] = off(k0[0] + (k1[0] - k0[0]) * m, k0[2] + (k1[2] - k0[2]) * m), gy = p.y + (k0[1] + (k1[1] - k0[1]) * m) * h + .03, fn = halo(FEGY[p.w] || FEGY[0]);
+    if (fn) R.draw(fn, M4.trs(gx, gy, gz, yaw, p.pitch * .8, 1.15, 1.15, 1.15), p.gold ? C.gold : C.white, 0, glow, al);
+    { const [x, z] = off(0, .2); R.draw('cyl', M4.trs(x, p.y + .98 * h, z, yaw, 0, .12, .42 * h, .1), C.tank, 0, 0, al); }   // víztartály a háton
+    if (p.prot && !arny) R.draw('sph', M4.trs(p.x, p.y + .95 * h, p.z, 0, 0, .75, 1.1 * h, .75), [.6, .85, 1], 0, .6, .25); return; }
+  if (arny) return; const walk = p.g ? Math.sin(t * 9 + p.slot) * Math.min(1, Math.hypot(p.vx, p.vz) / 5) * .35 : 0;
   for (const s of [-1, 1]) { const [x, z] = off(s * .13, 0); R.draw('box', M4.trs(x, p.y + .42 * h, z, yaw, walk * s, .2, .84 * h, .24), C.dark, wet); }
   R.draw('box', M4.trs(p.x, p.y + (.84 + .32) * h, p.z, yaw, 0, .56, .66 * h, .32), p.gold ? C.gold : col, wet, glow);
   R.draw('box', M4.trs(p.x, p.y + 1.5 * h + .14, p.z, yaw, p.pitch * .4, .34, .34, .34), C.skin, wet * .7);
@@ -262,6 +273,9 @@ function drawPlayer(p, t) { const col = hex(parseInt(colOf(p.slot).slice(1), 16)
 function drawFlag(x, y, z, team, t, carried) { R.draw('cyl', M4.trs(x, y, z, 0, 0, .05, carried ? .9 : 2.2, .05), [.85, .85, .9]); const top = y + (carried ? .9 : 2.2), c = hex(parseInt(TEAMC[team].slice(1), 16));
   R.draw('cyl', M4.trs(x, top, z, t * 2, 0, .22, .34, .22), C.gold, 0, .3); R.draw('cone', M4.trs(x, top + .34, z, t * 2, 0, .3, .3, .3), C.gold, 0, .3); R.draw('box', M4.trs(x, top - .1, z, t * 2, 0, .5, .14, .06), c, 0, .2); }
 function drawEnemy(e, t) { const E = ENT[e.ty], wob = Math.sin(t * 6 + e.id) * .06;
+  if (MOD.ok) { const nev = ['kaktusz', 'kopkodo', 'szilard'][e.ty], mz = mozgas(nev, e.ty === 2 ? 'all' : 'fut', t * (e.ty === 2 ? .6 : E.sp / 2.9) + e.id * .37);
+    if (e.ty === 2) R.draw(mz.a, M4.trs(e.x, e.y + .2 + Math.sin(t * 2) * .2, e.z, e.yaw, 0, 1, 1, 1), [1, .45 + .4 * Math.sin(t * 7), .3], 0, .1, 1, mz.b, mz.mix); else R.draw(mz.a, M4.trs(e.x, e.y, e.z, e.yaw, 0, 1, 1, 1), C.white, 0, 0, 1, mz.b, mz.mix);
+    return; }
   if (e.ty === 2) { const y = e.y + .6 + Math.sin(t * 2) * .2; R.draw('sph', M4.trs(e.x, y + 1.6, e.z, e.yaw, 0, 1.3, 1.6, 1.1), hex(0x8a5a2a)); R.draw('sph', M4.trs(e.x, y + 3.4, e.z, e.yaw, 0, .8, .8, .8), hex(0xe2b060), 0, .2);
     const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw), rx = Math.cos(e.yaw), rz = -Math.sin(e.yaw); for (const s of [-1, 1]) R.draw('box', M4.trs(e.x + fx * .7 + rx * .3 * s, y + 3.55, e.z + fz * .7 + rz * .3 * s, e.yaw, 0, .34, .14, .08), hex(0x101010));
     for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + t; R.draw('cone', M4.trs(e.x + Math.cos(a) * .9, y + 4, e.z + Math.sin(a) * .9, 0, 0, .14, .5, .14), hex(0xffb347), 0, .5); } return; }
@@ -269,6 +283,8 @@ function drawEnemy(e, t) { const E = ENT[e.ty], wob = Math.sin(t * 6 + e.id) * .
   R.draw('sph', M4.trs(e.x, e.y + E.h * .85, e.z, e.yaw, 0, E.r * .8, E.r * .7, E.r * .8), c); const rx = Math.cos(e.yaw), rz = -Math.sin(e.yaw), fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw);
   for (const s of [-1, 1]) { R.draw('cyl', M4.trs(e.x + rx * s * .55, e.y + E.h * .45, e.z + rz * s * .55, e.yaw, 0, .14, .5 + s * .1, .14), c); R.draw('box', M4.trs(e.x + fx * E.r * .75 + rx * s * .14, e.y + E.h * .78, e.z + fz * E.r * .75 + rz * s * .14, e.yaw, 0, .08, .1, .04), hex(0x101010)); }
   if (e.ty === 1) R.draw('sph', M4.trs(e.x, e.y + E.h * 1.05, e.z, 0, 0, .18, .12, .18), hex(0xff5a8a), 0, .3); }
+const VM0 = [[1.25, .22, -.2, -.5], [1.15, .22, -.21, -.56], [1.05, .2, -.2, -.66], [1.15, .22, -.21, -.56], [1.4, .22, -.2, -.42]];
+const vmodell = (w, k, g) => { const fn = MOD.ok && halo(FEGY[w]); if (!fn) return VMODEL[w](k, g); const [s, x, y, z] = VM0[w]; return [[fn, M4.trs(x, y + k * .03, z + k * .08, .06, k * .22 + .02, s, s, s), g || C.white]]; };
 const VMODEL = [
   (k, g) => [['box', M4.trs(.24, -.24 + k * .02, -.45 + k * .06, 0, k * .2, .09, .13, .34), g || hex(0x3f9a4a)], ['cyl', M4.trs(.24, -.12, -.36 + k * .06, 0, 0, .07, .1, .07), g || hex(0xffd84a)], ['box', M4.trs(.24, -.24, -.66 + k * .06, 0, 0, .04, .04, .12), C.dark], ['box', M4.trs(.24, -.34, -.36, 0, -.3, .06, .14, .07), C.dark]],
   (k, g) => [['box', M4.trs(.24, -.26 + k * .03, -.45 + k * .1, 0, k * .25, .13, .14, .44), g || hex(0xff7a6e)], ['cone', M4.trs(.24, -.26, -.68 + k * .1, 0, -1.5708, .09, .14, .09), g || C.gold], ['box', M4.trs(.24, -.36, -.34, 0, -.3, .07, .15, .07), C.dark]],
@@ -279,7 +295,7 @@ const VMODEL = [
 let prevF = performance.now();
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.1, (now - prevF) / 1000); prevF = now;
   if (!G || !R) { R && R.resize(.5); h.setTransform(1, 0, 0, 1, 0, 0); hc.width = hc.width; return; }
-  const q = QUAL[SET.q]; R.resize(q.s); const V = view(now), t = now / 1000; if (!V) return; const op = ownPos(), M = G.M;
+  const q = QUAL[SET.q]; R.resize(q.s); R.quality(SET.q ? 2048 : 0, SET.q ? 1 : .5); FDT = dt; const V = view(now), t = now / 1000; if (!V) return; const op = ownPos(), M = G.M;
   const mineS = V.last.P.find(p => p.slot === G.slot); G.zoom = mineS && mineS.alive && (G.lastIn && G.lastIn.b & B_AIM) && (G.lastIn.w === 2 || wsel === 2) ? Math.min(1, G.zoom + dt * 6) : Math.max(0, G.zoom - dt * 6);
   // kamera
   let cam; if (op && op.alive) { const eh = (op.cr ? CH : PH) - .14, sp = Math.hypot(op.vx, op.vz); if (op.g && sp > 1) { G.bob += dt * sp * 1.6; } cam = { x: op.x, y: op.y + eh + Math.abs(Math.sin(G.bob)) * .04 * Math.min(1, sp / 5), z: op.z, yaw: look.yaw, pitch: look.pitch }; G.deadT = 0; G.deadPos = [op.x, op.y, op.z]; }
@@ -290,7 +306,7 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.1, (now
   if (V.gold) { const g = M.gold, y = g[1] + .4 + Math.sin(t * 2) * .15; R.draw('cyl', M4.trs(g[0], y, g[2], t * 2, 0, .2, .3, .2), C.gold, 0, .5); R.draw('cone', M4.trs(g[0], y + .3, g[2], t * 2, 0, .32, .32, .32), C.gold, 0, .5); if (Math.random() < .3) emit(g[0] + (Math.random() - .5), y + .3, g[2] + (Math.random() - .5), 0, .6, 0, .8, .08, [1, .85, .4], .9, 2); }
   if (G.md.id === 'ctf') V.flags.forEach((f, i) => { if (f.st === 1) { const c = V.P.find(p => p.slot === f.s); if (c && !(c.slot === G.slot && op)) drawFlag(c.x, c.y + 1.4, c.z, i, t, 1); } else drawFlag(f.x, f.y, f.z, i, t, 0); });
   for (const q2 of M.taps) if (Math.random() < .15) emit(q2[0] + .35, .9, q2[1], 0, -.5, 0, .5, .06, [.6, .85, 1], .8, 1);
-  for (const p of V.P) { if (!p.alive || p.slot === G.slot && op && op.alive) continue; drawPlayer(p, t); if (p.wet > 40 && Math.random() < p.wet / 400) emit(p.x + (Math.random() - .5) * .5, p.y + 1.2, p.z + (Math.random() - .5) * .5, 0, -.5, 0, .6, .05, [.6, .85, 1], .7, 1); }
+  for (const p of V.P) { if (!p.alive) continue; if (p.slot === G.slot && op && op.alive) { if (MOD.ok) drawPlayer({ ...p, x: op.x, y: op.y, z: op.z, vx: op.vx, vz: op.vz, g: op.g, cr: op.cr, yaw: look.yaw, pitch: 0 }, t, true); continue; } drawPlayer(p, t); if (p.wet > 40 && Math.random() < p.wet / 400) emit(p.x + (Math.random() - .5) * .5, p.y + 1.2, p.z + (Math.random() - .5) * .5, 0, -.5, 0, .6, .05, [.6, .85, 1], .7, 1); }
   for (const e of V.en) drawEnemy(e, t);
   for (const pr of V.pr) { if (pr.k === 0) R.draw('sph', M4.trs(pr.x, pr.y, pr.z, t * 5, t * 3, .16, .16, .16), hex(0x4aa8ff), 0, .2); else { R.draw('sph', M4.trs(pr.x, pr.y, pr.z, 0, 0, .22, .22, .22), hex(0xff7a2e), 0, .9); if (Math.random() < .6) emit(pr.x, pr.y, pr.z, (Math.random() - .5), (Math.random() - .5), (Math.random() - .5), .3, .18, [1, .55, .2], .8, 2); } }
   // lövés-effektek (a saját azonnal, a többieké a pillanatkép szerint)
@@ -302,7 +318,7 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.1, (now
     G.fcd[p.slot] = cd; if (own) Snd.hoseLoop(w === 3 && !gold); }
   const pn = stepParts(dt, V); R.after(t, G.decals, G.parts, pn, .55);
   // kézben tartott fegyver
-  if (op && op.alive && G.zoom < .5) { G.kick = Math.max(0, G.kick - dt * 6); const w = G.lastIn ? G.lastIn.w : 0, bob = Math.sin(G.bob) * .012, rel = mineS && mineS.rl ? .25 : 0; R.viewModel(70 * Math.PI / 180, VMODEL[w](G.kick + rel, mineS && mineS.gold ? C.gold : null).map(x => [x[0], M4.mul(M4.trs(bob + .1, Math.abs(bob) - rel * .3 - .09, -.2, 0, 0, .5, .5, .5), x[1]), x[2], mineS && mineS.gold ? .3 : 0])); }
+  if (op && op.alive && G.zoom < .5) { G.kick = Math.max(0, G.kick - dt * 6); const w = G.lastIn ? G.lastIn.w : 0, bob = Math.sin(G.bob) * .012, rel = mineS && mineS.rl ? .25 : 0; R.viewModel(70 * Math.PI / 180, vmodell(w, G.kick + rel, mineS && mineS.gold ? C.gold : null).map(x => [x[0], M4.mul(M4.trs(bob + .1, Math.abs(bob) - rel * .3 - .09, -.2, 0, 0, .5, .5, .5), x[1]), x[2], mineS && mineS.gold ? .3 : 0])); }
   hud(V, mineS, op, now, dt); }
 
 /* ---------- HUD ---------- */

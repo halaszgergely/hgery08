@@ -1,10 +1,14 @@
 /* HGWS LOCSOLÓLIGA – megjelenítés (Three.js): stadion, aréna, autók, labda, turbóláng, robbanások, kamera. A szimulációt csak olvassa. */
 import * as THREE from 'three';
-import { EffectComposer } from '../atemelotelep/lib/addons/postprocessing/EffectComposer.js?v=202612111112';
-import { RenderPass } from '../atemelotelep/lib/addons/postprocessing/RenderPass.js?v=202612111112';
-import { UnrealBloomPass } from '../atemelotelep/lib/addons/postprocessing/UnrealBloomPass.js?v=202612111112';
-import { ShaderPass } from '../atemelotelep/lib/addons/postprocessing/ShaderPass.js?v=202612111112';
-import { L, WD, H, R, GW, GH, GD, BR, PADS, MAXV, SUPER, CUT, arena } from './sim.js?v=202612111112';
+import { EffectComposer } from '../atemelotelep/lib/addons/postprocessing/EffectComposer.js?v=202612111605';
+import { RenderPass } from '../atemelotelep/lib/addons/postprocessing/RenderPass.js?v=202612111605';
+import { UnrealBloomPass } from '../atemelotelep/lib/addons/postprocessing/UnrealBloomPass.js?v=202612111605';
+import { ShaderPass } from '../atemelotelep/lib/addons/postprocessing/ShaderPass.js?v=202612111605';
+import { L, WD, H, R, GW, GH, GD, BR, PADS, MAXV, SUPER, CUT, arena } from './sim.js?v=202612111605';
+import { loadCars, makeCar } from '../locsolovaros/src/models.js?v=202612111605';
+
+/* valódi autómodellek (a Locsoló Város készletéből); amíg nem jönnek le – vagy ?rajzolt mellett – a kódból rajzolt kocsi marad */
+const KOCSIK = ['sport', 'sport2', 'izomauto', 'sport3', 'kupe', 'izomauto2'], kocsikKesz = loadCars(KOCSIK).catch(() => false);
 
 export const SZIN = [0x1f74ff, 0xff7a1a], SZINCSS = ['#2f8bff', '#ff8a2a'];
 const LANG = [0x59c8ff, 0xffb74a], GK = 'hgws-locsololiga-graf';
@@ -66,7 +70,21 @@ function arenaGeo() {
 
 function kihuz(pontok, szel, perem = .03) { const s = new THREE.Shape(); pontok.forEach((p, i) => s[i ? 'lineTo' : 'moveTo'](p[0], p[1])); s.closePath();
   const g = new THREE.ExtrudeGeometry(s, { depth: szel - perem * 2, bevelEnabled: true, bevelThickness: perem, bevelSize: perem, bevelSegments: 2, steps: 1 }); g.translate(0, 0, -szel / 2 + perem); g.rotateY(-Math.PI / 2); return g; }
-function autoModell(csapat, sajat, env) {
+function valodiAuto(csapat, sajat, env, idx) {
+  const fest = new THREE.MeshStandardMaterial({ color: SZIN[csapat], metalness: .75, roughness: .24, envMap: env, envMapIntensity: 1.25 }), o = makeCar(KOCSIK[idx % KOCSIK.length], fest); if (!o) return null;
+  const g = new THREE.Group(), s = 1.66 / o.dims.l, hz = o.dims.l * s / 2, teto = o.dims.h * s * .7 - .36 /* a csomagtartó magassága */; o.g.scale.setScalar(s); o.g.rotation.y = Math.PI; o.g.position.y = -.36; g.add(o.g);
+  o.g.traverse(m => { if (!m.isMesh) return; m.castShadow = true; if (m.material.envMap !== env) { m.material.envMap = env; m.material.needsUpdate = true; } });
+  for (const l of [...o.L.F, ...o.L.R]) if (l) l.castShadow = false; o.L.hl.emissiveIntensity = 1.4; o.L.tl.emissiveIntensity = 1.2;
+  const sotet = new THREE.MeshStandardMaterial({ color: 0x0b0e14, metalness: .6, roughness: .35, envMap: env }), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  add(new THREE.BoxGeometry(o.dims.w * s * .96, .022, .2), sajat ? new THREE.MeshStandardMaterial({ color: 0xf2c14e, metalness: .8, roughness: .25, envMap: env }) : sotet, 0, teto + .13, -hz + .1).rotation.x = -.12;   // légterelő (a sajáté arany)
+  for (const x of [-1, 1]) add(new THREE.BoxGeometry(.03, .2, .08), sotet, x * o.dims.w * s * .3, teto + .03, -hz + .12);
+  const fuv = add(new THREE.CylinderGeometry(.05, .065, .1, 12), sotet, 0, -.1, -hz); fuv.rotation.x = Math.PI / 2;
+  const lg = new THREE.ConeGeometry(.13, 1, 12, 1, true); lg.translate(0, -.5, 0); lg.rotateX(Math.PI / 2);
+  const lang = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: LANG[csapat], transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); lang.position.set(0, -.08, -hz - .08); lang.visible = false; g.add(lang);
+  g.userData.lang = lang; g.userData.kerek = o.wheels.map(w => w.mesh); g.userData.elso = o.wheels.filter(w => w.front).map(w => w.pivot); g.userData.kr = o.dims.r * s; return g;
+}
+function autoModell(csapat, sajat, env, idx = 0) {
+  const valodi = valodiAuto(csapat, sajat, env, idx); if (valodi) return valodi;
   const g = new THREE.Group(), szin = SZIN[csapat], fest = new THREE.MeshStandardMaterial({ color: szin, metalness: .7, roughness: .28, envMap: env, envMapIntensity: 1.1 }), sotet = new THREE.MeshStandardMaterial({ color: 0x0b0e14, metalness: .6, roughness: .35, envMap: env }),
     uveg = new THREE.MeshStandardMaterial({ color: 0x0a1626, metalness: .9, roughness: .08, envMap: env, envMapIntensity: 1.6 }), gumi = new THREE.MeshStandardMaterial({ color: 0x0c0d10, roughness: .85 }), feher = new THREE.MeshStandardMaterial({ color: 0xf2f5fa, metalness: .3, roughness: .4, envMap: env });
   const add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
@@ -136,6 +154,7 @@ export class Rajz {
     this.villan = new THREE.PointLight(0xffffff, 0, 90, 1.2); s.add(this.villan);
     // utómunka: ragyogás + tónus
     this.comp = null; try { const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); this.comp = new EffectComposer(r, rt); this.comp.addPass(new RenderPass(s, this.cam)); this.comp.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), .42, .5, 1)); this.comp.addPass(new ShaderPass(Veg)); } catch (e) { console.warn(e); this.comp = null; }
+    kocsikKesz.then(ok => { if (ok && this.uv && this.autok.length) this.vilag(...this.uv); });   // ha meccs közben érkeznek meg a modellek
     this.autok = []; this.ballCam = true; this.elozo = { hit: 0 }; this.le = new THREE.Vector3(); this.lp = new THREE.Vector3(0, BR, 0);
     const q = +new URLSearchParams(location.search).get('graf') || +localStorage.getItem(GK) || 0; this.auto = !q; this.mer = { n: 0, s: 0 }; this.w = 1; this.h = 1; this.minoseg = q || 2;
   }
@@ -146,8 +165,8 @@ export class Rajz {
   arny(m) { const a = new THREE.Mesh(new THREE.PlaneGeometry(m * 2, m * 2), new THREE.MeshBasicMaterial({ map: this.ft, color: 0x000000, transparent: true, opacity: .6, depthWrite: false })); a.rotation.x = -Math.PI / 2; this.s.add(a); return a; }
   meret(w, h) { this.w = w; this.h = h; const pr = Math.min(this.q > 1 ? 2 : 1.25, devicePixelRatio || 1); this.r.setPixelRatio(pr); this.r.setSize(w, h, false); if (this.comp) { this.comp.setPixelRatio(pr); this.comp.setSize(w, h); } this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
   /* új meccs: autók felépítése */
-  vilag(w, en) { for (const a of this.autok) { this.s.remove(a.g); this.s.remove(a.a); if (a.n) this.s.remove(a.n); } this.en = en;
-    this.autok = w.cars.map((c, i) => { const g = autoModell(c.team, i === en, this.env), o = { g, a: this.arny(1.1), p: V(c.p), q: new THREE.Quaternion(c.q[0], c.q[1], c.q[2], c.q[3]), e: new THREE.Vector3(), n: null, el: 0 }; this.s.add(g);
+  vilag(w, en) { this.uv = [w, en]; for (const a of this.autok) { this.s.remove(a.g); this.s.remove(a.a); if (a.n) this.s.remove(a.n); } this.en = en;
+    this.autok = w.cars.map((c, i) => { const g = autoModell(c.team, i === en, this.env, i), o = { g, a: this.arny(1.1), p: V(c.p), q: new THREE.Quaternion(c.q[0], c.q[1], c.q[2], c.q[3]), e: new THREE.Vector3(), n: null, el: 0 }; this.s.add(g);
       const f = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.1), new THREE.MeshBasicMaterial({ map: this.ft, color: SZIN[c.team], transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false })); f.rotation.x = -Math.PI / 2; f.position.y = -.33; g.add(f);   // alsó fény
       if (i !== en) { o.n = nevTabla(c.name, c.team ? '#ffc79a' : '#a9d2ff'); this.s.add(o.n); } return o; }); this.le.set(0, 0, 0); this.lp = V(w.b.p); }
 /* hálózati pillanatkép előtt / után: a látott hely nem ugrik, a különbség fokozatosan tűnik el */
@@ -166,7 +185,7 @@ export class Rajz {
     w.cars.forEach((c, i) => { const a = this.autok[i]; if (!a) return; a.e.multiplyScalar(kE); const el = c.dead > 0;
       if (el && !a.el) this.robban(c.p, SZIN[c.team], 160, 13); a.el = el; a.g.visible = !el; a.a.visible = !el && !szep; if (a.n) a.n.visible = !el; if (el) return;
       a.p.set(c.p[0] + c.v[0] * ex + a.e.x, c.p[1] + c.v[1] * ex + a.e.y, c.p[2] + c.v[2] * ex + a.e.z); tq.set(c.q[0], c.q[1], c.q[2], c.q[3]); a.q.slerp(tq, kQ);
-      a.g.position.copy(a.p); a.g.quaternion.copy(a.q); const sp = Math.hypot(c.v[0], c.v[1], c.v[2]); for (const k of a.g.userData.kerek) k.rotation.x += sp * dt / .19 * (c.gnd ? 1 : .3);
+      a.g.position.copy(a.p); a.g.quaternion.copy(a.q); const sp = Math.hypot(c.v[0], c.v[1], c.v[2]); for (const k of a.g.userData.kerek) k.rotation.x += sp * dt / (a.g.userData.kr || .19) * (c.gnd ? 1 : .3) * (a.g.userData.kr ? -1 : 1);
       if (!szep) { a.a.position.set(a.p.x, .03, a.p.z); const hk = Math.max(0, 1 - a.p.y / 9); a.a.material.opacity = .6 * hk; a.a.visible = hk > .02 && Math.abs(a.p.z) < L + GD; }
       if (a.n) a.n.position.set(a.p.x, a.p.y + 1.25, a.p.z);
       const lang = a.g.userData.lang; lang.visible = !!c.bst; if (c.bst) { const szuper = sp > SUPER, cs = c.team; lang.scale.set(1 + Math.random() * .25, 1 + Math.random() * .25, (szuper ? 1.7 : 1.15) + Math.random() * .5);
