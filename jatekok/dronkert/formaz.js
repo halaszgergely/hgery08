@@ -1,6 +1,6 @@
 /* HGWS DRÓNKERT – kódformázó: négy szóközös behúzás, szóközök a műveletek körül és a vesszők után, rendezett megjegyzések és üres sorok.
    Csak akkor nyúl a kódhoz, ha az hibátlanul tokenizálható, és a formázott változat pontosan ugyanazt jelenti. */
-import { tokenek } from './nyelv.js?v=202612111633';
+import { tokenek } from './nyelv.js?v=202612111717';
 
 const KULCS = new Set(['if', 'elif', 'else', 'while', 'for', 'in', 'def', 'return', 'break', 'continue', 'pass', 'and', 'or', 'not', 'True', 'False', 'None', 'global', 'import', 'from']);
 const ERTEK = new Set(['True', 'False', 'None']);
