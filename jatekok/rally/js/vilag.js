@@ -1,7 +1,12 @@
 /* HGWS RALLY – látvány: terep (közeli és távoli rács), útszalag, fák és kövek példányosítva (modell/taj.bin), rajt- és célkapu, égbolt, köd, árnyék, por, autók. */
 import * as THREE from 'three';
-import { DS, fbm, rng } from './palya.js?v=202612112057';
-import { loadCars, makeCar } from '../../locsolovaros/src/models.js?v=202612112057';
+import { DS, fbm, rng } from './palya.js?v=202612112120';
+import { loadCars, makeCar } from '../../locsolovaros/src/models.js?v=202612112120';
+import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612112120';
+/* letöltött autómodellek (modell/auto/*.glb, a Trabó és a Ladó a Vízfuvarból): a test és a kerekek külön csomópont (tools/glbjarmu.py) */
+const GLB_KOZOS = { trabo: '../../vizfuvar/modell/jarmu/trabo.glb', lado: '../../vizfuvar/modell/jarmu/lado.glb' }, GLB_SAJAT = ['skodi', 'sztratosz', 'eszkort', 'kvattro', 'pezso', 'l037', 'delta4', 'integrale', 'impreza', 'celika', 'fabia', 'i20', 'jarisz', 'puma', 'raketa'];
+const glbUt = id => GLB_KOZOS[id] || (GLB_SAJAT.includes(id) ? '../modell/auto/' + id + '.glb' : null), GLB = {}, RAJZOLT = new URLSearchParams(location.search).has('rajzolt');
+async function glbBetolt(ids) { const L = new GLTFLoader(); await Promise.all([...new Set(ids)].map(async id => { const u = glbUt(id); if (!u || RAJZOLT || id in GLB) return; GLB[id] = null; try { const sc = (await L.loadAsync(new URL(u + (VER ? '?v=' + VER : ''), import.meta.url).href)).scene; sc.traverse(m => { if (m.isMesh) for (const a of [].concat(m.material)) if (a.metalness > .4) { a.metalness = .35; a.roughness = Math.max(a.roughness, .35); } }); GLB[id] = sc.children[0];   /* környezeti kép nélkül a teljesen fémes fényezés feketének látszik */ } catch (e) { console.warn('modell', id, e); } })); }
 const VER = new URL(import.meta.url).searchParams.get('v');
 const szorit = (v, a, b) => v < a ? a : v > b ? b : v, kev = (a, b, t) => a + (b - a) * t;
 const C3 = h => new THREE.Color(h);
@@ -124,14 +129,19 @@ export function keszitRajz(canvas) {
 
   /* ---- autó: a Locsoló Város karosszériája rallykiegészítőkkel; ha a modell nem jön le, dobozokból rakott kocsi ---- */
   R.auto = (A, szam = 1, sajat = false) => { const fest = new THREE.MeshStandardMaterial({ color: A.szin[0], metalness: .12, roughness: .42 }), masod = new THREE.MeshStandardMaterial({ color: A.szin[1], metalness: .1, roughness: .5 }), sotet = new THREE.MeshStandardMaterial({ color: 0x15181d, metalness: .3, roughness: .6 }), g = new THREE.Group(), test = new THREE.Group(); g.add(test); g.rotation.order = 'YXZ';
-    const o = makeCar(A.modell, fest), add = (geo, mat, x, y, z, par = test) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; }; let d, kerekek = [], lampa = null, fek = null;
-    if (o) { const s = szorit(A.L / o.dims.wb, .82, 1.18); d = { w: o.dims.w * s, h: o.dims.h * s, l: o.dims.l * s, r: o.dims.r * s }; o.g.scale.setScalar(s); test.add(o.g); o.g.traverse(m => { if (m.isMesh) m.castShadow = true; }); kerekek = o.wheels; lampa = o.L.hl; fek = o.L.tl; fek.emissiveIntensity = .5; lampa.emissiveIntensity = 1.2;
+    const gl = GLB[A.id], o = gl ? null : makeCar(A.modell, fest), add = (geo, mat, x, y, z, par = test) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; }; let d, kerekek = [], lampa = null, fek = null;
+    if (gl) { const ex = gl.userData, t = gl.getObjectByName('test').clone(); t.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); test.add(t); d = { w: ex.szel, h: ex.mag, l: ex.hossz, r: ex.kerekR || .3 };
+      (ex.kerekek || []).forEach((k, i) => { const n = gl.getObjectByName('k' + i); if (!n) return; const p = new THREE.Group(); p.position.set(k.x, k.y, k.z); g.add(p); const m = n.clone(); m.position.set(0, 0, 0); m.traverse(q => { if (q.isMesh) q.castShadow = true; }); p.add(m); kerekek.push({ pivot: p, mesh: m, front: k.t === 0 ? 1 : 0, x: k.x, z: k.z }); });
+      lampa = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xfff2d0, emissiveIntensity: 1.2, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); fek = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xff2020, emissiveIntensity: .5, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+      const ly = Math.max(.5, d.r * 1.9); for (const x of [-1, 1]) { const e = add(new THREE.PlaneGeometry(.24, .12), lampa, x * d.w * .33, ly, ex.eleje - .02); e.rotation.y = Math.PI; e.castShadow = false; const h = add(new THREE.PlaneGeometry(.22, .1), fek, x * d.w * .35, ly + .06, ex.vege + .02); h.castShadow = false; } }
+    else if (o) { const s = szorit(A.L / o.dims.wb, .82, 1.18); d = { w: o.dims.w * s, h: o.dims.h * s, l: o.dims.l * s, r: o.dims.r * s }; o.g.scale.setScalar(s); test.add(o.g); o.g.traverse(m => { if (m.isMesh) m.castShadow = true; }); kerekek = o.wheels; lampa = o.L.hl; fek = o.L.tl; fek.emissiveIntensity = .5; lampa.emissiveIntensity = 1.2;
       /* a kerekek a kocsicsoportban maradnak (nem dőlnek a karosszériával) */ }
     else { d = { w: 1.7, h: 1.32, l: A.L * 1.58, r: .32 }; add(new THREE.BoxGeometry(d.w, .5, d.l), fest, 0, .62, 0); add(new THREE.BoxGeometry(d.w * .86, .42, d.l * .46), new THREE.MeshStandardMaterial({ color: 0x1b262e, roughness: .1, metalness: .8 }), 0, 1.06, d.l * .06); add(new THREE.BoxGeometry(d.w * .88, .04, d.l * .4), fest, 0, 1.28, d.l * .07);
       const kg = new THREE.CylinderGeometry(.32, .32, .24, 14); kg.rotateZ(Math.PI / 2); for (const [x, z, f] of [[-1, -1, 1], [1, -1, 1], [-1, 1, 0], [1, 1, 0]]) { const p = new THREE.Group(); p.position.set(x * d.w * .46, .32, z * A.L / 2); g.add(p); const m = new THREE.Mesh(kg, sotet); m.castShadow = true; p.add(m); kerekek.push({ pivot: p, mesh: m, front: f, x: x * d.w * .46, z: z * A.L / 2 }); }
       lampa = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff2c8, emissiveIntensity: 1.2 }); fek = new THREE.MeshStandardMaterial({ color: 0xb01818, emissive: 0xff2020, emissiveIntensity: .5 }); for (const x of [-1, 1]) { add(new THREE.BoxGeometry(.3, .14, .06), lampa, x * d.w * .32, .7, -d.l / 2); add(new THREE.BoxGeometry(.3, .12, .06), fek, x * d.w * .32, .72, d.l / 2); } }
     const hz = d.l / 2, oszt = A.oszt, teto = d.h;
-    /* rallykiegészítők kategóriánként */
+    /* rallykiegészítők kategóriánként (a letöltött modelleken megvannak a saját szárnyak, matricák, rajtszámok) */
+    if (!gl) {
     if (oszt === 'grb' || oszt === 'wrc' || oszt === 'rally2' || A.id === 'raketa') { const sz = oszt === 'grb' ? 1 : .8, y = Math.min(teto - .12, d.h * .74) + (oszt === 'wrc' ? .22 : .16); add(new THREE.BoxGeometry(d.w * .98, .03, .34 * sz), sotet, 0, y + .2 * sz, hz - .12).rotation.x = -.16; for (const x of [-1, 1]) { add(new THREE.BoxGeometry(.03, .2 * sz + .1, .3), sotet, x * d.w * .49, y + .14 * sz, hz - .12); add(new THREE.BoxGeometry(.04, .22 * sz, .1), sotet, x * d.w * .3, y + .08 * sz, hz - .16); } }
     else if (oszt === 'gra' || oszt === 'gr4') add(new THREE.BoxGeometry(d.w * .9, .03, .2), sotet, 0, d.h * .74 + .12, hz - .1).rotation.x = -.2;
     if (oszt !== 'kelet') add(new THREE.BoxGeometry(.26, .07, .3), sotet, 0, teto + .02, -d.l * .02);   /* tetőszellőző */
@@ -139,6 +149,7 @@ export function keszitRajz(canvas) {
     for (const x of [-1, 1]) for (const z of [-1, 1]) { const m = add(new THREE.BoxGeometry(.3, .22, .025), new THREE.MeshStandardMaterial({ color: sajat ? 0xf2c230 : 0xc02a2a, roughness: .8 }), x * d.w * .42, .2, z * A.L / 2 + .42); m.rotation.x = .2; }   /* sárfogók */
     add(new THREE.BoxGeometry(.34, .012, d.l * .42), masod, 0, teto + .012, d.l * .06); add(new THREE.BoxGeometry(.34, .012, d.l * .2), masod, 0, d.h * .56, -d.l * .36).rotation.x = .12;   /* csík a tetőn és a motorháztetőn */
     const tabla = new THREE.MeshBasicMaterial({ map: tablaTex(szam, '#' + new THREE.Color(A.szin[1]).getHexString()), toneMapped: true }); for (const x of [-1, 1]) { const m = add(new THREE.PlaneGeometry(.52, .52), tabla, x * (d.w / 2 + .012), d.h * .46, .12); m.rotation.y = x * Math.PI / 2; m.castShadow = false; } { const m = add(new THREE.PlaneGeometry(.5, .5), tabla, 0, teto + .03, d.l * .08); m.rotation.x = -Math.PI / 2; m.castShadow = false; }
+    }
     /* árnyékfolt (gyenge gépen ez az egyetlen árnyék) */
     const folt = new THREE.Mesh(new THREE.PlaneGeometry(d.w * 1.5, d.l * 1.25), new THREE.MeshBasicMaterial({ map: por, color: 0x000000, transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 })); folt.rotation.x = -Math.PI / 2; folt.position.y = .03; folt.renderOrder = 2; g.add(folt);
     let fenyszoro = null; if (sajat && R.P && R.P.def.ido !== 'nappal' && R.minoseg > 0) { fenyszoro = new THREE.SpotLight(0xfff0cc, 260, 110, .5, .6, 1.4); fenyszoro.position.set(0, .8, -hz); fenyszoro.target.position.set(0, -.6, -hz - 30); test.add(fenyszoro, fenyszoro.target); }
@@ -166,5 +177,5 @@ export function keszitRajz(canvas) {
     if (egGomb) egGomb.position.copy(kam.position); porLep(dt);
     for (const v of vodrok) { const dx = v.userData.c.x - kam.position.x, dz = v.userData.c.z - kam.position.z; v.visible = dx * dx + dz * dz < faTav * faTav; }
     ren.render(R.scene, kam); };
-  R.elolt = async nevek => { try { await loadCars([...new Set(nevek)]); } catch (e) { console.warn(e); } };
+  R.elolt = async (nevek, idk = []) => { try { await Promise.all([loadCars([...new Set(nevek)]), glbBetolt(idk)]); } catch (e) { console.warn(e); } };
   return R; }

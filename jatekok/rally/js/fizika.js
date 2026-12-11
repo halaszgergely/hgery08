@@ -5,7 +5,7 @@
    - kerekenként fék (a terheléssel arányos fékerőelosztás: hamarabb nem blokkol a hátsó), kézifék a hátsó kerekekre, hátramenet
    - kormány caster-visszatéréssel (elengedve a haladási irány felé áll), ugratás, ütközés
    A belső lépés 1/480 s (a hívó 1/120 s-onként hív, négy allépés). */
-import { FELULET } from './adat.js?v=202612112057';
+import { FELULET } from './adat.js?v=202612112120';
 const G = 9.81, szorit = (v, a, b) => v < a ? a : v > b ? b : v, ALL = 4;
 /* felületenkénti gumijellemzők: kp = hosszirányú csúcsszlip, ap = csúcs-csúszási szög (rad), C = alaktényező (nagyobb → a csúcs után jobban esik) */
 const GUMI = { aszfalt: { kp: .11, ap: .14, C: 1.42 }, murva: { kp: .2, ap: .24, C: 1.18 }, 'hó': { kp: .24, ap: .27, C: 1.1 }, 'sár': { kp: .24, ap: .26, C: 1.12 }, 'útszél': { kp: .22, ap: .26, C: 1.14 } };
@@ -14,7 +14,7 @@ export function ujAuto(A, P) { const i = P.kezd, yaw = Math.atan2(P.TX[i], -P.TZ
   const a = A.L * (1 - A.suly), b = A.L * A.suly, tw = A.nyomtav || (A.oszt === 'kelet' ? 1.38 : 1.52), R = A.kerekR || (A.oszt === 'kelet' ? .29 : .32);
   const elol = A.hajtas === 'awd' ? A.elol : A.hajtas === 'fwd' ? 1 : 0;
   const K = [[-1, a, 1], [1, a, 1], [-1, -b, 0], [1, -b, 0]].map(([o, z, e]) => ({ x: o * tw / 2, z, e, w: 0, fz: m * G / 4, kap: 0, alf: 0, hajt: e ? elol : 1 - elol }));
-  return { A, m, Iz: m * A.L * A.L * .36, a, b, tw, R, cgH: .47, fok, K, elol, x: P.X[i], y: P.Y[i], z: P.Z[i], yaw, u: 0, v: 0, r: 0, vy: 0, lev: false, dolX: 0, dolZ: 0, ford: 1000, fokozat: 0, valtT: 0, toltes: 0, kormany: 0, ax: 0, ay: 0, atH: 0, atO: 0, terh: 1, hatra: false,
+  return { A, m, Iz: m * A.L * A.L * .36, a, b, tw, R, cgH: .47, fok, K, elol, x: P.X[i], y: P.Y[i], z: P.Z[i], yaw, u: 0, v: 0, r: 0, vy: 0, lev: false, dolX: 0, dolZ: 0, ford: 1000, fokozat: 0, valtT: 0, toltes: 0, kormany: 0, ax: 0, ay: 0, atH: 0, atO: 0, terh: 1, hatra: false, kezV: false,   /* kezV: kézi váltó (fokozat −1 = hátramenet) */
     pi: i, pd: 0, seb: 0, csuszas: 0, porges: 0, felulet: P.F, utes: 0, serules: 0, mellett: 0, allT: 0, buntetes: 0, kesz: false, ido: 0, rajt: false }; }
 /* nyomaték a főtengelyen (Nm) adott fordulaton, teljes gázon */
 export function nyomatek(A, f) { const [fn, fk, fmax] = A.ford, tk = A.kw * 1000 / (fk * Math.PI / 30); if (f <= fn) return A.nm * (.62 + .38 * szorit((f - 900) / (fn - 900), 0, 1)); if (f <= fk) return A.nm + (tk - A.nm) * (f - fn) / (fk - fn); return tk * (1 - .35 * szorit((f - fk) / (fmax - fk), 0, 1.4)); }
@@ -32,14 +32,17 @@ export function lepes(c, be, P, dt) { const A = c.A, q = P.kozel(c.x, c.z, c.pi)
   const seb0 = Math.hypot(c.u, c.v), dmax = Math.min(.52 / (1 + seb0 * seb0 / 1400) + .1, A.L * mu0 * G / Math.max(1, seb0 * seb0) + gm.ap * 1.15),   /* teljes kormánynál az első kerék a tapadás csúcsán marad, nem tolja a kocsit */ bem = szorit(be.kormany, -1, 1), beta = seb0 > 3 ? Math.atan2(c.v + c.a * c.r, Math.max(1, Math.abs(c.u))) * (c.u >= 0 ? 1 : -1) : 0;
   const cel = bem * dmax + szorit(beta, -.5, .5) * .75 * (1 - Math.abs(bem)) * szorit(seb0 / 8, 0, 1); c.kormany += szorit(cel - c.kormany, -dt * 3.4, dt * 3.4); const d = c.kormany, cd = Math.cos(d), sd = Math.sin(d);
   // hátramenet: állva fékre hátramegy, amíg a féket nyomja
-  if (!c.hatra && be.fek > .3 && be.gaz < .05 && c.u < .4 && c.u > -.5 && Math.abs(c.K[2].w * c.R) < .6) c.hatra = true; if (c.hatra && (be.fek < .05 || be.gaz > .1) && c.u > -.6) c.hatra = false;
-  const gaz = c.hatra ? be.fek * .7 : be.gaz, fek = c.hatra ? (be.gaz > .1 ? 1 : 0) : be.fek;
+  if (c.kezV) {   /* kézi váltó: be.valt = +1 / −1 (egyszeri), hátramenet csak majdnem álló helyzetben, túlpörgető visszaváltás nincs */
+    if (be.valt) { const uj = szorit(c.fokozat + be.valt, -1, A.fok - 1); if (uj !== c.fokozat && !(uj < 0 && c.u > 1.5) && !(uj > 0 && c.fokozat < 0 && c.u < -1.5) && !(be.valt < 0 && uj >= 0 && Math.abs(c.u) / c.fok[uj] * fmax > fmax * 1.04)) { c.fokozat = uj; c.valtT = .16; } be.valt = 0; }
+    c.hatra = c.fokozat < 0; }
+  else { if (c.fokozat < 0) c.fokozat = 0; if (!c.hatra && be.fek > .3 && be.gaz < .05 && c.u < .4 && c.u > -.5 && Math.abs(c.K[2].w * c.R) < .6) c.hatra = true; if (c.hatra && (be.fek < .05 || be.gaz > .1) && c.u > -.6) c.hatra = false; }
+  const gaz = c.kezV ? be.gaz : c.hatra ? be.fek * .7 : be.gaz, fek = c.kezV ? be.fek : c.hatra ? (be.gaz > .1 ? 1 : 0) : be.fek, fg = Math.max(0, c.fokozat);
   // váltó (a talajsebesség szerint, hogy a kipörgés ne kapcsoljon fel)
-  c.valtT -= dt; { const fv = Math.abs(c.u) / c.fok[c.fokozat] * fmax; if (c.hatra) c.fokozat = 0; else if (c.valtT <= 0) { if (fv > fmax * .955 && c.fokozat < A.fok - 1 && gaz > .2) { c.fokozat++; c.valtT = .16; } else if (c.fokozat > 0 && Math.abs(c.u) / c.fok[c.fokozat - 1] * fmax < fmax * .8 && fv < A.ford[1] * .66) { c.fokozat--; c.valtT = .12; } } }
+  c.valtT -= dt; if (!c.kezV) { const fv = Math.abs(c.u) / c.fok[c.fokozat] * fmax; if (c.hatra) c.fokozat = 0; else if (c.valtT <= 0) { if (fv > fmax * .955 && c.fokozat < A.fok - 1 && gaz > .2) { c.fokozat++; c.valtT = .16; } else if (c.fokozat > 0 && Math.abs(c.u) / c.fok[c.fokozat - 1] * fmax < fmax * .8 && fv < A.ford[1] * .66) { c.fokozat--; c.valtT = .12; } } }
   const tt = A.turbo; c.toltes += ((gaz > .1 && c.ford > 2600 ? 1 : 0) - c.toltes) * Math.min(1, dt / Math.max(.03, tt * (c.toltes < gaz ? 1 : .35))); const tolt = tt ? .5 + .5 * c.toltes : 1;
   // függőleges: bukkanón megkönnyül, mélyedésben nehezebb (a talajkövetés gyorsulásából)
   const lesz = A.lesz * .9 * seb0 * seb0;
-  const h = dt / ALL, Gr = attetel(c, c.fokozat), valt = c.valtT > 0 && c.valtT <= .16, Ie = .16, hajtott = c.K.filter(k => k.hajt > 0).length;
+  const h = dt / ALL, Gr = attetel(c, fg), valt = c.valtT > 0 && c.valtT <= .16, Ie = .16, hajtott = c.K.filter(k => k.hajt > 0).length;
   let porg = 0, csusz = 0, axS = 0, ayS = 0, fordS = 0;
   for (let s = 0; s < ALL; s++) {
     sy = Math.sin(c.yaw); cy = Math.cos(c.yaw);
@@ -48,7 +51,7 @@ export function lepes(c, be, P, dt) { const A = c.A, q = P.kozel(c.x, c.z, c.pi)
     const Wf = W * A.suly - hossz, Wr = W * (1 - A.suly) + hossz, of = oldal * .56, or = oldal * .44;   // oldal > 0 (jobbra gyorsul, jobbra kanyarodik): a külső, bal kerekek terhelődnek
     c.K[0].fz = Math.max(0, Wf / 2 + of); c.K[1].fz = Math.max(0, Wf / 2 - of); c.K[2].fz = Math.max(0, Wr / 2 + or); c.K[3].fz = Math.max(0, Wr / 2 - or);
     // motor: fordulat a hajtott kerekekből; első fokozatban csúszó tengelykapcsoló
-    const wHajt = c.K.reduce((t, k) => t + (k.hajt > 0 ? k.w : 0), 0) / hajtott; let ford = Math.abs(wHajt) * Gr; const csuszo = c.fokozat === 0 && ford < A.ford[0] * .85; if (csuszo) ford = Math.max(ford, 1000 + gaz * (A.ford[0] * .85 - 1000)); ford = szorit(ford, 850, fmax * 1.03);
+    const wHajt = c.K.reduce((t, k) => t + (k.hajt > 0 ? k.w : 0), 0) / hajtott; let ford = Math.abs(wHajt) * Gr; const csuszo = (fg === 0 && ford < A.ford[0] * .85) || ford < 1050;   /* indulásnál és túl magas fokozatban lefulladás helyett csúszik a kuplung */ if (csuszo) ford = Math.max(ford, 1000 + gaz * ((fg === 0 ? A.ford[0] * .85 : 1300) - 1000)); ford = szorit(ford, 850, fmax * 1.03);
     let Tm = 0; if (!valt) { Tm = gaz * nyomatek(A, ford) * tolt * (ford >= fmax ? 0 : 1) - (1 - gaz) * (ford / fmax) * A.nm * .28; } if (c.hatra) Tm = -Tm;
     const arany = Gr * Math.PI / 30;   /* ford = w·Gr (1/perc) → motor-ω = w·Gr·π/30, tehát az ω-áttétel Gr·π/30 */
     const kupl = valt || csuszo || (fek > .2 && !c.hatra) || (be.kezi && A.hajtas !== 'awd'); if (c.hatra && c.u < -7.5) Tm = 0;   /* fékezéskor és kézifékkor kinyomja a kuplungot; hátramenetben legfeljebb ≈ 27 km/h */
