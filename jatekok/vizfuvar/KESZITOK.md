@@ -16,6 +16,9 @@ Az állomáslista: `radio/allomasok.json`. Ha egy állomásnak van `stream` cím
 Üres `stream` esetén a játék saját, a böngészőben generált zenét játszik az állomás stílusában (jogvédett felvétel nélkül).
 A Locsoló Info műsora (hírek, reklámok, Csöpi bácsi meséi) saját, kitalált szöveg; felolvasás a böngésző magyar beszédhangjával.
 
+## Utcakép
+A fasorok és a parkoló autók (`js/utcakep.js`) a Locsoló Város modelljeiből épülnek: fa – Quaternius, Ultimate Stylized Nature (CC0); autók – Rgsdev, Free Low Poly Vehicles Pack és Quaternius (részletek: `jatekok/locsolovaros/CREDITS.md`). A gyep közeli részletei a közös terepárnyalóból jönnek (`legiontozes/js/terep.js`).
+
 ## Hangok
 Motor, duda, index, víz, csattanás: Web Audióval, a böngészőben előállítva.
 

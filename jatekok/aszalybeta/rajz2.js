@@ -1,5 +1,5 @@
 /* Aszálytúlélő – A Kiszáradt Korona (DLC béta): az új területek ellenségei és bossai (ugyanazzal a rajzkészlettel, mint a rajz.js). */
-import { _face as face, _G as G, _O as O, _gr as gr, _S as S, _Y as Y, _L as L, _B as B, _P as P, _R as R, _GL as GL, _st as st, _hood as hood, _robe as robe, _helm as helm } from './rajz.js?v=202612111549';
+import { _face as face, _G as G, _O as O, _gr as gr, _S as S, _Y as Y, _L as L, _B as B, _P as P, _R as R, _GL as GL, _st as st, _hood as hood, _robe as robe, _helm as helm } from './rajz.js?v=202612111607';
 export const DEFS2 = `${gr('gMi', '#e8f4ff', '#9ab8d8', '#4a5a8a')}${gr('gSa', '#ffffff', '#d8e4ec', '#8a9aa8')}${gr('gSw', '#7a9a6a', '#3e5a3a', '#1c2a1c')}${gr('gBo', '#f0e8d0', '#b8a888', '#6a5a48')}${gr('gIr', '#6a6470', '#34303a', '#141218')}${gr('gPu', '#b08ae0', '#5a3a9a', '#24143e')}${gr('gIc', '#e8fbff', '#8ad8f0', '#2a7aa8')}${gr('gWm', '#8a9ab8', '#46557a', '#1a2240')}${gr('gFr', '#ffffff', '#e4eefa', '#b4c8e4')}${gr('gDr', '#f6fafc', '#c8d6e0', '#7a8c9c')}${gr('gBn', '#fbf4e0', '#d8c8a4', '#8a7858')}${gr('gRo', '#9a2a22', '#4e0e0c', '#1c0404')}${gr('gGd', '#fff0b0', '#e0a838', '#8a5a12')}`;
 /* [id, név, terület, szerep, leírás, élet, sebesség, rajz] */
 export const EN2 = [

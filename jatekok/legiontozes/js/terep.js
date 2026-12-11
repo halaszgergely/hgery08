@@ -6,8 +6,8 @@
    - Csonkcsere atomian: a régi csonkok láthatók maradnak, amíg az újak mind fel nem épültek (időkorláttal), így nincs lyuk / villanás.
    - Közeli erdőcsonkokon kétféle (tűlevelű, lombos) instancolt fa, szélben hajladozva. */
 import * as THREE from 'three';
-import { ground, cls, hash2, onTile, clearGridCache, inAirport } from './geo.js?v=202612111549';
-import { SU, withWorld, LOGV_PARS, LOGV, LOGF_PARS, LOGF, HASH } from './kozos.js?v=202612111549';
+import { ground, cls, hash2, onTile, clearGridCache, inAirport } from './geo.js?v=202612111607';
+import { SU, withWorld, LOGV_PARS, LOGV, LOGF_PARS, LOGF, HASH } from './kozos.js?v=202612111607';
 
 const LEAF = 2000, ROOT = 32000, N = 16;
 
@@ -28,7 +28,11 @@ vec3 terrainColor(vec3 wpos, vec3 nrm, vec4 w, float ap, float dist){
   float fm = smoothstep(.42, .58, w.x + (n1 - .5) * .45);
   vec3 forest = mix(vec3(.14,.26,.12), vec3(.23,.35,.16), n2) * (.8 + n1 * .4) * (.88 + .24 * vn(p / 9.));
   float bm = smoothstep(.4, .6, w.y + (n2 - .5) * .3); vec2 bc = floor(p / 22.); vec3 built = mix(mix(vec3(.5,.48,.44), vec3(.58,.46,.38), vn(p / 60.)), vec3(.36,.45,.27), smoothstep(.55, .8, vn(p / 140. + 3.))) * (.9 + (h21(bc) - .5) * .12 * det);
-  vec3 c = mix(field, forest, fm); c = mix(c, built, bm * (1. - fm * .5));
+  // közelről (földközelben, alacsonyan repülve) a beépített terület nem egyszínű: gyep, kitaposott és kavicsos foltokkal
+  float near = 1. - smoothstep(160., 750., dist);
+  vec3 lawn = mix(vec3(.25,.38,.17), vec3(.34,.45,.21), vn(p / 6.)) * (.9 + .2 * vn(p / 1.1)); lawn = mix(lawn, vec3(.5,.46,.36), smoothstep(.62, .8, vn(p / 27. + 7.)) * .7);
+  built = mix(built, lawn, near * .9);
+  vec3 c = mix(field, forest, fm); c = mix(c, built, bm * (1. - fm * .5)); c *= 1. + (vn(p * .9) - .5) * .1 * near;
   c = mix(c, vec3(.2,.32,.36), smoothstep(.3, .7, w.z));
   c = mix(c, mix(vec3(.3,.46,.2), vec3(.36,.52,.23), n2), ap);
   float sl = 1. - nrm.y, rk = smoothstep(.32, .5, sl + (n2 - .5) * .15) * smoothstep(200., 320., wpos.y);

@@ -1,22 +1,23 @@
 /* HGWS Vízfuvar – főprogram: betöltés (a Légi Öntözés domborzata, terepe, égboltja és OSM-világa), játékhurok rögzített 120 Hz-es fizikával,
    kamerák, fuvarok, töltés és lerakás, tankolás, rádió, mentés, ranglista, dev mód. */
 import * as THREE from 'three';
-import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612111549';
-import { epitJarmu, salAnim, poseModel, loadChars } from './jarmuvek.js?v=202612111549';
-import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612111549';
-import { createPlaces } from './helyszinek.js?v=202612111549';
-import { createAudio } from './hang.js?v=202612111549';
-import { createRadio } from './radio.js?v=202612111549';
-import { createHud } from './hud.js?v=202612111549';
-import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612111549';
-import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612111549';
-import { createUI } from './ui.js?v=202612111549';
-import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon } from './gazdasag.js?v=202612111549';
-import { ballon as ballonMesh } from './modellkit.js?v=202612111549';
-import * as RL from './ranglista.js?v=202612111549';
-import { createStreetLights } from './kozvilagitas.js?v=202612111549';
-import * as DG from './dolgozok.js?v=202612111549';
-import { createRouter } from './utvonal.js?v=202612111549';
+import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612111607';
+import { epitJarmu, salAnim, poseModel, loadChars } from './jarmuvek.js?v=202612111607';
+import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612111607';
+import { createPlaces } from './helyszinek.js?v=202612111607';
+import { createStreetScene } from './utcakep.js?v=202612111607';
+import { createAudio } from './hang.js?v=202612111607';
+import { createRadio } from './radio.js?v=202612111607';
+import { createHud } from './hud.js?v=202612111607';
+import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612111607';
+import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612111607';
+import { createUI } from './ui.js?v=202612111607';
+import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon } from './gazdasag.js?v=202612111607';
+import { ballon as ballonMesh } from './modellkit.js?v=202612111607';
+import * as RL from './ranglista.js?v=202612111607';
+import { createStreetLights } from './kozvilagitas.js?v=202612111607';
+import * as DG from './dolgozok.js?v=202612111607';
+import { createRouter } from './utvonal.js?v=202612111607';
 
 // a Légi Öntözés világa egyetlen, verziózott belépési ponton át (így a modulok mindig összetartoznak)
 const K = await import(new URL('../../legiontozes/js/vilagkit.js', import.meta.url).href); const GEO = K.GEO; setGeo(GEO);
@@ -54,7 +55,7 @@ addEventListener('keydown', e => { if (e.code === 'KeyK' && !e.repeat && FS_OK &
 const audio = createAudio(), hud = createHud(), ctl = createControls(SET.kiosztas || ALAP_KIOSZTAS), radio = createRadio(audio);
 ctl.bindTouch($('#tc')); radio.onSub((t, ms) => hud.subtitle(t, ms));
 let terrain, world, osm, places, D, ui, state = 'load', v = null, mdl = null, camMode = 'kulso', look = { yaw: 0, pitch: 0, drag: null }, mapOpen = false, props = [], tod = 13;
-let dolgT = 0, router = null, lampak = null, headL = null, previewMdl = null, previewId = null, orbit = 0, lightsOn = false, ind = 0, blinkT = 0, honk = false, jobT = 0, jobDmg0 = 0, saveT = 0, idleMsgT = 0, whistleT = 8, envT = 0, prevFallen = false;
+let dolgT = 0, router = null, lampak = null, utca = null, headL = null, previewMdl = null, previewId = null, orbit = 0, lightsOn = false, ind = 0, blinkT = 0, honk = false, jobT = 0, jobDmg0 = 0, saveT = 0, idleMsgT = 0, whistleT = 8, envT = 0, prevFallen = false;
 
 /* ---------- környezet a fizikának: felület (terep + útfelület), normál, tapadás, épületek ---------- */
 let segCache = [], segAt = [1e9, 1e9], bldCache = [], bldAt = [1e9, 1e9];
@@ -65,7 +66,7 @@ const env = {
   h(x, z) { const g = GEO.ground(x, z), r = roadHere(x, z); if (!r) return places.isPaved(x, z) ? g + .1 : g; if (r.h > -1e8 && v && Math.abs(v.pos.y - r.h) < 5) return r.h + .05; return g + (r.f & 8 ? 0 : osm.roadLift(r.cl)); },
   n(x, z, out) { return GEO.groundNormal(x, z, out); },
   surf(x, z) { const r = roadHere(x, z); if (r) return (r.cl || (r.f & 32)) ? SURF.aszfalt : SURF.foldut; if (places.isPaved(x, z)) return SURF.aszfalt; return GEO.isWater(x, z) ? SURF.viz : SURF.fu; },
-  blds(x, z, r) { if (Math.hypot(x - bldAt[0], z - bldAt[1]) > 25) { bldAt = [x, z]; bldCache = osm.buildingsNear(x, z, 60).concat(places.rings.filter(rg => Math.abs(rg[0][0] - x) < 120 && Math.abs(rg[0][1] - z) < 120)); } return bldCache; } };
+  blds(x, z, r) { if (Math.hypot(x - bldAt[0], z - bldAt[1]) > 25) { bldAt = [x, z]; bldCache = osm.buildingsNear(x, z, 60).concat(places.rings.filter(rg => Math.abs(rg[0][0] - x) < 120 && Math.abs(rg[0][1] - z) < 120), utca ? utca.rings(x, z) : []); } return bldCache; } };
 let envRT = 0, miniSegs = [], miniT = 0;
 function refreshEnv(x, z, force, dt = 0) { envRT -= dt; if (force || envRT <= 0 || Math.hypot(x - segAt[0], z - segAt[1]) > 20) { envRT = 1; segAt = [x, z]; segCache = osm.segsNear(x, z, 70); bldAt = [1e9, 1e9]; } }
 
@@ -74,7 +75,7 @@ async function boot() { const bar = $('#loadB'), txt = $('#loadT'), prog = (p, t
   try { prog(10, 'Magyarország domborzata…'); await GEO.load('../vasut/');
     prog(35, 'Térkép, fuvarcélok…'); const img = new Image(); img.src = '../vasut/taj.jpg'; await img.decode().catch(() => {}); setMapImage(img); D = await (await fetch('adat/celok.json')).json();
     prog(55, 'Táj, utak, épületek…');
-    terrain = K.createTerrain(scene, { viewR: SET.view * 1000 }); world = K.createWorld(scene, {}); osm = K.createOSM(scene, { waterMat: terrain.waterMat, lift: .1, step: 8, marks: true, roadR: 2200, bldR: 1600, lamps: false }); router = createRouter(osm); lampak = createStreetLights(scene, osm, GEO.ground, K.SU);
+    terrain = K.createTerrain(scene, { viewR: SET.view * 1000 }); world = K.createWorld(scene, {}); osm = K.createOSM(scene, { waterMat: terrain.waterMat, lift: .1, step: 8, marks: true, roadR: 2200, bldR: 1600, lamps: false }); router = createRouter(osm); lampak = createStreetLights(scene, osm, GEO.ground, K.SU); utca = createStreetScene(scene, osm, GEO.ground);
     places = createPlaces(scene, GEO.ground, D); GEO.onTile(bd => { world.fixGround?.(bd); places.fixGround(bd); segAt = [1e9, 1e9]; });
     world.setWind?.(2); ui = createUI(app); applySettings(); devBadge(); await radio.ready;
     radio.setNews(news);
@@ -181,7 +182,7 @@ function frame(now) { requestAnimationFrame(frame); const rdt = Math.min(DEBUG ?
   else if (state === 'menu' || state === 'sheet') { orbit += rdt * .12; const [px, pz] = places.pontok.bemutato, gy = GEO.ground(px, pz), r = previewId === 'trabo' ? 7 : 4.2; cam.position.set(px + Math.sin(orbit) * r, gy + 1.9, pz + Math.cos(orbit) * r); cam.lookAt(px, gy + .7, pz); if (previewMdl) previewMdl.g.position.y = gy + .1; }
   else if (state === 'pause' && v) { orbit += rdt * .15; cam.position.set(v.pos.x + Math.sin(orbit) * 9, v.pos.y + 3.5, v.pos.z + Math.cos(orbit) * 9); cam.lookAt(v.pos); }
   if ((tileT -= rdt) <= 0) { tileT = 1; const c = v && state === 'drive' ? v.pos : cam.position; GEO.requestAround(c.x, c.z, 14000); }
-  if ((dolgT -= rdt) <= 0) { dolgT = 1; dolgTick(); } terrain.update(cam, rdt); osm.update(cam, rdt); lampak.update(v && state === 'drive' ? v.pos : cam.position, rdt); world.update(cam, rdt, cam.far, v && state === 'drive' ? v.pos : cam.position); places.update(now / 1000);
+  if ((dolgT -= rdt) <= 0) { dolgT = 1; dolgTick(); } terrain.update(cam, rdt); osm.update(cam, rdt); lampak.update(v && state === 'drive' ? v.pos : cam.position, rdt); utca.update(v && state === 'drive' ? v.pos : cam.position, rdt); world.update(cam, rdt, cam.far, v && state === 'drive' ? v.pos : cam.position); places.update(now / 1000);
   world.updateEnv?.(renderer); resize(); post.frameTime?.(rdt); renderer.info.reset(); post.render(scene, cam);
   if (DEBUG) window.__perf = { fps: Math.round(fps), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, osm: osm.stats(), state, v: v ? { x: v.pos.x, y: v.pos.y, z: v.pos.z, spd: v.speed, cargo: v.cargo } : null }; }
 

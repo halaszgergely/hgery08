@@ -1,22 +1,24 @@
 /* HGWS Légi Öntözés – főprogram: betöltés, renderelés, játékhurok, kamerák, töltés, küldetések, feloldások. */
 import * as THREE from 'three';
-import { GEPEK, GEP, REPTER, REPTEREK, KULDETESEK, FORGO, ZERO_HELY, GAME, W_MAX, H_MAX } from './config.js?v=202612111549';
-import * as GEO from './geo.js?v=202612111549';
-import { createTerrain } from './terep.js?v=202612111549';
-import { createWorld } from './vilag.js?v=202612111549';
-import { createOSM } from './osm.js?v=202612111549';
-import { createRocket } from './titok.js?v=202612111549';
-import { buildModel, animate, betoltValodi } from './modellek.js?v=202612111549';
-import { createBody, placeOn, step } from './fizika.js?v=202612111549';
-import { createSpray } from './permet.js?v=202612111549';
-import { createMission } from './kuldetes.js?v=202612111549';
-import { createAudio } from './hang.js?v=202612111549';
-import { createControls } from './iranyitas.js?v=202612111549';
-import { createHud, setMapImage, drawMap } from './hud.js?v=202612111549';
-import * as HUDM from './hud.js?v=202612111549';
-import { createUI } from './ui.js?v=202612111549';
-import * as RL from './ranglista.js?v=202612111549';
-import { createPost } from './utofeldolgozas.js?v=202612111549';
+import { GEPEK, GEP, REPTER, REPTEREK, KULDETESEK, FORGO, ZERO_HELY, GAME, W_MAX, H_MAX } from './config.js?v=202612111607';
+import * as GEO from './geo.js?v=202612111607';
+import { createTerrain } from './terep.js?v=202612111607';
+import { createWorld } from './vilag.js?v=202612111607';
+import { createOSM } from './osm.js?v=202612111607';
+import { createRocket } from './titok.js?v=202612111607';
+import { buildModel, animate, betoltValodi } from './modellek.js?v=202612111607';
+import { createBody, placeOn, step } from './fizika.js?v=202612111607';
+import { createSpray } from './permet.js?v=202612111607';
+import { createMission } from './kuldetes.js?v=202612111607';
+import { createAudio } from './hang.js?v=202612111607';
+import { createControls } from './iranyitas.js?v=202612111607';
+import { createHud, setMapImage, drawMap } from './hud.js?v=202612111607';
+import * as HUDM from './hud.js?v=202612111607';
+import { createUI } from './ui.js?v=202612111607';
+import * as RL from './ranglista.js?v=202612111607';
+import { createPost } from './utofeldolgozas.js?v=202612111607';
+import { createApronLife } from './eloter.js?v=202612111607';
+let eloter = null;   // parkoló gépek és járművek a repülőtereken
 
 const $ = s => document.querySelector(s);
 const LS = 'hgws_legi_v1', TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -329,7 +331,7 @@ function frame(now) { requestAnimationFrame(frame); const rdt = Math.min(.1, (no
   else if (state === 'menu') { if (!drag) orbit.yaw += rdt * .08; if (previewModel) { const p = previewModel.g.position; orbitCam(rdt, TMP.set(p.x, p.y + previewModel.len * .08, p.z), orbit.dist); animate(previewModel, { rpm: .25, rotor: .3, gear: 1 }, rdt); } }
   else if (state === 'pause' || state === 'map' || state === 'end') { for (const e of ctl.events()) if (e === 'pause' && state === 'pause') { ui.hideAll(); resume(); } else if (e === 'map' && state === 'map') toggleMap(); if (state === 'pause') orbitCam(rdt, b.pos, orbit.dist); }
   else if (state === 'crash') { crashT += rdt; debrisStep(rdt); spray.update(rdt, world.wind(b.pos, null), () => {}, cam); orbitCam(rdt, b.pos, Math.max(30, (model.len || 10) * 3)); orbit.yaw += rdt * .3; if (crashT > 1.8 && crashT - rdt <= 1.8) { ui.crash(b.crashWhy, () => respawn(), () => ui.menu()); $('#tc').hidden = true; } }
-  terrain.update(cam, rdt); osm.update(cam, rdt); world.update(cam, rdt, cam.far, b && (state === 'fly' || state === 'pause' || state === 'map') ? b.pos : previewModel?.g.position); world.updateEnv(renderer);
+  eloter?.update(cam.position, rdt); terrain.update(cam, rdt); osm.update(cam, rdt); world.update(cam, rdt, cam.far, b && (state === 'fly' || state === 'pause' || state === 'map') ? b.pos : previewModel?.g.position); world.updateEnv(renderer);
   renderer.info.reset(); post.render(scene, cam); if (state === 'fly') post.frameTime(rdt); spray.setScale(lastH * pr * post.scale / (2 * Math.tan(cam.fov * Math.PI / 360)));
   // dinamikus felbontás és FPS
   fpsA += rdt; fpsN++; fpsT += rdt; if (fpsT > 1.5) { const ms = fpsA / fpsN * 1000;
@@ -347,6 +349,6 @@ let devBuf = '', devTaps = []; addEventListener('keydown', e => { if (state !== 
 document.querySelector('#menu .logo').addEventListener('pointerdown', () => { const t = performance.now(); devTaps = devTaps.filter(x => t - x < 2500); devTaps.push(t); if (devTaps.length >= 7) { devTaps = []; if (!DEV.on) setDev(1); ui.dev(); } });
 const app = { get save() { return save; }, SET, audio, touch: TOUCH, canUse, unlocked, persist, start, preview, applySettings, restart, respawn, resume, toMenu, get mode() { return mode; }, get indito() { return !!(b && b.gep.indito); }, get DEV() { return DEV; }, setDev, persistDev };
 window.__legi = { get b() { return b; }, get state() { return state; }, get mission() { return mission; }, app, GEO, get world() { return world; }, get osm() { return osm; }, cam, scene, renderer, start, setState: s => state = s, GAME };
-betoltValodi().then(ok => { if (ok && state === 'menu') preview(previewId || save.gep); });   // a valódi modellek megérkeztével a hangárban álló gép is lecserélődik
+betoltValodi().then(ok => { if (ok && state === 'menu') preview(previewId || save.gep); if (!new URLSearchParams(location.search).has('rajzolt')) eloter = createApronLife(); });   // a valódi modellek megérkeztével a hangárban álló gép is lecserélődik
 if (DEBUG) window.__legi = { app, get b() { return b; }, get save() { return save; }, get rocket() { return rocket; }, get state() { return state; }, get cam() { return cam; }, GEO, get model() { return model; }, get orbit() { return orbit; }, get pm() { return previewModel; }, get ur() { return [urSik, urKorul]; } };
 boot();
