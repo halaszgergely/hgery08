@@ -1,7 +1,7 @@
 /* HGWS SAKK – 3D tábla (Three.js), menü, hang, gépi ellenfél munkaszálon, két játékos egy gépen, online (a gazda vezeti a partit, a vendég a lépéseit küldi). */
 import * as THREE from 'three';
-import { Sakk, SZINTEK, KEZDO, m88, VILAGOS, SOTET } from './sakk.js?v=202612111717';
-import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612111717';
+import { Sakk, SZINTEK, KEZDO, m88, VILAGOS, SOTET } from './sakk.js?v=202612111841';
+import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612111841';
 
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), LOCAL = Q.has('local'), GAME = 'sakk', VER = new URL(import.meta.url).searchParams.get('v');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -94,7 +94,7 @@ function botMeccs() { halozatZar(); const s = szinV === 'r' ? (Math.random() < .
 /* ---- gépi ellenfél: munkaszálon; ha az nem indul, a főszálon ---- */
 let szal = null; try { szal = new Worker(new URL('./szal.js' + (VER ? '?v=' + VER : ''), import.meta.url), { type: 'module' }); szal.onerror = () => { szal = null; }; szal.onmessage = e => { const f = varok.get(e.data.id); if (f) { varok.delete(e.data.id); f(e.data); } }; } catch (_) { szal = null; }
 const varok = new Map(); let kerId = 0;
-function szamol(opt) { return new Promise(res => { const id = ++kerId; if (szal) { varok.set(id, res); szal.postMessage({ id, fen: KEZDO, lepesek, opt }); } else import('./sakk.js?v=202612111717').then(M => setTimeout(() => { const g = new Sakk(); for (const u of lepesek) g.jatssz(g.uciLepes(u)); const r = M.legjobbLepes(g, { ...opt, ido: Math.min(opt.ido, 900) }); res({ uci: r ? g.uci(r.m) : null }); }, 30)); }); }
+function szamol(opt) { return new Promise(res => { const id = ++kerId; if (szal) { varok.set(id, res); szal.postMessage({ id, fen: KEZDO, lepesek, opt }); } else import('./sakk.js?v=202612111841').then(M => setTimeout(() => { const g = new Sakk(); for (const u of lepesek) g.jatssz(g.uciLepes(u)); const r = M.legjobbLepes(g, { ...opt, ido: Math.min(opt.ido, 900) }); res({ uci: r ? g.uci(r.m) : null }); }, 30)); }); }
 function botLep() { if (vege || !hiteles()) return; const b = botok[G.ki >> 3]; if (b == null) return; const jel = ++gondol, L = SZINTEK[b], t0 = performance.now(); hud();
   szamol({ melyseg: L.melyseg, ido: L.ido, zaj: L.zaj + (lepesek.length < 6 ? 35 : 0) }).then(r => setTimeout(() => { if (jel !== gondol || vege || !r.uci) return; const m = G.uciLepes(r.uci); if (!m) return; lepett(m); }, Math.max(0, 650 - (performance.now() - t0)))); }
 /* egy érvényes lépés után (akár én, akár a gép, akár a vendég lépte) */
@@ -145,7 +145,7 @@ function kep(most) { requestAnimationFrame(kep); const dt = Math.min(.05, (most 
 /* ---------------------------------------------------------------- online */
 let me = { uid: 'vendeg', name: 'Vendég' }, core = null, sig = null, net = null, roomId = null, friends = null, hbT = 0, vendeg = null, vendegNev = 'Vendég', varoban = false, figyel = false; const szobak = { pub: [], fr: [] };
 async function boot() { if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 7), name: Q.get('name') || 'Teszt' }; sig = localSignal('hgws_sakk'); return kesz(); }
-  try { core = await import('../../js/core.js?v=202612111717'); } catch (e) { console.warn(e); } if (!core || core.notConfigured || !core.auth) return kesz();
+  try { core = await import('../../js/core.js?v=202612111841'); } catch (e) { console.warn(e); } if (!core || core.notConfigured || !core.auth) return kesz();
   core.FB.onAuthStateChanged(core.auth, async u => { if (u && !u.isAnonymous) { me = { uid: u.uid, name: u.displayName || 'Tag' }; try { const s = await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid)); if (s.exists()) me.name = s.data().name || me.name; } catch (_) {} sig = fireSignal(core.FB, core.db); } else sig = null; kesz(); }); }
 function kesz() { if (mod === 'menu' && !varoban) fomenu(); if (!sig || figyel) return; figyel = true;
   const friss = r => { const t = r.updatedAt && (r.updatedAt.toMillis ? r.updatedAt.toMillis() : +r.updatedAt); return !t || Date.now() - t < 3 * 60e3; }, jo = r => r.game === GAME && r.host !== me.uid && r.members.length < r.max && friss(r), ujra = () => { if (mod === 'menu' && !varoban && fooldal) fomenu(); };

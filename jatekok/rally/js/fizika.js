@@ -1,6 +1,6 @@
 /* HGWS RALLY – autófizika (tiszta számítás): kétnyomú modell csúszási szöggel és Pacejka-jellegű gumierővel, tengelyterhelés-áthelyeződéssel,
    motornyomaték-görbével, fokozatokkal, turbókéséssel, hajtásképlettel (össz-, hátsó-, elsőkerék), kézifékkel, felületekkel, ugratással és ütközéssel. */
-import { FELULET } from './adat.js?v=202612111717';
+import { FELULET } from './adat.js?v=202612111841';
 const G = 9.81, szorit = (v, a, b) => v < a ? a : v > b ? b : v;
 export function ujAuto(A, P) { const i = P.kezd, yaw = Math.atan2(P.TX[i], -P.TZ[i]), m = A.tomeg + 150, vk = A.vmax / 3.6, v1 = A.hajtas === 'fwd' ? 13 : 15.5, fok = Array.from({ length: A.fok }, (_, k) => v1 * (vk * 1.04 / v1) ** (k / (A.fok - 1)));
   return { A, m, Iz: m * A.L * A.L * .42, a: A.L * (1 - A.suly), b: A.L * A.suly, cgH: .48, fok, x: P.X[i], y: P.Y[i], z: P.Z[i], yaw, u: 0, v: 0, r: 0, vy: 0, lev: false, dolX: 0, dolZ: 0, ford: 1000, fokozat: 0, valtT: 0, toltes: 0, kormany: 0, ax: 0, ay: 0,

@@ -50,7 +50,7 @@ export function createHud() {
     L(W * .1, s.indL && s.blink, '#7ef0a4'); L(W * .3, s.indR && s.blink, '#7ef0a4'); L(W * .38, s.lights, '#5aa8ff'); L(W * .46, s.hand, '#ff4a3a'); L(W * .54, s.fuel < .12, '#ffb020'); }
   return { say, subtitle, drawMini, drawDash,
     update(dt, s) { set(el.spd, 'spd', String(Math.round(s.kmh))); set(el.gear, 'gear', s.gearT); el.rpm.style.width = Math.min(100, s.rpm / s.rpmMax * 100) + '%'; el.fuel.style.width = Math.round(s.fuel * 100) + '%';
-      set(el.fuelT, 'fuelT', s.fuelL.toFixed(1) + ' l'); set(el.cargo, 'cargo', s.cargoT); set(el.money, 'money', s.money); el.fuel.parentElement.classList.toggle('low', s.fuel < .15);
+      set(el.fuelT, 'fuelT', s.fuelL.toFixed(1) + (s.fuelU || ' l')); set(el.cargo, 'cargo', s.cargoT); set(el.money, 'money', s.money); el.fuel.parentElement.classList.toggle('low', s.fuel < .15);
       if (s.job) { el.job.hidden = false; set(el.jobT, 'jobT', s.job.t); set(el.jobS, 'jobS', s.job.s); } else el.job.hidden = true;
       if (s.act) { el.act.hidden = false; set(el.act, 'act', s.act); } else el.act.hidden = true;
       if (s.arrow !== null) { el.arrow.hidden = false; el.arrow.style.transform = `translateX(-50%) rotate(${s.arrow}rad)`; set(el.arrowB, 'arrB', s.arrowD); } else el.arrow.hidden = true;

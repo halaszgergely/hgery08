@@ -13,12 +13,13 @@ const T1 = V(), T2 = V(), T3 = V(), T4 = V(), T5 = V(), QT = new THREE.Quaternio
 const lerpCurve = (c, x) => { if (x <= c[0][0]) return c[0][1]; for (let i = 1; i < c.length; i++) if (x <= c[i][0]) { const a = c[i - 1], b = c[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return c[c.length - 1][1]; };
 // oldalirányú gumigörbe (Pacejka „magic formula”, egyszerűsítve): csúszási szög → erőtényező
 const pacejka = (a, B = 14, C = 1.4) => Math.sin(C * Math.atan(B * a));
+const VIZ_USZO = { mu: .5, crr: .045, ut: 0, tipus: 'viz' };
 
 /* ======================= AUTÓ ======================= */
 export function createCar(J) { const [w, h, l] = J.meret, m0 = J.tomeg + 80, r = J.kerekR, cg = J.sulypont;
   const mq = m0 / 4, k = mq * (2 * Math.PI * J.rugo.frek) ** 2, c = 2 * J.rugo.csill * Math.sqrt(k * mq), L0 = J.rugo.ut + .08, st = mq * G / k;
   const ay = (r - cg) + L0 - st, wb = J.tengelytav / 2, tr = J.nyomtav / 2;
-  const wheels = [[-tr, -wb, 1], [tr, -wb, 1], [-tr, wb, 0], [tr, wb, 0]].map(([x, z, front]) => ({ a: new THREE.Vector3(x, ay, z), front, drive: J.motor.hajt === 'elso' ? front : !front, comp: 0, contact: false, spin: 0, rot: 0, slip: 0, Fz: 0, lock: false, surf: null, len: L0 - st }));
+  const wheels = [[-tr, -wb, 1], [tr, -wb, 1], [-tr, wb, 0], [tr, wb, 0]].map(([x, z, front]) => ({ a: new THREE.Vector3(x, ay, z), front, drive: J.motor.hajt === 'ossz' ? 1 : J.motor.hajt === 'elso' ? front : !front, comp: 0, contact: false, spin: 0, rot: 0, slip: 0, Fz: 0, lock: false, surf: null, len: L0 - st }));
   return { kind: 'auto', J, m0, m: m0, r, cg, w, h, l, k, c, L0, wheels, pos: V(), q: new THREE.Quaternion(), vel: V(), av: V(), steer: 0,
     eng: { rpm: J.motor.alap, gear: 1, shiftT: 0, auto: true, rev: false, revT: 0 }, load: 0, damage: 0, hitV: 0, upright: 1, fuel: J.tank, speed: 0, vx: 0, onRoad: 0, skid: 0 }; }
 
@@ -47,13 +48,14 @@ export function stepCar(b, I, env, dt) { const J = b.J, M = J.motor, q = b.q;
   let wSum = 0, wn = 0; for (const wh of b.wheels) if (wh.drive) { wSum += wh.spin; wn++; }
   const wheelRpm = Math.abs(wSum / Math.max(1, wn)) * 60 / (2 * Math.PI) * Math.abs(tot);
   let Tdrive = 0;
-  if (ratio && E.shiftT <= 0 && b.fuel > 0) { const slipping = wheelRpm < M.alap * 1.25;
+  if (b.fulladt) thr = 0;   /* vizet kapott motor */
+  if (ratio && E.shiftT <= 0 && b.fuel > 0) { const slipping = !M.villany && wheelRpm < M.alap * 1.25;   /* villanymotornál nincs kuplung: a fordulat a kerékből jön */
     E.rpm = slipping ? Math.max(wheelRpm, M.alap + thr * (M.piros - M.alap) * .45) : wheelRpm;
     if (E.rpm > M.piros) thr = 0;   // fordulatszám-határoló
-    const Te = lerpCurve(M.gorbe, E.rpm) * thr - (thr < .05 ? M.motorfek * Math.min(1, E.rpm / M.piros) * (slipping ? 0 : 1) : 0);
+    const Te = lerpCurve(M.gorbe, E.rpm) * thr * (b.erő || 1) * (1 - b.damage * .3) - (thr < .05 ? M.motorfek * Math.min(1, E.rpm / M.piros) * (slipping ? 0 : 1) : 0);
     Tdrive = Te * tot * .88;
-  } else { E.rpm += ((b.fuel > 0 ? M.alap + thr * (M.piros - M.alap) * .9 : 0) - E.rpm) * Math.min(1, dt * 4); }
-  if (E.auto && E.gear >= 1 && E.shiftT <= 0) { if (E.rpm > M.piros * .9 && E.gear < M.gears.length && thr > .2) { E.gear++; E.shiftT = .45; } else if (E.rpm < M.alap * 1.9 && E.gear > 1) { E.gear--; E.shiftT = .35; } }
+  } else { E.rpm += ((b.fuel > 0 ? (M.villany ? 0 : M.alap) + thr * (M.piros - M.alap) * (M.villany ? .1 : .9) : 0) - E.rpm) * Math.min(1, dt * 4); }
+  if (E.auto && E.gear >= 1 && E.shiftT <= 0) { if (E.rpm > M.piros * .9 && E.gear < M.gears.length && thr > .2) { E.gear++; E.shiftT = M.gears.length > 6 ? .28 : .45; } else if (E.rpm < M.alap * 1.9 && E.gear > 1) { E.gear--; E.shiftT = .35; } }
   // ---- kerekek ----
   let contacts = 0, onRoad = 0; b.skid = 0;
   for (const wh of b.wheels) { wh.contact = false;
@@ -63,14 +65,14 @@ export function stepCar(b, I, env, dt) { const J = b.J, M = J.motor, q = b.q;
     const maxT = b.L0 + b.r; if (t > maxT || t < -.5) { wh.comp = 0; wh.len += (b.L0 - wh.len) * Math.min(1, dt * 10); continue; }
     const comp = maxT - t, cvel = (comp - wh.comp) / dt; wh.comp = comp; wh.len = b.L0 - comp; wh.contact = true; contacts++;
     let Fs = b.k * comp + b.c * cvel; if (comp > b.L0 * .92) Fs += (comp - b.L0 * .92) * b.k * 12; Fs = Math.max(0, Fs); wh.Fz = Fs;
-    const C = T5.copy(A).addScaledVector(up, -t), n = env.n(C.x, C.z, V()), sf = env.surf(C.x, C.z); wh.surf = sf; if (sf.ut) onRoad++;
+    const C = T5.copy(A).addScaledVector(up, -t), n = env.n(C.x, C.z, V()); let sf = env.surf(C.x, C.z); if (sf.tipus === 'viz' && J.keteltu) sf = VIZ_USZO; wh.surf = sf; if (sf.ut) onRoad++;   /* a kétéltű vízsugárral halad a vízen */
     // kerék iránya a talaj síkjában
     const wf = V().copy(fwd); if (wh.front) wf.applyAxisAngle(up, -b.steer); wf.addScaledVector(n, -wf.dot(n)).normalize(); const ws = V().crossVectors(wf, n).normalize();
     const rC = V().subVectors(C, b.pos), vc = V().crossVectors(b.av, rC).add(b.vel), vx = vc.dot(wf), vy = vc.dot(ws);
-    const mu = sf.mu * (J.gumi.mu || 1), Fmax = mu * Fs, mqd = m / 4 / dt;
+    const mu = sf.mu * (J.gumi.mu || 1) * (b.tapadas || 1), Fmax = mu * Fs, mqd = m / 4 / dt;
     // hosszirányú: hajtás, fék, gördülési ellenállás
     let Fx = 0; const Fdr = wh.drive && wn ? Tdrive / b.r / wn : 0;
-    const bShare = wh.front ? J.fek.elso : 1 - J.fek.elso, Fb = brk * J.fek.max * bShare + (I.hand && !wh.front ? J.fek.kezifek : 0);
+    const bShare = wh.front ? J.fek.elso : 1 - J.fek.elso, Fb = brk * J.fek.max * (b.fekK || 1) * bShare + (I.hand && !wh.front ? J.fek.kezifek : 0);
     Fx += Fdr; let lock = false;
     if (Fb > 0) { const stop = Math.min(Fb, Math.abs(vx) * mqd); Fx -= Math.sign(vx) * stop; if (!J.fek.abs && Fb > Fmax * 1.05 && Math.abs(vx) > 1.5) lock = true; }
     Fx -= Math.sign(vx) * Math.min(Math.abs(vx) * mqd, sf.crr * Fs);
@@ -110,7 +112,9 @@ export function stepCar(b, I, env, dt) { const J = b.J, M = J.motor, q = b.q;
   b.upright = up.y; b.contacts = contacts;
   // parkolás: állva, fékkel a lejtőn is megáll
   if (contacts >= 3 && (brk > .2 || I.hand) && b.speed < .35 && !thr) { b.vel.multiplyScalar(.5); b.av.multiplyScalar(.5); }
-  b.fuel = Math.max(0, b.fuel - (J.fogy / 100 / 1000) * Math.abs(vf) * dt * (.4 + Math.max(thr, .05) * 1.4) - (E.rpm > 0 ? .00002 * dt : 0));
+  b.fuel = Math.max(0, b.fuel - (J.fogy / 100 / 1000) * Math.abs(vf) * dt * (.4 + Math.max(thr, .05) * 1.4) - (E.rpm > 0 && !M.villany ? .00002 * dt : 0));
+  if (M.villany && thr < .05 && Math.abs(vf) > 2) b.fuel = Math.min(J.tank, b.fuel + (J.fogy / 100 / 1000) * Math.abs(vf) * dt * (.3 + brk * .5));   /* visszatöltés lassításkor */
+  b.vizben = 0; for (const wh of b.wheels) if (wh.contact && wh.surf?.tipus === 'viz') b.vizben++;
 }
 
 /* sokszögből kitolás: [nx, nz, mélység] vagy null (gyűrű: [[x, z], …]) */

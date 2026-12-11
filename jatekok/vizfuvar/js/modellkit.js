@@ -1,6 +1,7 @@
 /* Modellező segédek: PBR anyagok, simított keresztmetszetű héjak (karosszéria, tartály, ballon), csövek, lekerekített dobozok, HGWS logó.
    Egység: méter; orr −Z, fel +Y, jobb +X. */
 import * as THREE from 'three';
+import { mergeGeometries } from '../../../eszkozok/lib/three-addons/utils/BufferGeometryUtils.js?v=202612111841';
 
 const MC = new Map();
 export function M(c, o = {}) { const k = c + JSON.stringify(o); if (!MC.has(k)) MC.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: .42, metalness: .08, ...o })); return MC.get(k); }
@@ -39,9 +40,15 @@ export function rbox(w, h, d, r = Math.min(w, h, d) * .18) { const k = [w, h, d,
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); c.set(Math.max(-hw, Math.min(hw, v.x)), Math.max(-hh, Math.min(hh, v.y)), Math.max(-hd, Math.min(hd, v.z))); const o = v.clone().sub(c); if (o.lengthSq() > 1e-12) v.copy(c).addScaledVector(o.normalize(), r); p.setXYZ(i, v.x, v.y, v.z); }
   g.computeVertexNormals(); RB.set(k, g); return g; }
 // kerék: gumi, felni, agy – a csoport a kerék közepén, tengely X irányban
-export function kerek(par, r, w, felni = KROM(), kullok = 0) { const g = new THREE.Group(); par.add(g);
-  add(g, new THREE.TorusGeometry(r * .74, r * .26, 10, 28).rotateY(Math.PI / 2).scale(w / (r * .52), 1, 1), GUMI());
-  add(g, new THREE.CylinderGeometry(r * .5, r * .5, w * .7, 24).rotateZ(Math.PI / 2), felni);
+/* gumi: lekerekített vállú abroncs mintázatsávokkal; felni: mélyített tárcsa peremmel, agysapkával és kerékcsavarokkal (geometriák gyorsítótárban) */
+const KG = new Map();
+function kerekGeo(r, w) { const k = r.toFixed(3) + ':' + w.toFixed(3); if (KG.has(k)) return KG.get(k); const V = (a, b) => new THREE.Vector2(a, b), hw = w / 2;
+  const gumi = new THREE.LatheGeometry([V(r * .64, -hw * .92), V(r * .8, -hw), V(r * .93, -hw * .97), V(r * .985, -hw * .8), V(r, -hw * .55), V(r * .985, -hw * .3), V(r, -hw * .05), V(r * .985, hw * .2), V(r, hw * .45), V(r * .985, hw * .7), V(r * .97, hw * .85), V(r * .93, hw * .97), V(r * .8, hw), V(r * .64, hw * .92)], 36).rotateZ(Math.PI / 2);
+  const fr = r * .64, felni = new THREE.LatheGeometry([V(fr * .99, -hw * .9), V(fr, -hw * .86), V(fr * .9, -hw * .8), V(fr * .86, -hw * .45), V(fr * .62, -hw * .38), V(fr * .3, -hw * .5), V(fr * .22, -hw * .62), V(.001, -hw * .64), V(.001, hw * .64), V(fr * .22, hw * .62), V(fr * .3, hw * .5), V(fr * .62, hw * .38), V(fr * .86, hw * .45), V(fr * .9, hw * .8), V(fr, hw * .86), V(fr * .99, hw * .9)], 28).rotateZ(Math.PI / 2);
+  const csav = []; for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, c = new THREE.CylinderGeometry(r * .035, r * .035, hw * .25, 6).rotateZ(Math.PI / 2); c.translate(s * hw * .5, Math.cos(a) * fr * .36, Math.sin(a) * fr * .36); csav.push(c); }
+  const csavG = mergeGeometries(csav); const out = { gumi, felni, csav: csavG }; KG.set(k, out); return out; }
+export function kerek(par, r, w, felni = KROM(), kullok = 0) { const g = new THREE.Group(); par.add(g); const G = kerekGeo(r, w);
+  add(g, G.gumi, GUMI()); add(g, G.felni, felni); add(g, G.csav, M(0x9aa0a6, { metalness: .8, roughness: .3 }));
   if (kullok) for (let i = 0; i < kullok; i++) { const a = i / kullok * Math.PI * 2; tube(g, [0, 0, 0], [0, Math.cos(a) * r * .5, Math.sin(a) * r * .5], .006, KROM(), 4); }
   return g; }
 // HGWS logó matrica
