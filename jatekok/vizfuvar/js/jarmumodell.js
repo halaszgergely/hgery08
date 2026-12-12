@@ -1,6 +1,6 @@
 /* a letöltött járműmodellek (modell/jarmu/*.glb) beállításai – tiszta adat, a Node-tesztek is betöltik
    tartaly: [a tartály eleje (z), a felépítmény magassága (y)] a modell koordinátáiban; fest: a fényezés a modellre kerül; geo: 0 = a fizika a saját méreteit tartja */
-import { MERET } from './modellmeret.js?v=202612120931';
+import { MERET } from './modellmeret.js?v=202612120937';
 export const MODELL = {
   trabo: {}, kispolszki: {}, vartburg: { fest: 1 }, lado: {}, niva: {}, szvift: {}, uaz: {}, tranzit: { fest: 1 }, dali: {},
   ife: { tartaly: [-.95, 1.17] }, zul: { tartaly: [-.7, .94] }, krasz: { tartaly: [0, 1.35] }, kamasz: { tartaly: [-1.8, 1.17] }, aranykamasz: { f: 'kamasz', tartaly: [-1.8, 1.17], arany: 1 },

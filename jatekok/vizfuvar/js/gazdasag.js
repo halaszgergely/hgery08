@@ -1,6 +1,6 @@
 /* Gazdaság: mentés, fuvarpiac (ballonos és tartályos fuvarok), díjazás, tankolás, cégfejlesztések, engedélyek, tuning, javítás.
    Tiszta függvények + a mentés objektum. */
-import { GAZD, JARMU, FEJLESZTESEK, ENGEDELYEK, TUNING } from './config.js?v=202612120931';
+import { GAZD, JARMU, FEJLESZTESEK, ENGEDELYEK, TUNING } from './config.js?v=202612120937';
 
 export const UJ_FEJL = () => ({ garazs: 0, toltes: 0, tartaly: 0, iroda: 0, muhely: 0, kut: 0, reklam: 0 });
 export const UJ_MENTES = () => ({ v: 2, penz: GAZD.kezdoPenz, flotta: [], aktiv: null, szin: {}, uzemanyag: {}, fuvarok: 0, legjobb: 0, kiomlott: 0, km: 0, elso: false, hirnev: 50, kezdes: null, set: {}, piac: null, munka: null, dolgozok: [], dolgFuvar: 0,

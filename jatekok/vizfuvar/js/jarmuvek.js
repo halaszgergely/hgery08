@@ -2,14 +2,14 @@
    Közös felület: { g, kerek[], kormany, szem, kulso, ballonHely[], ballonok[], fenyek{elso, hatso, fek, index[]}, lovas?, sal? }.
    A modell origója a talajon, a jármű közepén; orr −Z. */
 import * as THREE from 'three';
-import { modellKesz, modellKer, epitGlb } from './glbmodell.js?v=202612120931';
-import { epitFulke } from './fulke.js?v=202612120931';
-import { FULKE, modellSzem } from './jarmumodell.js?v=202612120931';
-import { MODELS, makeHuman, poseModel, loadChars } from '../../locsolovaros/src/models.js?v=202612120931';
+import { modellKesz, modellKer, epitGlb } from './glbmodell.js?v=202612120937';
+import { epitFulke } from './fulke.js?v=202612120937';
+import { FULKE, modellSzem } from './jarmumodell.js?v=202612120937';
+import { MODELS, makeHuman, poseModel, loadChars } from '../../locsolovaros/src/models.js?v=202612120937';
 export { poseModel, loadChars };
-import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, ballon } from './modellkit.js?v=202612120931';
-import { SZIN, JARMU } from './config.js?v=202612120931';
-import { epit2, epitPotkocsi } from './jarmuvek2.js?v=202612120931';
+import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, ballon } from './modellkit.js?v=202612120937';
+import { SZIN, JARMU } from './config.js?v=202612120937';
+import { epit2, epitPotkocsi } from './jarmuvek2.js?v=202612120937';
 export { epitPotkocsi };
 
 /* ---- motoros figura: bukósisak, kabát, sál ---- */
