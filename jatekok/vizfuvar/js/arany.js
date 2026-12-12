@@ -1,7 +1,7 @@
 /* Az Arany Locsolófejek: hét elrejtett aranyfej Miskolc és környéke nevezetes pontjain. Messziről fényoszlop jelzi őket, felvenni áthajtással lehet.
    Ha mind a hét megvan, feloldódik az Arany Kamasz. */
 import * as THREE from 'three';
-import { ARANY_HELYEK } from './config.js?v=202612121055';
+import { ARANY_HELYEK } from './config.js?v=202612121122';
 const KX = 111320 * Math.cos(47.2 * Math.PI / 180), KY = 111190, P = (lon, lat) => [(lon - 16) * KX, (48.65 - lat) * KY];
 export function createGold(scene, ground, osm) { const root = new THREE.Group(); scene.add(root);
   const arany = new THREE.MeshStandardMaterial({ color: 0xffc93c, metalness: 1, roughness: .18, emissive: 0x6a4a00, emissiveIntensity: .6 }), oszlopM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.8, .4), transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });

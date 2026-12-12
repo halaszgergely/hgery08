@@ -1,9 +1,9 @@
 /* Helyszínek: a miskolci HGWS telephely (iroda, garázs, kút és víztöltő, víztorony, ballonraklapok, benzinkút, cégtábla),
    benzinkutak a főutak mellett, a fuvarcél jelölője és a HGWS iroda. Minden a talajhoz igazítva, a domborzati csempék betöltésekor újraigazítva. */
-import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612121055';
+import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612121122';
 import * as THREE from 'three';
-import { M, FEST, KROM, UVEG, LAMPA, add, tube, rbox, lathe, logo, tabla, ballon, hull } from './modellkit.js?v=202612121055';
-import { SZIN } from './config.js?v=202612121055';
+import { M, FEST, KROM, UVEG, LAMPA, add, tube, rbox, lathe, logo, tabla, ballon, hull } from './modellkit.js?v=202612121122';
+import { SZIN } from './config.js?v=202612121122';
 
 /* Valódi épületmodellek (Kenney – City Kit Industrial, CC0): betöltés után a kódból épített doboz helyére kerülnek, az alaprajzhoz méretezve. */
 const GL = new GLTFLoader(), MOD = n => new URL(`../assets/modell/${n}.glb`, import.meta.url).href, RAJZOLT = new URLSearchParams(location.search).has('rajzolt');
