@@ -1,9 +1,9 @@
 /* letöltött járműmodellek (modell/jarmu/*.glb): aszinkron betöltés, és a kódból épített jármű cseréje a valódi karosszériára és kerekekre.
    A kódmodellből megmarad, amit a játék használ: rakomány helye, nyereg, vonóhorog, szemmagasság, kamera, tartályfelépítmény, lövegtorony (láthatatlanul). */
 import * as THREE from 'three';
-import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612120939';
-import { JARMU } from './config.js?v=202612120939';
-import { tartalyFelep, kerekek as kodKerekek } from './jarmuvek2.js?v=202612120939';
+import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612121055';
+import { JARMU } from './config.js?v=202612121055';
+import { tartalyFelep, kerekek as kodKerekek } from './jarmuvek2.js?v=202612121055';
 const VER = (new URL(import.meta.url).searchParams.get('v')) || '', NINCS = new URLSearchParams(location.search).has('rajzolt');
 const tar = {}, var_ = {}; let figyelo = null;
 export const modellFigyelo = f => { figyelo = f; };

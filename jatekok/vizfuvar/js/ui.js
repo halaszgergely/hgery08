@@ -1,9 +1,9 @@
 /* Menük: főmenü, új játék (Babettó vagy Rigó-13), cég / garázs, fuvarpiac, ranglista, beállítások, irányítás, készítők, titkos dev menü.
    Felugró böngészőablak helyett minden megerősítés a játékon belül jelenik meg. */
-import { KIOSZTAS_NEV, ALAP_KIOSZTAS } from './iranyitas.js?v=202612120939';
+import { KIOSZTAS_NEV, ALAP_KIOSZTAS } from './iranyitas.js?v=202612121055';
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ft = n => Math.round(n).toLocaleString('hu-HU') + ' Ft';
-import { celIkon } from './gazdasag.js?v=202612120939';
+import { celIkon } from './gazdasag.js?v=202612121055';
 const STAT = { babetto: [40, 1, .55, 2.0, .3], rigo: [38, 2, .62, 2.2, .35] };   // mopedek: végsebesség, kapacitás, kezelhetőség, fogyasztás, terepjárás
 const lit = n => Math.round(n).toLocaleString('hu-HU') + ' l', kapT = J => J.tartaly ? lit(J.tartaly) + ' víz' : J.ballon + ' ballon';
 export function createUI(app) {
