@@ -1,7 +1,7 @@
 /* Modellező segédek: PBR anyagok, simított keresztmetszetű héjak (karosszéria, tartály, ballon), csövek, lekerekített dobozok, HGWS logó.
    Egység: méter; orr −Z, fel +Y, jobb +X. */
 import * as THREE from 'three';
-import { mergeGeometries } from '../../../eszkozok/lib/three-addons/utils/BufferGeometryUtils.js?v=202612120937';
+import { mergeGeometries } from '../../../eszkozok/lib/three-addons/utils/BufferGeometryUtils.js?v=202612120939';
 
 const MC = new Map();
 export function M(c, o = {}) { const k = c + JSON.stringify(o); if (!MC.has(k)) MC.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: .42, metalness: .08, ...o })); return MC.get(k); }
