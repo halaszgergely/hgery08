@@ -1,9 +1,9 @@
 /* Élet a repülőtereken: az előtéren és a füves pályák szélén parkoló gépek (a játék saját gépmodelljei), mellettük földi járművek
    (a Locsoló Város autói: tartálykocsi, tűzoltó, furgon). Csak a közeli repülőtéren látszanak. Ha a modellek nem töltődnek be, a repülőtér üres marad, mint eddig. */
 import * as THREE from 'three';
-import { REPTEREK } from './config.js?v=202612120939';
-import { buildModel } from './modellek.js?v=202612120939';
-import { loadCars, makeCar } from '../../locsolovaros/src/models.js?v=202612120939';
+import { REPTEREK } from './config.js?v=202612121055';
+import { buildModel } from './modellek.js?v=202612121055';
+import { loadCars, makeCar } from '../../locsolovaros/src/models.js?v=202612121055';
 
 const LAT = 9000;   // ennél közelebb látszanak (m)
 const KIOSZTAS = { nagy: [['jumbo', 150, -70, 1], ['jumbo', 150, 30, 1], ['ancsa', 60, -60, 0], ['permetezo', 60, -30, 0], ['vadasz', 60, 10, 0], ['kopter', 60, 55, 0]], kozep: [['ancsa', 90, -50, 1], ['permetezo', 90, -15, 1], ['permetezo', 60, 20, 0], ['kopter', 150, 40, 0], ['vadasz', 150, -40, 1]], kis: [['permetezo', 0, 0, 0], ['ancsa', 0, 34, 0]] };

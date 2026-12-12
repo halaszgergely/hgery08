@@ -6,8 +6,8 @@
    - Csonkcsere atomian: a régi csonkok láthatók maradnak, amíg az újak mind fel nem épültek (időkorláttal), így nincs lyuk / villanás.
    - Közeli erdőcsonkokon kétféle (tűlevelű, lombos) instancolt fa, szélben hajladozva. */
 import * as THREE from 'three';
-import { ground, cls, hash2, onTile, clearGridCache, inAirport } from './geo.js?v=202612120939';
-import { SU, withWorld, LOGV_PARS, LOGV, LOGF_PARS, LOGF, HASH } from './kozos.js?v=202612120939';
+import { ground, cls, hash2, onTile, clearGridCache, inAirport } from './geo.js?v=202612121055';
+import { SU, withWorld, LOGV_PARS, LOGV, LOGF_PARS, LOGF, HASH } from './kozos.js?v=202612121055';
 
 const LEAF = 2000, ROOT = 32000, N = 16;
 
@@ -87,7 +87,7 @@ export function createTerrain(scene, opt) {
   const geoC = CONIFER(), geoD = DECID();
   const root = new THREE.Group(); scene.add(root);
   const cache = new Map(); let frame = 0, lastSel = [1e9, 0, 0], selT = 0, shown = new Set(), want = [], queue = [], selAt = 0;
-  let viewR = opt.viewR || 40000, treeR = opt.treeR ?? 5000, treeDens = opt.treeDens ?? 1;
+  let viewR = opt.viewR || 40000, treeR = opt.treeR ?? 5000, treeDens = opt.treeDens ?? 1; const leafT = opt.leaf || LEAF;   // földközeli játékban kisebb legkisebb csonk: sűrűbb rács a jármű körül (16×16 cella csonkonként)
 
   function build(key, size, x0, z0) {
     const step = size / N, M = N + 3, Hs = new Float32Array(M * M);
@@ -113,16 +113,16 @@ export function createTerrain(scene, opt) {
         let lv = 1e9; for (const c of cs) if (wat[c]) lv = Math.min(lv, Hs[(Math.floor(c / (N + 1)) + 1) * M + (c % (N + 1)) + 1]); const x = i * step, z = j * step, y = lv + .02;
         wp.push(x, y, z, x, y, z + step, x + step, y, z, x + step, y, z, x, y, z + step, x + step, y, z + step); }
       if (wp.length) { const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.computeBoundingSphere(); water = new THREE.Mesh(wg, wMat); water.position.copy(m.position); water.matrixAutoUpdate = false; water.updateMatrix(); } }
-    const forest = []; if (size === LEAF) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (cls(x0 + (i + .5) * step, z0 + (j + .5) * step) === 1) forest.push(i, j);
+    const forest = []; if (size <= 2000) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (cls(x0 + (i + .5) * step, z0 + (j + .5) * step) === 1) forest.push(i, j);
     m.userData = { key, size, x0, z0, forest };
     return { mesh: m, water, trees: null, used: frame };
   }
   const IM = new THREE.Matrix4(), IQ = new THREE.Quaternion(), IS = new THREE.Vector3(), IP = new THREE.Vector3(), IY = new THREE.Vector3(0, 1, 0), IC = new THREE.Color();
   function addTrees(e) { const u = e.mesh.userData; if (!u.forest.length || e.trees) return;
-    const step = u.size / N, per = Math.round(4 * treeDens), cnt = Math.min(1800, u.forest.length / 2 * per); if (cnt <= 0) return;
+    const step = u.size / N, lam = 4 * treeDens * (step / 125) ** 2, per = Math.ceil(lam), cnt = Math.min(1800, Math.ceil(u.forest.length / 2 * lam) + 8); if (cnt <= 0 || lam <= 0) return;   /* a fák sűrűsége csonkmérettől független */
     const ims = [new THREE.InstancedMesh(geoC, tMat, cnt), new THREE.InstancedMesh(geoD, tMat, cnt)], k = [0, 0];
     for (let f = 0; f < u.forest.length; f += 2) { const i = u.forest[f], j = u.forest[f + 1];
-      for (let t = 0; t < per; t++) { const rx = hash2(i * 31 + t, j * 17 + u.x0), rz = hash2(j * 29 + t, i * 13 + u.z0), lx = (i + rx) * step, lz = (j + rz) * step, wx = u.x0 + lx, wz = u.z0 + lz;
+      for (let t = 0; t < per; t++) { if (t >= lam && hash2(i * 13 + t * 7 + u.x0, j * 11 + u.z0) > lam - Math.floor(lam)) continue; const rx = hash2(i * 31 + t, j * 17 + u.x0), rz = hash2(j * 29 + t, i * 13 + u.z0), lx = (i + rx) * step, lz = (j + rz) * step, wx = u.x0 + lx, wz = u.z0 + lz;
         if (inAirport(wx, wz)) continue; const h = ground(wx, wz), sp = h > 420 ? (hash2(lx, t) < .7 ? 0 : 1) : (hash2(lx, t) < .3 ? 0 : 1), im = ims[sp]; if (k[sp] >= cnt) continue;
         const s = .65 + hash2(lx, lz) * .9; IQ.setFromAxisAngle(IY, rx * 6.28); IS.set(s, s * (.75 + rz * .6), s); IP.set(lx, h - .3, lz); IM.compose(IP, IQ, IS); im.setMatrixAt(k[sp], IM);
         IC.setHSL(.24 + (hash2(t, lz) - .5) * .08, .35 + hash2(lz, t) * .2, .75 + hash2(i, t) * .5); im.setColorAt(k[sp], IC); k[sp]++; } }
@@ -133,7 +133,7 @@ export function createTerrain(scene, opt) {
   function select(cx, cy, cz) { const out = [], R = viewR;
     const rx0 = Math.floor((cx - R) / ROOT), rx1 = Math.floor((cx + R) / ROOT), rz0 = Math.floor((cz - R) / ROOT), rz1 = Math.floor((cz + R) / ROOT);
     const visit = (size, x0, z0) => { const mx = x0 + size / 2, mz = z0 + size / 2, dx = Math.max(0, Math.abs(cx - mx) - size / 2), dz = Math.max(0, Math.abs(cz - mz) - size / 2), d = Math.hypot(dx, dz, Math.max(0, cy - 600) * .7);
-      if (d > R) return; if (size > LEAF && d < size * 1.25) { const h = size / 2; visit(h, x0, z0); visit(h, x0 + h, z0); visit(h, x0, z0 + h); visit(h, x0 + h, z0 + h); } else out.push([size + ':' + x0 + ':' + z0, size, x0, z0, d]); };
+      if (d > R) return; if (size > leafT && d < size * 1.25) { const h = size / 2; visit(h, x0, z0); visit(h, x0 + h, z0); visit(h, x0, z0 + h); visit(h, x0 + h, z0 + h); } else out.push([size + ':' + x0 + ':' + z0, size, x0, z0, d]); };
     for (let rz = rz0; rz <= rz1; rz++) for (let rx = rx0; rx <= rx1; rx++) visit(ROOT, rx * ROOT, rz * ROOT);
     return out.sort((a, b) => a[4] - b[4]); }
   function insert(v) { const [key, size, x0, z0] = v, old = cache.get(key), e = build(key, size, x0, z0); const wasShown = shown.has(key);
@@ -149,7 +149,11 @@ export function createTerrain(scene, opt) {
     if (queue.length) { const t0 = performance.now(), force = frame < 3 || t0 - selAt > 1200 || shown.size === 0;
       while (queue.length && (performance.now() - t0 < (force ? (shown.size === 0 || frame < 3 ? 1e9 : 14) : 5))) insert(queue.shift());   /* sürgősen is legfeljebb ~14 ms képkockánként, hogy ne akadjon */
       if (!queue.length) swap(); }
-    if (frame % 4 === 0) for (const v of want) { const e = cache.get(v[0]); if (!e || !e.mesh.visible) continue; if (v[1] === LEAF && v[4] < treeR && treeR > 0) { if (!e.trees) { addTrees(e); break; } } else if (e.trees && v[4] > treeR * 1.3) dropTrees(e); }
+    // önellenőrzés: a közeli csonkok néhány csúcsa egyezik-e a talajmagassággal (ha egy domborzati csempe később töltődött be, és a csonk nem épült újra, eltérne – ettől lett a terep átlátszó vagy fal)
+    if (frame % 15 === 0 && !queue.length) { let rossz = false; for (const v of want) { if (v[4] > 1800) continue; const e = cache.get(v[0]); if (!e || e.dirty) continue; const P = e.mesh.geometry.attributes.position.array, u = e.mesh.userData;
+        for (const k of [0, N, (N + 1) * (N >> 1) + (N >> 1), (N + 1) * N, (N + 1) * (N + 1) - 1]) { const d = P[k * 3 + 1] - ground(u.x0 + P[k * 3], u.z0 + P[k * 3 + 2]); if (Math.abs(d) > .3 && !(u.size >= 8000)) { e.dirty = true; rossz = true; break; } } }
+      if (rossz) selT = 0; }
+    if (frame % 4 === 0) for (const v of want) { const e = cache.get(v[0]); if (!e || !e.mesh.visible) continue; if (v[1] <= 2000 && v[4] < treeR && treeR > 0) { if (!e.trees) { addTrees(e); break; } } else if (e.trees && v[4] > treeR * 1.3) dropTrees(e); }
     if (frame % 90 === 0 && cache.size > 260) { const arr = [...cache.entries()].filter(([k]) => !shown.has(k)).sort((a, b) => a[1].used - b[1].used); for (let i = 0; i < arr.length && cache.size > 220; i++) { dispose(arr[i][1]); cache.delete(arr[i][0]); } }
   }
   onTile(b => { clearGridCache(b); for (const e of cache.values()) { const u = e.mesh.userData; if (u.x0 < b[2] + 200 && u.x0 + u.size > b[0] - 200 && u.z0 < b[3] + 200 && u.z0 + u.size > b[1] - 200) e.dirty = true; } selT = 0; });
