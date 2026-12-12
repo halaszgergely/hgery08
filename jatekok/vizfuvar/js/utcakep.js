@@ -2,7 +2,7 @@
    A modellek a Locsoló Város készletéből jönnek (Quaternius-fa, Rgsdev / Quaternius autók); ha nem töltődnek be, az utca üres marad, mint eddig.
    A helyek az útszakaszokból számolódnak, ezért mindig ugyanott vannak; a parkoló autóknak és a fatörzseknek ütközésük is van. */
 import * as THREE from 'three';
-import { loadCars, mergedCar, loadTree } from '../../locsolovaros/src/models.js?v=202612120916';
+import { loadCars, mergedCar, loadTree } from '../../locsolovaros/src/models.js?v=202612120931';
 
 const KOCSI = ['szedan', 'kombi', 'ferdehatu', 'kisauto', 'furgon', 'terepjaro', 'szedan2', 'platos'], SZIN = [0xb9bdc3, 0x202327, 0xeeeeea, 0x8a1c1c, 0x1c3d78, 0x2d6638, 0xc59f25, 0x666a71, 0x76472a, 0x3f7f9c];
 const MAXT = 420, MAXC = 60, RT = 300, RC = 260;   /* csak a közvetlen környék: a fák 300 m-ig */

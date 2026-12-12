@@ -3,7 +3,7 @@
    A kerekek a fizika sorrendjében (bal első, jobb első, bal hátsó, jobb hátsó); egy kerékcsoportban több gumi is lehet (iker- és tandemkerék),
    ezek a userData.forg listában forognak. */
 import * as THREE from 'three';
-import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, tabla } from './modellkit.js?v=202612120916';
+import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, tabla } from './modellkit.js?v=202612120931';
 
 const FEK = () => M(0x1a1b1d, { roughness: .6 }), SOTET = () => M(0x2a2c2f, { roughness: .5 }), MUA = () => M(0x23262b, { roughness: .75 }), ALVAZ = () => M(0x202326, { roughness: .6, metalness: .4 });
 const INOX = () => M(0xd4dae0, { roughness: .16, metalness: .92, envMapIntensity: 1.3 }), FELNI = () => M(0xc9ccd0, { metalness: .8, roughness: .3 }), TFELNI = () => M(0x8c9096, { metalness: .6, roughness: .45 });
@@ -32,11 +32,7 @@ function tukor(g, x, y, z, s, nagy) { const k = nagy ? 2.6 : 1; tube(g, [x - s *
   add(g, new THREE.PlaneGeometry(.08 * k, (nagy ? .28 : .06)), M(0xbfd3df, { metalness: .9, roughness: .05 }), x + s * .1 * k, y, z + .052 * k); }
 function rendszam(g, z, y, hatul = true) { add(g, new THREE.BoxGeometry(.52, .11, .01), M(0xf3f1ea), 0, y, z, 0, hatul ? 0 : Math.PI, 0); add(g, new THREE.BoxGeometry(.04, .09, .012), M(0x2a4fa0), -.23, y, z + (hatul ? .002 : -.002)); }
 /* vezetőfülke belseje: műszerfal, kormány, ülés; a nézőpontot is beállítja */
-function belso(o, g, x, y, z, W, op = {}) { const muf = M(0x2e2a26, { roughness: .7 }); add(g, rbox(W * .86, .16, .36, .04), muf, 0, y, z);
-  const kor = new THREE.Group(); kor.position.set(x, y + .12, z + .22); kor.rotation.x = -(op.dolt ?? .55); g.add(kor); const kr = op.kr || .19;
-  add(kor, new THREE.TorusGeometry(kr, .016, 8, 28), M(0x1c1a18, { roughness: .5 })); tube(kor, [0, 0, 0], [kr * .92, 0, 0], .012, M(0x1c1a18)); tube(kor, [0, 0, 0], [-kr * .92, 0, 0], .012, M(0x1c1a18)); o.kormany = kor;
-  const ules = M(op.ules || 0x5a4a3c, { roughness: .9 }); for (const s of op.kozep ? [0] : [-1, 1]) { const sx = op.kozep ? 0 : (s < 0 ? x : -x); add(g, rbox(.48, .12, .48, .05), ules, sx, y - .42, z + .72); add(g, rbox(.48, .6, .1, .05), ules, sx, y - .06, z + .98).rotation.x = -.15; }
-  o.szem = [x, y + .42, z + .74]; }
+function belso(o, g, x, y, z, W, op = {}) { o.szem = [x, y + .42, z + .74]; o.belsoW = W; if (op.kozep) o.belsoKozep = 1; }   /* a fülke berendezését a fulke.js építi a szem köré */
 function logok(g, y, z, W, w) { logo(g, W / 2 + .006, y, z, Math.PI / 2, w); logo(g, -W / 2 - .006, y, z, -Math.PI / 2, w); }
 
 /* ---------------- részletek: díszlécek, kilincsek, ablaktörlők, antenna, kerékív-peremek, alsó burkolat ---------------- */

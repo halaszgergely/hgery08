@@ -67,7 +67,7 @@ export function stepCar(b, I, env, dt) { const J = b.J, M = J.motor, q = b.q;
     let Fs = b.k * comp + b.c * cvel; if (comp > b.L0 * .92) Fs += (comp - b.L0 * .92) * b.k * 12; Fs = Math.max(0, Fs); wh.Fz = Fs;
     const C = T5.copy(A).addScaledVector(up, -t), n = env.n(C.x, C.z, V()); let sf = env.surf(C.x, C.z); if (sf.tipus === 'viz' && J.keteltu) sf = VIZ_USZO; wh.surf = sf; if (sf.ut) onRoad++;   /* a kétéltű vízsugárral halad a vízen */
     // kerék iránya a talaj síkjában
-    const wf = V().copy(fwd); if (wh.front) wf.applyAxisAngle(up, -b.steer); wf.addScaledVector(n, -wf.dot(n)).normalize(); const ws = V().crossVectors(wf, n).normalize();
+    const wf = V().copy(fwd); if (wh.front && !J.lanc) wf.applyAxisAngle(up, -b.steer);   /* lánctalpas: nem a kerék fordul, hanem a két lánc sebessége tér el */ wf.addScaledVector(n, -wf.dot(n)).normalize(); const ws = V().crossVectors(wf, n).normalize();
     const rC = V().subVectors(C, b.pos), vc = V().crossVectors(b.av, rC).add(b.vel), vx = vc.dot(wf), vy = vc.dot(ws);
     const mu = sf.mu * (J.gumi.mu || 1) * (b.tapadas || 1), Fmax = mu * Fs, mqd = m / 4 / dt;
     // hosszirányú: hajtás, fék, gördülési ellenállás
@@ -78,7 +78,7 @@ export function stepCar(b, I, env, dt) { const J = b.J, M = J.motor, q = b.q;
     Fx -= Math.sign(vx) * Math.min(Math.abs(vx) * mqd, sf.crr * Fs);
     // oldalirányú: csúszási szög → Pacejka-görbe; álló helyzetben a kerék nem csúszik oldalra
     const alpha = Math.atan2(vy, Math.max(Math.abs(vx), 1.2)); let Fy = -Fmax * pacejka(alpha) * (lock ? .35 : 1);
-    Fy = Math.sign(Fy) * Math.min(Math.abs(Fy), Math.abs(vy) * mqd * 1.2);
+    Fy = Math.sign(Fy) * Math.min(Math.abs(Fy), Math.abs(vy) * mqd * 1.2); if (J.lanc) Fy *= 1 - .8 * Math.min(1, Math.abs(I.steer));   /* fordulás közben a láncok oldalt csúsznak */
     // tapadási kör: ha a hosszirányú igény túl nagy, a kerék kipörög vagy blokkol
     const lim = Fmax * (lock ? .8 : 1); let slip = 0; const tot2 = Math.hypot(Fx, Fy);
     if (tot2 > lim) { const s = lim / tot2; slip = 1 - s; Fx *= s * (Math.abs(Fdr) > lim ? .85 : 1); Fy *= s; }
@@ -92,6 +92,8 @@ export function stepCar(b, I, env, dt) { const J = b.J, M = J.motor, q = b.q;
   // ---- integrálás ----
   b.vel.addScaledVector(F, dt / m); b.pos.addScaledVector(b.vel, dt);
   const Rinv = QT.copy(q).invert(), wl = V().copy(Tq).applyQuaternion(Rinv); wl.set(wl.x / Ix, wl.y / Iy, wl.z / Iz).applyQuaternion(q); b.av.addScaledVector(wl, dt).multiplyScalar(1 - dt * .15);
+  // lánctalpas kormányzás: az ellentétes irányba hajtott láncok a test függőleges tengelye körül forgatják – állva helyben fordul, menet közben ív
+  if (J.lanc && contacts >= 2) { const fo = b.av.dot(up), vf2 = b.vel.dot(fwd), cel = -I.steer * .75 / (1 + Math.abs(vf2) * .12) * (vf2 < -.5 ? -1 : 1); b.av.addScaledVector(up, (cel - fo) * Math.min(1, dt * 4)); b.lancFord = Math.abs(cel); }
   const wq = new THREE.Quaternion(b.av.x * dt * .5, b.av.y * dt * .5, b.av.z * dt * .5, 0).multiply(q); q.set(q.x + wq.x, q.y + wq.y, q.z + wq.z, q.w + wq.w).normalize();
   // ---- karosszéria a talajon (borulás, felfekvés): sarkok impulzusa ----
   b.hitV = 0; const hw = b.w / 2, ytop = b.h - b.cg, ybot = .2 - b.cg, hl = b.l / 2;

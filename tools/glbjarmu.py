@@ -63,7 +63,7 @@ def csoportosit(kerekdarab):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('be'); ap.add_argument('ki'); ap.add_argument('--hossz', type=float, default=0); ap.add_argument('--fordit', action='store_true'); ap.add_argument('--forgat', type=float, default=0)
     ap.add_argument('--tex', type=int, default=1024); ap.add_argument('--max', type=int, default=120000); ap.add_argument('--kihagy', default=''); ap.add_argument('--csak', default=''); ap.add_argument('--kerek-nev', default='wheel,tire,tyre,rim,kolo,koleso,rueda,rad_')
-    ap.add_argument('--nincs-kerek', action='store_true'); ap.add_argument('--doboz', default=''); ap.add_argument('--torol', default=''); ap.add_argument('--kerekhely', default=''); ap.add_argument('--tengelyek', type=int, default=0)
+    ap.add_argument('--nincs-kerek', action='store_true'); ap.add_argument('--doboz', default=''); ap.add_argument('--torol', default=''); ap.add_argument('--torony', default=''); ap.add_argument('--kerekhely', default=''); ap.add_argument('--tengelyek', type=int, default=0)
     A = ap.parse_args(); j, B = load(A.be)
     kihagy = [s for s in A.kihagy.lower().split(',') if s]; csak = [s for s in A.csak.lower().split(',') if s]; knev = [s for s in A.kerek_nev.lower().split(',') if s]
     # --- bejárás: világkoordinátás primitívek
@@ -253,9 +253,19 @@ def main():
     def torolt(p):   # rakfelület levágása (kész koordinátákban: z1,z2,y1 → a z1..z2 sávban y1 fölött)
         if not A.torol: return np.zeros(len(p['I']), bool)
         z1, z2, y1 = [float(v) for v in A.torol.split(',')]; C = p['P'][p['I']].mean(1); return (C[:, 2] > z1) & (C[:, 2] < z2) & (C[:, 1] > y1)
-    test = [(p, ~used_mask.get(i, np.zeros(len(p['I']), bool)) & ~torolt(p)) for i, p in enumerate(prims)]
+    def toronyba(p):   # lövegtorony: a z1..z2 sávban y0 fölötti háromszögek külön, forgatható csomópontba (forgáspont: px, y0, pz)
+        if not A.torony: return np.zeros(len(p['I']), bool)
+        y0, z1, z2, px, pz = [float(v) for v in A.torony.split(',')]; C = p['P'][p['I']].mean(1); return (C[:, 1] > y0) & (C[:, 2] > z1) & (C[:, 2] < z2)
+    test = [(p, ~used_mask.get(i, np.zeros(len(p['I']), bool)) & ~torolt(p) & ~toronyba(p)) for i, p in enumerate(prims)]
     mi = mesh_from(test, ritkit)
     if mi is not None: out['nodes'].append({'name': 'test', 'mesh': mi}); out['nodes'][0]['children'].append(len(out['nodes']) - 1)
+    if A.torony:
+        y0, z1, z2, px, pz = [float(v) for v in A.torony.split(',')]; piv = np.array([px, y0, pz]); tp = []
+        for i, p in enumerate(prims):
+            m = toronyba(p) & ~used_mask.get(i, np.zeros(len(p['I']), bool))
+            if m.any(): q = dict(p); q['P'] = p['P'] - piv; tp.append((q, m))
+        mi = mesh_from(tp, ritkit)
+        if mi is not None: out['nodes'].append({'name': 'torony', 'mesh': mi, 'translation': [float(v) for v in piv]}); out['nodes'][0]['children'].append(len(out['nodes']) - 1)
     kl = []
     for ti, t in enumerate(tengelyek):
         for q in sorted(t['k'], key=lambda q: q['c'][0]):
