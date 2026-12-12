@@ -2,16 +2,17 @@
    A modellek a Locsoló Város készletéből jönnek (Quaternius-fa, Rgsdev / Quaternius autók); ha nem töltődnek be, az utca üres marad, mint eddig.
    A helyek az útszakaszokból számolódnak, ezért mindig ugyanott vannak; a parkoló autóknak és a fatörzseknek ütközésük is van. */
 import * as THREE from 'three';
-import { loadCars, mergedCar, loadTree } from '../../locsolovaros/src/models.js?v=202612112120';
+import { loadCars, mergedCar, loadTree } from '../../locsolovaros/src/models.js?v=202612120916';
 
 const KOCSI = ['szedan', 'kombi', 'ferdehatu', 'kisauto', 'furgon', 'terepjaro', 'szedan2', 'platos'], SZIN = [0xb9bdc3, 0x202327, 0xeeeeea, 0x8a1c1c, 0x1c3d78, 0x2d6638, 0xc59f25, 0x666a71, 0x76472a, 0x3f7f9c];
-const MAXT = 900, MAXC = 60, RT = 420, RC = 300;
+const MAXT = 420, MAXC = 60, RT = 300, RC = 260;   /* csak a közvetlen környék: a fák 300 m-ig */
 export function createStreetScene(scene, osm, ground) {
   const root = new THREE.Group(); scene.add(root); let fa = null, kocsik = null, last = null, t = 0, gyuruk = [];
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), N = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(), P = new THREE.Vector3(), C = new THREE.Color();
   const hash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
   loadTree().then(T => { if (!T) return; const im = (g, m) => { const o = new THREE.InstancedMesh(g, m, MAXT); o.count = 0; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; root.add(o); return o; };
-    fa = { torzs: im(T.trunk, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, flatShading: true })), lomb: im(T.leaves, new THREE.MeshStandardMaterial({ map: T.tex, alphaTest: .42, side: THREE.DoubleSide, roughness: .9 })) }; last = null; });
+    T.trunk.computeBoundingBox(); const tb = T.trunk.boundingBox, th = tb.max.y - tb.min.y, tr = Math.max(.08, Math.min(tb.max.x - tb.min.x, tb.max.z - tb.min.z) * .16), henger = new THREE.CylinderGeometry(tr * .75, tr, th, 7, 1, true).translate((tb.max.x + tb.min.x) / 2, tb.min.y + th / 2, (tb.max.z + tb.min.z) / 2);   /* a részletes törzs (≈3000 háromszög) helyett egyszerű henger */
+    fa = { torzs: im(henger, new THREE.MeshStandardMaterial({ color: 0x5b4532, roughness: .95 })), lomb: im(T.leaves, new THREE.MeshStandardMaterial({ map: T.tex, alphaTest: .42, side: THREE.DoubleSide, roughness: .9 })) }; last = null; });
   loadCars(KOCSI).then(ok => { if (!ok) return; const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .3 });
     mat.onBeforeCompile = s => { s.vertexShader = 'attribute float aPaint;\n' + s.vertexShader.replace('vColor.xyz *= instanceColor.xyz;', 'vColor.xyz *= mix(vec3(1.), instanceColor.xyz, aPaint);'); }; mat.customProgramCacheKey = () => 'parkolo';
     kocsik = KOCSI.map(n => { const m = mergedCar(n); if (!m) return null; const o = new THREE.InstancedMesh(m.geometry, mat, MAXC); o.count = 0; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.setColorAt(0, C.set(0xffffff)); root.add(o); return { o, d: m.dims }; }).filter(Boolean); last = null; });

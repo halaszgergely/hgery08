@@ -7,17 +7,17 @@
    A megyék határán kettőzés elkerülése: minden elem csak annál a megyénél jelenik meg, amelyiknek a körvonalán belül van a közepe (256 m-es maszk).
    A réteg a terep közeli (2 km-es) csonkjaihoz épül, időkerettel, és csak ha az alatta lévő domborzati csempe már betöltődött. */
 import * as THREE from 'three';
-import { ground, megyek, onTile, tileReady, inAirport, G } from './geo.js?v=202612112057';
-import { SU, withWorld } from './kozos.js?v=202612112057';
-import { NEVEZETES, P } from './config.js?v=202612112057';
+import { ground, megyek, onTile, tileReady, inAirport, G } from './geo.js?v=202612120916';
+import { SU, withWorld } from './kozos.js?v=202612120916';
+import { NEVEZETES, P } from './config.js?v=202612120916';
 
-const BASE = '../holtvaros/terkep/', T = 2048, LEAF = 2000, MASK = 256;
+const BASE = '../holtvaros/terkep/', T = 2048, MASK = 256; let LEAF = 2000;   // a csonkméret: földközeli játékban kisebb (opt.leaf), hogy egy csonk felépítése ne akassza meg a képet
 const ROADW = [5.5, 7, 9, 12, 16, 24], ROADC = [[.4, .4, .39], [.33, .33, .33], [.31, .31, .32], [.29, .29, .3], [.27, .27, .28], [.25, .25, .27]];
 const WALL = [0xe9e2d2, 0xd8cfbd, 0xf1ecde, 0xcfc6b8, 0xe2d6bf, 0xbfc3c6, 0xd9c4a4, 0xc9b8a0], ROOF = [0xa4523a, 0x8f4433, 0xb3643f, 0x7b3b2c, 0x6d6a66, 0x8a5a44], FLAT = [0x8a8984, 0x77736d, 0x9b9890];
 const LC = new Map(), lin = c => { let r = LC.get(c); if (!r) LC.set(c, r = c.map(v => Math.pow(v, 2.2))); return r; };   // sRGB → lineáris
 const LANDMARKS = [NEVEZETES.parlament, NEVEZETES.diosgyor].map(([lo, la]) => P(lo, la)), PAD = P(NEVEZETES.raketa[0], NEVEZETES.raketa[1]);
 
-export function createOSM(scene, opt = {}) {
+export function createOSM(scene, opt = {}) { if (opt.leaf) LEAF = opt.leaf;
   const ver = opt.ver || '', root = new THREE.Group(); scene.add(root);
   const C = new Map(), roadOv = new Map(), bldOv = new Map(), waterKeys = new Set(); let roadR = opt.roadR || 4500, bldR = opt.bldR || 3200, night = false, frame = 0;
   const LIFT = opt.lift ?? .35, STEP = opt.step || 28, MARK = !!opt.marks;   // úton járó játékhoz (Vízfuvar): alacsonyabb, sűrűbben mintavételezett útfelület felfestéssel
@@ -107,17 +107,32 @@ export function createOSM(scene, opt = {}) {
       ts.sort((a, b) => a - b); const l = L || 1, nx = -dz / l, nz = dx / l, c = lin(rgb), ket = w >= 3 && STEP <= 12;   // széles úton (földközeli játékban) középső csúcssor is van
       for (let i = 1; i < ts.length; i++) { if (ts[i] - ts[i - 1] < 1e-4) continue; const px = ax + dx * ts[i - 1], pz = az + dz * ts[i - 1], qx = ax + dx * ts[i], qz = az + dz * ts[i];
         if (ket) { dquad(px, pz, qx, qz, nx, nz, 0, w / 2, c, lift); dquad(px, pz, qx, qz, nx, nz, -w / 2, 0, c, lift); } else dquad(px, pz, qx, qz, nx, nz, -w / 2, w / 2, c, lift); } };
+    /* hídláncok: a híd végpontjai (ahol rendes út csatlakozik, vagy a lánc véget ér) a terep magasságán vannak, köztük a pálya egyenletesen fut (a völgy fölött nem süllyed le, a rávezető úthoz lépcső nélkül illeszkedik) */
+    const hidMagassag = EL => { const kulcs = (x, z) => Math.round(x * 2) + ':' + Math.round(z * 2), szom = new Map(), rendes = new Set(), xy = new Map(), out = new Map();
+      for (let e = 0; e < EL.length; e += 5) { const ka = kulcs(EL[e], EL[e + 1]), kb = kulcs(EL[e + 2], EL[e + 3]); xy.set(ka, [EL[e], EL[e + 1]]); xy.set(kb, [EL[e + 2], EL[e + 3]]);
+        if (EL[e + 4] & 8) { for (const [p, q] of [[ka, kb], [kb, ka]]) { if (!szom.has(p)) szom.set(p, []); szom.get(p).push(q); } } else { rendes.add(ka); rendes.add(kb); } }
+      if (!szom.size) return out; const H = new Map(), fix = new Set();
+      for (const [k, sz] of szom) { const [x, z] = xy.get(k), g = ground(x, z); H.set(k, g); if (rendes.has(k) || sz.length === 1) fix.add(k); }
+      for (let it = 0; it < 200; it++) { let valt = 0; for (const [k, sz] of szom) { if (fix.has(k)) continue; let t = 0, w = 0; for (const q of sz) { const [x1, z1] = xy.get(k), [x2, z2] = xy.get(q), d = 1 / (Math.hypot(x2 - x1, z2 - z1) || 1); t += H.get(q) * d; w += d; } const uj = t / w; valt = Math.max(valt, Math.abs(uj - H.get(k))); H.set(k, uj); } if (valt < .01) break; }
+      for (let e = 0; e < EL.length; e += 5) if (EL[e + 4] & 8) { const cl = EL[e + 4] & 7, l = LIFT + cl * .01; out.set(e, [H.get(kulcs(EL[e], EL[e + 1])) + l, H.get(kulcs(EL[e + 2], EL[e + 3])) + l]); }
+      return out; };
     const bridgeH = (ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l; let h = -1e9; for (const k of [-320, -160, 0, l / 2, l, l + 160, l + 320]) h = Math.max(h, ground(ax + ux * k, az + uz * k)); return [h + 1.2, h + 1.2]; };
-    for (const c of cs) { if (c.bst !== 2) continue; const [tx0, tx1, ty0, ty1] = tileRange(c, x0, z0, LEAF), DV = c.bin;
+    for (const c of cs) { if (c.bst !== 2) continue; const [tx0, tx1, ty0, ty1] = tileRange(c, x0 - 600, z0 - 600, LEAF + 1200), DV = c.bin;
+      const EL = [];   // először összegyűjtjük az éleket: a hidak magasságát a hídláncok két végéből számoljuk
       for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) { const t = tx * c.TYN + ty, io = 8 + 12 * t, off = DV.getUint32(io, true); if (!off) continue; const nn = DV.getUint16(io + 4, true), ne = DV.getUint32(io + 8, true), A = nodes(c, t), nb = new Map();
         for (let i = 0, o = off + nn * 4; i < ne; i++, o += 6) { const a = DV.getUint16(o, true), b = DV.getUint16(o + 2, true), cc = DV.getUint8(o + 4), f = DV.getUint8(o + 5); if (f & 16) continue;
           const t2 = t + (Math.floor(cc / 3) - 1) * c.TYN + (cc % 3 - 1); let B = t2 === t ? A : nb.get(t2); if (!B) { B = nodes(c, t2); nb.set(t2, B); }
           const lax = A[2 * a], lay = A[2 * a + 1], lbx = B[2 * b], lby = B[2 * b + 1]; if (!owns(c, (lax + lbx) / 2, (lay + lby) / 2)) continue;
-          const [ax, az] = toN(c, lax, lay), [bx, bz] = toN(c, lbx, lby); if (!inLeaf((ax + bx) / 2, (az + bz) / 2, x0, z0) || inAirport((ax + bx) / 2, (az + bz) / 2) || Math.hypot((ax + bx) / 2 - PAD[0], (az + bz) / 2 - PAD[1]) < 32) continue;
+          const [ax, az] = toN(c, lax, lay), [bx, bz] = toN(c, lbx, lby); const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (mx < x0 - 600 || mx > x0 + LEAF + 600 || mz < z0 - 600 || mz > z0 + LEAF + 600 || inAirport((ax + bx) / 2, (az + bz) / 2) || Math.hypot((ax + bx) / 2 - PAD[0], (az + bz) / 2 - PAD[1]) < 32) continue;
+          EL.push(ax, az, bx, bz, f | (inLeaf(mx, mz, x0, z0) ? 256 : 0)); } }
+      const hidak = hidMagassag(EL);
+      for (let e = 0; e < EL.length; e += 5) { if (!(EL[e + 4] & 256)) continue; const ax = EL[e], az = EL[e + 1], bx = EL[e + 2], bz = EL[e + 3], f = EL[e + 4] & 255;   /* a peremről csak a hídmagassághoz kellett */
           const cl = f & 7, built = f & 32, dirt = !cl && !built, w = dirt ? 3.6 : ROADW[cl], rgb = dirt ? [.5, .43, .32] : ROADC[cl];
-          const br = f & 8 ? bridgeH(ax, az, bx, bz) : null; strip(ax, az, bx, bz, w, rgb, LIFT + cl * .01, br); segs.push(ax, az, bx, bz, w, cl, f, br ? br[0] : -1e9);
+          const br = f & 8 ? hidak.get(e) : null; strip(ax, az, bx, bz, w, rgb, LIFT + cl * .01, br);
+          if (br) { const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 8)); for (let k = 0; k < n; k++) { const t0 = k / n, t1 = (k + 1) / n; segs.push(ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1, w, cl, f, br[0] + (br[1] - br[0]) * (t0 + t1) / 2); } }   /* a fizikának 8 m-es darabokban, mindegyik a saját magasságán */
+          else segs.push(ax, az, bx, bz, w, cl, f, -1e9);
           if (MARK && !dirt && cl >= 1) { const L = Math.hypot(bx - ax, bz - az); for (let s = 1.5; s + 3 < L; s += 9) { const p0 = s / L, p1 = (s + 3) / L; strip(ax + (bx - ax) * p0, az + (bz - az) * p0, ax + (bx - ax) * p1, az + (bz - az) * p1, .14, [.92, .92, .88], LIFT + cl * .01 + .015, br ? [br[0] + .015, br[1] + .015] : null); } }
-          if (built && !(f & 8)) { const L = Math.hypot(bx - ax, bz - az); for (let s = 20; s < L; s += 48) { const k = s / L, x = ax + (bx - ax) * k, z = az + (bz - az) * k, dx = (bz - az) / L, dz = -(bx - ax) / L, off2 = w / 2 + 3; lamps.push(x + dx * off2 - x0, ground(x, z) + 7, z + dz * off2 - z0); } } } }
+          if (built && !(f & 8)) { const L = Math.hypot(bx - ax, bz - az); for (let s = 20; s < L; s += 48) { const k = s / L, x = ax + (bx - ax) * k, z = az + (bz - az) * k, dx = (bz - az) / L, dz = -(bx - ax) / L, off2 = w / 2 + 3; lamps.push(x + dx * off2 - x0, ground(x, z) + 7, z + dz * off2 - z0); } } }
       for (const k of [Math.floor((x0 + 1) / LEAF) + ':' + Math.floor((z0 + 1) / LEAF)]) { const r = c.rails?.get(k); if (!r) continue;
         for (let i = 0; i < r.length; i += 4) { strip(r[i], r[i + 1], r[i + 2], r[i + 3], 6, [.42, .39, .35], .45); strip(r[i], r[i + 1], r[i + 2], r[i + 3], 2.2, [.2, .17, .15], .55); } } }
     const g = new THREE.Group(); g.position.set(x0, 0, z0); g.userData.segs = new Float32Array(segs);
@@ -183,6 +198,7 @@ export function createOSM(scene, opt = {}) {
     if (frame % 30 === 0) for (const id in megyek()) { const m = megyek()[id], dx = Math.max(0, m[3] - p.x, p.x - m[5]), dz = Math.max(0, m[4] - p.z, p.z - m[6]), d = Math.hypot(dx, dz);
       if (d < 30000) { const c = county(id); if (d < roadR + 3000 && c.st === 1) loadBig(c); }
       else if (d > 60000 && C.has(id)) { const c = C.get(id); if (performance.now() - c.used > 30000) { for (const w of c.water) { root.remove(w); w.geometry.dispose(); waterKeys.delete(w.userData.key); } C.delete(id); } } }
+    if (frame % 20 === 0 && opt.waterR) for (const c of C.values()) for (const w of c.water || []) { const bs = w.geometry.boundingSphere; if (!bs) continue; w.visible = Math.hypot(bs.center.x + w.position.x - p.x, bs.center.z + w.position.z - p.z) - bs.radius < opt.waterR; }   /* csak a közeli tavak, folyók */
     // a kívánt csonkok
     const wantR = new Map(), wantB = new Map(); for (const [x0, z0, d] of leaves) { const k = x0 + ':' + z0; if (d < roadR) wantR.set(k, [x0, z0, d]); if (d < bldR) wantB.set(k, [x0, z0, d]); }
     for (const [map, want] of [[roadOv, wantR], [bldOv, wantB]]) { for (const k of [...map.keys()]) if (!want.has(k)) { const e = map.get(k); if (e.far === undefined) e.far = 0; e.far += dt; if (e.far > 3) drop(map, k); else if (e.o) e.o.visible = false; } }
@@ -210,6 +226,7 @@ export function createOSM(scene, opt = {}) {
     if (wait) return null; const key = new Map(), X = [], Z = [], E = [];
     const nid = (x, z) => { const k = Math.round(x) * 1e6 + Math.round(z); let i = key.get(k); if (i === undefined) { i = X.length; key.set(k, i); X.push(x); Z.push(z); } return i; };
     for (const c of cs) { const [tx0, tx1, ty0, ty1] = tileRange(c, x0, z0, S), DV = c.bin;
+      const EL = [];   // először összegyűjtjük az éleket: a hidak magasságát a hídláncok két végéből számoljuk
       for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) { const t = tx * c.TYN + ty, io = 8 + 12 * t, off = DV.getUint32(io, true); if (!off) continue; const nn = DV.getUint16(io + 4, true), ne = DV.getUint32(io + 8, true), A = nodes(c, t), nb = new Map();
         for (let i = 0, o = off + nn * 4; i < ne; i++, o += 6) { const a = DV.getUint16(o, true), b = DV.getUint16(o + 2, true), cc = DV.getUint8(o + 4), f = DV.getUint8(o + 5); if (f & 16) continue;
           const t2 = t + (Math.floor(cc / 3) - 1) * c.TYN + (cc % 3 - 1); let B = t2 === t ? A : nb.get(t2); if (!B) { B = nodes(c, t2); nb.set(t2, B); }

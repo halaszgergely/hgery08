@@ -1,37 +1,37 @@
 /* HGWS Vízfuvar – főprogram: betöltés (a Légi Öntözés domborzata, terepe, égboltja és OSM-világa), játékhurok rögzített 120 Hz-es fizikával,
    kamerák, fuvarok, töltés és lerakás, tankolás, rádió, mentés, ranglista, dev mód. */
 import * as THREE from 'three';
-import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612112120';
-import { epitJarmu, salAnim, poseModel, loadChars } from './jarmuvek.js?v=202612112120';
-import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612112120';
-import { createPlaces } from './helyszinek.js?v=202612112120';
-import { createStreetScene } from './utcakep.js?v=202612112120';
-import { createAudio } from './hang.js?v=202612112120';
-import { createRadio } from './radio.js?v=202612112120';
-import { createHud } from './hud.js?v=202612112120';
-import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612112120';
-import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612112120';
-import { createUI } from './ui.js?v=202612112120';
-import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon, migral, kapacitas, ballonAr, literAr, toltoSeb, hangolas, feltetel, garazsHely, maxSofor, javitasAr, tuningAr, tuningSzint, engedelyFelt, szint as fSzint } from './gazdasag.js?v=202612112120';
-import { FEJLESZTESEK, ENGEDELYEK, TUNING, KATEGORIAK } from './config.js?v=202612112120';
-import { epitPotkocsi } from './jarmuvek.js?v=202612112120';
-import { modellFigyelo } from './glbmodell.js?v=202612112120';
-import { createTrailer, stepTrailer } from './potkocsi.js?v=202612112120';
-import { createGold } from './arany.js?v=202612112120';
-import { createSpray } from './vizfx.js?v=202612112120';
-import { mergeGeometries } from '../../../eszkozok/lib/three-addons/utils/BufferGeometryUtils.js?v=202612112120';
-import { ballon as ballonMesh } from './modellkit.js?v=202612112120';
-import * as RL from './ranglista.js?v=202612112120';
-import { createStreetLights } from './kozvilagitas.js?v=202612112120';
-import * as DG from './dolgozok.js?v=202612112120';
-import { createRouter } from './utvonal.js?v=202612112120';
+import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612120916';
+import { epitJarmu, salAnim, poseModel, loadChars } from './jarmuvek.js?v=202612120916';
+import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612120916';
+import { createPlaces } from './helyszinek.js?v=202612120916';
+import { createStreetScene } from './utcakep.js?v=202612120916';
+import { createAudio } from './hang.js?v=202612120916';
+import { createRadio } from './radio.js?v=202612120916';
+import { createHud } from './hud.js?v=202612120916';
+import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612120916';
+import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612120916';
+import { createUI } from './ui.js?v=202612120916';
+import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon, migral, kapacitas, ballonAr, literAr, toltoSeb, hangolas, feltetel, garazsHely, maxSofor, javitasAr, tuningAr, tuningSzint, engedelyFelt, szint as fSzint } from './gazdasag.js?v=202612120916';
+import { FEJLESZTESEK, ENGEDELYEK, TUNING, KATEGORIAK } from './config.js?v=202612120916';
+import { epitPotkocsi } from './jarmuvek.js?v=202612120916';
+import { modellFigyelo } from './glbmodell.js?v=202612120916';
+import { createTrailer, stepTrailer } from './potkocsi.js?v=202612120916';
+import { createGold } from './arany.js?v=202612120916';
+import { createSpray } from './vizfx.js?v=202612120916';
+import { mergeGeometries } from '../../../eszkozok/lib/three-addons/utils/BufferGeometryUtils.js?v=202612120916';
+import { ballon as ballonMesh } from './modellkit.js?v=202612120916';
+import * as RL from './ranglista.js?v=202612120916';
+import { createStreetLights } from './kozvilagitas.js?v=202612120916';
+import * as DG from './dolgozok.js?v=202612120916';
+import { createRouter } from './utvonal.js?v=202612120916';
 
 // a Légi Öntözés világa egyetlen, verziózott belépési ponton át (így a modulok mindig összetartoznak)
 const K = await import(new URL('../../legiontozes/js/vilagkit.js', import.meta.url).href); const GEO = K.GEO; setGeo(GEO);
 const $ = s => document.querySelector(s), TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window, DEBUG = new URLSearchParams(location.search).has('debug');
 /* ---------- mentés, beállítások, dev ---------- */
 const LS = 'hgws_vizfuvar_v1', LSD = 'hgws_vizfuvar_dev';
-const DEF_SET = { q: TOUCH ? 'alacsony' : 'kozepes', view: TOUCH ? 6 : 10, vol: .75, rvol: .55, valto: 'auto', tilt: 0, napszak: 'ciklus', fps: 0, pihenes: 0, kiosztas: null };
+const DEF_SET = { q: TOUCH ? 'alacsony' : 'kozepes', view: TOUCH ? 3 : 4, vol: .75, rvol: .55, valto: 'auto', tilt: 0, napszak: 'ciklus', fps: 0, pihenes: 0, kiosztas: null };
 let save = UJ_MENTES(); try { const o = JSON.parse(localStorage.getItem(LS) || 'null'); if (o) save = migral({ ...save, ...o }); } catch (_) {}
 const SET = { ...DEF_SET, ...(save.set || {}) }; save.set = SET;
 let DEV = { on: 0, penz: 1, all: 1, fuel: 1, god: 1, fps: 1, police: 0 }; try { DEV = { ...DEV, ...JSON.parse(localStorage.getItem(LSD) || '{}') }; } catch (_) {}
@@ -44,7 +44,7 @@ function dolgTick() { if (!save.kezdes) return; save.dolgozok ||= []; const k = 
   if (k.some(r => !r.hiba)) audio.fx.coin(); persist(); }
 const lepes0 = () => DG.lepes(save, D);
 function fizet(n) { if (DEV.on && DEV.penz) return true; if (save.penz < n) return false; save.penz -= n; return true; }
-const QUAL = { alacsony: { pr: 1, tree: 1200, dens: .45, sh: false, sm: 1024, road: 1400, bld: 1000 }, kozepes: { pr: 1.5, tree: 2400, dens: .9, sh: true, sm: 1024, road: 2200, bld: 1600 }, magas: { pr: 2, tree: 4000, dens: 1.3, sh: true, sm: 2048, road: 3200, bld: 2400 } };
+const QUAL = { alacsony: { pr: 1, tree: 600, dens: .4, sh: false, sm: 1024, road: 1000, bld: 600 }, kozepes: { pr: 1.25, tree: 1100, dens: .7, sh: true, sm: 1024, road: 1500, bld: 900 }, magas: { pr: 1.75, tree: 2000, dens: 1, sh: true, sm: 2048, road: 2200, bld: 1500 } };   /* csak a környék töltődik be: utak, házak, fák a jármű körül */
 
 /* ---------- renderer ---------- */
 const canvas = $('#c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
@@ -69,9 +69,9 @@ let dolgT = 0, router = null, lampak = null, utca = null, headL = null, previewM
 let segCache = [], segAt = [1e9, 1e9], bldCache = [], bldAt = [1e9, 1e9];
 const SURF = { aszfalt: { mu: 1, crr: .014, ut: 1, tipus: 'aszfalt' }, foldut: { mu: .7, crr: .03, ut: 0, tipus: 'fold' }, fu: { mu: .6, crr: .05, ut: 0, tipus: 'fu' }, viz: { mu: .3, crr: .2, ut: 0, tipus: 'viz' } };
 function roadHere(x, z) { let best = null; const s = segCache; for (let i = 0; i < s.length; i += 8) { const ax = s[i], az = s[i + 1], dx = s[i + 2] - ax, dz = s[i + 3] - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)), d = Math.hypot(x - ax - dx * t, z - az - dz * t) - s[i + 4] / 2;
-    if (d < .4 && (!best || d < best.d)) best = { d, cl: s[i + 5], f: s[i + 6], h: s[i + 7] }; } return best; }
+    if (d < .4 && (!best || d < best.d)) { const h = s[i + 7]; if (h > -1e8 && v && (v.pos.y - h > 2.5 || h - v.pos.y > 1.2)) continue; best = { d, cl: s[i + 5], f: s[i + 6], h }; } } return best; }   /* hídra csak a közelében lévő magasságból lehet felhajtani (felüljáró alatt nem ugrik fel) */
 const env = {
-  h(x, z) { const g = GEO.ground(x, z), r = roadHere(x, z); if (!r) return places.isPaved(x, z) ? g + .1 : g; if (r.h > -1e8 && v && Math.abs(v.pos.y - r.h) < 5) return r.h + .05; return g + (r.f & 8 ? 0 : osm.roadLift(r.cl)); },
+  h(x, z) { const g = GEO.ground(x, z), r = roadHere(x, z); if (!r) return places.isPaved(x, z) ? g + .1 : g; if (r.h > -1e8) return r.h + .05; return g + (r.f & 8 ? 0 : osm.roadLift(r.cl)); },
   n(x, z, out) { return GEO.groundNormal(x, z, out); },
   surf(x, z) { const r = roadHere(x, z); if (r) return (r.cl || (r.f & 32)) ? SURF.aszfalt : SURF.foldut; if (places.isPaved(x, z)) return SURF.aszfalt; return GEO.isWater(x, z) ? SURF.viz : SURF.fu; },
   blds(x, z, r) { if (Math.hypot(x - bldAt[0], z - bldAt[1]) > 25) { bldAt = [x, z]; bldCache = osm.buildingsNear(x, z, 60).concat(places.rings.filter(rg => Math.abs(rg[0][0] - x) < 120 && Math.abs(rg[0][1] - z) < 120), utca ? utca.rings(x, z) : []); } return bldCache; } };
@@ -83,8 +83,8 @@ async function boot() { const bar = $('#loadB'), txt = $('#loadT'), prog = (p, t
   try { prog(10, 'Magyarország domborzata…'); await GEO.load('../vasut/');
     prog(35, 'Térkép, fuvarcélok…'); const img = new Image(); img.src = '../vasut/taj.jpg'; await img.decode().catch(() => {}); setMapImage(img); D = await (await fetch('adat/celok.json')).json(); try { D.tcelok = (await (await fetch('adat/tcelok.json')).json()).tcelok; } catch (_) { D.tcelok = []; }
     prog(55, 'Táj, utak, épületek…');
-    terrain = K.createTerrain(scene, { viewR: SET.view * 1000 }); world = K.createWorld(scene, {}); osm = K.createOSM(scene, { waterMat: terrain.waterMat, lift: .1, step: 8, marks: true, roadR: 2200, bldR: 1600, lamps: false }); router = createRouter(osm); lampak = createStreetLights(scene, osm, GEO.ground, K.SU); utca = createStreetScene(scene, osm, GEO.ground);
-    places = createPlaces(scene, GEO.ground, D); gold = createGold(scene, GEO.ground, osm); spray = createSpray(scene, GEO.ground); GEO.onTile(bd => { world.fixGround?.(bd); places.fixGround(bd); gold.fix(); segAt = [1e9, 1e9]; parkKulcs = ''; });
+    terrain = K.createTerrain(scene, { viewR: SET.view * 1000 }); world = K.createWorld(scene, {}); osm = K.createOSM(scene, { waterMat: terrain.waterMat, lift: .1, step: 8, marks: true, roadR: 1500, bldR: 900, lamps: false, leaf: 1000, waterR: 3500 }); router = createRouter(osm); lampak = createStreetLights(scene, osm, GEO.ground, K.SU); utca = createStreetScene(scene, osm, GEO.ground);
+    places = createPlaces(scene, GEO.ground, D); gold = createGold(scene, GEO.ground, osm); spray = createSpray(scene, GEO.ground); GEO.onTile(bd => { world.fixGround?.(bd); places.fixGround(bd); gold.fix(); segAt = [1e9, 1e9]; if (parkCsop) for (const p of parkCsop.children) p.position.y = GEO.ground(p.position.x, p.position.z) + .02; });   /* új domborzati csempe: a parkoló kocsik csak a magasságukat igazítják (az újraépítés akasztott) */
     world.setWind?.(2); ui = createUI(app); applySettings(); devBadge(); await radio.ready;
     radio.setNews(news);
     RL.init().then(async () => { const c = await RL.cloudLoad(); if (c && (c.fuvarok || 0) >= (save.fuvarok || 0) && c.kezdes) { save = migral({ ...UJ_MENTES(), ...c, set: SET }); if (state === 'menu') ui.menu(); } });
@@ -93,7 +93,7 @@ async function boot() { const bar = $('#loadB'), txt = $('#loadT'), prog = (p, t
   } catch (e) { console.error(e); prog(100, 'A betöltés nem sikerült: ' + (e.message || e)); }
   requestAnimationFrame(frame); }
 
-function applySettings(k) { const Q = QUAL[SET.q] || QUAL.kozepes; pr = Math.min(devicePixelRatio || 1, Q.pr); post.setQuality(SET.q); const view = SET.view * 1000;
+function applySettings(k) { const Q = QUAL[SET.q] || QUAL.kozepes; pr = Math.min(devicePixelRatio || 1, Q.pr); post.setQuality(SET.q); if (SET.view > 6) SET.view = 6; const view = SET.view * 1000;   /* földön ennél messzebb úgysem lehet ellátni, és sokba kerül */
   terrain.set({ viewR: view, treeR: Q.tree, treeDens: Q.dens }); osm.set({ roadR: Q.road, bldR: Q.bld }); scene.fog.near = view * .25; scene.fog.far = view * .95; cam.far = view * 1.1 + 3000; cam.updateProjectionMatrix();
   renderer.shadowMap.enabled = Q.sh; world.setShadows?.(Q.sh, Q.sm); audio.setVol(SET.vol); radio.setVol(SET.rvol); ctl.setTilt(!!SET.tilt);
   if (!k || k === 'napszak') { tod = { reggel: 8, nappal: 13, este: 20.5, ciklus: tod }[SET.napszak] ?? 13; world.setTime(tod); world.setTimeSpeed?.(SET.napszak === 'ciklus' ? 30 : 0); }
@@ -112,9 +112,9 @@ function spawn(id, x, z, yaw) { if (mdl) scene.remove(mdl.g); if (trailer) { sce
   setCargo(v.cargo); audio.engine(J.fiz === 'moped' ? 'moped' : J.uzem === 'keverek' ? 'auto' : J.uzem); radio.setVehicle(J.fiz === 'moped' ? 'none' : J.ag === 'modern' ? 'modern' : 'retro');
   $('#tP').hidden = J.fiz !== 'moped'; look = { yaw: 0, pitch: 0, drag: null }; }
 /* ha egy letöltött modell megérkezik: a vezetett, a bemutatott és a parkoló kocsi lecserélődik rá (a fizika marad) */
-modellFigyelo(id => { if (mdl && v && save.aktiv === id && (state === 'drive' || state === 'pause' || state === 'map')) { const uj = epitJarmu(id, szinOf(id)); scene.remove(mdl.g); if (headL) uj.g.add(headL, headL.target); mdl = uj; scene.add(mdl.g); setCargo(v.cargo); if (camMode === 'fulke' && mdl.lovas) mdl.lovas.visible = false; }
+modellFigyelo((id, kicsi) => { if (kicsi) { if (parkCsop && parkKulcs.split(':')[0].split(',').includes(id)) { parkKulcs = ''; parkolo(); } return; } if (mdl && v && save.aktiv === id && (state === 'drive' || state === 'pause' || state === 'map')) { const uj = epitJarmu(id, szinOf(id)); scene.remove(mdl.g); if (headL) uj.g.add(headL, headL.target); mdl = uj; scene.add(mdl.g); setCargo(v.cargo); if (camMode === 'fulke' && mdl.lovas) mdl.lovas.visible = false; }
   if (previewMdl && previewId === id && (state === 'menu' || state === 'sheet')) preview(id);
-  if (parkCsop && parkKulcs.split(':')[0].split(',').includes(id)) { parkKulcs = ''; parkolo(); } });
+  });
 function setCargo(n) { v.cargo = n; const J = v.J, kg = n * BALLON_KG + (v.viz || 0) + (J.potkocsi ? J.potkocsi.tomeg : 0); if (v.kind === 'auto') setLoad(v, kg); else { v.load = kg; v.m = v.m0 + kg; }
   mdl.ballonok.forEach((b, i) => b.visible = i < n); if (mdl.ballonInst) mdl.ballonInst.forEach(im => im.count = Math.min(n, mdl.ballonHely.length)); }
 const setViz = l => { v.viz = Math.max(0, Math.min(v.J.tartaly || 0, l)); setCargo(v.cargo); };
@@ -153,7 +153,7 @@ function statikus(o) { const csop = new Map(); o.g.updateMatrixWorld(true); cons
   const g = new THREE.Group(); for (const [, [mat, gs]] of csop) { try { const mg = mergeGeometries(gs, false); if (!mg) continue; const mesh = new THREE.Mesh(mg, mat.emissiveIntensity > 0 ? mat.clone() : mat); if (mesh.material !== mat) mesh.material.emissiveIntensity = mat.emissive?.r > .5 && mat.color?.r > .5 && mat.color.g < .3 ? .15 : 0; mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); } catch (e) { console.warn(e); } } return g; }
 function parkolo() { if (!places || !D) return; const lista = []; for (const J of JARMUVEK) { if (J.fiz === 'moped') continue; let db = DG.peldany(save, J.id) - DG.foglalt(save, J.id) - (save.aktiv === J.id && (state === 'drive' || state === 'pause') ? 1 : 0); while (db-- > 0 && lista.length < 9) lista.push(J.id); }
   const kulcs = lista.join() + ':' + lista.map(id => save.szin[id] ?? 0).join(); if (kulcs === parkKulcs) return; parkKulcs = kulcs; if (parkCsop) { scene.remove(parkCsop); parkCsop.traverse(m => m.geometry?.dispose()); } parkCsop = new THREE.Group(); scene.add(parkCsop);
-  lista.forEach((id, i) => { const o = epitJarmu(id, szinOf(id)), s = statikus(o), [x, z] = places.toW(-28, -4 + i * 3.4); s.position.set(x, GEO.ground(x, z) + .02, z); s.rotation.y = places.rot - Math.PI / 2; parkCsop.add(s); }); }
+  lista.forEach((id, i) => { const o = epitJarmu(id, szinOf(id), true), s = statikus(o), [x, z] = places.toW(-28, -4 + i * 3.4); s.position.set(x, GEO.ground(x, z) + .02, z); s.rotation.y = places.rot - Math.PI / 2; parkCsop.add(s); }); }
 function savePos() { if (v) { save.poz = [v.pos.x, v.pos.z, yawOf()]; save.uzemanyag[save.aktiv] = v.fuel; if (v.kind === 'auto') save.serules[save.aktiv] = Math.round(v.damage * 1000) / 1000; } }
 
 /* ---------- fuvar: elfogadás, töltés, lerakás ---------- */
@@ -274,7 +274,7 @@ function drive(rdt) { const J = v.J; ctlI = ctl.read(rdt); const I = { ...ctlI }
   hud.update(rdt, { kmh: Math.abs(kmh), gearT, rpm: v.eng.rpm, rpmMax: v.kind === 'moped' ? 7500 : J.motor.piros, fuel: v.fuel / J.tank, fuelL: v.fuel, cargoT: J.tartaly ? `💧 ${Math.round(v.viz).toLocaleString('hu-HU')} / ${J.tartaly.toLocaleString('hu-HU')} l` : `🫙 ${v.cargo} / ${J.ballon} ballon`, fuelU: J.uzem === 'villany' ? ' kWh' : ' l', money: penz().toLocaleString('hu-HU') + ' Ft',
     job: m ? { t: m.nev, s: `${m.tip === 'tartaly' ? m.n.toLocaleString('hu-HU') + ' l' : m.n + ' ballon'} · ${m.dij.toLocaleString('hu-HU')} Ft · ${muvelet?.tip === 'lefejt' ? 'lefejtés' : (m.tip === 'tartaly' ? v.viz < m.n * .98 : v.cargo < m.n) ? 'töltés a telephelyen' : 'határidő ' + fmtT(Math.max(0, m.hatarido - jobT))}` } : props.length ? { t: 'Szedd vissza a ballont!', s: props.length + ' ballon a földön' } : null,
     act: it?.t || null, arrow, arrowD });
-  if ((miniT -= rdt) <= 0) { miniT = .3; miniSegs = osm.segsNear(p.x, p.z, 480); } hud.drawMini(p, yawOf(), miniSegs, tgt, [D.telephely.x, D.telephely.z], [...props.map(o => [o.pos.x, o.pos.z, '#5fb7e6']), ...(save.dolgozok || []).filter(e => e.job).map(e => [...DG.hely(e, D), '#f08a24'])], route);
+  if ((miniT -= rdt) <= 0) { miniT = .3; if (parkCsop) { const [tx, tz] = places.pontok.start; parkCsop.visible = Math.hypot(p.x - tx, p.z - tz) < 450; } miniSegs = osm.segsNear(p.x, p.z, 480); } hud.drawMini(p, yawOf(), miniSegs, tgt, [D.telephely.x, D.telephely.z], [...props.map(o => [o.pos.x, o.pos.z, '#5fb7e6']), ...(save.dolgozok || []).filter(e => e.job).map(e => [...DG.hely(e, D), '#f08a24'])], route);
   if (camMode === 'fulke') hud.drawDash({ moped: v.kind === 'moped', kmh: Math.abs(kmh), rpm: v.eng.rpm, fuel: v.fuel / J.tank, fuelL: v.fuel, gearT, cargo: J.tartaly ? Math.round(v.viz / 100) / 10 + 'k l' : v.cargo + '/' + J.ballon, navA, navD: arrowD, radio: radio.state.on ? radio.state.nev : '', radioF: radio.state.on ? radio.state.frek : '', indL: ind === 1 || ind === 3, indR: ind === 2 || ind === 3, blink, lights: lightsOn, hand: ctlI.hand });
   if (v.fuel <= 0 && !drive.noFuel) { drive.noFuel = 1; hud.say('Kifogyott az üzemanyag! (Szünetmenü: gyorsutazás a telephelyre.)', 'bad', 5000); } else if (v.fuel > 0) drive.noFuel = 0;
   saveT += rdt; if (saveT > 20) { saveT = 0; savePos(); persist(); }
@@ -334,5 +334,5 @@ const app = { get save() { return save; }, SET, DEV, JARMUVEK, JARMU, get D() { 
   devTeleport() { if (!v || !save.munka) return hud.say('Nincs aktív fuvar vagy jármű.'); const m = save.munka; dropProps(); spawn(save.aktiv, m.px + 3, m.pz + 3, yawOf()); if (m.tip === 'tartaly') setViz(m.n); else setCargo(Math.max(v.cargo, m.n)); snapCam(); hud.say('DEV teleport', 'ok'); },
   fps: () => Math.round(fps) };
 loadChars(['munkas']).then(ok => { if (!ok) return; if (previewMdl && previewId) preview(previewId); else if (mdl && v && state !== 'drive') { /* a következő beszálláskor már a valódi alak ül a mopeden */ } });
-window.__vf = DEBUG ? { app, get v() { return v; }, env, GEO, get osm() { return osm; }, places: () => places, cam, get router() { return router; } } : undefined;
+window.__vf = DEBUG ? { app, spawn: (id, x, z, yaw) => { spawn(id, x, z, yaw); snapCam(); }, get v() { return v; }, env, GEO, get osm() { return osm; }, places: () => places, cam, get router() { return router; } } : undefined;
 boot();
