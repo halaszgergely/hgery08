@@ -192,7 +192,7 @@ export const TOVABBI = [
     meret: [2.35, 2.3, 5.75], tengelytav: 3.1, nyomtav: 1.84, kerekR: .55, sulypont: 1.0, cd: .9, mu: 1.05, rugoUt: .28,
     m: { nm: 255, nmF: 2000, kw: 66, kwF: 3400, alap: 600, piros: 3600, n: 5, spread: 6, hajt: 'ossz' }, forma: 'brdm', keteltu: 1, terep: 1,
     szinek: [['Katonazöld', 0x4d5a36, 0x4d5a36], ['HGWS', 0xf2c230, 0x2f9e4f], ['Sivatagi', 0xb8a070, 0xb8a070], ['Téli', 0xdcdcd4, 0x8a8c88]] }),
-  J({ id: 'tank', nev: 'HGWS Öntözőtank', tipus: 'Lánctalpas öntöző', kat: 'kulonleges', engedely: 'K', ar: 6000000, felt: { fuvar: 180 }, uzem: 'diesel', tomeg: 36000, tartaly: 9000, tank: 960, fogy: 180, vmax: 50,
+  J({ id: 'tank', lanc: 1, nev: 'HGWS Öntözőtank', tipus: 'Lánctalpas öntöző', kat: 'kulonleges', engedely: 'K', ar: 6000000, felt: { fuvar: 180 }, uzem: 'diesel', tomeg: 36000, tartaly: 9000, tank: 960, fogy: 180, vmax: 50,
     leiras: 'Leszerelt harckocsi, a lövegtorony helyén nagynyomású vízágyúval. Mindenhol átmegy, és messzire locsol.',
     meret: [3.27, 2.35, 6.45], tengelytav: 3.9, nyomtav: 2.64, kerekR: .42, sulypont: .95, cd: 1.1, mu: 1.35, rugoF: 1.7, csill: .5, kormMax: .72, kormSeb: 1.2, fekK: .8,
     m: { nm: 2250, nmF: 1300, kw: 427, kwF: 2000, alap: 600, piros: 2150, n: 5, spread: 7, hajt: 'ossz' }, forma: 'tank', vizagyu: 1, terep: 1,

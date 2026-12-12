@@ -1,9 +1,9 @@
 /* letöltött járműmodellek (modell/jarmu/*.glb): aszinkron betöltés, és a kódból épített jármű cseréje a valódi karosszériára és kerekekre.
    A kódmodellből megmarad, amit a játék használ: rakomány helye, nyereg, vonóhorog, szemmagasság, kamera, tartályfelépítmény, lövegtorony (láthatatlanul). */
 import * as THREE from 'three';
-import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612120916';
-import { JARMU } from './config.js?v=202612120916';
-import { tartalyFelep, kerekek as kodKerekek } from './jarmuvek2.js?v=202612120916';
+import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612120931';
+import { JARMU } from './config.js?v=202612120931';
+import { tartalyFelep, kerekek as kodKerekek } from './jarmuvek2.js?v=202612120931';
 const VER = (new URL(import.meta.url).searchParams.get('v')) || '', NINCS = new URLSearchParams(location.search).has('rajzolt');
 const tar = {}, var_ = {}; let figyelo = null;
 export const modellFigyelo = f => { figyelo = f; };
@@ -40,6 +40,9 @@ export function epitGlb(id, szin, kod, kicsi) {
     if (!M.tartaly) { const h = LAMPA(0xff2020, .2, .12, s * W * .36, ly + .05, vv); g.add(h); o.fenyek.hatso.push(h); o.fenyek.fek.push(h); }
     const ix = LAMPA(0xffa020, .08, .06, s * W * .44, ly, ee); ix.rotation.y = Math.PI; ix.userData.s = s; g.add(ix); o.fenyek.index.push(ix); }
   // lövegtorony: a kódmodell csoportja marad a célzáshoz, de nem látszik
-  if (kod.torony) { kod.torony.traverse(m => { if (m.isMesh) m.visible = false; }); g.add(kod.torony); }
+  const gt = gyoker.getObjectByName('torony');
+  if (gt) { const tor = new THREE.Group(); tor.position.copy(gt.position); g.add(tor); const m = gt.clone(); m.position.set(0, 0, 0); m.traverse(q => { if (q.isMesh) q.castShadow = true; }); tor.add(m);   /* a modell saját, forgó lövegtornya */
+    const cso = new THREE.Group(); cso.position.set(0, .06, -1.1); tor.add(cso); o.torony = tor; o.agyu = cso; }
+  else if (kod.torony) { kod.torony.traverse(m => { if (m.isMesh) m.visible = false; }); g.add(kod.torony); }   /* a célzáshoz a kódmodell csoportja marad, láthatatlanul */
   if (L > 7 && !o.kulso) o.kulso = { tav: L + 4, mag: 4 };
   return o; }
