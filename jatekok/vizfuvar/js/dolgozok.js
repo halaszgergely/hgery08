@@ -1,7 +1,7 @@
 /* Alkalmazottak: felvehető sofőrök, akik a flotta egy járművével önállóan fuvaroznak.
    A fuvarok valós időben telnek (gyorsítva); a cég a díjból levonja a ballonokat, az üzemanyagot és a sofőr jutalékát. */
-import { JARMU, GAZD } from './config.js?v=202612120937';
-import { fuvarDij, tartalyDij, dijSzorzo, ballonAr, literAr, uzemAr, szint } from './gazdasag.js?v=202612120937';
+import { JARMU, GAZD } from './config.js?v=202612120939';
+import { fuvarDij, tartalyDij, dijSzorzo, ballonAr, literAr, uzemAr, szint } from './gazdasag.js?v=202612120939';
 
 export const MAX_DOLGOZO = 15;   // a tényleges korlát a diszpécseriroda szintjétől függ (gazdasag.maxSofor)
 const VNEV = ['Kovács', 'Szabó', 'Tóth', 'Nagy', 'Horváth', 'Varga', 'Kiss', 'Molnár', 'Németh', 'Farkas', 'Balogh', 'Papp', 'Takács', 'Juhász', 'Lakatos', 'Mészáros', 'Oláh', 'Simon', 'Rácz', 'Fekete'];

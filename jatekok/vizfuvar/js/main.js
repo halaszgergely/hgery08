@@ -1,30 +1,30 @@
 /* HGWS Vízfuvar – főprogram: betöltés (a Légi Öntözés domborzata, terepe, égboltja és OSM-világa), játékhurok rögzített 120 Hz-es fizikával,
    kamerák, fuvarok, töltés és lerakás, tankolás, rádió, mentés, ranglista, dev mód. */
 import * as THREE from 'three';
-import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612120937';
-import { epitJarmu, salAnim, poseModel, loadChars } from './jarmuvek.js?v=202612120937';
-import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612120937';
-import { createPlaces } from './helyszinek.js?v=202612120937';
-import { createStreetScene } from './utcakep.js?v=202612120937';
-import { createAudio } from './hang.js?v=202612120937';
-import { createRadio } from './radio.js?v=202612120937';
-import { createHud } from './hud.js?v=202612120937';
-import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612120937';
-import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612120937';
-import { createUI } from './ui.js?v=202612120937';
-import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon, migral, kapacitas, ballonAr, literAr, toltoSeb, hangolas, feltetel, garazsHely, maxSofor, javitasAr, tuningAr, tuningSzint, engedelyFelt, szint as fSzint } from './gazdasag.js?v=202612120937';
-import { FEJLESZTESEK, ENGEDELYEK, TUNING, KATEGORIAK } from './config.js?v=202612120937';
-import { epitPotkocsi } from './jarmuvek.js?v=202612120937';
-import { modellFigyelo } from './glbmodell.js?v=202612120937';
-import { createTrailer, stepTrailer } from './potkocsi.js?v=202612120937';
-import { createGold } from './arany.js?v=202612120937';
-import { createSpray } from './vizfx.js?v=202612120937';
-import { mergeGeometries } from '../../../eszkozok/lib/three-addons/utils/BufferGeometryUtils.js?v=202612120937';
-import { ballon as ballonMesh } from './modellkit.js?v=202612120937';
-import * as RL from './ranglista.js?v=202612120937';
-import { createStreetLights } from './kozvilagitas.js?v=202612120937';
-import * as DG from './dolgozok.js?v=202612120937';
-import { createRouter } from './utvonal.js?v=202612120937';
+import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612120939';
+import { epitJarmu, salAnim, poseModel, loadChars } from './jarmuvek.js?v=202612120939';
+import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612120939';
+import { createPlaces } from './helyszinek.js?v=202612120939';
+import { createStreetScene } from './utcakep.js?v=202612120939';
+import { createAudio } from './hang.js?v=202612120939';
+import { createRadio } from './radio.js?v=202612120939';
+import { createHud } from './hud.js?v=202612120939';
+import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612120939';
+import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612120939';
+import { createUI } from './ui.js?v=202612120939';
+import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon, migral, kapacitas, ballonAr, literAr, toltoSeb, hangolas, feltetel, garazsHely, maxSofor, javitasAr, tuningAr, tuningSzint, engedelyFelt, szint as fSzint } from './gazdasag.js?v=202612120939';
+import { FEJLESZTESEK, ENGEDELYEK, TUNING, KATEGORIAK } from './config.js?v=202612120939';
+import { epitPotkocsi } from './jarmuvek.js?v=202612120939';
+import { modellFigyelo } from './glbmodell.js?v=202612120939';
+import { createTrailer, stepTrailer } from './potkocsi.js?v=202612120939';
+import { createGold } from './arany.js?v=202612120939';
+import { createSpray } from './vizfx.js?v=202612120939';
+import { mergeGeometries } from '../../../eszkozok/lib/three-addons/utils/BufferGeometryUtils.js?v=202612120939';
+import { ballon as ballonMesh } from './modellkit.js?v=202612120939';
+import * as RL from './ranglista.js?v=202612120939';
+import { createStreetLights } from './kozvilagitas.js?v=202612120939';
+import * as DG from './dolgozok.js?v=202612120939';
+import { createRouter } from './utvonal.js?v=202612120939';
 
 // a Légi Öntözés világa egyetlen, verziózott belépési ponton át (így a modulok mindig összetartoznak)
 const K = await import(new URL('../../legiontozes/js/vilagkit.js', import.meta.url).href); const GEO = K.GEO; setGeo(GEO);
@@ -83,7 +83,7 @@ async function boot() { const bar = $('#loadB'), txt = $('#loadT'), prog = (p, t
   try { prog(10, 'Magyarország domborzata…'); await GEO.load('../vasut/');
     prog(35, 'Térkép, fuvarcélok…'); const img = new Image(); img.src = '../vasut/taj.jpg'; await img.decode().catch(() => {}); setMapImage(img); D = await (await fetch('adat/celok.json')).json(); try { D.tcelok = (await (await fetch('adat/tcelok.json')).json()).tcelok; } catch (_) { D.tcelok = []; }
     prog(55, 'Táj, utak, épületek…');
-    terrain = K.createTerrain(scene, { viewR: SET.view * 1000 }); world = K.createWorld(scene, {}); osm = K.createOSM(scene, { waterMat: terrain.waterMat, lift: .1, step: 8, marks: true, roadR: 1500, bldR: 900, lamps: false, leaf: 1000, waterR: 3500 }); router = createRouter(osm); lampak = createStreetLights(scene, osm, GEO.ground, K.SU); utca = createStreetScene(scene, osm, GEO.ground);
+    terrain = K.createTerrain(scene, { viewR: SET.view * 1000 }); world = K.createWorld(scene, {}); osm = K.createOSM(scene, { waterMat: terrain.waterMat, lift: .1, step: 8, marks: true, roadR: 1500, bldR: 900, lamps: false, leaf: 1000, waterR: 3500, reszletes: true }); router = createRouter(osm); lampak = createStreetLights(scene, osm, GEO.ground, K.SU); utca = createStreetScene(scene, osm, GEO.ground);
     places = createPlaces(scene, GEO.ground, D); gold = createGold(scene, GEO.ground, osm); spray = createSpray(scene, GEO.ground); GEO.onTile(bd => { world.fixGround?.(bd); places.fixGround(bd); gold.fix(); segAt = [1e9, 1e9]; if (parkCsop) for (const p of parkCsop.children) p.position.y = GEO.ground(p.position.x, p.position.z) + .02; });   /* új domborzati csempe: a parkoló kocsik csak a magasságukat igazítják (az újraépítés akasztott) */
     world.setWind?.(2); ui = createUI(app); applySettings(); devBadge(); await radio.ready;
     radio.setNews(news);
