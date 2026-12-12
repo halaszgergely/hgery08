@@ -3,7 +3,7 @@
    A kerekek a fizika sorrendjében (bal első, jobb első, bal hátsó, jobb hátsó); egy kerékcsoportban több gumi is lehet (iker- és tandemkerék),
    ezek a userData.forg listában forognak. */
 import * as THREE from 'three';
-import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, tabla } from './modellkit.js?v=202612121055';
+import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, tabla } from './modellkit.js?v=202612121122';
 
 const FEK = () => M(0x1a1b1d, { roughness: .6 }), SOTET = () => M(0x2a2c2f, { roughness: .5 }), MUA = () => M(0x23262b, { roughness: .75 }), ALVAZ = () => M(0x202326, { roughness: .6, metalness: .4 });
 const INOX = () => M(0xd4dae0, { roughness: .16, metalness: .92, envMapIntensity: 1.3 }), FELNI = () => M(0xc9ccd0, { metalness: .8, roughness: .3 }), TFELNI = () => M(0x8c9096, { metalness: .6, roughness: .45 });

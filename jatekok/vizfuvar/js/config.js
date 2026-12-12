@@ -1,8 +1,8 @@
 /* HGWS Vízfuvar – állandók, járművek, gazdaság. Koordináták: a Légi Öntözés országos vetülete (méter; x kelet, z dél, y fel). */
 export const GAME = 'vizfuvar';
 export const SZIN = { sarga: 0xf2c230, zold: 0x2f9e4f, kek: 0x2aa7d9, feher: 0xf3f1ea, sotet: 0x2a2f36, fem: 0x9aa3ad, krom: 0xd9dde2, piros: 0xd9413a, fekete: 0x15181c, gumi: 0x1b1c1e };
-import { TOVABBI, ARANY_HELYEK } from './jarmuadat.js?v=202612121055';
-import { meretAlkalmaz } from './jarmumodell.js?v=202612121055';
+import { TOVABBI, ARANY_HELYEK } from './jarmuadat.js?v=202612121122';
+import { meretAlkalmaz } from './jarmumodell.js?v=202612121122';
 export { ARANY_HELYEK };
 export const BALLON_KG = 20.5;   // egy 20 literes ballon tömege (víz + palack)
 

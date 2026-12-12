@@ -7,13 +7,13 @@
    A megyék határán kettőzés elkerülése: minden elem csak annál a megyénél jelenik meg, amelyiknek a körvonalán belül van a közepe (256 m-es maszk).
    A réteg a terep közeli (2 km-es) csonkjaihoz épül, időkerettel, és csak ha az alatta lévő domborzati csempe már betöltődött. */
 import * as THREE from 'three';
-import { ground, megyek, onTile, tileReady, inAirport, G } from './geo.js?v=202612121055';
-import { SU, withWorld } from './kozos.js?v=202612121055';
-import { NEVEZETES, P } from './config.js?v=202612121055';
+import { ground, megyek, onTile, tileReady, inAirport, G } from './geo.js?v=202612121122';
+import { SU, withWorld } from './kozos.js?v=202612121122';
+import { NEVEZETES, P } from './config.js?v=202612121122';
 
 const BASE = '../holtvaros/terkep/', T = 2048, MASK = 256; let LEAF = 2000;   // a csonkméret: földközeli játékban kisebb (opt.leaf), hogy egy csonk felépítése ne akassza meg a képet
 const ROADW = [5.5, 7, 9, 12, 16, 24], ROADC = [[.4, .4, .39], [.33, .33, .33], [.31, .31, .32], [.29, .29, .3], [.27, .27, .28], [.25, .25, .27]];
-const WALL = [0xe9e2d2, 0xd8cfbd, 0xf1ecde, 0xcfc6b8, 0xe2d6bf, 0xbfc3c6, 0xd9c4a4, 0xc9b8a0], ROOF = [0xa4523a, 0x8f4433, 0xb3643f, 0x7b3b2c, 0x6d6a66, 0x8a5a44], FLAT = [0x8a8984, 0x77736d, 0x9b9890];
+const WALL = [0xe9e2d2, 0xd8cfbd, 0xf1ecde, 0xcfc6b8, 0xe2d6bf, 0xbfc3c6, 0xd9c4a4, 0xc9b8a0], ROOF = [0xa4523a, 0x8f4433, 0xb3643f, 0x7b3b2c, 0x6d6a66, 0x8a5a44, 0x5b4038, 0x9a4a36, 0x4f5052, 0x8c3a2c], FLAT = [0x8a8984, 0x77736d, 0x9b9890], HAZFAL = [0xefe6cf, 0xe8d9b0, 0xf2e4c4, 0xdcd3c0, 0xe9cfae, 0xd7dcc6, 0xf0ebe0, 0xe3c9a1, 0xcfd3d6, 0xead7c3];
 const LC = new Map(), lin = c => { let r = LC.get(c); if (!r) LC.set(c, r = c.map(v => Math.pow(v, 2.2))); return r; };   // sRGB → lineáris
 const LANDMARKS = [NEVEZETES.parlament, NEVEZETES.diosgyor].map(([lo, la]) => P(lo, la)), PAD = P(NEVEZETES.raketa[0], NEVEZETES.raketa[1]);
 
@@ -34,20 +34,22 @@ export function createOSM(scene, opt = {}) { if (opt.leaf) LEAF = opt.leaf;
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16,.22,.28), win * .8); totalEmissiveRadiance += win * lit * vec3(2.2, 1.6, .9); } }`); };
   bMat.customProgramCacheKey = () => 'osm-epulet';
   /* földközeli játékban (opt.reszletes) részletesebb homlokzat: ablakkeret, párkány, lábazat, emeletvonalak, földszinti kirakat/ajtó, égboltot tükröző üveg, függöny, mállás; cseréptető, kavicsos lapostető */
-  if (opt.reszletes) { bMat.onBeforeCompile = sh => { withWorld(sh); sh.vertexShader = 'attribute float aB; varying float vB;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vB = aB;'); sh.fragmentShader = 'varying float vB;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  if (opt.reszletes) { bMat.onBeforeCompile = sh => { withWorld(sh); sh.vertexShader = 'attribute float aB; attribute float aT; varying float vB; varying float vT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vB = aB; vT = aT;'); sh.fragmentShader = 'varying float vB; varying float vT;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
     { vec3 cr = cross(dFdx(vViewPosition), dFdy(vViewPosition)); float cl = length(cr); vec3 fn = cl > 1e-12 ? (vec4(cr / cl, 0.) * viewMatrix).xyz : vec3(0., 1., 0.);
-      if (abs(fn.y) < .5) { float u = abs(fn.x) > abs(fn.z) ? vWPos.z : vWPos.x, hy = vWPos.y - vB, fl = 3.1; vec2 cw = vec2(u / 3.4, (hy - .6) / fl), cid = floor(cw), f = fract(cw);
-        float fsz = 1. - step(3.6, hy), wx0 = mix(.24, .1, fsz), wx1 = 1. - wx0, wy0 = mix(.3, .05, fsz), wy1 = mix(.82, .8, fsz), ajto = fsz * step(.8, h21(cid + 17.));
+      if (abs(fn.y) < .5) { float u = abs(fn.x) > abs(fn.z) ? vWPos.z : vWPos.x, hy = vWPos.y - vB, haz = 1. - step(1., vT), rb = fract(vT), fl = mix(3.1, 2.9, haz); vec2 cw = vec2(u / mix(3.4, 3.9, haz), (hy - .6) / fl), cid = floor(cw), f = fract(cw);
+        float fsz = (1. - step(3.6, hy)) * (1. - haz) * step(.45, rb), wx0 = mix(mix(.24, .1, fsz), .31, haz), wx1 = 1. - wx0, wy0 = mix(mix(.3, .05, fsz), .17, haz), wy1 = mix(mix(.82, .8, fsz), .66, haz), ajto = fsz * step(.8, h21(cid + 17.));
+        float hiany = haz * step(.62, h21(cid + 3.1 + rb)); wx0 += hiany; wx1 -= hiany;
         float win = step(wx0, f.x) * step(f.x, wx1) * step(wy0, f.y) * step(f.y, wy1) * step(.6, hy);
         float keret = step(wx0 - .035, f.x) * step(f.x, wx1 + .035) * step(wy0 - .045, f.y) * step(f.y, wy1 + .035) * step(.6, hy) - win;
         float pk = step(wx0 - .07, f.x) * step(f.x, wx1 + .07) * step(wy0 - .1, f.y) * step(f.y, wy0 - .045) * (1. - fsz);
         float lab = 1. - step(.6, hy), em = step(.965, fract((hy - .6) / fl)) * step(3.6, hy), kosz = vn(vec2(u * .6, hy * .07)) * .16 + vn(vec2(u * 3., hy * .5)) * .05;
-        vec3 c = diffuseColor.rgb * (1. - kosz); c = mix(c, c * .5 + vec3(.04), lab); c = mix(c, c * .8, em); c = mix(c, vec3(.9, .88, .84), keret * .85); c = mix(c, vec3(.72, .71, .69), pk);
+        vec3 c = diffuseColor.rgb * (1. - kosz); c = mix(c, c * .5 + vec3(.04), lab); c = mix(c, c * .8, em); vec3 kc = mix(vec3(.9, .88, .84), mix(vec3(.9, .88, .84), vec3(.33, .21, .13), step(.5, fract(rb * 7.))), haz); c = mix(c, kc, keret * .85); c = mix(c, vec3(.72, .71, .69), pk);
         float r = h21(cid + floor(vWPos.xz / 60.)); vec3 gl = mix(vec3(.1, .14, .19), vec3(.45, .55, .64), clamp((f.y - wy0) / (wy1 - wy0), 0., 1.) * .55 + r * .18);
         gl = mix(gl, vec3(.8, .76, .68), step(.72, r) * step(f.y, wy1 - .01) * step(wy1 - .28, f.y) * .55); gl = mix(gl, vec3(.3, .2, .12), ajto * step(f.x, .5) * step(.15, f.x));
+        float red = haz * step(f.y, wy1) * step(wy1 - (wy1 - wy0) * step(.55, h21(cid + rb * 9.)) * h21(cid + 5.) * .9, f.y); gl = mix(gl, mix(vec3(.62, .6, .55), vec3(.4, .28, .18), step(.5, fract(rb * 7.))) * (.85 + .15 * step(.5, fract(f.y * 30.))), red);
         c = mix(c, gl, win); diffuseColor.rgb = c; float lit = step(.58, h21(cid + floor(vWPos.xz / 50.))) * uNight; totalEmissiveRadiance += win * lit * vec3(2.2, 1.6, .9) * (1. - fsz * .3); }
       else if (fn.y < .97) { float t = fract(vWPos.y * 3.4 + vn(vWPos.xz * .4) * .25); diffuseColor.rgb *= (.8 + .2 * smoothstep(0., .3, t)) * (.88 + .24 * vn(vWPos.xz * .9)); }
-      else diffuseColor.rgb *= .84 + .3 * vn(vWPos.xz * 1.7) + .06 * (h21(floor(vWPos.xz * 9.)) - .5); }`); }; bMat.customProgramCacheKey = () => 'osm-epulet-r'; }
+      else diffuseColor.rgb *= .84 + .3 * vn(vWPos.xz * 1.7) + .06 * (h21(floor(vWPos.xz * 9.)) - .5); }`); }; bMat.customProgramCacheKey = () => 'osm-epulet-r2'; }
   /* részletes aszfalt: szemcse, foltozás, kopás */
   if (opt.reszletes) { const elozo = roadMat.onBeforeCompile; roadMat.onBeforeCompile = sh => { elozo(sh); withWorld(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
     { float n = fbm(vWPos.xz * .8), g = h21(floor(vWPos.xz * 30.)), folt = smoothstep(.6, .78, vn(vWPos.xz * .06 + 3.)), kop = smoothstep(.55, .8, vn(vWPos.xz * .35));
@@ -172,26 +174,48 @@ export function createOSM(scene, opt = {}) { if (opt.leaf) LEAF = opt.leaf;
   /* ---- épületek egy 2 km-es csonkhoz ---- */
   const CC = new THREE.Color();
   function buildBuildings(x0, z0) { const cs = countiesAt(x0, z0); if (cs.some(c => c.st === 0 || c.bst < 2 && c.bst !== -1 && (loadBig(c), true))) return null;
-    const pos = [], col = [], fps = [], bas = []; let curB = 0;   // bas: az épület talpmagassága csúcsonként (a részletes homlokzathoz)
-    const tri = (a, b, cc, rgb) => { pos.push(a[0], a[1], a[2], b[0], b[1], b[2], cc[0], cc[1], cc[2]); for (let k = 0; k < 3; k++) col.push(rgb[0], rgb[1], rgb[2]); if (opt.reszletes) bas.push(curB, curB, curB); };
+    const pos = [], col = [], fps = [], bas = [], typ = []; let curB = 0, curT = 1;   // bas: az épület talpmagassága csúcsonként (a részletes homlokzathoz)
+    const tri = (a, b, cc, rgb) => { pos.push(a[0], a[1], a[2], b[0], b[1], b[2], cc[0], cc[1], cc[2]); for (let k = 0; k < 3; k++) col.push(rgb[0], rgb[1], rgb[2]); if (opt.reszletes) { bas.push(curB, curB, curB); typ.push(curT, curT, curT); } };
+    /* háromszög a megadott irány felé néző lappal */ const face = (a, b, c, rgb, nx, ny, nz) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; if ((uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz >= 0) tri(a, b, c, rgb); else tri(a, c, b, rgb); };
+    const doboz = (x, y, z, ex, ez, sx, sz, h, rgb, ytop) => { const P = (i, j, yy) => [x + ex[0] * sx * i + ez[0] * sz * j, yy, z + ex[1] * sx * i + ez[1] * sz * j], T = ytop ?? y + h;   /* tengelyhez igazított doboz (x,z középpont, ex/ez egységvektorok) */
+      for (const [i0, j0, i1, j1] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) { const a = P(i0, j0, y), b = P(i1, j1, y), c = P(i1, j1, T), d = P(i0, j0, T), mx = (i0 + i1) / 2, mz = (j0 + j1) / 2, nx = ex[0] * mx + ez[0] * mz, nz = ex[1] * mx + ez[1] * mz; face(a, b, c, rgb, nx, 0, nz); face(a, c, d, rgb, nx, 0, nz); }
+      const t = [P(-1, -1, T), P(1, -1, T), P(1, 1, T), P(-1, 1, T)], tc = [rgb[0] * .8, rgb[1] * .8, rgb[2] * .8]; face(t[0], t[1], t[2], tc, 0, 1, 0); face(t[0], t[2], t[3], tc, 0, 1, 0); };
     const hsh = (x, z) => { let h = Math.imul(Math.round(x * 7) | 0, 374761393) + Math.imul(Math.round(z * 7) | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
     const near = (X, Z) => inAirport(X, Z) || Math.hypot(X - PAD[0], Z - PAD[1]) < 50 || LANDMARKS.some(([lx, lz]) => Math.hypot(X - lx, Z - lz) < 170);
+    const inPoly = (ring, x, z) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+    /* családi ház teteje: túlnyúló eresz, alsó (eresz alatti) lap, nyereg-, kontyolt vagy sátortető, kémény */
+    function hazTeto(ring, top, wall, roofC, r) { const [a, b, c2] = ring, l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c2[0] - b[0], c2[1] - b[1]), cx = (a[0] + c2[0]) / 2 - x0, cz = (a[1] + c2[1]) / 2 - z0;
+      let ex = [(b[0] - a[0]) / l1, (b[1] - a[1]) / l1], ez = [(c2[0] - b[0]) / l2, (c2[1] - b[1]) / l2], hl = l1 / 2, hs = l2 / 2; if (l2 > l1) { [ex, ez] = [ez, ex]; [hl, hs] = [hs, hl]; }
+      const ov = .5, m = .62 + r * .35, rh = hs * m, ye = top - ov * m, P = (i, j, y) => [cx + ex[0] * i + ez[0] * j, y, cz + ex[1] * i + ez[1] * j];
+      const tip = r < .5 ? 0 : hl - hs < 1.2 ? 2 : 1, rl = tip === 0 ? hl + ov : tip === 1 ? hl - hs : 0, rc = roofC, sc = [wall[0] * .55, wall[1] * .55, wall[2] * .55];
+      const E = [P(-hl - ov, -hs - ov, ye), P(hl + ov, -hs - ov, ye), P(hl + ov, hs + ov, ye), P(-hl - ov, hs + ov, ye)], K1 = P(-rl, 0, top + rh), K2 = P(rl, 0, top + rh);
+      const lap = (A, B, C, n) => { face(A, B, C, rc, n[0], 1, n[1]); face([A[0], A[1] - .1, A[2]], [B[0], B[1] - .1, B[2]], [C[0], C[1] - .1, C[2]], sc, 0, -1, 0); };
+      const nz0 = [-ez[0], -ez[1]], nz1 = ez, nx0 = [-ex[0], -ex[1]], nx1 = ex;
+      lap(E[0], E[1], K2, nz0); lap(E[0], K2, K1, nz0); lap(E[2], E[3], K1, nz1); lap(E[2], K1, K2, nz1);
+      if (tip === 0) { for (const sg of [-1, 1]) { const n = [ex[0] * sg, ex[1] * sg]; face(P(sg * hl, -hs, top), P(sg * hl, hs, top), P(sg * hl, 0, top + rh - .05), wall, n[0], 0, n[1]); } }
+      else { lap(E[1], E[2], K2, nx1); lap(E[3], E[0], K1, nx0); }
+      if (r * 7 % 1 > .25) { const ki = (r * 13 % 1 - .5) * hl, kj = (r * 3 % 1 > .5 ? 1 : -1) * hs * .4, kh = top + rh * (1 - Math.abs(kj) / hs) - .3; doboz(...(() => { const q = P(ki, kj, 0); return [q[0], kh, q[2]]; })(), ex, ez, .32, .32, rh * Math.abs(kj) / hs + 1.1, r > .7 ? [.55, .3, .24] : [wall[0] * .92, wall[1] * .92, wall[2] * .92]); } }
     function building(ring, h, cx, cz, rect) { // ring: [[x,z], …] országos koordinátákban, óramutató szerint vagy ellene
-      let base = 1e9; for (let i = 0; i < ring.length; i += Math.max(1, ring.length / 6 | 0)) base = Math.min(base, ground(ring[i][0], ring[i][1])); curB = base; base -= .6; const gc = ground(cx, cz), top = gc + Math.max(3, h);
-      const r = hsh(cx, cz), wall = CC.setHex(WALL[(r * WALL.length) | 0]).toArray(), small = rect && h <= 9, roofC = CC.setHex(small ? ROOF[(hsh(cz, cx) * ROOF.length) | 0] : FLAT[(hsh(cz, cx) * FLAT.length) | 0]).toArray();
+      let base = 1e9; for (let i = 0; i < ring.length; i += Math.max(1, ring.length / 6 | 0)) base = Math.min(base, ground(ring[i][0], ring[i][1])); curB = base; base -= .6; const gc = ground(cx, cz), r = hsh(cx, cz), small = rect && h <= 9;
+      /* részletes módban a kis házak valós falmagassága: földszintes (3,3 m) vagy emeletes (6,2 m) */ const hz = opt.reszletes && small, top = hz ? curB + (h >= 7.5 && r > .45 ? 6.2 : 3.3) : gc + Math.max(3, h); curT = (hz ? 0 : 1) + r * .9;
+      const wall = CC.setHex(hz ? HAZFAL[(r * HAZFAL.length) | 0] : WALL[(r * WALL.length) | 0]).toArray(), roofC = CC.setHex(small ? ROOF[(hsh(cz * 1.37 + 11, cx * .71 - 5) * ROOF.length) | 0] : FLAT[(hsh(cz, cx) * FLAT.length) | 0]).toArray();
       // irány: legyen az óramutatóval ellentétes (a falak kifelé nézzenek)
       fps.push(ring);
       let ar = 0; for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; ar += p[0] * q[1] - q[0] * p[1]; } if (ar > 0) ring = ring.slice().reverse();
       const L = p => [p[0] - x0, base, p[1] - z0], U = p => [p[0] - x0, top, p[1] - z0];
       for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; const sh = .85 + .15 * Math.abs((q[0] - p[0]) / (Math.hypot(q[0] - p[0], q[1] - p[1]) || 1)), wc = [wall[0] * sh, wall[1] * sh, wall[2] * sh];
         tri(L(p), L(q), U(q), wc); tri(L(p), U(q), U(p), wc); }
+      if (hz && ring.length === 4) { const k = .78 + hsh(cx + 3, cz - 7) * .3; hazTeto(ring, top, wall, roofC.map(v => v * k), r); return; }
       if (small && ring.length === 4) { // nyeregtető a hosszabb oldallal párhuzamos gerinccel
         const [a, b, c2, d] = ring, l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c2[0] - b[0], c2[1] - b[1]), rh = Math.min(l1, l2) * .38;
         const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], R = p => [p[0] - x0, top + rh, p[1] - z0];
         if (l1 >= l2) { const m1 = mid(b, c2), m2 = mid(d, a); tri(U(a), U(b), R(m1), roofC); tri(U(a), R(m1), R(m2), roofC); tri(U(c2), U(d), R(m2), roofC); tri(U(c2), R(m2), R(m1), roofC); tri(U(b), U(c2), R(m1), wall); tri(U(d), U(a), R(m2), wall); }
         else { const m1 = mid(a, b), m2 = mid(c2, d); tri(U(b), U(c2), R(m2), roofC); tri(U(b), R(m2), R(m1), roofC); tri(U(d), U(a), R(m1), roofC); tri(U(d), R(m1), R(m2), roofC); tri(U(a), U(b), R(m1), wall); tri(U(c2), U(d), R(m2), wall); }
         return; }
-      // lapos tető
+      if (opt.reszletes) { /* attika: a fal 0,7 m-rel a tető fölé nyúlik, magas épületen gépház */ const at = top + .7, Ua = p => [p[0] - x0, at, p[1] - z0], ac = [wall[0] * .9, wall[1] * .9, wall[2] * .9];
+        for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; tri(U(p), U(q), Ua(q), ac); tri(U(p), Ua(q), Ua(p), ac); }
+        if (h >= 12 && ring.length >= 4) { let mx = 0, mz = 0; for (const p of ring) { mx += p[0]; mz += p[1]; } mx /= ring.length; mz /= ring.length; const e0 = ring[1][0] - ring[0][0], e1 = ring[1][1] - ring[0][1], el = Math.hypot(e0, e1) || 1, ex = [e0 / el, e1 / el];
+          if (inPoly(ring, mx, mz)) doboz(mx - x0, top, mz - z0, ex, [-ex[1], ex[0]], 2.2, 1.6, 2.6, [wall[0] * .85, wall[1] * .85, wall[2] * .85]); } }
       // lapos tető: fülvágó háromszögelés; minden háromszög felfelé néz (különben a hátlapeldobás eltüntetné); ha a sokszög önmetsző és a háromszögelés hiányos, legyezőre esik vissza
       const up = (a, b, c) => { if ((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0) tri(a, b, c, roofC); else tri(a, c, b, roofC); };
       let pa = 0; for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; pa += p[0] * q[1] - q[0] * p[1]; } pa = Math.abs(pa / 2);
@@ -209,7 +233,7 @@ export function createOSM(scene, opt = {}) { if (opt.leaf) LEAF = opt.leaf;
           for (let i = 0; i < n; i++) ring.push([X + HV.getInt16(st + i * 4, true) / 4 * c.sx, Z + HV.getInt16(st + i * 4 + 2, true) / 4]);
           if (ring.length > 3 && Math.hypot(ring[0][0] - ring[ring.length - 1][0], ring[0][1] - ring[ring.length - 1][1]) < .5) ring.pop(); if (ring.length >= 3) building(ring, h, X, Z, false); } } }
     if (!pos.length) { const e = new THREE.Group(); e.userData.fps = fps; return e; }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); if (opt.reszletes) geo.setAttribute('aB', new THREE.Float32BufferAttribute(bas, 1)); geo.computeVertexNormals(); geo.computeBoundingSphere();
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); if (opt.reszletes) { geo.setAttribute('aB', new THREE.Float32BufferAttribute(bas, 1)); geo.setAttribute('aT', new THREE.Float32BufferAttribute(typ, 1)); } geo.computeVertexNormals(); geo.computeBoundingSphere();
     const m = new THREE.Mesh(geo, bMat); m.position.set(x0, 0, z0); m.castShadow = true; m.receiveShadow = true; m.userData.fps = fps; return m; }
 
   /* ---- frissítés: a terep látható közeli csonkjai szerint ---- */
