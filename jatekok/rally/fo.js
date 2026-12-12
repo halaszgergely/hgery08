@@ -1,10 +1,10 @@
 /* HGWS RALLY – a játék: menük, futam, gépi ellenfelek, bajnokság, online szobák, műszerfal, bevitel. */
-import { AUTOK, AUTO, OSZTALYOK, SZAKASZOK, SZAKASZ, BAJNOKSAGOK, PONTOK, BOTNEVEK, FELULET, GAME } from './js/adat.js?v=202612112120';
-import { epitPalya, sebessegProfil, alapido, DS } from './js/palya.js?v=202612112120';
-import { ujAuto, lepes, botVezet, visszahelyez } from './js/fizika.js?v=202612112120';
-import { keszitRajz } from './js/vilag.js?v=202612112120';
-import * as HANG from './js/hang.js?v=202612112120';
-import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612112120';
+import { AUTOK, AUTO, OSZTALYOK, SZAKASZOK, SZAKASZ, BAJNOKSAGOK, PONTOK, BOTNEVEK, FELULET, GAME } from './js/adat.js?v=202612120901';
+import { epitPalya, sebessegProfil, alapido, DS } from './js/palya.js?v=202612120901';
+import { ujAuto, lepes, botVezet, visszahelyez } from './js/fizika.js?v=202612120901';
+import { keszitRajz } from './js/vilag.js?v=202612120901';
+import * as HANG from './js/hang.js?v=202612120901';
+import { joinRoom, localSignal, fireSignal } from '../../js/net.js?v=202612120901';
 
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), LOCAL = Q.has('local'), TESZT = Q.has('teszt'), VER = new URL(import.meta.url).searchParams.get('v');
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem('hgws_rally_' + k); localStorage.setItem('hgws_rally_' + k, v); } catch (_) { return null; } };
@@ -34,7 +34,7 @@ let kSima = 0, gSima = 0, valtKer = 0, gpElozo = [0, 0], erElozo = [0, 0];
 function bemenet(be) { const kd = szorit((bill.ArrowRight || bill.KeyD ? 1 : 0) - (bill.ArrowLeft || bill.KeyA ? 1 : 0) + erint.jobb - erint.bal, -1, 1), gd = bill.ArrowUp || bill.KeyW || erint.gaz ? 1 : 0; let ka = 0, ga = 0, f = bill.ArrowDown || bill.KeyS || erint.fek ? 1 : 0, kz = bill.Space || erint.kezi ? 1 : 0;
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null; if (gp) { const x = gp.axes[0] || 0, b = i => gp.buttons[i] ? gp.buttons[i].value || (gp.buttons[i].pressed ? 1 : 0) : 0; if (Math.abs(x) > .08) ka = Math.sign(x) * ((Math.abs(x) - .08) / .92) ** 1.5; ga = Math.max(b(7), b(0)); f = Math.max(f, b(6), b(2)); kz = kz || b(1) > .5 || b(5) > .5 ? 1 : 0; if (b(14)) ka -= 1; if (b(15)) ka += 1; const fel = b(3) > .5 ? 1 : 0, le = b(4) > .5 ? 1 : 0; if (fel && !gpElozo[0]) valtKer = 1; if (le && !gpElozo[1]) valtKer = -1; gpElozo = [fel, le]; }   /* Y: felváltás, LB: visszaváltás */
   if (erint.fel && !erElozo[0]) valtKer = 1; if (erint.le && !erElozo[1]) valtKer = -1; erElozo = [erint.fel, erint.le];
-  const c = V && V.sajat ? V.sajat.c : null, seb = c ? c.seb : 0, celK = kd * (.6 + .24 / (1 + seb * seb / 350)), lep = H * (celK === 0 || celK * kSima < 0 ? 4.5 : 2.3); kSima += szorit(celK - kSima, -lep, lep); gSima += szorit(gd - gSima, -H * 9, H * 3.2); if (c && gd && c.porges > .25 && c.csuszas > .24) gSima = Math.min(gSima, .72);   /* kipörgő, sodródó kocsinál a gázsegéd visszavesz */
+  const c = V && V.sajat ? V.sajat.c : null, seb = c ? c.seb : 0, celK = kd, lep = H * (celK === 0 || celK * kSima < 0 ? 5 : 3.2);   /* a sebességfüggő kormányszöget a fizika adja (a tapadás csúcsáig), itt nem csökkentjük még egyszer */ kSima += szorit(celK - kSima, -lep, lep); gSima += szorit(gd - gSima, -H * 9, H * 3.2); if (c && gd && c.porges > .25 && c.csuszas > .24) gSima = Math.min(gSima, .72);   /* kipörgő, sodródó kocsinál a gázsegéd visszavesz */
   be.kormany = szorit(kSima + ka, -1, 1); be.gaz = Math.max(gSima, ga); be.fek = f; be.kezi = kz; if (valtKer) { be.valt = valtKer; valtKer = 0; } return be; }
 
 /* ---------------------------------------------------------------- futam */
@@ -117,7 +117,7 @@ function bajRajt(id) { const B = BAJNOKSAGOK.find(b => b.id === id), st = JS('ba
 /* ---------------------------------------------------------------- online */
 let me = { uid: 'en', name: 'Te' }, core = null, sig = null, net = null, roomId = null, friends = null, figyel = false, L = null, hbT = 0; const szobak = { pub: [], fr: [] };
 async function boot() { if (LOCAL) { me = { uid: Q.get('uid') || 'u' + Math.random().toString(36).slice(2, 7), name: Q.get('name') || 'Teszt' }; sig = localSignal('hgws_rally'); return kesz(); }
-  try { core = await import('../../js/core.js?v=202612112120'); } catch (e) { console.warn(e); } if (!core || core.notConfigured || !core.auth) return kesz();
+  try { core = await import('../../js/core.js?v=202612120901'); } catch (e) { console.warn(e); } if (!core || core.notConfigured || !core.auth) return kesz();
   core.FB.onAuthStateChanged(core.auth, async u => { if (u && !u.isAnonymous) { me = { uid: u.uid, name: u.displayName || 'Tag' }; try { const s = await core.FB.getDoc(core.FB.doc(core.db, 'users', u.uid)); if (s.exists()) me.name = s.data().name || me.name; } catch (_) {} sig = fireSignal(core.FB, core.db); } else sig = null; kesz(); }); }
 function kesz() { if (!V && !net && oldal === 'fo') fomenu(); if (!sig || figyel) return; figyel = true;
   const friss = r => { const t = r.updatedAt && (r.updatedAt.toMillis ? r.updatedAt.toMillis() : +r.updatedAt); return !t || Date.now() - t < 3 * 60e3; }, jo = r => r.game === GAME && r.host !== me.uid && r.members.length < r.max && r.state === 'lobby' && friss(r), ujra = () => { if (!V && !net && (oldal === 'online' || oldal === 'fo')) (oldal === 'online' ? onlineLap : fomenu)(); };

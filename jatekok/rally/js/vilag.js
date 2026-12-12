@@ -1,8 +1,8 @@
 /* HGWS RALLY – látvány: terep (közeli és távoli rács), útszalag, fák és kövek példányosítva (modell/taj.bin), rajt- és célkapu, égbolt, köd, árnyék, por, autók. */
 import * as THREE from 'three';
-import { DS, fbm, rng } from './palya.js?v=202612112120';
-import { loadCars, makeCar } from '../../locsolovaros/src/models.js?v=202612112120';
-import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612112120';
+import { DS, fbm, rng } from './palya.js?v=202612120901';
+import { loadCars, makeCar } from '../../locsolovaros/src/models.js?v=202612120901';
+import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612120901';
 /* letöltött autómodellek (modell/auto/*.glb, a Trabó és a Ladó a Vízfuvarból): a test és a kerekek külön csomópont (tools/glbjarmu.py) */
 const GLB_KOZOS = { trabo: '../../vizfuvar/modell/jarmu/trabo.glb', lado: '../../vizfuvar/modell/jarmu/lado.glb' }, GLB_SAJAT = ['skodi', 'sztratosz', 'eszkort', 'kvattro', 'pezso', 'l037', 'delta4', 'integrale', 'impreza', 'celika', 'fabia', 'i20', 'jarisz', 'puma', 'raketa'];
 const glbUt = id => GLB_KOZOS[id] || (GLB_SAJAT.includes(id) ? '../modell/auto/' + id + '.glb' : null), GLB = {}, RAJZOLT = new URLSearchParams(location.search).has('rajzolt');
@@ -52,6 +52,10 @@ function tajGeo(nev, T, mag) { const h = TAJ.H[nev]; if (!h) return null; const 
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeBoundingSphere(); return g; }
 
 /* ---- a rajzoló ---- */
+/* a karosszéria rugózása (csak látvány): bólintás a hosszirányú, dőlés a keresztirányú terhelésáthelyeződésből, süllyedés a terhelésből; csillapított rugó, kicsit túllendül */
+function rugo(a, c, dt) { if (a.rp === undefined) { a.rp = a.rr = a.rh = 0; a.vp = a.vr = a.vh = 0; } const mg = (c.m || 1300) * 9.81, K = 120, D = 10.5;
+  const tp = Math.max(-.09, Math.min(.09, (c.atH || 0) / mg * .38)), tr = Math.max(-.11, Math.min(.11, (c.atO || 0) / mg * .34)), th = c.lev ? .07 : Math.max(-.09, Math.min(.06, -((c.terh || 1) - 1) * .09));
+  const n = Math.max(1, Math.ceil(dt / .008)), h = dt / n; for (let i = 0; i < n; i++) { a.vp += ((tp - a.rp) * K - a.vp * D) * h; a.rp += a.vp * h; a.vr += ((tr - a.rr) * K - a.vr * D) * h; a.rr += a.vr * h; a.vh += ((th - a.rh) * K * 1.4 - a.vh * D * 1.1) * h; a.rh += a.vh * h; } }
 export function keszitRajz(canvas) {
   const ren = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); ren.outputColorSpace = THREE.SRGBColorSpace; ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.02; ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
   const kam = new THREE.PerspectiveCamera(64, 1, .4, 4200), R = { ren, kam, scene: null, P: null, minoseg: 2, autok: [], kesz: false };
@@ -155,7 +159,7 @@ export function keszitRajz(canvas) {
     let fenyszoro = null; if (sajat && R.P && R.P.def.ido !== 'nappal' && R.minoseg > 0) { fenyszoro = new THREE.SpotLight(0xfff0cc, 260, 110, .5, .6, 1.4); fenyszoro.position.set(0, .8, -hz); fenyszoro.target.position.set(0, -.6, -hz - 30); test.add(fenyszoro, fenyszoro.target); }
     const a = { g, test, d, kerekek, A, forg: 0, porT: 0, sajat, lampa, fek }; R.scene.add(g); R.autok.push(a);
     /* a fizikai állapot (c) átvétele: hely, irány, dőlés, kerekek; por és hó a hajtott kerekek mögött */
-    a.frissit = (c, dt, be) => { g.position.set(c.x, c.y, c.z); g.rotation.set(c.dolX * .75, -c.yaw, c.dolZ * .5); test.rotation.set(c.dolX * .28 - (c.ax || 0) * .0035, 0, (c.ay || 0) * .006); test.position.y = c.lev ? .06 : 0; a.forg += c.u * dt / d.r; for (const k of kerekek) { k.pivot.rotation.y = k.front ? -(c.kormany || 0) : 0; k.mesh.rotation.x = -a.forg; } folt.visible = !c.lev; folt.material.opacity = R.minoseg > 0 ? .28 : .55; if (fek) fek.emissiveIntensity = be && be.fek > .1 ? 3 : .5;
+    a.frissit = (c, dt, be) => { g.position.set(c.x, c.y, c.z); g.rotation.set(c.dolX * .75, -c.yaw, c.dolZ * .5); rugo(a, c, dt); test.rotation.set(a.rp, 0, a.rr); test.position.y = a.rh; a.forg += c.u * dt / d.r; for (const k of kerekek) { k.pivot.rotation.y = k.front ? -(c.kormany || 0) : 0; k.mesh.rotation.x = -a.forg; } folt.visible = !c.lev; folt.material.opacity = R.minoseg > 0 ? .28 : .55; if (fek) fek.emissiveIntensity = be && be.fek > .1 ? 3 : .5;
       const F = c.felulet || R.P.F, seb = c.seb || 0, csusz = c.csuszas || 0, porg = c.porges || 0; a.porT -= dt; if (a.porT > 0 || c.lev || seb < 2.5) return; const laza = F.por > 0, eros = laza ? szorit(seb / 28 + csusz * 1.6 + porg * .8, 0, 1.6) * F.por : szorit((csusz - .16) * 3 + porg * .6, 0, 1) * szorit(seb / 12, 0, 1); if (eros < .08) { a.porT = .1; return; } a.porT = (R.minoseg ? .028 : .06) / Math.min(1.4, .4 + eros);
       const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), old = Math.random() < .5 ? -1 : 1, hx = c.x - sy * (A.L * .5 + .9) + cy * d.w * .4 * old, hz2 = c.z + cy * (A.L * .5 + .9) + sy * d.w * .4 * old, vx = sy * c.u + cy * c.v, vz = -cy * c.u + sy * c.v, nev2 = F.nev === 'útszél' ? 'mellett' : F === R.P.F ? R.P.def.felulet : 'mellett';
       R.por(hx, c.y + .25, hz2, vx * .16 + (Math.random() - .5) * 2.4, .7 + Math.random() * 1.4 + (laza ? seb * .03 : 0), vz * .16 + (Math.random() - .5) * 2.4, POR[nev2], (laza ? 1.1 : .9) * (.7 + Math.random() * .7) * (.7 + eros * .5), laza ? 1.5 + Math.random() * 1.2 : .9 + Math.random() * .5, laza ? .2 * Math.min(1, eros + .2) : .24 * eros); };
