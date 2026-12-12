@@ -1,9 +1,9 @@
 /* Menük: főmenü, új játék (Babettó vagy Rigó-13), cég / garázs, fuvarpiac, ranglista, beállítások, irányítás, készítők, titkos dev menü.
    Felugró böngészőablak helyett minden megerősítés a játékon belül jelenik meg. */
-import { KIOSZTAS_NEV, ALAP_KIOSZTAS } from './iranyitas.js?v=202612112120';
+import { KIOSZTAS_NEV, ALAP_KIOSZTAS } from './iranyitas.js?v=202612120916';
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ft = n => Math.round(n).toLocaleString('hu-HU') + ' Ft';
-import { celIkon } from './gazdasag.js?v=202612112120';
+import { celIkon } from './gazdasag.js?v=202612120916';
 const STAT = { babetto: [40, 1, .55, 2.0, .3], rigo: [38, 2, .62, 2.2, .35] };   // mopedek: végsebesség, kapacitás, kezelhetőség, fogyasztás, terepjárás
 const lit = n => Math.round(n).toLocaleString('hu-HU') + ' l', kapT = J => J.tartaly ? lit(J.tartaly) + ' víz' : J.ballon + ' ballon';
 export function createUI(app) {
@@ -110,7 +110,7 @@ export function createUI(app) {
   /* beállítások */
   function beall(back) { const S = app.SET, sel = (k, opts) => `<select data-k="${k}">${opts.map(([v, n]) => `<option value="${v}" ${String(S[k]) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
     const b = sheet('Beállítások', `<div class="row"><label>Grafika</label>${sel('q', [['alacsony', 'Alacsony'], ['kozepes', 'Közepes'], ['magas', 'Magas']])}</div>
-      <div class="row"><label>Látótávolság</label>${sel('view', [[4, '4 km'], [6, '6 km'], [10, '10 km'], [16, '16 km']])}</div>
+      <div class="row"><label>Látótávolság</label>${sel('view', [[2, '2 km'], [3, '3 km'], [4, '4 km'], [6, '6 km']])}</div>
       <div class="row"><label>Napszak</label>${sel('napszak', [['ciklus', 'Változó (napszak-ciklus)'], ['reggel', 'Reggel'], ['nappal', 'Nappal'], ['este', 'Este']])}</div>
       <div class="row"><label>Váltó</label>${sel('valto', [['auto', 'Automata'], ['kezi', 'Kézi (Shift / Ctrl)']])}</div>
       <div class="row"><label>Döntéses kormányzás (telefon)</label>${sel('tilt', [[0, 'Ki'], [1, 'Be']])}</div>

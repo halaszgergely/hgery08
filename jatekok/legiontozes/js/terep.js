@@ -6,8 +6,8 @@
    - Csonkcsere atomian: a régi csonkok láthatók maradnak, amíg az újak mind fel nem épültek (időkorláttal), így nincs lyuk / villanás.
    - Közeli erdőcsonkokon kétféle (tűlevelű, lombos) instancolt fa, szélben hajladozva. */
 import * as THREE from 'three';
-import { ground, cls, hash2, onTile, clearGridCache, inAirport } from './geo.js?v=202612112057';
-import { SU, withWorld, LOGV_PARS, LOGV, LOGF_PARS, LOGF, HASH } from './kozos.js?v=202612112057';
+import { ground, cls, hash2, onTile, clearGridCache, inAirport } from './geo.js?v=202612120916';
+import { SU, withWorld, LOGV_PARS, LOGV, LOGF_PARS, LOGF, HASH } from './kozos.js?v=202612120916';
 
 const LEAF = 2000, ROOT = 32000, N = 16;
 
@@ -147,7 +147,7 @@ export function createTerrain(scene, opt) {
       want = select(p.x, p.y, p.z); queue = want.filter(v => { const e = cache.get(v[0]); return !e || e.dirty; }); selAt = performance.now();
       if (!queue.length) swap(); }
     if (queue.length) { const t0 = performance.now(), force = frame < 3 || t0 - selAt > 1200 || shown.size === 0;
-      while (queue.length && (force || performance.now() - t0 < 5)) insert(queue.shift());
+      while (queue.length && (performance.now() - t0 < (force ? (shown.size === 0 || frame < 3 ? 1e9 : 14) : 5))) insert(queue.shift());   /* sürgősen is legfeljebb ~14 ms képkockánként, hogy ne akadjon */
       if (!queue.length) swap(); }
     if (frame % 4 === 0) for (const v of want) { const e = cache.get(v[0]); if (!e || !e.mesh.visible) continue; if (v[1] === LEAF && v[4] < treeR && treeR > 0) { if (!e.trees) { addTrees(e); break; } } else if (e.trees && v[4] > treeR * 1.3) dropTrees(e); }
     if (frame % 90 === 0 && cache.size > 260) { const arr = [...cache.entries()].filter(([k]) => !shown.has(k)).sort((a, b) => a[1].used - b[1].used); for (let i = 0; i < arr.length && cache.size > 220; i++) { dispose(arr[i][1]); cache.delete(arr[i][0]); } }

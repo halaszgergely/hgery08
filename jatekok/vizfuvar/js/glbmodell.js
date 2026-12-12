@@ -1,21 +1,21 @@
 /* letöltött járműmodellek (modell/jarmu/*.glb): aszinkron betöltés, és a kódból épített jármű cseréje a valódi karosszériára és kerekekre.
    A kódmodellből megmarad, amit a játék használ: rakomány helye, nyereg, vonóhorog, szemmagasság, kamera, tartályfelépítmény, lövegtorony (láthatatlanul). */
 import * as THREE from 'three';
-import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612112120';
-import { JARMU } from './config.js?v=202612112120';
-import { tartalyFelep, kerekek as kodKerekek } from './jarmuvek2.js?v=202612112120';
+import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612120916';
+import { JARMU } from './config.js?v=202612120916';
+import { tartalyFelep, kerekek as kodKerekek } from './jarmuvek2.js?v=202612120916';
 const VER = (new URL(import.meta.url).searchParams.get('v')) || '', NINCS = new URLSearchParams(location.search).has('rajzolt');
 const tar = {}, var_ = {}; let figyelo = null;
 export const modellFigyelo = f => { figyelo = f; };
 /* a modell betöltése (egyszer); ha kész, szól a figyelőnek az összes járműről, amely ezt a fájlt használja */
-export function modellKer(id) { const J = JARMU[id], f = J && J.modell && J.modell.f; if (!f || NINCS || tar[f] || var_[f]) return;
-  var_[f] = new GLTFLoader().loadAsync(new URL('../modell/jarmu/' + f + '.glb' + (VER ? '?v=' + VER : ''), import.meta.url).href).then(g => { tar[f] = g.scene; delete var_[f]; for (const j of Object.values(JARMU)) if (j.modell && j.modell.f === f && figyelo) figyelo(j.id); })
+export function modellKer(id, kicsi) { const J = JARMU[id], f0 = J && J.modell && J.modell.f; if (!f0 || NINCS) return; const f = kicsi ? 'kis/' + f0 : f0; if (tar[f] !== undefined || var_[f]) return;   /* kicsi: a távoli (parkoló) példányok ritkított modellje */
+  var_[f] = new GLTFLoader().loadAsync(new URL('../modell/jarmu/' + f + '.glb' + (VER ? '?v=' + VER : ''), import.meta.url).href).then(g => { tar[f] = g.scene; delete var_[f]; for (const j of Object.values(JARMU)) if (j.modell && j.modell.f === f0 && figyelo) figyelo(j.id, kicsi); })
     .catch(e => { console.warn('modell', f, e); tar[f] = null; }); }
-export const modellKesz = id => { const J = JARMU[id]; return !!(J && J.modell && tar[J.modell.f]); };
+export const modellKesz = (id, kicsi) => { const J = JARMU[id]; return !!(J && J.modell && tar[(kicsi ? 'kis/' : '') + J.modell.f]); };
 const LAMPA = (szin, sz, h, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(sz, h), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: szin, emissiveIntensity: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.position.set(x, y, z); return m; };
 /* a kódból épített jármű (kod) helyett a modell; a kod adatai (rakomány, nyereg, kamera…) megmaradnak */
-export function epitGlb(id, szin, kod) {
-  const J = JARMU[id], M = J.modell, src = tar[M.f]; if (!src) return kod; const gyoker = src.children[0], ex = M.m, g = new THREE.Group();
+export function epitGlb(id, szin, kod, kicsi) {
+  const J = JARMU[id], M = J.modell, src = tar[(kicsi ? 'kis/' : '') + M.f]; if (!src) return kod; const gyoker = src.children[0], ex = M.m, g = new THREE.Group();
   const o = { ...kod, g, kerek: [], fenyek: { elso: [], hatso: [], fek: [], index: [] }, ballonHely: kod.ballonHely, ballonok: [] }; o.glb = true;
   // karosszéria (a geometria és az anyag közös, csak az objektumot klónozzuk); fényezés / arany
   const test = gyoker.getObjectByName('test'), festes = new THREE.Color(szin[1]);

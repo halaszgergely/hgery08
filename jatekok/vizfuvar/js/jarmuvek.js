@@ -2,12 +2,12 @@
    Közös felület: { g, kerek[], kormany, szem, kulso, ballonHely[], ballonok[], fenyek{elso, hatso, fek, index[]}, lovas?, sal? }.
    A modell origója a talajon, a jármű közepén; orr −Z. */
 import * as THREE from 'three';
-import { modellKesz, modellKer, epitGlb } from './glbmodell.js?v=202612112120';
-import { MODELS, makeHuman, poseModel, loadChars } from '../../locsolovaros/src/models.js?v=202612112120';
+import { modellKesz, modellKer, epitGlb } from './glbmodell.js?v=202612120916';
+import { MODELS, makeHuman, poseModel, loadChars } from '../../locsolovaros/src/models.js?v=202612120916';
 export { poseModel, loadChars };
-import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, ballon } from './modellkit.js?v=202612112120';
-import { SZIN, JARMU } from './config.js?v=202612112120';
-import { epit2, epitPotkocsi } from './jarmuvek2.js?v=202612112120';
+import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, ballon } from './modellkit.js?v=202612120916';
+import { SZIN, JARMU } from './config.js?v=202612120916';
+import { epit2, epitPotkocsi } from './jarmuvek2.js?v=202612120916';
 export { epitPotkocsi };
 
 /* ---- motoros figura: bukósisak, kabát, sál ---- */
@@ -97,7 +97,7 @@ function trabo(sz) { const g = new THREE.Group(), f = FEST(sz[1]), tet = FEST(sz
   o.szem = [-.34, 1.2, .05]; o.kulso = { tav: 7.2, mag: 2.6 }; return o; }
 
 const B = { babetto, rigo, trabo };
-export function epitJarmu(id, szin) { let o = B[id] ? B[id](szin) : epit2(JARMU[id], szin); if (JARMU[id].modell) { if (modellKesz(id)) o = epitGlb(id, szin, o); else modellKer(id); }   /* letöltött modell, ha már betöltődött */ o.g.traverse(m => { if (m.isMesh) m.receiveShadow = !m.material.transparent; });
+export function epitJarmu(id, szin, kicsi) { let o = B[id] ? B[id](szin) : epit2(JARMU[id], szin); if (JARMU[id].modell) { if (modellKesz(id, kicsi)) o = epitGlb(id, szin, o, kicsi); else modellKer(id, kicsi); }   /* letöltött modell, ha már betöltődött */ o.g.traverse(m => { if (m.isMesh) m.receiveShadow = !m.material.transparent; });
   if (o.ballonHely.length <= 14) for (const h of o.ballonHely) { const b = ballon(o.g); b.position.set(h[0], h[1], h[2]); b.rotation.x = h[3]; b.visible = false; o.ballonok.push(b); }
   else { /* sok ballon: két példányosított háló (palack és kupak), a láthatók számát a count adja */ const tpl = ballon(new THREE.Group()), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
     o.ballonInst = tpl.children.map(c => { const im = new THREE.InstancedMesh(c.geometry, c.material, o.ballonHely.length); o.ballonHely.forEach((h, i) => im.setMatrixAt(i, m4.compose(p.set(h[0], h[1], h[2]), q.setFromEuler(e.set(h[3], 0, 0)), one))); im.count = 0; im.frustumCulled = false; o.g.add(im); return im; }); }

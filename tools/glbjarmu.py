@@ -231,10 +231,19 @@ def main():
                 Ps.append(P); Ns.append(N); Us.append(p['UV'][u] if vanUV else None); Is.append(inv.reshape(-1, 3) + off); off += len(P)
             P = np.concatenate(Ps).astype('f4'); N = np.concatenate(Ns).astype('f4'); I = np.concatenate(Is)
             UV = np.concatenate(Us).astype('f4') if vanUV else None
-            if ritkit < 1 and len(I) > 300:   # rácsos csúcsösszevonás: a cella mérete a ritkítás mértékéből
-                cell = max(.004, .018 / max(ritkit, .05) ** .5 * .35); key = np.floor(P / cell).astype(np.int64); _, rep, inv2 = np.unique(key, axis=0, return_index=True, return_inverse=True); inv2 = inv2.ravel()
-                I2 = inv2[I]; ok = (I2[:, 0] != I2[:, 1]) & (I2[:, 1] != I2[:, 2]) & (I2[:, 0] != I2[:, 2]); I2 = I2[ok]
-                if len(I2) > len(I) * .2: P, N, I = P[rep], N[rep], I2; UV = UV[rep] if UV is not None else None
+            if ritkit < 1 and len(I) > 200:   # rácsos csúcsösszevonás: a cellaméretet felezéssel keressük, hogy a háromszögszám a célhoz közel legyen
+                cel = max(12, int(len(I) * ritkit))
+                def osszevon(cell):
+                    key = np.floor(P / cell).astype(np.int64); _, rep, inv2 = np.unique(key, axis=0, return_index=True, return_inverse=True); inv2 = inv2.ravel()
+                    I2 = inv2[I]; ok = (I2[:, 0] != I2[:, 1]) & (I2[:, 1] != I2[:, 2]) & (I2[:, 0] != I2[:, 2]); I2 = I2[ok]
+                    return rep, I2
+                lo_, hi_ = 1e-4, float(np.ptp(P, axis=0).max()) / 3 + 1e-3; best = None
+                for _ in range(22):
+                    mid = (lo_ * hi_) ** .5; rep, I2 = osszevon(mid)
+                    if len(I2) > cel: lo_ = mid
+                    else: hi_ = mid; best = (rep, I2)
+                    if best and abs(len(best[1]) - cel) < cel * .08: break
+                if best and len(best[1]) >= 4: rep, I2 = best; P, N, I = P[rep], N[rep], I2; UV = UV[rep] if UV is not None else None
             at = {'POSITION': accessor(P, 'VEC3', 5126, 34962, True), 'NORMAL': accessor(N, 'VEC3', 5126, 34962)}
             if UV is not None: at['TEXCOORD_0'] = accessor(UV, 'VEC2', 5126, 34962)
             idx = I.astype('u4' if len(P) > 65535 else 'u2').ravel(); prs.append({'attributes': at, 'indices': accessor(idx, 'SCALAR', 5125 if len(P) > 65535 else 5123, 34963), 'material': mat(mi)})
@@ -253,7 +262,7 @@ def main():
             c = q['c'].copy(); parts = []
             for kd in q['d']:
                 p = prims[kd[0]]; pp = dict(p); pp['P'] = p['P'] - c; parts.append((pp, kd[1]))
-            mi = mesh_from(parts, 1.0)
+            mi = mesh_from(parts, min(1.0, ritkit * 1.5))
             if mi is None: continue
             out['nodes'].append({'name': 'k%d' % len(kl), 'mesh': mi, 'translation': [float(x) for x in c]}); out['nodes'][0]['children'].append(len(out['nodes']) - 1)
             kl.append({'x': round(float(c[0]), 3), 'y': round(float(c[1]), 3), 'z': round(float(c[2]), 3), 'r': round(float(q['r']), 3), 'w': round(float(q['w']), 3), 't': ti})
