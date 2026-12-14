@@ -9,13 +9,17 @@
 //
 // Beállítás környezeti változóval:
 //   HYDRA_MODEL    az Ollama-modell neve (alap: qwen2.5-coder:14b)
+//   HYDRA_MOTOR   mi futtatja a modellt: ollama (alap) vagy llama (llama.cpp llama-server, pl. a Qwen4-hez)
+//   HYDRA_LLAMA_PORT  a llama-server portja (alap: 8091) – csak HYDRA_MOTOR=llama esetén
 //   HYDRA_PORT     a híd portja (alap: 8766) – az eszkozok/hydra/fo.js HID állandójával egyezzen
 //   HYDRA_ORIGINS  további megengedett oldalak vesszővel (helyi teszthez, pl. http://localhost:8767)
 import http from 'node:http';
 
 const PORT = Number(process.env.HYDRA_PORT) || 8766;
 const MODEL = process.env.HYDRA_MODEL || 'qwen2.5-coder:14b';
-const OLLAMA = { host: '127.0.0.1', port: 11434 };
+// llama: a llama.cpp szervere (OpenAI-szerű API) – ott a modellt a szerver indítása dönti el, a HYDRA_MODEL nem számít
+const LLAMA = (process.env.HYDRA_MOTOR || '').toLowerCase() === 'llama';
+const OLLAMA = { host: '127.0.0.1', port: LLAMA ? Number(process.env.HYDRA_LLAMA_PORT) || 8091 : 11434 };
 // az oldal a www-s címen él (CNAME: www.hgery08.hu), a www nélküli oda irányít át – mindkettő megengedett
 const ORIGINS = new Set(['https://www.hgery08.hu', 'https://hgery08.hu', ...(process.env.HYDRA_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean)]);
 // a híd saját címe: innen csak a reléablak (/rele) hívhat
@@ -61,7 +65,7 @@ function ollama(path, body) {
       res.on('data', c => parts.push(c));
       res.on('end', () => {
         try { resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(parts).toString('utf8')) }); }
-        catch (e) { reject(new Error('érvénytelen válasz az Ollamától')); }
+        catch (e) { reject(new Error('érvénytelen válasz a modell szerverétől')); }
       });
     });
     req.on('timeout', () => req.destroy(new Error('időtúllépés')));
@@ -97,10 +101,12 @@ async function chat(raw) {
     .map(m => ({ role: m.role, content: m.content.slice(0, MAX_CHARS) }));
   if (!messages.length || messages[messages.length - 1].role !== 'user') throw Object.assign(new Error('nincs megválaszolandó üzenet'), { status: 400 });
   // keep_alive: a modell fél óráig a memóriában marad, hogy a következő válasz ne hidegindítással kezdődjön
-  const r = await ollama('/api/chat', { model: MODEL, stream: false, keep_alive: '30m', messages: [{ role: 'system', content: SYSTEM }, ...messages],
-    options: { num_ctx: 8192, num_predict: MAX_TOKENS, temperature: 0.7 } });
-  const text = String(r.json?.message?.content || '').trim();
-  if (r.status !== 200 || !text) throw Object.assign(new Error(r.json?.error || 'üres válasz'), { status: 502 });
+  const all = [{ role: 'system', content: SYSTEM }, ...messages];
+  const r = LLAMA
+    ? await ollama('/v1/chat/completions', { messages: all, max_tokens: MAX_TOKENS, temperature: 0.7, stream: false })
+    : await ollama('/api/chat', { model: MODEL, stream: false, keep_alive: '30m', messages: all, options: { num_ctx: 8192, num_predict: MAX_TOKENS, temperature: 0.7 } });
+  const text = String((LLAMA ? r.json?.choices?.[0]?.message?.content : r.json?.message?.content) || '').trim();
+  if (r.status !== 200 || !text) throw Object.assign(new Error(String(r.json?.error?.message || r.json?.error || 'üres válasz')), { status: 502 });
   return text.slice(0, MAX_CHARS);
 }
 
@@ -126,9 +132,9 @@ const server = http.createServer(async (req, res) => {
   const path = (req.url || '').split('?')[0];
   try {
     if ((req.method === 'GET' || req.method === 'POST') && path === '/health') {
-      const r = await ollama('/api/tags');
-      const ok = r.status === 200 && (r.json.models || []).some(m => m.name === MODEL || m.name === MODEL + ':latest');
-      return send(200, { ok, model: MODEL });
+      const r = await ollama(LLAMA ? '/health' : '/api/tags');
+      const ok = r.status === 200 && (LLAMA ? r.json.status === 'ok' : (r.json.models || []).some(m => m.name === MODEL || m.name === MODEL + ':latest'));
+      return send(200, { ok });
     }
     if (req.method === 'POST' && path === '/chat') {
       const raw = await readBody(req);
@@ -147,7 +153,7 @@ const server = http.createServer(async (req, res) => {
 
 server.on('error', e => { console.log(e.code === 'EADDRINUSE' ? `A ${PORT}-es port foglalt – valószínűleg már fut a híd.` : 'Hiba: ' + e.message); process.exit(1); });
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Hydra-híd fut: http://127.0.0.1:${PORT}  ·  modell: ${MODEL}`);
+  console.log(`Hydra-híd fut: http://127.0.0.1:${PORT}  ·  ${LLAMA ? 'llama.cpp szerver a ' + OLLAMA.port + '-es porton' : 'modell: ' + MODEL}`);
   console.log('Megengedett oldalak: ' + [...ORIGINS].join(', '));
   console.log('A vezérlőpulton kapcsold be a „Qwen” gombot. Leállítás: Ctrl+C vagy az ablak bezárása.');
 });
