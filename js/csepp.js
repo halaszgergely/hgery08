@@ -37,31 +37,48 @@ export function eliza(text, utolso = '') {
    A modellt csak akkor használja, ha ebben a böngészőben már le van töltve (a Hydra oldalon, „Hydra 8 Csepp”-pel):
    a csetben nem indítunk el egy ~1 GB-os letöltést. Különben az ELIZA válaszol. */
 const BASE = `https://cdn.jsdelivr.net/npm/@wllama/wllama@${WLLAMA_VER}/esm/`;
-const mobil = () => navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+// elég erős-e a gép a kis modellhez (ugyanaz a feltétel, mint a Hydra oldalon)
+const eros = () => {
+  if (navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')) return false;
+  if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) return false;
+  if (typeof WebAssembly !== 'object' || !navigator.storage?.getDirectory) return false;
+  return (navigator.deviceMemory || 8) >= 4 && (navigator.hardwareConcurrency || 4) >= 4;
+};
 let lib = null, w = null, nincs = false, csetUtolso = '';
 const libLoad = () => lib || (lib = import(BASE + 'index.js'));
 async function letoltve() {
-  if (nincs || mobil() || typeof WebAssembly !== 'object' || !navigator.storage?.getDirectory) return false;
+  if (nincs || !eros()) return false;
   try {
     const { CacheManager } = await libLoad();
     const l = await new CacheManager().list();
     return l.some(e => e.name.endsWith(KIS_MODELL.file) && (!e.metadata?.originalSize || e.size === e.metadata.originalSize));
   } catch (_) { return false; }
 }
-async function modell() {
-  if (w) return w;
-  const { Wllama } = await libLoad();
-  const x = new Wllama({ default: BASE + 'wasm/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
-  await x.loadModelFromHF({ repo: KIS_MODELL.repo, file: KIS_MODELL.file }, { n_ctx: 2048 });
-  return (w = x);
+let wp = null;
+function modell(prog) {
+  if (w) return Promise.resolve(w);
+  return wp || (wp = (async () => {
+    const { Wllama } = await libLoad();
+    const x = new Wllama({ default: BASE + 'wasm/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
+    await x.loadModelFromHF({ repo: KIS_MODELL.repo, file: KIS_MODELL.file }, { n_ctx: 2048, progressCallback: p => prog?.(p) });
+    return (w = x);
+  })().finally(() => { wp = null; }));
+}
+/* 'kesz': a modell itt van (vagy már fut) · 'letoltes': ez a gép elbírja, de még ~1 GB-ot le kell tölteni · 'nem': csak a kulcsszavas válaszoló */
+export async function allapot() {
+  if (w) return 'kesz';
+  if (nincs || !eros()) return 'nem';
+  try { await libLoad(); } catch (_) { nincs = true; return 'nem'; }
+  return (await letoltve()) ? 'kesz' : 'letoltes';
 }
 const tisztit = s => String(s || '').replace(/@Hydra\b/gi, '').replace(/\s+/g, ' ').trim();
-/* hist: [{ nev, text, ai }] – a csatorna utolsó néhány üzenete (a legutolsó a kérdés) */
-export async function csetValasz(hist) {
+/* hist: [{ nev, text, ai }] – a csatorna utolsó néhány üzenete (a legutolsó a kérdés)
+   o.letolthet: a felhasználó rábólintott az ~1 GB-os letöltésre · o.prog: letöltési állapot ({ loaded, total }) */
+export async function csetValasz(hist, o = {}) {
   const kerdes = tisztit(hist[hist.length - 1]?.text);
-  if (await letoltve()) {
+  if (w || (!nincs && eros() && (o.letolthet || await letoltve()))) {
     try {
-      const m = await modell();
+      const m = await modell(o.prog);
       const messages = [{ role: 'system', content: HYDRA_PROMPT + ' Egy közösségi csevegőben vagy, ahol többen beszélgetnek; annak válaszolj, aki megszólított.' },
         ...hist.slice(-6).map(h => ({ role: h.ai ? 'assistant' : 'user', content: h.ai ? tisztit(h.text).slice(0, 500) : `${h.nev}: ${tisztit(h.text).slice(0, 500)}` }))];
       const r = await m.createChatCompletion({ messages, max_tokens: 180, temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3 });
