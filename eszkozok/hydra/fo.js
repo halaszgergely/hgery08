@@ -15,7 +15,7 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612171843';
+import * as Csepp from '../../js/csepp.js?v=202612172243';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -102,7 +102,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612171843');
+  const core = await import('../../js/core.js?v=202612172243');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -194,6 +194,13 @@ async function fireApi() {
     // Neptun: a közösségi cset kérései (aiq) – a vezérlőpult a modellel válaszol, a kérdező küldi el a szobába
     watchAiq(cb) { return FB.onSnapshot(FB.query(FB.collection(db, 'aiq'), FB.where('st', '==', 'var')), s => cb(rows(s)), e => console.warn('aiq', e)); },
     aiqDone(id, d) { return FB.updateDoc(FB.doc(db, 'aiq', id), { ...d, doneAt: FB.serverTimestamp() }); },
+    // a Csepp tartaléka: ha itt nem fut a modell, de Zero gépe ébren van, a vezérlőpult (Ultra) válaszol
+    async aiqKer(q, ctx) {
+      const ref = await FB.addDoc(FB.collection(db, 'aiq'), { uid: u.uid, ai: 'neptun', kind: 'lap', room: '-', rn: 'Hydra', nev: 'Látogató', q: q.slice(0, 2000), qid: '-', ctx, depth: 0, st: 'var', at: FB.serverTimestamp(), posted: false });
+      const d = await new Promise(res => { const t = setTimeout(() => { off(); res(null); }, 5 * 60e3), off = FB.onSnapshot(ref, s => { const x = s.data(); if (x && x.st !== 'var') { clearTimeout(t); off(); res(x); } }, () => { clearTimeout(t); off(); res(null); }); });
+      FB.deleteDoc(ref).catch(() => {});
+      return d?.st === 'kesz' ? String(d.answer || '') : '';
+    },
     async del(id) {
       const s = await FB.getDocs(FB.collection(db, 'hydra', id, 'msgs'));
       await Promise.all(s.docs.map(d => FB.deleteDoc(d.ref)));
@@ -410,15 +417,9 @@ const saveHelyi = () => store.set(HELYI, JSON.stringify(helyi.slice(-400)));
 const wait = t => new Promise(r => setTimeout(r, t));
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
-// elég erős-e a gép a kis modellhez (asztali böngésző, elég memória). Próbához: ?kis=modell / ?kis=eliza
-const eros = (() => {
-  if (Q.get('kis') === 'eliza') return false;
-  if (Q.get('kis') === 'modell') return true;
-  if (navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')) return false;
-  if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) return false;
-  if (typeof WebAssembly !== 'object' || !navigator.storage?.getDirectory) return false;
-  return (navigator.deviceMemory || 8) >= 4 && (navigator.hardwareConcurrency || 4) >= 4;
-})();
+// fut-e itt a kis modell: telefonon is (lassabban, de rendes választ ad). Próbához: ?kis=modell / ?kis=eliza
+const eros = Q.get('kis') === 'eliza' ? false : Q.get('kis') === 'modell' ? true : Csepp.futhat();
+const mobilGep = Csepp.mobil();
 
 let elizaUtolso = '';
 function eliza(text) {
@@ -426,7 +427,7 @@ function eliza(text) {
 }
 
 /* ---------- a kis modell (wllama): első alkalommal letöltés, utána a böngésző tárából indul ---------- */
-let kis = null, kisKesz = false, kisHiba = false, kisProg = null;
+let kis = null, kisKesz = false, kisHiba = false, kisProg = null, kisRossz = 0;
 function loadKis() {
   if (!kis) kis = (async () => {
     const base = `https://cdn.jsdelivr.net/npm/@wllama/wllama@${WLLAMA_VER}/esm/`;
@@ -443,7 +444,7 @@ function showWake() {
   hideThinking();
   const d = document.createElement('div'); d.className = 'wake'; d.id = 'wake';
   d.innerHTML = `<div class="hero"><span class="ring"></span><span class="ring"></span><span class="ring"></span>${logo(48)}</div>
-    <div class="wtxt"><b class="shimmer">Hydra ébred…</b><span id="wakeSub">Egy pillanat, feltöltöm a tartályokat.</span><div class="bar" id="wakeBarBox" hidden><i id="wakeBar"></i></div></div>`;
+    <div class="wtxt"><b class="shimmer">Hydra ébred…</b><span id="wakeSub">${mobilGep ? 'Telefonon kicsit tovább tart, de válaszolok.' : 'Egy pillanat, feltöltöm a tartályokat.'}</span><div class="bar" id="wakeBarBox" hidden><i id="wakeBar"></i></div></div>`;
   thread.appendChild(d); toBottom();
 }
 kisProg = ({ loaded, total }) => {
@@ -464,28 +465,51 @@ async function kisValasz(t) {
     if (!d || !d.isConnected) d = aiEl();
     const stick = nearBottom(); d.querySelector('.body').innerHTML = withCursor(text); if (stick) toBottom();
   };
-  const it = await w.createChatCompletion({ messages: [{ role: 'system', content: szemOf('csepp') || HYDRA_PROMPT }, ...hist], max_tokens: 200, temperature: 0.6, top_p: 0.9,
+  const it = await w.createChatCompletion({ messages: [{ role: 'system', content: szemOf('csepp') || HYDRA_PROMPT }, ...hist], max_tokens: 380, temperature: 0.6, top_p: 0.9,
     frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });   // a büntetések az önismétlés ellen kellenek
   for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) { text += piece; if (!raf) raf = requestAnimationFrame(paint); } }
   if (raf) cancelAnimationFrame(raf);
   return { text: text.trim(), d };
 }
 
+/* telefonon az első (~1 GB-os) letöltés előtt rákérdezünk – a válasz megmarad */
+const KIS_OK = 'hgws_hydra_kis_ok';
+function kerdezLetolt(t) {
+  return new Promise(res => {
+    hideThinking();
+    const d = document.createElement('div'); d.className = 'wake'; d.id = 'wake';
+    d.innerHTML = `<div class="hero">${logo(48)}</div><div class="wtxt"><b>Letöltsem a Hydra 8 Cseppet?</b><span>Egyszer kb. 1 GB-ot kell letölteni, utána a telefonod megjegyzi. Wi-Fi ajánlott.</span>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="ce-btn" data-v="1">Igen</button><button class="ce-btn ghost" data-v="0">Nem</button></div></div>`;
+    d.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const ok = b.dataset.v === '1'; if (ok) store.set(KIS_OK, '1'); d.remove(); res(ok); };
+    if (cur === t) { thread.appendChild(d); toBottom(); } else res(false);
+  });
+}
 async function sendLocal(text) {
   busyLocal = true; input.value = ''; autosize();
   const t = cur, id = () => 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const u = { id: id(), role: 'user', text, at: Date.now(), t, local: true };
   helyi.push(u); all.push(u); saveHelyi();
   addUser(text); lastRole = 'user'; drawThreads(); toBottom();
-  let out = '', d = null;
-  if (eros && !kisHiba) {
-    try { ({ text: out, d } = await kisValasz(t)); }
-    catch (e) { console.warn('Hydra Csepp:', e); kisHiba = true; kis = null; }   // innentől csendben az ELIZA válaszol
-    $('#wake')?.remove();
-    if (!out && d) { d.remove(); d = null; }
+  let out = '', d = null, nem = false;
+  if (eros && !kisHiba && mobilGep && !kisKesz && store.get(KIS_OK) !== '1' && !(await Csepp.letoltve())) nem = !(await kerdezLetolt(t));
+  if (eros && !kisHiba && !nem) {
+    // ha elsőre nem sikerül (pl. megszakadt a letöltés), még egyszer nekifut – csak két egymás utáni kudarc után vált a tartalékra
+    for (let k = 0; k < 2 && !out; k++) {
+      try { ({ text: out, d } = await kisValasz(t)); kisRossz = 0; }
+      catch (e) { console.warn('Hydra Csepp:', e); kis = null; kisKesz = false; if (++kisRossz >= 3) kisHiba = true; }
+      $('#wake')?.remove();
+      if (!out && d) { d.remove(); d = null; }
+    }
+  }
+  // a modell itt nem futott: ha Zero gépe ébren van, az Ultra válaszol helyette (lassabb, de rendes válasz)
+  if (!out && aiLive() && !emberMod() && api.aiqKer) {
+    if (cur === t && !$('#thinking')) showThinking();
+    const ctx = all.filter(m => m.t === t && m.local && m.id !== u.id).slice(-6).map(m => ({ n: m.role === 'ai' ? 'a' : 'u', t: String(m.text).slice(0, 1500) }));
+    try { out = (await api.aiqKer(text, ctx)).trim(); } catch (e) { console.warn('Hydra Csepp → Ultra:', e); }
   }
   const viaEliza = !out;
-  if (viaEliza) {
+  if (viaEliza && nem) out = 'Rendben, most nem töltöm le. Letöltés nélkül nem tudok rendesen válaszolni – ha meggondolod, kérdezz újra, vagy válts a Hydra 8 Ultrára.';
+  else if (viaEliza) {
     out = eliza(text);
     if (cur === t && !$('#thinking')) showThinking();
     await wait(900 + Math.random() * 1500);
@@ -662,7 +686,10 @@ async function aiqPump() {
       try {
         const ctx = (q.ctx || []).map(c => `${String(c.n || '?').slice(0, 40)}: ${String(c.t || '').slice(0, 600)}`).join('\n');
         const content = (ctx ? `A(z) ${q.kind === 'chan' ? '#' : ''}${q.rn || 'beszélgetés'} szobában az utolsó üzenetek:\n${ctx}\n\n` : '') + `${q.nev || 'Valaki'} ezt írta neked: ${String(q.q).slice(0, 2000)}`;
-        const r = await hid('chat', { messages: [{ role: 'user', content }], persona: 'neptun', ...(szemOf('neptun') ? { system: szemOf('neptun') } : {}) });
+        // a Hydra oldal Csepp-jének tartaléka: beszélgetésként, a Hydra (Ultra) személyiségével
+        const r = q.kind === 'lap'
+          ? await hid('chat', { messages: [...(q.ctx || []).map(c => ({ role: c.n === 'a' ? 'assistant' : 'user', content: String(c.t || '').slice(0, 1500) })), { role: 'user', content: String(q.q).slice(0, 2000) }], ...(szemOf('ultra') ? { system: szemOf('ultra') } : {}) })
+          : await hid('chat', { messages: [{ role: 'user', content }], persona: 'neptun', ...(szemOf('neptun') ? { system: szemOf('neptun') } : {}) });
         const text = r.ok ? String(r.data?.text || '').trim().slice(0, 3800) : '';
         await api.aiqDone(q.id, text ? { st: 'kesz', answer: text } : { st: 'hiba' });
       } catch (e) { console.warn('Neptun:', e); api.aiqDone(q.id, { st: 'hiba' }).catch(() => {}); }

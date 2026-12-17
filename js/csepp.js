@@ -37,16 +37,13 @@ export function eliza(text, utolso = '') {
    A modellt csak akkor használja, ha ebben a böngészőben már le van töltve (a Hydra oldalon, „Hydra 8 Csepp”-pel):
    a csetben nem indítunk el egy ~1 GB-os letöltést. Különben az ELIZA válaszol. */
 const BASE = `https://cdn.jsdelivr.net/npm/@wllama/wllama@${WLLAMA_VER}/esm/`;
-// elég erős-e a gép a kis modellhez (ugyanaz a feltétel, mint a Hydra oldalon)
-const eros = () => {
-  if (navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')) return false;
-  if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) return false;
-  if (typeof WebAssembly !== 'object' || !navigator.storage?.getDirectory) return false;
-  return (navigator.deviceMemory || 8) >= 4 && (navigator.hardwareConcurrency || 4) >= 4;
-};
-let lib = null, w = null, nincs = false, csetUtolso = '';
+// fut-e a kis modell ezen a gépen: telefonon is (lassabban), csak a nagyon kevés memóriás eszközökön nem
+export const mobil = () => !!(navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ''));
+export const futhat = () => typeof WebAssembly === 'object' && !!navigator.storage?.getDirectory && (navigator.deviceMemory || 4) >= 3;
+const eros = futhat;
+let lib = null, w = null, nincs = false, csetUtolso = '', rossz = 0;
 const libLoad = () => lib || (lib = import(BASE + 'index.js'));
-async function letoltve() {
+export async function letoltve() {
   if (nincs || !eros()) return false;
   try {
     const { CacheManager } = await libLoad();
@@ -81,10 +78,10 @@ export async function csetValasz(hist, o = {}) {
       const m = await modell(o.prog);
       const messages = [{ role: 'system', content: HYDRA_PROMPT + ' Egy közösségi csevegőben vagy, ahol többen beszélgetnek; annak válaszolj, aki megszólított.' },
         ...hist.slice(-6).map(h => ({ role: h.ai ? 'assistant' : 'user', content: h.ai ? tisztit(h.text).slice(0, 500) : `${h.nev}: ${tisztit(h.text).slice(0, 500)}` }))];
-      const r = await m.createChatCompletion({ messages, max_tokens: 180, temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3 });
+      const r = await m.createChatCompletion({ messages, max_tokens: 320, temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3 });
       const t = String(r?.choices?.[0]?.message?.content || '').trim();
       if (t) return t.slice(0, 1500);
-    } catch (e) { console.warn('Hydra Csepp (cset):', e); nincs = true; w = null; }
+    } catch (e) { console.warn('Hydra Csepp (cset):', e); w = null; if (++rossz >= 2) nincs = true; }
   }
   await new Promise(r => setTimeout(r, 700 + Math.random() * 1100));
   return (csetUtolso = eliza(kerdes || '?', csetUtolso));

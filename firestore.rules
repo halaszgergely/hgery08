@@ -515,10 +515,11 @@ service cloud.firestore {
     // a választ (answer), a kérdező küldi el a szobába (posted: true) – a szoba üzenete csak szó szerint ezt a választ tartalmazhatja.
     match /aiq/{id} {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || hydraAdmin());
-      allow create: if active() && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time
+      // kind 'lap': a Hydra oldal Csepp-jének tartaléka – ott vendég (anonim) is kérdezhet
+      allow create: if (active() || (signedIn() && request.resource.data.kind == 'lap')) && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time
         && request.resource.data.keys().hasOnly(['uid', 'ai', 'kind', 'room', 'rn', 'nev', 'q', 'qid', 'ctx', 'depth', 'st', 'at', 'posted'])
         && request.resource.data.ai == 'neptun' && request.resource.data.st == 'var' && request.resource.data.posted == false
-        && request.resource.data.kind in ['chan', 'conv'] && request.resource.data.room is string && request.resource.data.qid is string
+        && request.resource.data.kind in ['chan', 'conv', 'lap'] && request.resource.data.room is string && request.resource.data.qid is string
         && request.resource.data.q is string && request.resource.data.q.size() <= 2000
         && request.resource.data.ctx is list && request.resource.data.ctx.size() <= 8 && request.resource.data.depth is int;
       allow update: if (hydraAdmin() && changed().hasOnly(['answer', 'st', 'doneAt']) && request.resource.data.get('answer', '') is string
