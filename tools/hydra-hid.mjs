@@ -3,7 +3,8 @@
 //
 // Mit enged:  GET /health   – fut-e az Ollama, megvan-e a modell
 //             POST /chat    – { messages: [{ role: 'user' | 'assistant', content }] }  →  { text }
-// Mit nem:    minden mást. A modell, a rendszerutasítás és a korlátok itt vannak rögzítve, a hívó nem adhatja meg.
+//                             opcionális: persona: 'neptun', system: a vezérlőpulton szerkesztett személyiség (max. 2000 karakter)
+// Mit nem:    minden mást. A modell és a korlátok itt vannak rögzítve, a hívó nem adhatja meg.
 //             Az Ollama saját API-ja (modellek törlése, letöltése…) a weboldalról nem érhető el.
 // Csak a saját gépről (127.0.0.1) hallgat, és csak a megengedett oldalról (Origin) jövő kérésre válaszol.
 //
@@ -47,7 +48,7 @@ const hello = () => { try { if (opener && !opener.closed) opener.postMessage({ h
 hello(); setInterval(hello, 5000);
 </script></body></html>`;
 
-const MAX_BODY = 64 * 1024, MAX_MSGS = 16, MAX_CHARS = 4000, MAX_TOKENS = 700;
+const MAX_BODY = 64 * 1024, MAX_MSGS = 16, MAX_CHARS = 4000, MAX_TOKENS = 700, MAX_SYSTEM = 2000;
 
 const SYSTEM = `A neved Hydra. Te vagy a HGWS (Halász Gergely Watering Solutions) weboldal mesterséges intelligenciája, a HGWS saját modellje.
 Helyes, természetes magyarsággal válaszolsz (ha a kérdező más nyelven ír, azon a nyelven), tömören, barátságosan, néha egy kis vizes humorral.
@@ -111,7 +112,9 @@ async function chat(raw) {
     .map(m => ({ role: m.role, content: m.content.slice(0, MAX_CHARS) }));
   if (!messages.length || messages[messages.length - 1].role !== 'user') throw Object.assign(new Error('nincs megválaszolandó üzenet'), { status: 400 });
   // keep_alive: a modell fél óráig a memóriában marad, hogy a következő válasz ne hidegindítással kezdődjön
-  const all = [{ role: 'system', content: body?.persona === 'neptun' ? NEPTUN : SYSTEM }, ...messages];
+  // system: a vezérlőpult „Személyiség” ablakában szerkesztett rendszerutasítás (meta/hydraszem); ha nincs, a fenti alap él
+  const sajat = typeof body?.system === 'string' ? body.system.trim().slice(0, MAX_SYSTEM) : '';
+  const all = [{ role: 'system', content: sajat || (body?.persona === 'neptun' ? NEPTUN : SYSTEM) }, ...messages];
   const r = LLAMA
     ? await ollama('/v1/chat/completions', { messages: all, max_tokens: MAX_TOKENS, temperature: 0.7, stream: false })
     : await ollama('/api/chat', { model: MODEL, stream: false, keep_alive: '30m', messages: all, options: { num_ctx: 8192, num_predict: MAX_TOKENS, temperature: 0.7 } });
@@ -144,7 +147,8 @@ const server = http.createServer(async (req, res) => {
     if ((req.method === 'GET' || req.method === 'POST') && path === '/health') {
       const r = await ollama(LLAMA ? '/health' : '/api/tags');
       const ok = r.status === 200 && (LLAMA ? r.json.status === 'ok' : (r.json.models || []).some(m => m.name === MODEL || m.name === MODEL + ':latest'));
-      return send(200, { ok });
+      // alap: a beépített személyiségek – a vezérlőpult szerkesztője ebből tölti be az „alap” szöveget
+      return send(200, { ok, alap: { ultra: SYSTEM, neptun: NEPTUN } });
     }
     if (req.method === 'POST' && path === '/chat') {
       const raw = await readBody(req);

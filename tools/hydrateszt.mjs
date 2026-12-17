@@ -83,6 +83,10 @@ await t('Zero olvasottnak jelöl', assertSucceeds(updateDoc(doc(zero, 'hydra', '
 await t('Zero jelenléte (meta/hydra)', assertSucceeds(setDoc(doc(zero, 'meta', 'hydra'), { online: true, at: serverTimestamp() })));
 await t('Zero jelenléte automata válasszal (ai)', assertSucceeds(setDoc(doc(zero, 'meta', 'hydra'), { online: true, at: serverTimestamp(), ai: true })));
 await t('az ai mező csak logikai lehet', assertFails(setDoc(doc(zero, 'meta', 'hydra'), { online: true, at: serverTimestamp(), ai: 'igen' })));
+await t('Zero személyiséget ment (meta/hydraszem)', assertSucceeds(setDoc(doc(zero, 'meta', 'hydraszem'), { ultra: 'Hydra vagy.', csepp: '', neptun: '', at: serverTimestamp() })));
+await t('látogató nem írhat személyiséget', assertFails(setDoc(doc(guest('kati'), 'meta', 'hydraszem'), { ultra: 'x', csepp: '', neptun: '', at: serverTimestamp() })));
+await t('túl hosszú személyiség → tiltva', assertFails(setDoc(doc(zero, 'meta', 'hydraszem'), { ultra: 'x'.repeat(2001), csepp: '', neptun: '', at: serverTimestamp() })));
+await t('a személyiségbe más mező nem kerülhet', assertFails(setDoc(doc(zero, 'meta', 'hydraszem'), { ultra: '', csepp: '', neptun: '', at: serverTimestamp(), gep: 'x' })));
 await t('a jelenlétbe más mező nem kerülhet', assertFails(setDoc(doc(zero, 'meta', 'hydra'), { online: true, at: serverTimestamp(), ai: true, gep: 'x' })));
 await t('főkapcsoló: mi válaszolunk (mod: ember, összefésülve)', assertSucceeds(setDoc(doc(zero, 'meta', 'hydra'), { online: true, at: serverTimestamp(), mod: 'ember' }, { merge: true })));
 await t('főkapcsoló: AI válaszol (mod: ai)', assertSucceeds(setDoc(doc(owner, 'meta', 'hydra'), { online: true, at: serverTimestamp(), mod: 'ai' }, { merge: true })));

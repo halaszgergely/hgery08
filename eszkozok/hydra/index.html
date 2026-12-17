@@ -199,6 +199,19 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 .seg button[data-m="ember"].on{background:linear-gradient(135deg,#d9a441,#a8741c);box-shadow:0 4px 14px rgba(232,182,86,.3)}
 .amnote{font-size:12.5px;color:var(--muted);margin:8px 2px 0;line-height:1.45}
 .amnote.bad,#hidTxt.bad{color:#ffb3a6}
+/* személyiség-szerkesztő */
+.szem{position:fixed;inset:0;z-index:60;background:rgba(4,8,16,.72);display:grid;place-items:center;padding:16px;overflow:auto}
+.szbox{width:min(720px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.6);padding:18px}
+.szf{margin-bottom:12px}
+.szh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:5px;font-size:14px}
+.szh span{color:var(--muted);font-size:12px}
+.szh i{margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)}
+.szh i.bad{color:#ffb3a6}
+.szh .amlink{margin:0;padding:0;width:auto}
+.szf textarea{width:100%;max-height:none;min-height:70px;resize:vertical;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.25);font-size:13.5px;line-height:1.45}
+.szf textarea:focus{border-color:var(--accent)}
+.szgomb{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.szgomb .primary{height:34px;color:#fff}
 .amsep{height:1px;background:var(--line);margin:12px 0}
 .amrow{display:flex;align-items:center;gap:10px}
 .amrow>div{flex:1;min-width:0}.amrow b{display:block;font-size:14px}.amrow span{display:block;font-size:12px;color:var(--muted)}
@@ -265,7 +278,7 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
         <div class="amwarn" id="ruleWarn" hidden>⚠️ Az új <code>firestore.rules</code> még nincs közzétéve a Firebase Console-ban: a főkapcsoló addig csak ezen a gépen él, és a látogatók nem látják, ki válaszol.</div>
       </div></div>
     <div class="atop" style="border-bottom:0">
-      <button class="pill" id="notifBtn">🔔 Értesítések</button><button class="pill" id="toChat" style="margin-left:auto">👁 Látogatói nézet</button></div>
+      <button class="pill" id="notifBtn">🔔 Értesítések</button><button class="pill" id="szemBtn" title="Az AI-ok személyiségének szerkesztése">🎭 Személyiség</button><button class="pill" id="toChat" style="margin-left:auto">👁 Látogatói nézet</button></div>
   </div>
   <div class="conv">
     <div class="chead"><button class="back pill" id="backBtn">←</button><b id="cname">Válassz beszélgetést</b><button class="pill" id="delBtn" hidden>🗑 Törlés</button></div>
@@ -276,6 +289,18 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
   </div>
 </div>
 
+<!-- ===== személyiség-szerkesztő (vezérlőpult) ===== -->
+<div class="szem" id="szem" hidden>
+  <div class="szbox" role="dialog" aria-label="Az AI-ok személyisége">
+    <div class="amh"><span class="logo"></span><b>🎭 Az AI-ok személyisége</b></div>
+    <p class="amnote" style="margin:0 0 12px">Ide írhatod, ki legyen és hogyan viselkedjen az adott AI (ez a rendszerutasítása). Üresen hagyva a beépített alap személyiség él. A mentés azonnal érvényes, a következő választól.</p>
+    <div class="szf"><div class="szh"><b>Hydra 8 Ultra</b><span>a gépen futó nagy modell</span><i id="szc_ultra"></i><button class="amlink" data-alap="ultra">Alap betöltése</button></div><textarea id="sz_ultra" rows="6" maxlength="2000"></textarea></div>
+    <div class="szf"><div class="szh"><b>Hydra 8 Csepp</b><span>a látogató böngészőjében futó kis modell – rövid legyen</span><i id="szc_csepp"></i><button class="amlink" data-alap="csepp">Alap betöltése</button></div><textarea id="sz_csepp" rows="4" maxlength="1000"></textarea></div>
+    <div class="szf"><div class="szh"><b>Neptun</b><span>a közösségi cset AI-ja</span><i id="szc_neptun"></i><button class="amlink" data-alap="neptun">Alap betöltése</button></div><textarea id="sz_neptun" rows="6" maxlength="2000"></textarea></div>
+    <div class="szgomb"><button class="pill" id="szemMegse">Mégse</button><button class="primary" id="szemMent">Mentés</button></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612171843"></script>
+<script type="module" src="fo.js?v=202612171854"></script>
 </body></html>

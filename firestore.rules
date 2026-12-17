@@ -540,6 +540,18 @@ service cloud.firestore {
             || (resource != null && request.resource.data.aiAt == resource.data.get('aiAt', null)));
     }
 
+    // a Hydra-oldal AI-jainak személyisége (rendszerutasítás) – a vezérlőpult „Személyiség” ablakából szerkeszthető
+    // ultra: a gépen futó nagy modell · csepp: a látogató böngészőjében futó kis modell · neptun: a közösségi cset AI-ja
+    // üres mező = a beépített alap. Mindenki olvashatja (a Csepp a látogató böngészőjében fut), írni csak a tulaj és Zero tudja.
+    match /meta/hydraszem {
+      allow read: if true;
+      allow write: if hydraAdmin() && request.resource.data.keys().hasOnly(['ultra', 'csepp', 'neptun', 'at'])
+        && request.resource.data.at == request.time
+        && request.resource.data.get('ultra', '') is string && request.resource.data.get('ultra', '').size() <= 2000
+        && request.resource.data.get('csepp', '') is string && request.resource.data.get('csepp', '').size() <= 1000
+        && request.resource.data.get('neptun', '') is string && request.resource.data.get('neptun', '').size() <= 2000;
+    }
+
     // tulajdonos jelölő (az első admin igénylésekor jön létre)
     match /meta/owner {
       allow read: if true;

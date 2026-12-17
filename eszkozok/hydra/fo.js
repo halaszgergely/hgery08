@@ -25,6 +25,11 @@ const HID = 'http://127.0.0.1:8766';
 const { WLLAMA_VER, KIS_MODELL, HYDRA_PROMPT } = Csepp;
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo');
+// ?gep: a modellt futtató gép saját, háttérben futó ablaka (a Hydra-hid-inditas.bat nyitja meg) – magától csatlakozik a hídhoz
+const GEP = Q.has('gep');
+// az AI-ok szerkeszthető személyisége (meta/hydraszem) – üres mező = a beépített alap
+let szem = {};
+const szemOf = k => String(szem?.[k] || '').trim();
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const view = v => { for (const el of document.querySelectorAll('[data-v]')) el.hidden = el.dataset.v !== v; };
@@ -66,7 +71,7 @@ function demoApi() {
   // ?demo&owner&sor: három megválaszolatlan beszélgetés a sorban állás kipróbálásához
   if (Q.has('owner') && Q.has('sor')) ['Anna', 'Béla', 'Cili'].forEach((nev, i) => { const at = Date.now() - (3 - i) * 1000, text = nev + ' kérdése: mennyi víz kell a paradicsomnak?';
     chats['d' + i] = { doc: { lastAt: at, lastText: text, unread: true, model: 'Hydra 8 Ultra', name: nev, t: 0 }, msgs: [{ id: 'd' + i, role: 'user', text, at, t: 0 }] }; });
-  const stSubs = new Set();
+  const stSubs = new Set(), szemSubs = new Set(); let szemD = null;
   return {
     me: { uid, name: 'Teszt Elek', owner: Q.has('owner') },
     admins: {},
@@ -82,6 +87,8 @@ function demoApi() {
     },
     watchMine(cb) { const f = () => cb(chats[uid].msgs.slice(), chats[uid].doc); subs.add(f); f(); return () => subs.delete(f); },
     watchStatus(cb) { stSubs.add(cb); cb(status); return () => stSubs.delete(cb); },
+    watchSzem(cb) { szemSubs.add(cb); cb(szemD); return () => szemSubs.delete(cb); },
+    setSzem(d) { szemD = { ...d, at: Date.now() }; szemSubs.forEach(f => f(szemD)); return Promise.resolve(); },
     getMsgs(id) { return Promise.resolve(chats[id]?.msgs.slice() || []); },
     watchChats(cb) { const f = () => cb(Object.entries(chats).filter(([, c]) => c.doc).map(([id, c]) => ({ id, ...c.doc }))); subs.add(f); f(); return () => subs.delete(f); },
     watchMsgs(id, cb) { const f = () => cb(chats[id]?.msgs.slice() || []); subs.add(f); f(); return () => subs.delete(f); },
@@ -151,6 +158,9 @@ async function fireApi() {
       return () => { a(); b(); };
     },
     watchStatus(cb) { return FB.onSnapshot(FB.doc(db, 'meta', 'hydra'), s => cb(s.exists() ? s.data(est) : null), () => cb(null)); },
+    // az AI-ok személyisége (rendszerutasítás): meta/hydraszem { ultra, csepp, neptun, at } – üres mező = a beépített alap
+    watchSzem(cb) { return FB.onSnapshot(FB.doc(db, 'meta', 'hydraszem'), s => cb(s.exists() ? s.data(est) : null), () => cb(null)); },
+    setSzem(d) { return FB.setDoc(FB.doc(db, 'meta', 'hydraszem'), { ultra: d.ultra, csepp: d.csepp, neptun: d.neptun, at: FB.serverTimestamp() }); },
     watchChats(cb) { return FB.onSnapshot(FB.query(FB.collection(db, 'hydra'), FB.orderBy('lastAt', 'desc'), FB.limit(100)), s => cb(rows(s)), e => toast('Hiba: ' + e.code)); },
     watchMsgs(id, cb) { return FB.onSnapshot(msgsQ(id), s => cb(rows(s)), () => {}); },
     async getMsgs(id) { return rows(await FB.getDocs(msgsQ(id))); },
@@ -454,7 +464,7 @@ async function kisValasz(t) {
     if (!d || !d.isConnected) d = aiEl();
     const stick = nearBottom(); d.querySelector('.body').innerHTML = withCursor(text); if (stick) toBottom();
   };
-  const it = await w.createChatCompletion({ messages: [{ role: 'system', content: HYDRA_PROMPT }, ...hist], max_tokens: 200, temperature: 0.6, top_p: 0.9,
+  const it = await w.createChatCompletion({ messages: [{ role: 'system', content: szemOf('csepp') || HYDRA_PROMPT }, ...hist], max_tokens: 200, temperature: 0.6, top_p: 0.9,
     frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });   // a büntetések az önismétlés ellen kellenek
   for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) { text += piece; if (!raf) raf = requestAnimationFrame(paint); } }
   if (raf) cancelAnimationFrame(raf);
@@ -545,7 +555,7 @@ async function setMod(m) {
   beatNow();
   if (m === 'ai') aiSweep();
 }
-let hidModell = '';
+let hidModell = '', hidAlap = null;   // hidAlap: a hídba épített alap személyiségek { ultra, neptun }
 /* A híd elérése. Először közvetlenül (fetch); ha a böngésző ezt nem engedi (Opera, Brave: a weboldal nem hívhatja a
    saját gépet), akkor a hídról betöltött kis reléablakon át, postMessage-dzsel – azt a böngészők nem tiltják. */
 let direkt = Q.has('rele') ? false : null, rele = null, releN = 0;
@@ -588,7 +598,7 @@ function openRele() {
 }
 async function aiCheck() {
   let ok = false;
-  if (aiOn) try { const r = await hid('health'); ok = r.ok && r.data?.ok === true; hidModell = String(r.data?.model || '').slice(0, 40); } catch (_) {}
+  if (aiOn) try { const r = await hid('health'); ok = r.ok && r.data?.ok === true; hidModell = String(r.data?.model || '').slice(0, 40); if (r.data?.alap) hidAlap = r.data.alap; } catch (_) {}
   if (aiOn && ok) store.set('hgws_hydra_rele', direkt === false ? '1' : '0');
   const ch = ok !== aiOk; aiOk = ok; drawAi();
   if (ch && online) beatNow();
@@ -652,7 +662,7 @@ async function aiqPump() {
       try {
         const ctx = (q.ctx || []).map(c => `${String(c.n || '?').slice(0, 40)}: ${String(c.t || '').slice(0, 600)}`).join('\n');
         const content = (ctx ? `A(z) ${q.kind === 'chan' ? '#' : ''}${q.rn || 'beszélgetés'} szobában az utolsó üzenetek:\n${ctx}\n\n` : '') + `${q.nev || 'Valaki'} ezt írta neked: ${String(q.q).slice(0, 2000)}`;
-        const r = await hid('chat', { messages: [{ role: 'user', content }], persona: 'neptun' });
+        const r = await hid('chat', { messages: [{ role: 'user', content }], persona: 'neptun', ...(szemOf('neptun') ? { system: szemOf('neptun') } : {}) });
         const text = r.ok ? String(r.data?.text || '').trim().slice(0, 3800) : '';
         await api.aiqDone(q.id, text ? { st: 'kesz', answer: text } : { st: 'hiba' });
       } catch (e) { console.warn('Neptun:', e); api.aiqDone(q.id, { st: 'hiba' }).catch(() => {}); }
@@ -692,7 +702,7 @@ async function aiAnswer(c) {
   const list = await mine();
   if (!list.length || list[list.length - 1].role !== 'user') return;
   const messages = list.slice(-12).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: String(m.text).slice(0, 4000) }));
-  const r = await hid('chat', { messages });
+  const r = await hid('chat', { messages, ...(szemOf('ultra') ? { system: szemOf('ultra') } : {}) });
   if (!r.ok) throw new Error('híd: ' + r.status);
   const text = String(r.data?.text || '').trim().slice(0, 4000);
   if (!text || !aiActive()) return;
@@ -710,6 +720,34 @@ function setOnline(v) {
 }
 $('#sw').onclick = () => setOnline(!online);
 addEventListener('pagehide', () => { if (online) api.setOnline(false, false, aiIrtam); });
+/* Személyiség – a három AI rendszerutasítása (meta/hydraszem). Üresen hagyva a beépített alap él:
+   az Ultra és a Neptun alapja a hídban (tools/hydra-hid.mjs), a Cseppé a js/csepp.js-ben van. */
+const SZEM = [['ultra', 2000], ['csepp', 1000], ['neptun', 2000]];
+const szemAlap = k => k === 'csepp' ? HYDRA_PROMPT : String(hidAlap?.[k] || '');
+function szemNyit() {
+  for (const [k] of SZEM) {
+    const t = $('#sz_' + k); t.value = szemOf(k);
+    t.placeholder = szemAlap(k) || 'Üresen hagyva a beépített alap személyiség él. (Az alap szövege akkor látszik itt, ha a Hydra-híd fut ezen a gépen.)';
+  }
+  szemSzamol(); $('#szem').hidden = false;
+}
+function szemSzamol() { for (const [k, max] of SZEM) { const n = $('#sz_' + k).value.length; const c = $('#szc_' + k); c.textContent = n ? `${n} / ${max}` : 'alap'; c.classList.toggle('bad', n > max); } }
+$('#szemBtn').onclick = szemNyit;
+$('#szem').addEventListener('input', szemSzamol);
+$('#szem').onclick = e => {
+  if (e.target.id === 'szem' || e.target.id === 'szemMegse') { $('#szem').hidden = true; return; }
+  const b = e.target.closest('button[data-alap]'); if (!b) return;
+  const k = b.dataset.alap, a = szemAlap(k);
+  if (!a) { toast('Az alap szövege csak akkor tölthető be, ha a Hydra-híd fut ezen a gépen.'); return; }
+  $('#sz_' + k).value = a; szemSzamol();
+};
+$('#szemMent').onclick = async () => {
+  const d = {}; for (const [k, max] of SZEM) { d[k] = $('#sz_' + k).value.trim(); if (d[k].length > max) { toast('Túl hosszú szöveg – rövidítsd le.'); return; } }
+  // ami szóról szóra az alap, azt üresként mentjük, így az alap későbbi javítása is érvényesül
+  for (const [k] of SZEM) if (d[k] === szemAlap(k).trim()) d[k] = '';
+  try { await api.setSzem(d); $('#szem').hidden = true; toast('🎭 Személyiség elmentve'); }
+  catch (e) { toast(e.code === 'permission-denied' ? 'Nem menthető: az új firestore.rules még nincs közzétéve.' : 'Nem sikerült menteni: ' + (e.code || e.message)); }
+};
 $('#notifBtn').onclick = () => { if ('Notification' in window) Notification.requestPermission().then(p => toast(p === 'granted' ? 'Értesítések bekapcsolva' : 'Az értesítés nincs engedélyezve')); };
 
 function onChats(list) {
@@ -794,6 +832,7 @@ function startChat() {
   $('#meName').textContent = api.me.name; $('#meAv').textContent = (api.me.name[0] || 'V').toUpperCase();
   showWelcome(); api.watchMine(onMine);
   api.watchStatus(s => { st = s; drawStatus(); });
+  api.watchSzem?.(s => { szem = s || {}; });
   input.focus();
 }
 function startAdmin() {
@@ -806,9 +845,20 @@ function startAdmin() {
     drawAi();
   });
   setInterval(drawAi, 30e3);
-  drawAi(); if (store.get('hgws_hydra_ai') === '1') aiSet(true);
+  api.watchSzem?.(s => { szem = s || {}; });
+  // a gép saját ablakában (?gep) a modell mindig magától bekapcsol, és a hidat közvetlenül éri el (reléablak nélkül)
+  drawAi(); if (GEP || store.get('hgws_hydra_ai') === '1') aiSet(true);
 }
-function route() { api.me.owner && location.hash !== '#lato' ? startAdmin() : startChat(); }
+function route() {
+  // a gép ablaka belépés nélkül semmire nem jó: szóljunk, mit kell tenni
+  if (GEP && !api.me.owner && !$('#gepInfo')) {
+    const a = document.createElement('a'); a.id = 'gepInfo'; a.href = '../../belepes.html';
+    a.textContent = 'Ez a Hydra-gép ablaka, de itt még nem vagy belépve. Kattints ide, lépj be a saját fiókoddal, aztán zárd be ezt az ablakot és indítsd újra a Hydra-hid-inditas.bat fájlt.';
+    a.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99;padding:12px 16px;text-align:center;background:#e8b656;color:#0a0f1a;font-weight:600;text-decoration:none';
+    document.body.appendChild(a);
+  }
+  api.me.owner && location.hash !== '#lato' ? startAdmin() : startChat();
+}
 $('#toChat').onclick = () => { location.hash = 'lato'; };
 $('#toAdmin').onclick = () => { location.hash = ''; };
 addEventListener('hashchange', () => { if (api) route(); });
