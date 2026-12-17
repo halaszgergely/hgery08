@@ -2,9 +2,9 @@
      Hydra 8 Ultra  – a válasz a vezérlőpultról jön: kézzel a tulajtól / Zerótól, vagy automatán Zero gépéről
                       (helyi Ollama a tools/hydra-hid.mjs közvetítőn át, amíg a vezérlőpulton a „Qwen” gomb be van kapcsolva).
                       Ha a gép nem fut (meta/hydra.ai nem friss), a látogató „Csatlakozási hiba” üzenetet kap.
-     Hydra 8 Csepp  – a látogató böngészőjében fut, semmi nem megy a szerverre: erős gépen az EuroLLM 1.7B (wllama,
-                      első alkalommal ~1 GB letöltés, utána a böngésző megjegyzi), telefonon / gyenge gépen egy
-                      ELIZA-szerű kulcsszavas válaszoló. A kettő közti váltás a látogató elől rejtve van.
+     Hydra 8 Csepp  – a látogató böngészőjében fut, semmi nem megy a szerverre: az EuroLLM 1.7B (wllama, telefonon is;
+                      első alkalommal ~1 GB letöltés, utána a böngésző megjegyzi). Nincs tartalék válaszoló:
+                      ha a modell nem indul, újrapróbálást kínál.
                       Ezek a beszélgetések csak a böngészőben tárolódnak (localStorage: hgws_hydra_helyi).
    Adatok (firestore.rules „Hydra” szakasz):
      hydra/{uid}            { lastAt, lastText, unread, model, name, t }   t = az aktuális beszélgetés (szál) sorszáma
@@ -15,7 +15,7 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612172244';
+import * as Csepp from '../../js/csepp.js?v=202612172247';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -102,7 +102,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612172244');
+  const core = await import('../../js/core.js?v=202612172247');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -213,7 +213,7 @@ async function fireApi() {
 /* ============================================================
    LÁTOGATÓI NÉZET
    ============================================================ */
-// 0: a vezérlőpult válaszol (Zero gépe vagy kézzel) · 1: a látogató böngészőjében fut (kis modell vagy – titokban – ELIZA)
+// 0: a vezérlőpult válaszol (Zero gépe vagy kézzel) · 1: a látogató böngészőjében fut (a kis modell)
 const MODELS = [['Hydra 8 Ultra', 'A legokosabb modellünk összetett feladatokhoz'], ['Hydra 8 Csepp', 'Könnyű modell, a te eszközödön fut – mindig elérhető']];
 const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
 const THOUGHTS = ['Gondolkodik…', 'Víznyomás felépítése…', 'Neurális csővezetékek átöblítése…', 'Szórófejek kalibrálása…', 'Adatfolyam szűrése…', 'Válasz lecsepegtetése…', 'Még egy csepp türelem…', 'Ez egy mély vizű kérdés…'];
@@ -407,8 +407,7 @@ setInterval(drawStatus, 30e3);
 
 /* ============================================================
    HYDRA 8 CSEPP – a látogató böngészőjében fut, a szerverre semmi nem megy
-   Erős gépen az EuroLLM 1.7B (wllama), különben – vagy ha a modell nem tölthető be – az ELIZA-szerű válaszoló.
-   A látogató a kettő közti váltásról nem tud: mindkettő „Hydra 8 Csepp”.
+   Az EuroLLM 1.7B (wllama) válaszol – nincs tartalék válaszoló és nincs átváltás más modellre.
    ============================================================ */
 const HELYI = 'hgws_hydra_helyi';
 let helyi = [];
@@ -417,17 +416,11 @@ const saveHelyi = () => store.set(HELYI, JSON.stringify(helyi.slice(-400)));
 const wait = t => new Promise(r => setTimeout(r, t));
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
-// fut-e itt a kis modell: telefonon is (lassabban, de rendes választ ad). Próbához: ?kis=modell / ?kis=eliza
-const eros = Q.get('kis') === 'eliza' ? false : Q.get('kis') === 'modell' ? true : Csepp.futhat();
 const mobilGep = Csepp.mobil();
 
-let elizaUtolso = '';
-function eliza(text) {
-  return (elizaUtolso = Csepp.eliza(text, elizaUtolso));
-}
 
 /* ---------- a kis modell (wllama): első alkalommal letöltés, utána a böngésző tárából indul ---------- */
-let kis = null, kisKesz = false, kisHiba = false, kisProg = null, kisRossz = 0;
+let kis = null, kisKesz = false, kisProg = null;
 function loadKis() {
   if (!kis) kis = (async () => {
     const base = `https://cdn.jsdelivr.net/npm/@wllama/wllama@${WLLAMA_VER}/esm/`;
@@ -484,43 +477,51 @@ function kerdezLetolt(t) {
     if (cur === t) { thread.appendChild(d); toBottom(); } else res(false);
   });
 }
-async function sendLocal(text) {
-  busyLocal = true; input.value = ''; autosize();
-  const t = cur, id = () => 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const u = { id: id(), role: 'user', text, at: Date.now(), t, local: true };
-  helyi.push(u); all.push(u); saveHelyi();
-  addUser(text); lastRole = 'user'; drawThreads(); toBottom();
-  let out = '', d = null, nem = false;
-  if (eros && !kisHiba && mobilGep && !kisKesz && store.get(KIS_OK) !== '1' && !(await Csepp.letoltve())) nem = !(await kerdezLetolt(t));
-  if (eros && !kisHiba && !nem) {
-    // ha elsőre nem sikerül (pl. megszakadt a letöltés), még egyszer nekifut – csak két egymás utáni kudarc után vált a tartalékra
-    for (let k = 0; k < 2 && !out; k++) {
-      try { ({ text: out, d } = await kisValasz(t)); kisRossz = 0; }
-      catch (e) { console.warn('Hydra Csepp:', e); kis = null; kisKesz = false; if (++kisRossz >= 3) kisHiba = true; }
-      $('#wake')?.remove();
-      if (!out && d) { d.remove(); d = null; }
-    }
+// a kis modell válasza – ha elsőre nem sikerül (pl. megszakadt a letöltés), még egyszer nekifut
+async function kisProbal(t) {
+  let out = '', d = null;
+  for (let k = 0; k < 2 && !out; k++) {
+    try { ({ text: out, d } = await kisValasz(t)); }
+    catch (e) { console.warn('Hydra Csepp:', e); kis = null; kisKesz = false; }
+    $('#wake')?.remove();
+    if (!out && d) { d.remove(); d = null; }
   }
-  // a modell itt nem futott: ha Zero gépe ébren van, az Ultra válaszol helyette (lassabb, de rendes válasz)
-  if (!out && aiLive() && !emberMod() && api.aiqKer) {
-    if (cur === t && !$('#thinking')) showThinking();
-    const ctx = all.filter(m => m.t === t && m.local && m.id !== u.id).slice(-6).map(m => ({ n: m.role === 'ai' ? 'a' : 'u', t: String(m.text).slice(0, 1500) }));
-    try { out = (await api.aiqKer(text, ctx)).trim(); } catch (e) { console.warn('Hydra Csepp → Ultra:', e); }
-  }
-  const viaEliza = !out;
-  if (viaEliza && nem) out = 'Rendben, most nem töltöm le. Letöltés nélkül nem tudok rendesen válaszolni – ha meggondolod, kérdezz újra, vagy válts a Hydra 8 Ultrára.';
-  else if (viaEliza) {
-    out = eliza(text);
-    if (cur === t && !$('#thinking')) showThinking();
-    await wait(900 + Math.random() * 1500);
-  }
-  const a = { id: id(), role: 'ai', text: out, at: Date.now(), t, local: true };
+  return { out, d };
+}
+/* nem sikerült elindítani a modellt: nincs kamu válasz, csak újrapróbálás */
+function showKisHiba(t) {
+  hideThinking();
+  const d = document.createElement('div'); d.className = 'connerr'; d.id = 'connerr';
+  d.innerHTML = `<span class="ce">⚠️</span><div><b>Most nem sikerült elindulnom</b><button id="kisUjra">Újrapróbálom</button></div>`;
+  d.querySelector('#kisUjra').onclick = () => { d.remove(); kisUjra(t); };
+  if (cur === t) { thread.appendChild(d); toBottom(); }
+}
+async function kisVege(t, out, d) {
+  const a = { id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), role: 'ai', text: out, at: Date.now(), t, local: true };
   helyi.push(a); all.push(a); saveHelyi();
-  busyLocal = false;
   if (cur === t) {
-    if (d && d.isConnected) aiDone(d, out); else await addAI(out, viaEliza);
+    if (d && d.isConnected) aiDone(d, out); else await addAI(out, false);
     lastRole = 'ai'; hideThinking(); toBottom();
   }
+}
+async function kisUjra(t) {
+  if (busyLocal) return; busyLocal = true;
+  try { const { out, d } = await kisProbal(t); if (out) await kisVege(t, out, d); else showKisHiba(t); }
+  finally { busyLocal = false; }
+}
+async function sendLocal(text) {
+  busyLocal = true; input.value = ''; autosize();
+  const t = cur;
+  const u = { id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), role: 'user', text, at: Date.now(), t, local: true };
+  helyi.push(u); all.push(u); saveHelyi();
+  addUser(text); lastRole = 'user'; drawThreads(); toBottom();
+  try {
+    if (mobilGep && !kisKesz && store.get(KIS_OK) !== '1' && !(await Csepp.letoltve()) && !(await kerdezLetolt(t))) {
+      await kisVege(t, 'Rendben, most nem töltöm le. Letöltés nélkül nem tudok válaszolni – ha meggondolod, kérdezz újra.', null); return;
+    }
+    const { out, d } = await kisProbal(t);
+    if (out) await kisVege(t, out, d); else showKisHiba(t);
+  } finally { busyLocal = false; }
 }
 
 /* ============================================================
