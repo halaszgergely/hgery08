@@ -1,28 +1,28 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612171153';
-import * as Tema from './tema.js?v=202612171153';
+import { lang as curLang, setLang } from './i18n.js?v=202612171842';
+import * as Tema from './tema.js?v=202612171842';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612171153';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612171153';
-import * as Admin from './admin.js?v=202612171153';
-import * as Browse from './browse.js?v=202612171153';
-import * as Notif from './notif.js?v=202612171153';
-import * as Profile from './profile.js?v=202612171153';
-import * as Party from './party.js?v=202612171153';
-import * as Premier from './premier.js?v=202612171153';
-import * as Ideas from './ideas.js?v=202612171153';
-import * as Player from './player.js?v=202612171153';
-import * as Cmdk from './cmdk.js?v=202612171153';
-import * as Stk from './stickers.js?v=202612171153';
-import * as Csepp from './csepp.js?v=202612171153';
-import * as Friends from './friends.js?v=202612171153';
-import * as Bo from './bo-ui.js?v=202612171153';
-import * as Tabs from './tabs.js?v=202612171153';
-import * as Eszkozok from './eszkozok.js?v=202612171153';
-import { bootOut, pageIn, I } from './fx.js?v=202612171153';
-import * as Settings from './beallitasok.js?v=202612171153';
-import * as JB from './jatek-beall.js?v=202612171153';
-import * as EB from './eszkoz-beall.js?v=202612171153';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612171842';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612171842';
+import * as Admin from './admin.js?v=202612171842';
+import * as Browse from './browse.js?v=202612171842';
+import * as Notif from './notif.js?v=202612171842';
+import * as Profile from './profile.js?v=202612171842';
+import * as Party from './party.js?v=202612171842';
+import * as Premier from './premier.js?v=202612171842';
+import * as Ideas from './ideas.js?v=202612171842';
+import * as Player from './player.js?v=202612171842';
+import * as Cmdk from './cmdk.js?v=202612171842';
+import * as Stk from './stickers.js?v=202612171842';
+import * as Csepp from './csepp.js?v=202612171842';
+import * as Friends from './friends.js?v=202612171842';
+import * as Bo from './bo-ui.js?v=202612171842';
+import * as Tabs from './tabs.js?v=202612171842';
+import * as Eszkozok from './eszkozok.js?v=202612171842';
+import { bootOut, pageIn, I } from './fx.js?v=202612171842';
+import * as Settings from './beallitasok.js?v=202612171842';
+import * as JB from './jatek-beall.js?v=202612171842';
+import * as EB from './eszkoz-beall.js?v=202612171842';
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
 
@@ -76,6 +76,12 @@ const U = id => S.users.get(id) || { id, name: 'Ismeretlen', color: '#55606f' };
 /* Hydra (Hydra 8 Csepp) a közösségi csetben: aki @Hydra-val megszólítja, annak a böngészője futtatja és küldi el a választ (bot: 'hydra') */
 const HYDRA = { id: 'hydra', name: 'Hydra', color: '#3aa7ff', photoURL: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#0d2a44"/><defs><linearGradient id="a" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#5fd8ff"/><stop offset="1" stop-color="#1565c0"/></linearGradient></defs><path fill="url(#a)" d="M16 5C16 5 8.5 14 8.5 19a7.5 7.5 0 0 0 15 0C23.5 14 16 5 16 5z"/><path fill="#fff" opacity=".55" d="M12.6 18.6c0 2.3 1.4 4 3.2 4.4-.3.7-1 .8-1.7.6-1.8-.7-2.9-2.6-2.7-4.7.1-.7 1.2-.8 1.2-.3z"/></svg>') };
 const HYDRA_RE = /(^|[^\p{L}\p{N}_])@hydra(?![\p{L}\p{N}_])/iu;
+/* Neptun = a Hydra 8 Ultra a közösségben: Zero gépén fut, a Hydra vezérlőpultja válaszol (aiq kérés → válasz → a kérdező küldi el).
+   Online, ha a vezérlőpulton a modell be van kapcsolva (meta/hydra: mod 'ai' + friss szívverés). */
+const NEPTUN = { id: 'neptun', name: 'Neptun', color: '#8a7dff', photoURL: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2a8a"/><stop offset="1" stop-color="#0c1440"/></linearGradient><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset="1" stop-color="#e0a838"/></linearGradient></defs><rect width="32" height="32" fill="url(#b)"/><path fill="url(#g)" d="M15 26V13h-3.2L9 6.5l1.6-.6 1.6 3.9H15V4h2v5.8h2.8l1.6-3.9 1.6.6-2.8 6.5H17v13z"/><path fill="none" stroke="#7ad8ff" stroke-width="1.6" stroke-linecap="round" d="M5 27q2.75-2 5.5 0t5.5 0 5.5 0 5.5 0"/></svg>') };
+const NEPTUN_RE = /(^|[^\p{L}\p{N}_])@neptun(?![\p{L}\p{N}_])/iu;
+const AIS = [HYDRA, NEPTUN], aiOf = m => m?.bot === 'neptun' ? NEPTUN : m?.bot === 'hydra' ? HYDRA : null;
+const ultraOn = () => { const h = S.hydraMeta; if (!h || h.mod === 'ember' || !h.ai) return false; const t = toDate(h.aiAt || h.at); return !!t && Date.now() - t < 150e3; };
 /* tömeges megemlítés (mint Discordon): @everyone – mindenki, @here – aki most online, @<Rang> – az adott rang tagjai.
    Csak moderálási joggal (moderate) értesít; másnál sima szöveg marad. */
 const MASS = ['everyone', 'here'];
@@ -150,6 +156,10 @@ if (notConfigured) {
 function start() {
   Settings.init({ S, uid, isOwner, roleLabel: m => roleOf(roleKey(m)).label });
   FB.onSnapshot(FB.doc(db, 'meta', 'tema'), s => Tema.setAdmin(s.data()?.mod), () => {});
+  // a Hydra 8 Ultra (Neptun) jelenléte – az oldalsáv ebből mutatja, ébren van-e
+  FB.onSnapshot(FB.doc(db, 'meta', 'hydra'), s => { S.hydraMeta = s.data({ serverTimestamps: 'estimate' }) || null; renderOnline(); renderMembers(); }, () => {});
+  setInterval(() => { renderOnline(); renderMembers(); }, 60e3);
+  aiqPending();
   // Kezelés → Játékok: láthatóság, kategória, jelvények – a listák élőben frissülnek
   FB.onSnapshot(FB.doc(db, 'meta', 'jatekok'), s => { const j = s.data()?.j || {}; try { localStorage.setItem('hgws_jatekok', JSON.stringify(j)); } catch (_) {}
     JB.alkalmaz(j); const r = S.route || {}; if (r.view === 'home' || r.view === 'unlisted' || (r.view === 'arcade' && !r.id)) route(true); }, () => {});
@@ -519,7 +529,7 @@ function renderOnline() {
   const on = [...S.users.values()].filter(u => isOnline(u) && !u.banned).sort((a, b) => rankOfUser(b) - rankOfUser(a) || a.name.localeCompare(b.name, 'hu'));
   const gs = [...(S.guests?.values() || [])].filter(g => isOnline(g) && typeof g.nick === 'string').sort((a, b) => a.nick.localeCompare(b.nick, 'hu'));
   $('#onCount').textContent = on.length + gs.length;
-  $('#onList').innerHTML = on.map(u => `<button class="onu" data-u="${esc(u.id)}" title="${esc(u.name)}"><span class="avw">${avatar(u, 34)}<i class="on y"></i></span><b style="color:${roleColor(u) || 'inherit'}">${esc(u.name)}</b></button>`).join('')
+  $('#onList').innerHTML = AIS.filter(a => a === HYDRA || ultraOn()).map(a => `<button class="onu" data-ai="${a.name}" title="${a.name} (AI)"><span class="avw">${avatar(a, 34)}<i class="on y"></i></span><b style="color:${a.color}">${a.name}</b></button>`).join('') + on.map(u => `<button class="onu" data-u="${esc(u.id)}" title="${esc(u.name)}"><span class="avw">${avatar(u, 34)}<i class="on y"></i></span><b style="color:${roleColor(u) || 'inherit'}">${esc(u.name)}</b></button>`).join('')
     + gs.map(g => `<button class="onu" data-gu="${esc(g.id)}" data-gn="${esc(g.nick)}" title="${esc(g.nick)} (vendég)"><span class="avw"><span style="width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--bg3);font-size:1rem">🎮</span><i class="on y"></i></span><b style="opacity:.75">${esc(g.nick)}</b></button>`).join('');
 }
 
@@ -533,7 +543,10 @@ function renderMembers() {
   // online tagok rangok szerint csoportosítva (a „Tag” rangúak az „Online” csoportba kerülnek)
   const staffRoles = Object.entries(ROLES).filter(([k]) => k !== 'user').sort((a, b) => b[1].rank - a[1].rank);
   const known = new Set(staffRoles.map(([k]) => k));
-  $('#memList').innerHTML = staffRoles.map(([k, r]) => grp(esc(r.label), by(on, k), 1)).join('')
+  const aiBtn = (a, y) => `<button class="mi${y ? ' y' : ''}" data-ai="${a.name}" title="${a === NEPTUN ? 'Hydra 8 Ultra' : 'Hydra 8 Csepp'}"><span class="avw">${avatar(a, 32)}<i class="on${y ? ' y' : ''}"></i></span><b style="color:${a.color}">${a.name}</b><span class="rb" style="--rc:${a.color};margin-left:auto">AI</span></button>`;
+  const ais = AIS.map(a => [a, a === HYDRA || ultraOn()]), aiOnN = ais.filter(([, y]) => y).length;
+  $('#memList').innerHTML = `<div class="cat">AI — ${aiOnN}</div>` + ais.map(([a, y]) => aiBtn(a, y)).join('')
+    + staffRoles.map(([k, r]) => grp(esc(r.label), by(on, k), 1)).join('')
     + grp('Online', on.filter(u => !known.has(roleKey(u))).sort((a, b) => a.name.localeCompare(b.name, 'hu')), 1)
     + grp('Offline', off.sort((a, b) => a.name.localeCompare(b.name, 'hu')), 0);
   $('#memCount').textContent = `${on.length} online`;
@@ -569,10 +582,24 @@ function notifyConv(c) {
   }
 }
 
+/* Neptun válasza, amit a kérdező nem küldött el (közben bezárta az oldalt): betöltéskor elküldjük */
+async function aiqPending() {
+  if (S.guest || !S.user) return;
+  try {
+    const s = await FB.getDocs(FB.query(FB.collection(db, 'aiq'), FB.where('uid', '==', uid())));
+    for (const d of s.docs) { const x = d.data();
+      if (x.st === 'kesz' && x.answer && !x.posted) await postTo(x.kind, x.room, { uid: uid(), text: x.answer, bot: 'neptun', aiq: d.id, replyTo: { id: x.qid, uid: uid(), text: String(x.q).slice(0, 140) }, createdAt: FB.serverTimestamp() }, null).then(() => FB.updateDoc(d.ref, { posted: true })).catch(e => console.warn('Neptun', e));
+      else if (x.st !== 'var' && (x.posted || x.st !== 'kesz')) FB.deleteDoc(d.ref).catch(() => {});
+      else if (x.st === 'var' && Date.now() - (toDate(x.at) || 0) > 15 * 60e3) FB.deleteDoc(d.ref).catch(() => {}); }
+  } catch (e) { console.warn('Neptun', e); }
+}
+
 /* ===================== GLOBÁLIS KATTINTÁSOK ===================== */
 function globalClick(e) {
   if (!S.guest && e.target.closest('[data-fr]:not([data-fr=msg]):not([data-fr=more])')) { Friends.onAction(e); return; }
   const gu = e.target.closest('[data-gu]'); if (gu) { e.preventDefault(); return Browse.lbProfile(gu.dataset.gu, gu.dataset.gn); }
+  // AI az oldalsávban: a megszólítás bekerül az írómezőbe
+  const ai = e.target.closest('[data-ai]'); if (ai) { const ta = $('#mtext'); if (ta) { ta.value = (ta.value && !/\s$/.test(ta.value) ? ta.value + ' ' : ta.value) + '@' + ai.dataset.ai + ' '; ta.dispatchEvent(new Event('input')); ta.focus(); } return; }
   const u = e.target.closest('[data-u]');
   if (u && !e.target.closest('.pop')) { e.preventDefault(); return profile(u.dataset.u, u); }
   if (Browse.onClick(e)) return;
@@ -799,7 +826,7 @@ function groupSettings(c) {
 const DAY = d => d.toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 let mentionRe = null, mentionKey = '';
 function mentions() {
-  const names = [...new Set([...[...S.users.values()].map(u => u.name), HYDRA.name, ...MASS, ...pingRoles().map(([, r]) => r.label)])].filter(Boolean).sort((a, b) => b.length - a.length);
+  const names = [...new Set([...[...S.users.values()].map(u => u.name), HYDRA.name, NEPTUN.name, ...MASS, ...pingRoles().map(([, r]) => r.label)])].filter(Boolean).sort((a, b) => b.length - a.length);
   const k = names.join('|'); if (k === mentionKey) return mentionRe;
   mentionKey = k; mentionRe = names.length ? new RegExp('@(' + names.map(n => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'g') : null;
   return mentionRe;
@@ -930,14 +957,14 @@ class Chat {
     this.markRead();
   }
   msgHtml(m, cont) {
-    const bot = m.bot === 'hydra', u = bot ? HYDRA : U(m.uid), mine = m.uid === uid() && !bot, t = toDate(m.createdAt);
+    const ai = aiOf(m), bot = !!ai, u = ai || U(m.uid), mine = m.uid === uid() && !bot, t = toDate(m.createdAt);
     const me = !bot && pingsMe(m.text || '', U(m.uid));
     const canDel = mine || (bot && m.uid === uid()) || (this.kind === 'chan' && can('deleteMessages') && m.uid !== OWNER_UID);
     const rx = Object.entries(m.reactions || {}).filter(([, l]) => l?.length);
     const rep = m.replyTo ? `<div class="rep" data-jump="${esc(m.replyTo.id)}">${avatar(U(m.replyTo.uid), 16)}<b>${esc(U(m.replyTo.uid).name)}</b><span>${esc(m.replyTo.text || '🎬 film')}</span></div>` : '';
     return `<div class="msg${cont ? ' cont' : ''}${me ? ' mention' : ''}" data-id="${esc(m.id)}">
       <div class="mg">${cont ? `<time>${t ? t.toLocaleTimeString((globalThis.HG_LOC || 'hu-HU'), { hour: '2-digit', minute: '2-digit' }) : ''}</time>` : `<span${bot ? '' : ` data-u="${esc(u.id)}"`}>${avatar(u, 40)}</span>`}</div>
-      <div class="mb">${rep}${cont ? '' : `<div class="mh">${bot ? `<b class="un" style="color:${HYDRA.color}">Hydra</b><span class="rb" style="--rc:#5fd8ff" title="${esc('Hydra 8 Csepp · kérte: ' + U(m.uid).name)}">AI</span>` : nameHtml(u) + roleBadge(u) + tagPills(u)}<time title="${t ? t.toLocaleString((globalThis.HG_LOC || 'hu-HU')) : ''}">${m.pending ? 'küldés…' : timeLabel(m.createdAt)}</time></div>`}
+      <div class="mb">${rep}${cont ? '' : `<div class="mh">${bot ? `<b class="un" style="color:${ai.color}">${ai.name}</b><span class="rb" style="--rc:${ai.color}" title="${esc((ai === NEPTUN ? 'Hydra 8 Ultra' : 'Hydra 8 Csepp') + ' · kérte: ' + U(m.uid).name)}">AI</span>` : nameHtml(u) + roleBadge(u) + tagPills(u)}<time title="${t ? t.toLocaleString((globalThis.HG_LOC || 'hu-HU')) : ''}">${m.pending ? 'küldés…' : timeLabel(m.createdAt)}</time></div>`}
         ${m.text ? `<div class="mt${onlyEmoji(m.text) ? ' big' : ''}">${fmt(m.text)}${m.editedAt ? '<span class="ed">(szerkesztve)</span>' : ''}</div>` : ''}
         ${m.sticker ? Stk.stickerHtml(m.sticker) : ''}${m.poll ? pollHtml(m) : ''}${m.film ? filmCard(m.film) : ''}${m.track ? trackCard(m.track) : ''}${m.poll ? '' : ytEmbeds(m.text)}
         ${rx.length ? `<div class="reacts">${rx.map(([e, l]) => `<button data-rx="${esc(e)}" class="${l.includes(uid()) ? 'me' : ''}" title="${esc(l.map(i => U(i).name).join(', '))}">${Stk.reactLabel(e)}<b>${l.length}</b></button>`).join('')}</div>` : ''}
@@ -1033,7 +1060,7 @@ class Chat {
     const q = m[2].toLowerCase();
     const spec = this.kind === 'chan' && massOk(S.me) ? [...MASS.map(n => ({ id: '@' + n, name: n, sp: 1 })),
       ...pingRoles().map(([k, r]) => ({ id: '@' + k, name: r.label, sp: 1, c: r.color }))].filter(x => x.name.toLowerCase().startsWith(q)) : [];
-    const list = [...spec, ...(this.kind === 'chan' && 'hydra'.startsWith(q) ? [HYDRA] : []), ...[...S.users.values()].filter(u => !u.banned && u.name.toLowerCase().startsWith(q))].slice(0, 8);
+    const list = [...spec, ...AIS.filter(a => a.name.toLowerCase().startsWith(q)), ...[...S.users.values()].filter(u => !u.banned && u.name.toLowerCase().startsWith(q))].slice(0, 8);
     if (!list.length) return;
     const r = ta.getBoundingClientRect();
     const el = document.createElement('div'); el.className = 'pop'; el.style.cssText = `left:${r.left}px;bottom:${innerHeight - r.top + 8}px;min-width:220px;padding:.3rem`;
@@ -1103,7 +1130,7 @@ class Chat {
     if (!text && !film && !track) return;
     // @Hydra: ha a modell még nincs letöltve ezen a gépen, előbb rákérdezünk (~1 GB); „Nem” → az üzenet nem megy el
     let hyLe = false;
-    if (this.kind === 'chan' && HYDRA_RE.test(text) && !S.guest) {
+    if (HYDRA_RE.test(text) && !S.guest) {
       if (await Csepp.allapot() === 'letoltes') {
         if (!await confirmBox('A Hydra válaszához egyszer le kell tölteni a modellt (kb. 1 GB). Utána a böngésződ megjegyzi. Biztosan elküldöd?', 'Igen', false, 'Nem')) return;
         hyLe = true;
@@ -1118,7 +1145,8 @@ class Chat {
     try {
       const posted = await postTo(this.kind, this.id, data, this.conv);
       // megemlítések (@név) → értesítés a csatornában (privátban a beszélgetés maga jelez)
-      if (this.kind === 'chan' && HYDRA_RE.test(text)) this.hydra(posted, text, hyLe);
+      if (HYDRA_RE.test(text)) this.hydra(posted, text, hyLe);
+      if (NEPTUN_RE.test(text)) this.neptun(posted, text);
       if (this.kind === 'chan' && text.includes('@')) {
         const { ids, ok } = pingTargets(text, S.me), low = text.toLowerCase();
         const kit = ok && wordAt(low, 'everyone') ? 'mindenkit (@everyone)' : ok && wordAt(low, 'here') ? 'az online tagokat (@here)' : 'téged';
@@ -1129,17 +1157,40 @@ class Chat {
     catch (e) { toast(errText(e), true); if (ta && textIn == null && !ta.value) { ta.value = text; ta.dispatchEvent(new Event('input')); } }
   }
   /* @Hydra: a válasz ebben a böngészőben készül (Hydra 8 Csepp), és válaszként kerül a csatornába */
-  async hydra(qid, text, letolthet = false) {
+  async hydra(qid, text, letolthet = false, depth = 0) {
     if (this.hyBusy || S.guest) return; this.hyBusy = true; const cid = this.id, kind = this.kind, conv = this.conv;
     try {
-      const hist = this.msgs.filter(m => m.text && !m.poll).slice(-6).map(m => ({ nev: m.bot ? 'Hydra' : U(m.uid).name, text: m.text, ai: m.bot === 'hydra' }));
+      const hist = this.msgs.filter(m => m.text && !m.poll).slice(-6).map(m => ({ nev: aiOf(m)?.name || U(m.uid).name, text: m.text, ai: m.bot === 'hydra' }));
       if (!hist.length || hist[hist.length - 1].text !== text) hist.push({ nev: S.me.name, text, ai: false });
       let lp = -1;
       const prog = ({ loaded, total }) => { if (!total) return; const p = Math.floor(loaded / total * 10); if (p === lp) return; lp = p; toast(loaded < total ? `Hydra letöltése: ${Math.round(loaded / 1048576)} / ${Math.round(total / 1048576)} MB` : 'Hydra ébred…'); };
       const out = (await Csepp.csetValasz(hist, { letolthet, prog })).slice(0, 2000);
-      if (out) await postTo(kind, cid, { uid: uid(), text: out, bot: 'hydra', replyTo: { id: qid, uid: uid(), text: text.slice(0, 140) }, createdAt: FB.serverTimestamp() }, conv);
+      if (out) { const id = await postTo(kind, cid, { uid: uid(), text: out, bot: 'hydra', replyTo: { id: qid, uid: uid(), text: text.slice(0, 140) }, createdAt: FB.serverTimestamp() }, conv);
+        // néha Neptun is hozzászól (ha ébren van) – legfeljebb néhány kör egymással
+        if (depth < 3 && ultraOn() && this.id === cid && (NEPTUN_RE.test(out) || Math.random() < .3)) setTimeout(() => this.neptun(id, out, depth + 1, 'Hydra'), 1500); }
     } catch (e) { toast(errText(e), true); }
     finally { this.hyBusy = false; }
+  }
+  /* @Neptun: kérés a vezérlőpultnak (aiq); a választ ez a böngésző küldi el a szobába. Ha a gép nincs bekapcsolva, nem kérdez. */
+  async neptun(qid, text, depth = 0, nev = null) {
+    if (S.guest || this.npBusy) return;
+    if (!ultraOn()) { if (!depth) toast('Neptun most nem elérhető – Zero gépe ki van kapcsolva'); return; }
+    this.npBusy = true; const cid = this.id, kind = this.kind, conv = this.conv;
+    try {
+      const ctx = this.msgs.filter(m => m.text && !m.poll && m.id !== qid).slice(-6).map(m => ({ n: (aiOf(m)?.name || U(m.uid).name).slice(0, 40), t: m.text.slice(0, 600) }));
+      const rn = kind === 'chan' ? (this.chan?.name || '') : (this.conv?.name || 'privát beszélgetés');
+      const ref = await FB.addDoc(FB.collection(db, 'aiq'), { uid: uid(), ai: 'neptun', kind, room: cid, rn: String(rn).slice(0, 60), nev: (nev || S.me.name).slice(0, 40), q: text.slice(0, 2000), qid, ctx, depth, st: 'var', at: FB.serverTimestamp(), posted: false });
+      const d = await new Promise(res => { const t = setTimeout(() => { off(); res(null); }, 6 * 60e3), off = FB.onSnapshot(ref, s => { const x = s.data(); if (x && x.st !== 'var') { clearTimeout(t); off(); res(x); } }, () => { clearTimeout(t); off(); res(null); }); });
+      if (!d || d.st !== 'kesz' || !d.answer) { if (!depth) toast(d?.st === 'lejart' ? 'Neptun nem ért rá válaszolni' : 'Neptun most nem tudott válaszolni', true); FB.deleteDoc(ref).catch(() => {}); return; }
+      await this.neptunPost(ref.id, d, kind, cid, conv);
+    } catch (e) { toast(errText(e), true); }
+    finally { this.npBusy = false; }
+  }
+  async neptunPost(aiqId, d, kind, cid, conv) {
+    const id = await postTo(kind, cid, { uid: uid(), text: d.answer, bot: 'neptun', aiq: aiqId, replyTo: { id: d.qid, uid: uid(), text: String(d.q).slice(0, 140) }, createdAt: FB.serverTimestamp() }, conv);
+    FB.updateDoc(FB.doc(db, 'aiq', aiqId), { posted: true }).catch(() => {});
+    // néha Hydra is hozzászól
+    if ((d.depth || 0) < 3 && this.id === cid && (HYDRA_RE.test(d.answer) || Math.random() < .3)) setTimeout(() => this.hydra(id, d.answer, false, (d.depth || 0) + 1), 1200);
   }
   async sendSticker(id) {
     if (!Stk.sticker(id)) return;
