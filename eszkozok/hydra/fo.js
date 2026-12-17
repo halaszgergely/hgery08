@@ -15,7 +15,7 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612171153';
+import * as Csepp from '../../js/csepp.js?v=202612171843';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -95,7 +95,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612171153');
+  const core = await import('../../js/core.js?v=202612171843');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -181,6 +181,9 @@ async function fireApi() {
       try { await FB.setDoc(FB.doc(db, 'meta', 'hydra'), { online: true, at: FB.serverTimestamp(), mod: m }, { merge: true }); return true; }
       catch (e) { if (e.code !== 'permission-denied') throw e; return false; }
     },
+    // Neptun: a közösségi cset kérései (aiq) – a vezérlőpult a modellel válaszol, a kérdező küldi el a szobába
+    watchAiq(cb) { return FB.onSnapshot(FB.query(FB.collection(db, 'aiq'), FB.where('st', '==', 'var')), s => cb(rows(s)), e => console.warn('aiq', e)); },
+    aiqDone(id, d) { return FB.updateDoc(FB.doc(db, 'aiq', id), { ...d, doneAt: FB.serverTimestamp() }); },
     async del(id) {
       const s = await FB.getDocs(FB.collection(db, 'hydra', id, 'msgs'));
       await Promise.all(s.docs.map(d => FB.deleteDoc(d.ref)));
@@ -634,7 +637,27 @@ function aiSweep() {
     if (String(c.lastText || '').startsWith('🤖 ') || Date.now() - ms(c.lastAt) > 15 * 60e3 || aiBusy.has(c.id) || (aiTries[key] || 0) >= 2) continue;
     aiBusy.add(c.id); aiSor.push({ id: c.id, c, key });
   }
-  aiJelez(); aiPump();
+  aiJelez(); aiPump(); aiqPump();
+}
+/* Neptun – a közösségi cset kérései: ugyanaz a gép és híd, a hídon rögzített „Neptun” személyiséggel */
+let aiqList = [], aiqMost = false; const aiqVolt = new Set();
+function onAiq(l) { aiqList = l; aiqPump(); }
+async function aiqPump() {
+  if (aiqMost) return; aiqMost = true;
+  try {
+    while (aiActive()) {
+      const q = aiqList.filter(x => !aiqVolt.has(x.id)).sort((a, b) => ms(a.at) - ms(b.at))[0]; if (!q) break;
+      aiqVolt.add(q.id);
+      if (Date.now() - ms(q.at) > 10 * 60e3) { api.aiqDone(q.id, { st: 'lejart' }).catch(() => {}); continue; }
+      try {
+        const ctx = (q.ctx || []).map(c => `${String(c.n || '?').slice(0, 40)}: ${String(c.t || '').slice(0, 600)}`).join('\n');
+        const content = (ctx ? `A(z) ${q.kind === 'chan' ? '#' : ''}${q.rn || 'beszélgetés'} szobában az utolsó üzenetek:\n${ctx}\n\n` : '') + `${q.nev || 'Valaki'} ezt írta neked: ${String(q.q).slice(0, 2000)}`;
+        const r = await hid('chat', { messages: [{ role: 'user', content }], persona: 'neptun' });
+        const text = r.ok ? String(r.data?.text || '').trim().slice(0, 3800) : '';
+        await api.aiqDone(q.id, text ? { st: 'kesz', answer: text } : { st: 'hiba' });
+      } catch (e) { console.warn('Neptun:', e); api.aiqDone(q.id, { st: 'hiba' }).catch(() => {}); }
+    }
+  } finally { aiqMost = false; }
 }
 function aiJelez() {
   const ir = (id, elol) => {
@@ -775,7 +798,7 @@ function startChat() {
 }
 function startAdmin() {
   view('admin'); if (adminStarted) return; adminStarted = true;
-  api.watchChats(onChats); setOnline(true);
+  api.watchChats(onChats); api.watchAiq?.(onAiq); setOnline(true);
   // a főkapcsoló állása a közös meta/hydra-ból jön (ha a másik válaszoló átállítja, itt is átvált)
   api.watchStatus(s => {
     stA = s;
