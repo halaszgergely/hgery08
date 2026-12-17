@@ -1,5 +1,5 @@
 // HGWS – felugró ablakok, emoji-választó, képtömörítés
-import { $, esc } from './core.js?v=202612171143';
+import { $, esc } from './core.js?v=202612171146';
 
 export const EMOJIS = ['👍', '❤️', '😂', '🔥', '💧', '😮', '😢', '😡', '🎉', '👏', '🙏', '💯', '😎', '🤔', '👀', '🤣',
   '😍', '🥲', '😅', '🙃', '🤝', '💪', '🚿', '🌱', '🌊', '🏆', '⭐', '✅', '❌', '🍿', '🎬', '🎮'];
@@ -23,10 +23,10 @@ export function modal({ title, body = '', foot = '', cls = '', onClose } = {}) {
   return el;
 }
 
-export function confirmBox(text, okLabel = 'Igen', danger = true) {
+export function confirmBox(text, okLabel = 'Igen', danger = true, noLabel = 'Mégse') {
   return new Promise(res => {
     const m = modal({ title: 'Biztos?', body: `<p style="color:var(--ink2);line-height:1.55">${esc(text)}</p>`,
-      foot: `<button class="btn plain" data-x>Mégse</button><button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(okLabel)}</button>`,
+      foot: `<button class="btn plain" data-x>${esc(noLabel)}</button><button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(okLabel)}</button>`,
       onClose: () => res(false) });
     m.querySelector('[data-ok]').onclick = () => { res(true); m.remove(); };
   });
