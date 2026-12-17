@@ -1,28 +1,28 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612172247';
-import * as Tema from './tema.js?v=202612172247';
+import { lang as curLang, setLang } from './i18n.js?v=202612172250';
+import * as Tema from './tema.js?v=202612172250';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612172247';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612172247';
-import * as Admin from './admin.js?v=202612172247';
-import * as Browse from './browse.js?v=202612172247';
-import * as Notif from './notif.js?v=202612172247';
-import * as Profile from './profile.js?v=202612172247';
-import * as Party from './party.js?v=202612172247';
-import * as Premier from './premier.js?v=202612172247';
-import * as Ideas from './ideas.js?v=202612172247';
-import * as Player from './player.js?v=202612172247';
-import * as Cmdk from './cmdk.js?v=202612172247';
-import * as Stk from './stickers.js?v=202612172247';
-import * as Csepp from './csepp.js?v=202612172247';
-import * as Friends from './friends.js?v=202612172247';
-import * as Bo from './bo-ui.js?v=202612172247';
-import * as Tabs from './tabs.js?v=202612172247';
-import * as Eszkozok from './eszkozok.js?v=202612172247';
-import { bootOut, pageIn, I } from './fx.js?v=202612172247';
-import * as Settings from './beallitasok.js?v=202612172247';
-import * as JB from './jatek-beall.js?v=202612172247';
-import * as EB from './eszkoz-beall.js?v=202612172247';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612172250';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612172250';
+import * as Admin from './admin.js?v=202612172250';
+import * as Browse from './browse.js?v=202612172250';
+import * as Notif from './notif.js?v=202612172250';
+import * as Profile from './profile.js?v=202612172250';
+import * as Party from './party.js?v=202612172250';
+import * as Premier from './premier.js?v=202612172250';
+import * as Ideas from './ideas.js?v=202612172250';
+import * as Player from './player.js?v=202612172250';
+import * as Cmdk from './cmdk.js?v=202612172250';
+import * as Stk from './stickers.js?v=202612172250';
+import * as Csepp from './csepp.js?v=202612172250';
+import * as Friends from './friends.js?v=202612172250';
+import * as Bo from './bo-ui.js?v=202612172250';
+import * as Tabs from './tabs.js?v=202612172250';
+import * as Eszkozok from './eszkozok.js?v=202612172250';
+import { bootOut, pageIn, I } from './fx.js?v=202612172250';
+import * as Settings from './beallitasok.js?v=202612172250';
+import * as JB from './jatek-beall.js?v=202612172250';
+import * as EB from './eszkoz-beall.js?v=202612172250';
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
 
@@ -543,7 +543,7 @@ function renderMembers() {
   // online tagok rangok szerint csoportosítva (a „Tag” rangúak az „Online” csoportba kerülnek)
   const staffRoles = Object.entries(ROLES).filter(([k]) => k !== 'user').sort((a, b) => b[1].rank - a[1].rank);
   const known = new Set(staffRoles.map(([k]) => k));
-  const aiBtn = (a, y) => `<button class="mi${y ? ' y' : ''}" data-ai="${a.name}" title="${a === NEPTUN ? 'Hydra 8 Ultra' : 'Hydra 8 Csepp'}"><span class="avw">${avatar(a, 32)}<i class="on${y ? ' y' : ''}"></i></span><b style="color:${a.color}">${a.name}</b><span class="rb" style="--rc:${a.color};margin-left:auto">AI</span></button>`;
+  const aiBtn = (a, y) => `<button class="mi${y ? ' y' : ''}" data-ai="${a.name}" title="${a.name} (AI)"><span class="avw">${avatar(a, 32)}<i class="on${y ? ' y' : ''}"></i></span><b style="color:${a.color}">${a.name}</b><span class="rb" style="--rc:${a.color};margin-left:auto">AI</span></button>`;
   const ais = AIS.map(a => [a, a === HYDRA || ultraOn()]), aiOnN = ais.filter(([, y]) => y).length;
   $('#memList').innerHTML = `<div class="cat">AI — ${aiOnN}</div>` + ais.map(([a, y]) => aiBtn(a, y)).join('')
     + staffRoles.map(([k, r]) => grp(esc(r.label), by(on, k), 1)).join('')
@@ -964,7 +964,7 @@ class Chat {
     const rep = m.replyTo ? `<div class="rep" data-jump="${esc(m.replyTo.id)}">${avatar(U(m.replyTo.uid), 16)}<b>${esc(U(m.replyTo.uid).name)}</b><span>${esc(m.replyTo.text || '🎬 film')}</span></div>` : '';
     return `<div class="msg${cont ? ' cont' : ''}${me ? ' mention' : ''}" data-id="${esc(m.id)}">
       <div class="mg">${cont ? `<time>${t ? t.toLocaleTimeString((globalThis.HG_LOC || 'hu-HU'), { hour: '2-digit', minute: '2-digit' }) : ''}</time>` : `<span${bot ? '' : ` data-u="${esc(u.id)}"`}>${avatar(u, 40)}</span>`}</div>
-      <div class="mb">${rep}${cont ? '' : `<div class="mh">${bot ? `<b class="un" style="color:${ai.color}">${ai.name}</b><span class="rb" style="--rc:${ai.color}" title="${esc((ai === NEPTUN ? 'Hydra 8 Ultra' : 'Hydra 8 Csepp') + ' · kérte: ' + U(m.uid).name)}">AI</span>` : nameHtml(u) + roleBadge(u) + tagPills(u)}<time title="${t ? t.toLocaleString((globalThis.HG_LOC || 'hu-HU')) : ''}">${m.pending ? 'küldés…' : timeLabel(m.createdAt)}</time></div>`}
+      <div class="mb">${rep}${cont ? '' : `<div class="mh">${bot ? `<b class="un" style="color:${ai.color}">${ai.name}</b><span class="rb" style="--rc:${ai.color}" title="${esc('kérte: ' + U(m.uid).name)}">AI</span>` : nameHtml(u) + roleBadge(u) + tagPills(u)}<time title="${t ? t.toLocaleString((globalThis.HG_LOC || 'hu-HU')) : ''}">${m.pending ? 'küldés…' : timeLabel(m.createdAt)}</time></div>`}
         ${m.text ? `<div class="mt${onlyEmoji(m.text) ? ' big' : ''}">${fmt(m.text)}${m.editedAt ? '<span class="ed">(szerkesztve)</span>' : ''}</div>` : ''}
         ${m.sticker ? Stk.stickerHtml(m.sticker) : ''}${m.poll ? pollHtml(m) : ''}${m.film ? filmCard(m.film) : ''}${m.track ? trackCard(m.track) : ''}${m.poll ? '' : ytEmbeds(m.text)}
         ${rx.length ? `<div class="reacts">${rx.map(([e, l]) => `<button data-rx="${esc(e)}" class="${l.includes(uid()) ? 'me' : ''}" title="${esc(l.map(i => U(i).name).join(', '))}">${Stk.reactLabel(e)}<b>${l.length}</b></button>`).join('')}</div>` : ''}

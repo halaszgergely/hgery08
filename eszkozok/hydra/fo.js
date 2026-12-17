@@ -1,8 +1,8 @@
 /* HGWS – Hydra „AI”. A látogató chatbotnak látja. Két választható modell van (a beviteli doboz alján):
-     Hydra 8 Ultra  – a válasz a vezérlőpultról jön: kézzel a tulajtól / Zerótól, vagy automatán Zero gépéről
+     Neptun (régen Hydra 8 Ultra) – a válasz a vezérlőpultról jön: kézzel a tulajtól / Zerótól, vagy automatán Zero gépéről
                       (helyi Ollama a tools/hydra-hid.mjs közvetítőn át, amíg a vezérlőpulton a „Qwen” gomb be van kapcsolva).
                       Ha a gép nem fut (meta/hydra.ai nem friss), a látogató „Csatlakozási hiba” üzenetet kap.
-     Hydra 8 Csepp  – a látogató böngészőjében fut, semmi nem megy a szerverre: az EuroLLM 1.7B (wllama, telefonon is;
+     Hydra (régen Hydra 8 Csepp)  – a látogató böngészőjében fut, semmi nem megy a szerverre: az EuroLLM 1.7B (wllama, telefonon is;
                       első alkalommal ~1 GB letöltés, utána a böngésző megjegyzi). Nincs tartalék válaszoló:
                       ha a modell nem indul, újrapróbálást kínál.
                       Ezek a beszélgetések csak a böngészőben tárolódnak (localStorage: hgws_hydra_helyi).
@@ -15,7 +15,7 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612172247';
+import * as Csepp from '../../js/csepp.js?v=202612172250';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -102,7 +102,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612172247');
+  const core = await import('../../js/core.js?v=202612172250');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -214,7 +214,7 @@ async function fireApi() {
    LÁTOGATÓI NÉZET
    ============================================================ */
 // 0: a vezérlőpult válaszol (Zero gépe vagy kézzel) · 1: a látogató böngészőjében fut (a kis modell)
-const MODELS = [['Hydra 8 Ultra', 'A legokosabb modellünk összetett feladatokhoz'], ['Hydra 8 Csepp', 'Könnyű modell, a te eszközödön fut – mindig elérhető']];
+const MODELS = [['Neptun', 'A legokosabb modellünk összetett feladatokhoz'], ['Hydra', 'Könnyű modell, a te eszközödön fut – mindig elérhető']];
 const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
 const THOUGHTS = ['Gondolkodik…', 'Víznyomás felépítése…', 'Neurális csővezetékek átöblítése…', 'Szórófejek kalibrálása…', 'Adatfolyam szűrése…', 'Válasz lecsepegtetése…', 'Még egy csepp türelem…', 'Ez egy mély vizű kérdés…'];
 const CHIPS = ['💧 Mennyit locsoljak ma?', '✍️ Írj egy verset a szórófejekről', '💡 Magyarázd el a PLC-t egyszerűen', '🌊 Mondj egy vizes érdekességet'];
@@ -471,7 +471,7 @@ function kerdezLetolt(t) {
   return new Promise(res => {
     hideThinking();
     const d = document.createElement('div'); d.className = 'wake'; d.id = 'wake';
-    d.innerHTML = `<div class="hero">${logo(48)}</div><div class="wtxt"><b>Letöltsem a Hydra 8 Cseppet?</b><span>Egyszer kb. 1 GB-ot kell letölteni, utána a telefonod megjegyzi. Wi-Fi ajánlott.</span>
+    d.innerHTML = `<div class="hero">${logo(48)}</div><div class="wtxt"><b>Letöltsem a Hydrát?</b><span>Egyszer kb. 1 GB-ot kell letölteni, utána a telefonod megjegyzi. Wi-Fi ajánlott.</span>
       <div style="display:flex;gap:8px;margin-top:8px"><button class="ce-btn" data-v="1">Igen</button><button class="ce-btn ghost" data-v="0">Nem</button></div></div>`;
     d.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const ok = b.dataset.v === '1'; if (ok) store.set(KIS_OK, '1'); d.remove(); res(ok); };
     if (cur === t) { thread.appendChild(d); toBottom(); } else res(false);
@@ -730,7 +730,7 @@ async function aiAnswer(c) {
   const list = await mine();
   if (!list.length || list[list.length - 1].role !== 'user') return;
   const messages = list.slice(-12).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: String(m.text).slice(0, 4000) }));
-  const r = await hid('chat', { messages, ...(szemOf('ultra') ? { system: szemOf('ultra') } : {}) });
+  const r = await hid('chat', { messages, persona: 'neptun', ...(szemOf('ultra') ? { system: szemOf('ultra') } : {}) });
   if (!r.ok) throw new Error('híd: ' + r.status);
   const text = String(r.data?.text || '').trim().slice(0, 4000);
   if (!text || !aiActive()) return;
