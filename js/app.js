@@ -1,27 +1,28 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612112057';
-import * as Tema from './tema.js?v=202612112057';
+import { lang as curLang, setLang } from './i18n.js?v=202612171143';
+import * as Tema from './tema.js?v=202612171143';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612112057';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612112057';
-import * as Admin from './admin.js?v=202612112057';
-import * as Browse from './browse.js?v=202612112057';
-import * as Notif from './notif.js?v=202612112057';
-import * as Profile from './profile.js?v=202612112057';
-import * as Party from './party.js?v=202612112057';
-import * as Premier from './premier.js?v=202612112057';
-import * as Ideas from './ideas.js?v=202612112057';
-import * as Player from './player.js?v=202612112057';
-import * as Cmdk from './cmdk.js?v=202612112057';
-import * as Stk from './stickers.js?v=202612112057';
-import * as Friends from './friends.js?v=202612112057';
-import * as Bo from './bo-ui.js?v=202612112057';
-import * as Tabs from './tabs.js?v=202612112057';
-import * as Eszkozok from './eszkozok.js?v=202612112057';
-import { bootOut, pageIn, I } from './fx.js?v=202612112057';
-import * as Settings from './beallitasok.js?v=202612112057';
-import * as JB from './jatek-beall.js?v=202612112057';
-import * as EB from './eszkoz-beall.js?v=202612112057';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612171143';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612171143';
+import * as Admin from './admin.js?v=202612171143';
+import * as Browse from './browse.js?v=202612171143';
+import * as Notif from './notif.js?v=202612171143';
+import * as Profile from './profile.js?v=202612171143';
+import * as Party from './party.js?v=202612171143';
+import * as Premier from './premier.js?v=202612171143';
+import * as Ideas from './ideas.js?v=202612171143';
+import * as Player from './player.js?v=202612171143';
+import * as Cmdk from './cmdk.js?v=202612171143';
+import * as Stk from './stickers.js?v=202612171143';
+import * as Csepp from './csepp.js?v=202612171143';
+import * as Friends from './friends.js?v=202612171143';
+import * as Bo from './bo-ui.js?v=202612171143';
+import * as Tabs from './tabs.js?v=202612171143';
+import * as Eszkozok from './eszkozok.js?v=202612171143';
+import { bootOut, pageIn, I } from './fx.js?v=202612171143';
+import * as Settings from './beallitasok.js?v=202612171143';
+import * as JB from './jatek-beall.js?v=202612171143';
+import * as EB from './eszkoz-beall.js?v=202612171143';
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
 
@@ -72,6 +73,9 @@ function pollHtml(m) {
 const roleKey = u => u?.id === OWNER_UID ? 'owner' : (u?.role || 'user');
 const mutedUntil = () => { const d = toDate(S.me?.mutedUntil); return d && d > new Date() ? d : null; };
 const U = id => S.users.get(id) || { id, name: 'Ismeretlen', color: '#55606f' };
+/* Hydra (Hydra 8 Csepp) a közösségi csetben: aki @Hydra-val megszólítja, annak a böngészője futtatja és küldi el a választ (bot: 'hydra') */
+const HYDRA = { id: 'hydra', name: 'Hydra', color: '#3aa7ff', photoURL: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#0d2a44"/><defs><linearGradient id="a" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#5fd8ff"/><stop offset="1" stop-color="#1565c0"/></linearGradient></defs><path fill="url(#a)" d="M16 5C16 5 8.5 14 8.5 19a7.5 7.5 0 0 0 15 0C23.5 14 16 5 16 5z"/><path fill="#fff" opacity=".55" d="M12.6 18.6c0 2.3 1.4 4 3.2 4.4-.3.7-1 .8-1.7.6-1.8-.7-2.9-2.6-2.7-4.7.1-.7 1.2-.8 1.2-.3z"/></svg>') };
+const HYDRA_RE = /(^|[^\p{L}\p{N}_])@hydra(?![\p{L}\p{N}_])/iu;
 const ms = t => toDate(t)?.getTime() || 0;
 const roleColor = u => roleKey(u) !== 'user' && ROLES[roleKey(u)] ? roleOf(roleKey(u)).color : null;
 const nameHtml = u => `<span class="nm" data-u="${esc(u.id)}" style="color:${roleColor(u) || u.color || '#ebe6da'}">${esc(u.name)}</span>`;
@@ -769,7 +773,7 @@ function groupSettings(c) {
 const DAY = d => d.toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 let mentionRe = null, mentionKey = '';
 function mentions() {
-  const names = [...S.users.values()].map(u => u.name).filter(Boolean).sort((a, b) => b.length - a.length);
+  const names = [...new Set([...[...S.users.values()].map(u => u.name), HYDRA.name])].filter(Boolean).sort((a, b) => b.length - a.length);
   const k = names.join('|'); if (k === mentionKey) return mentionRe;
   mentionKey = k; mentionRe = names.length ? new RegExp('@(' + names.map(n => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'g') : null;
   return mentionRe;
@@ -870,7 +874,7 @@ class Chat {
     for (const m of this.msgs) {
       const d = toDate(m.createdAt) || new Date(), day = d.toDateString();
       if (day !== lastDay) { items.push({ key: 'd' + day, sig: day, html: `<div class="day">${DAY(d)}</div>` }); lastDay = day; last = null; }
-      const cont = last && last.uid === m.uid && !m.replyTo && d - (toDate(last.createdAt) || d) < 5 * 60e3;
+      const cont = last && last.uid === m.uid && !last.bot && !m.bot && !m.replyTo && d - (toDate(last.createdAt) || d) < 5 * 60e3;
       const u = U(m.uid);
       const sig = JSON.stringify([m.text, m.sticker, ms(m.editedAt), m.reactions, m.pv, m.film, m.track, S.music.length, cont, u.name, u.role, u.color, u.photoURL, m.pending, this.editing === m.id, S.videos.length]);
       items.push({ key: m.id, sig, m, cont });
@@ -899,14 +903,14 @@ class Chat {
     this.markRead();
   }
   msgHtml(m, cont) {
-    const u = U(m.uid), mine = m.uid === uid(), t = toDate(m.createdAt);
+    const bot = m.bot === 'hydra', u = bot ? HYDRA : U(m.uid), mine = m.uid === uid() && !bot, t = toDate(m.createdAt);
     const me = S.me.name && (m.text || '').includes('@' + S.me.name) && !mine;
-    const canDel = mine || (this.kind === 'chan' && can('deleteMessages') && m.uid !== OWNER_UID);
+    const canDel = mine || (bot && m.uid === uid()) || (this.kind === 'chan' && can('deleteMessages') && m.uid !== OWNER_UID);
     const rx = Object.entries(m.reactions || {}).filter(([, l]) => l?.length);
     const rep = m.replyTo ? `<div class="rep" data-jump="${esc(m.replyTo.id)}">${avatar(U(m.replyTo.uid), 16)}<b>${esc(U(m.replyTo.uid).name)}</b><span>${esc(m.replyTo.text || '🎬 film')}</span></div>` : '';
     return `<div class="msg${cont ? ' cont' : ''}${me ? ' mention' : ''}" data-id="${esc(m.id)}">
-      <div class="mg">${cont ? `<time>${t ? t.toLocaleTimeString((globalThis.HG_LOC || 'hu-HU'), { hour: '2-digit', minute: '2-digit' }) : ''}</time>` : `<span data-u="${esc(u.id)}">${avatar(u, 40)}</span>`}</div>
-      <div class="mb">${rep}${cont ? '' : `<div class="mh">${nameHtml(u)}${roleBadge(u)}${tagPills(u)}<time title="${t ? t.toLocaleString((globalThis.HG_LOC || 'hu-HU')) : ''}">${m.pending ? 'küldés…' : timeLabel(m.createdAt)}</time></div>`}
+      <div class="mg">${cont ? `<time>${t ? t.toLocaleTimeString((globalThis.HG_LOC || 'hu-HU'), { hour: '2-digit', minute: '2-digit' }) : ''}</time>` : `<span${bot ? '' : ` data-u="${esc(u.id)}"`}>${avatar(u, 40)}</span>`}</div>
+      <div class="mb">${rep}${cont ? '' : `<div class="mh">${bot ? `<b class="un" style="color:${HYDRA.color}">Hydra</b><span class="rb" style="--rc:#5fd8ff" title="${esc('Hydra 8 Csepp · kérte: ' + U(m.uid).name)}">AI</span>` : nameHtml(u) + roleBadge(u) + tagPills(u)}<time title="${t ? t.toLocaleString((globalThis.HG_LOC || 'hu-HU')) : ''}">${m.pending ? 'küldés…' : timeLabel(m.createdAt)}</time></div>`}
         ${m.text ? `<div class="mt${onlyEmoji(m.text) ? ' big' : ''}">${fmt(m.text)}${m.editedAt ? '<span class="ed">(szerkesztve)</span>' : ''}</div>` : ''}
         ${m.sticker ? Stk.stickerHtml(m.sticker) : ''}${m.poll ? pollHtml(m) : ''}${m.film ? filmCard(m.film) : ''}${m.track ? trackCard(m.track) : ''}${m.poll ? '' : ytEmbeds(m.text)}
         ${rx.length ? `<div class="reacts">${rx.map(([e, l]) => `<button data-rx="${esc(e)}" class="${l.includes(uid()) ? 'me' : ''}" title="${esc(l.map(i => U(i).name).join(', '))}">${Stk.reactLabel(e)}<b>${l.length}</b></button>`).join('')}</div>` : ''}
@@ -983,7 +987,7 @@ class Chat {
       if (this.mp && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key)) return this.mentionKey(e, ta);
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !(matchMedia('(hover:none)').matches)) { e.preventDefault(); this.send(); }
       if (e.key === 'Escape' && this.reply) { this.reply = null; this.renderComposer(); }
-      if (e.key === 'ArrowUp' && !ta.value) { const m = [...this.msgs].reverse().find(x => x.uid === uid() && x.text); if (m) { e.preventDefault(); this.editing = m.id; this.render(false, true); } }
+      if (e.key === 'ArrowUp' && !ta.value) { const m = [...this.msgs].reverse().find(x => x.uid === uid() && x.text && !x.bot); if (m) { e.preventDefault(); this.editing = m.id; this.render(false, true); } }
     };
     send.onclick = () => this.send();
     $('#cPoll').onclick = () => this.pollModal();
@@ -1000,7 +1004,7 @@ class Chat {
     this.mp?.remove(); this.mp = null;
     if (!m) return this.emojiPop(ta, before);
     const q = m[2].toLowerCase();
-    const list = [...S.users.values()].filter(u => !u.banned && u.name.toLowerCase().startsWith(q)).slice(0, 6);
+    const list = [...(this.kind === 'chan' && 'hydra'.startsWith(q) ? [HYDRA] : []), ...[...S.users.values()].filter(u => !u.banned && u.name.toLowerCase().startsWith(q))].slice(0, 6);
     if (!list.length) return;
     const r = ta.getBoundingClientRect();
     const el = document.createElement('div'); el.className = 'pop'; el.style.cssText = `left:${r.left}px;bottom:${innerHeight - r.top + 8}px;min-width:220px;padding:.3rem`;
@@ -1075,8 +1079,9 @@ class Chat {
     if (ta && textIn == null) { ta.value = ''; ta.dispatchEvent(new Event('input')); }
     this.reply = null; if (data.replyTo) this.renderComposer();
     try {
-      await postTo(this.kind, this.id, data, this.conv);
+      const posted = await postTo(this.kind, this.id, data, this.conv);
       // megemlítések (@név) → értesítés a csatornában (privátban a beszélgetés maga jelez)
+      if (this.kind === 'chan' && HYDRA_RE.test(text)) this.hydra(posted, text);
       if (this.kind === 'chan' && text.includes('@')) {
         const low = text.toLowerCase();
         [...S.users.values()].filter(u => u.id !== uid() && u.name && low.includes('@' + u.name.toLowerCase()))
@@ -1084,6 +1089,17 @@ class Chat {
       }
     }
     catch (e) { toast(errText(e), true); if (ta && textIn == null && !ta.value) { ta.value = text; ta.dispatchEvent(new Event('input')); } }
+  }
+  /* @Hydra: a válasz ebben a böngészőben készül (Hydra 8 Csepp), és válaszként kerül a csatornába */
+  async hydra(qid, text) {
+    if (this.hyBusy || S.guest) return; this.hyBusy = true; const cid = this.id, kind = this.kind, conv = this.conv;
+    try {
+      const hist = this.msgs.filter(m => m.text && !m.poll).slice(-6).map(m => ({ nev: m.bot ? 'Hydra' : U(m.uid).name, text: m.text, ai: m.bot === 'hydra' }));
+      if (!hist.length || hist[hist.length - 1].text !== text) hist.push({ nev: S.me.name, text, ai: false });
+      const out = (await Csepp.csetValasz(hist)).slice(0, 2000);
+      if (out) await postTo(kind, cid, { uid: uid(), text: out, bot: 'hydra', replyTo: { id: qid, uid: uid(), text: text.slice(0, 140) }, createdAt: FB.serverTimestamp() }, conv);
+    } catch (e) { toast(errText(e), true); }
+    finally { this.hyBusy = false; }
   }
   async sendSticker(id) {
     if (!Stk.sticker(id)) return;
@@ -1124,6 +1140,7 @@ async function postTo(kind, id, data, conv) {
   }
   await b.commit();
   if (kind === 'chan') FB.setDoc(FB.doc(db, 'users', uid(), 'private', 'reads'), { ch: { [id]: FB.serverTimestamp() } }, { merge: true }).catch(() => {});
+  return ref.id;
 }
 
 /* ===================== FILM MEGOSZTÁSA ===================== */
