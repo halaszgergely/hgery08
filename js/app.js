@@ -1,28 +1,28 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612171146';
-import * as Tema from './tema.js?v=202612171146';
+import { lang as curLang, setLang } from './i18n.js?v=202612171153';
+import * as Tema from './tema.js?v=202612171153';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612171146';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612171146';
-import * as Admin from './admin.js?v=202612171146';
-import * as Browse from './browse.js?v=202612171146';
-import * as Notif from './notif.js?v=202612171146';
-import * as Profile from './profile.js?v=202612171146';
-import * as Party from './party.js?v=202612171146';
-import * as Premier from './premier.js?v=202612171146';
-import * as Ideas from './ideas.js?v=202612171146';
-import * as Player from './player.js?v=202612171146';
-import * as Cmdk from './cmdk.js?v=202612171146';
-import * as Stk from './stickers.js?v=202612171146';
-import * as Csepp from './csepp.js?v=202612171146';
-import * as Friends from './friends.js?v=202612171146';
-import * as Bo from './bo-ui.js?v=202612171146';
-import * as Tabs from './tabs.js?v=202612171146';
-import * as Eszkozok from './eszkozok.js?v=202612171146';
-import { bootOut, pageIn, I } from './fx.js?v=202612171146';
-import * as Settings from './beallitasok.js?v=202612171146';
-import * as JB from './jatek-beall.js?v=202612171146';
-import * as EB from './eszkoz-beall.js?v=202612171146';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612171153';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612171153';
+import * as Admin from './admin.js?v=202612171153';
+import * as Browse from './browse.js?v=202612171153';
+import * as Notif from './notif.js?v=202612171153';
+import * as Profile from './profile.js?v=202612171153';
+import * as Party from './party.js?v=202612171153';
+import * as Premier from './premier.js?v=202612171153';
+import * as Ideas from './ideas.js?v=202612171153';
+import * as Player from './player.js?v=202612171153';
+import * as Cmdk from './cmdk.js?v=202612171153';
+import * as Stk from './stickers.js?v=202612171153';
+import * as Csepp from './csepp.js?v=202612171153';
+import * as Friends from './friends.js?v=202612171153';
+import * as Bo from './bo-ui.js?v=202612171153';
+import * as Tabs from './tabs.js?v=202612171153';
+import * as Eszkozok from './eszkozok.js?v=202612171153';
+import { bootOut, pageIn, I } from './fx.js?v=202612171153';
+import * as Settings from './beallitasok.js?v=202612171153';
+import * as JB from './jatek-beall.js?v=202612171153';
+import * as EB from './eszkoz-beall.js?v=202612171153';
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
 
@@ -76,6 +76,32 @@ const U = id => S.users.get(id) || { id, name: 'Ismeretlen', color: '#55606f' };
 /* Hydra (Hydra 8 Csepp) a közösségi csetben: aki @Hydra-val megszólítja, annak a böngészője futtatja és küldi el a választ (bot: 'hydra') */
 const HYDRA = { id: 'hydra', name: 'Hydra', color: '#3aa7ff', photoURL: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#0d2a44"/><defs><linearGradient id="a" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#5fd8ff"/><stop offset="1" stop-color="#1565c0"/></linearGradient></defs><path fill="url(#a)" d="M16 5C16 5 8.5 14 8.5 19a7.5 7.5 0 0 0 15 0C23.5 14 16 5 16 5z"/><path fill="#fff" opacity=".55" d="M12.6 18.6c0 2.3 1.4 4 3.2 4.4-.3.7-1 .8-1.7.6-1.8-.7-2.9-2.6-2.7-4.7.1-.7 1.2-.8 1.2-.3z"/></svg>') };
 const HYDRA_RE = /(^|[^\p{L}\p{N}_])@hydra(?![\p{L}\p{N}_])/iu;
+/* tömeges megemlítés (mint Discordon): @everyone – mindenki, @here – aki most online, @<Rang> – az adott rang tagjai.
+   Csak moderálási joggal (moderate) értesít; másnál sima szöveg marad. */
+const MASS = ['everyone', 'here'];
+const massOk = u => !!u && (u.id === OWNER_UID || !!roleOf(roleKey(u)).perms?.moderate);
+const pingRoles = () => Object.entries(ROLES).filter(([k]) => k !== 'owner' && k !== 'user' && ROLES[k]?.label);
+const wordAt = (low, w) => { const re = new RegExp('(^|[^\\p{L}\\p{N}_])@' + w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}_])', 'u'); return re.test(low); };
+/* kiket értesít egy üzenet: { ids, ok } – ok: a tömeges ping érvényes-e (a szerző jogosult) */
+function pingTargets(text, author) {
+  const low = text.toLowerCase(), ids = new Set(), ok = massOk(author), all = [...S.users.values()].filter(u => !u.banned && u.id !== author?.id);
+  for (const u of all) if (u.name && low.includes('@' + u.name.toLowerCase())) ids.add(u.id);
+  if (ok) {
+    if (wordAt(low, 'everyone')) all.forEach(u => ids.add(u.id));
+    else if (wordAt(low, 'here')) all.filter(u => isOnline(u)).forEach(u => ids.add(u.id));
+    for (const [k, r] of pingRoles()) if (wordAt(low, r.label)) all.filter(u => roleKey(u) === k).forEach(u => ids.add(u.id));
+  }
+  return { ids, ok };
+}
+/* érinti-e a megemlítés az adott tagot (kiemelés a listában) */
+function pingsMe(text, author) {
+  if (!text || !S.me?.name || author?.id === uid()) return false;
+  const low = text.toLowerCase();
+  if (low.includes('@' + S.me.name.toLowerCase())) return true;
+  if (!massOk(author)) return false;
+  if (wordAt(low, 'everyone') || wordAt(low, 'here')) return true;
+  const mine = ROLES[roleKey(S.me)]?.label; return !!mine && roleKey(S.me) !== 'user' && wordAt(low, mine);
+}
 const ms = t => toDate(t)?.getTime() || 0;
 const roleColor = u => roleKey(u) !== 'user' && ROLES[roleKey(u)] ? roleOf(roleKey(u)).color : null;
 const nameHtml = u => `<span class="nm" data-u="${esc(u.id)}" style="color:${roleColor(u) || u.color || '#ebe6da'}">${esc(u.name)}</span>`;
@@ -773,7 +799,7 @@ function groupSettings(c) {
 const DAY = d => d.toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 let mentionRe = null, mentionKey = '';
 function mentions() {
-  const names = [...new Set([...[...S.users.values()].map(u => u.name), HYDRA.name])].filter(Boolean).sort((a, b) => b.length - a.length);
+  const names = [...new Set([...[...S.users.values()].map(u => u.name), HYDRA.name, ...MASS, ...pingRoles().map(([, r]) => r.label)])].filter(Boolean).sort((a, b) => b.length - a.length);
   const k = names.join('|'); if (k === mentionKey) return mentionRe;
   mentionKey = k; mentionRe = names.length ? new RegExp('@(' + names.map(n => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'g') : null;
   return mentionRe;
@@ -786,7 +812,8 @@ function fmt(text) {
   s = s.replace(/`([^`\n]+)`/g, (_, c) => ph(`<code>${c}</code>`));
   s = s.replace(/https?:\/\/[^\s<]+[^\s<.,:;!?)\]'"]/g, u => ph(`<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`));
   const re = mentions();
-  if (re) s = s.replace(re, (m, n) => ph(`<span class="at${n === esc(S.me.name) ? ' me' : ''}">@${n}</span>`));
+  if (re) s = s.replace(re, (m, n) => { const rk = pingRoles().find(([, r]) => esc(r.label) === n), mass = MASS.includes(n);
+    return ph(`<span class="at${n === esc(S.me.name) ? ' me' : ''}${mass ? ' mass' : ''}"${rk ? ` style="--rc:${esc(rk[1].color)}" data-r="1"` : ''}>@${n}</span>`); });
   s = s.replace(/:([a-z0-9_]{2,32}):/g, (m, c) => Stk.isCode(m) ? ph(Stk.emojiImg(c)) : m);
   s = s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>').replace(/~~(.+?)~~/g, '<s>$1</s>').replace(/__(.+?)__/g, '<u>$1</u>');
   return s.replace(/\u0001(\d+)\u0002/g, (_, i) => keep[i]);
@@ -904,7 +931,7 @@ class Chat {
   }
   msgHtml(m, cont) {
     const bot = m.bot === 'hydra', u = bot ? HYDRA : U(m.uid), mine = m.uid === uid() && !bot, t = toDate(m.createdAt);
-    const me = S.me.name && (m.text || '').includes('@' + S.me.name) && !mine;
+    const me = !bot && pingsMe(m.text || '', U(m.uid));
     const canDel = mine || (bot && m.uid === uid()) || (this.kind === 'chan' && can('deleteMessages') && m.uid !== OWNER_UID);
     const rx = Object.entries(m.reactions || {}).filter(([, l]) => l?.length);
     const rep = m.replyTo ? `<div class="rep" data-jump="${esc(m.replyTo.id)}">${avatar(U(m.replyTo.uid), 16)}<b>${esc(U(m.replyTo.uid).name)}</b><span>${esc(m.replyTo.text || '🎬 film')}</span></div>` : '';
@@ -1004,11 +1031,13 @@ class Chat {
     this.mp?.remove(); this.mp = null;
     if (!m) return this.emojiPop(ta, before);
     const q = m[2].toLowerCase();
-    const list = [...(this.kind === 'chan' && 'hydra'.startsWith(q) ? [HYDRA] : []), ...[...S.users.values()].filter(u => !u.banned && u.name.toLowerCase().startsWith(q))].slice(0, 6);
+    const spec = this.kind === 'chan' && massOk(S.me) ? [...MASS.map(n => ({ id: '@' + n, name: n, sp: 1 })),
+      ...pingRoles().map(([k, r]) => ({ id: '@' + k, name: r.label, sp: 1, c: r.color }))].filter(x => x.name.toLowerCase().startsWith(q)) : [];
+    const list = [...spec, ...(this.kind === 'chan' && 'hydra'.startsWith(q) ? [HYDRA] : []), ...[...S.users.values()].filter(u => !u.banned && u.name.toLowerCase().startsWith(q))].slice(0, 8);
     if (!list.length) return;
     const r = ta.getBoundingClientRect();
     const el = document.createElement('div'); el.className = 'pop'; el.style.cssText = `left:${r.left}px;bottom:${innerHeight - r.top + 8}px;min-width:220px;padding:.3rem`;
-    el.innerHTML = list.map((u, i) => `<button class="mi y${i === 0 ? ' sel' : ''}" data-n="${esc(u.name)}" style="${i === 0 ? 'background:rgba(108,198,255,.12)' : ''}">${avatar(u, 26)}<b>${esc(u.name)}</b></button>`).join('');
+    el.innerHTML = list.map((u, i) => `<button class="mi y${i === 0 ? ' sel' : ''}" data-n="${esc(u.name)}" style="${i === 0 ? 'background:rgba(108,198,255,.12)' : ''}">${u.sp ? `<span class="atico" style="--rc:${esc(u.c || '#6cc6ff')}">@</span>` : avatar(u, 26)}<b${u.c ? ` style="color:${esc(u.c)}"` : ''}>${esc(u.name)}</b></button>`).join('');
     document.body.appendChild(el); this.mp = el; this.mpi = 0; this.mpq = m[2];
     this.mpPick = b => this.mentionPick(ta, b.dataset.n);
     el.onmousedown = e => { e.preventDefault(); const b = e.target.closest('[data-n]'); if (b) this.mpPick(b); };
@@ -1091,9 +1120,10 @@ class Chat {
       // megemlítések (@név) → értesítés a csatornában (privátban a beszélgetés maga jelez)
       if (this.kind === 'chan' && HYDRA_RE.test(text)) this.hydra(posted, text, hyLe);
       if (this.kind === 'chan' && text.includes('@')) {
-        const low = text.toLowerCase();
-        [...S.users.values()].filter(u => u.id !== uid() && u.name && low.includes('@' + u.name.toLowerCase()))
-          .forEach(u => notify(u.id, 'mention', `${S.me.name} megemlített a #${this.chan.name} csatornán: „${text.slice(0, 90)}”`, '#/c/' + this.id));
+        const { ids, ok } = pingTargets(text, S.me), low = text.toLowerCase();
+        const kit = ok && wordAt(low, 'everyone') ? 'mindenkit (@everyone)' : ok && wordAt(low, 'here') ? 'az online tagokat (@here)' : 'téged';
+        const msg = `${S.me.name} megemlített${kit === 'téged' ? '' : ' ' + kit} a #${this.chan.name} csatornán: „${text.slice(0, 90)}”`, link = '#/c/' + this.id, l = [...ids];
+        for (let i = 0; i < l.length; i += 25) await Promise.all(l.slice(i, i + 25).map(id => notify(id, 'mention', msg, link)));
       }
     }
     catch (e) { toast(errText(e), true); if (ta && textIn == null && !ta.value) { ta.value = text; ta.dispatchEvent(new Event('input')); } }
