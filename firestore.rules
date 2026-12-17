@@ -96,7 +96,10 @@ service cloud.firestore {
       return d.uid == request.auth.uid
         && d.createdAt == request.time
         && d.text is string && d.text.size() <= 4000
-        && d.keys().hasOnly(['uid', 'text', 'createdAt', 'film', 'track', 'replyTo', 'reactions', 'poll', 'sticker'])
+        && d.keys().hasOnly(['uid', 'text', 'createdAt', 'film', 'track', 'replyTo', 'reactions', 'poll', 'sticker', 'bot'])
+        // Hydra válasza (@Hydra): a megszólító böngészője küldi, csak a saját üzenetére adott szöveges válaszként
+        && (!('bot' in d) || (d.bot == 'hydra' && d.text.size() > 0 && 'replyTo' in d && d.replyTo.uid == request.auth.uid
+            && !('poll' in d) && !('film' in d) && !('track' in d) && !('sticker' in d)))
         && (d.text.size() > 0 || d.get('film', null) is string || d.get('track', null) is string || 'sticker' in d)
         && (!('poll' in d) || (d.poll.q is string && d.poll.q.size() <= 200 && d.poll.opts is list && d.poll.opts.size() >= 2 && d.poll.opts.size() <= 6))
         // matrica: külön üzenettípus, szöveg és melléklet nélkül, csak ismert azonosítóval
@@ -105,7 +108,7 @@ service cloud.firestore {
     }
     // saját üzenet szerkesztése vagy bárki reagál
     function msgUpdate() {
-      return (canPost() && resource.data.uid == request.auth.uid && !('sticker' in resource.data)
+      return (canPost() && resource.data.uid == request.auth.uid && !('sticker' in resource.data) && !('bot' in resource.data)
               && changed().hasOnly(['text', 'editedAt'])
               && request.resource.data.text is string && request.resource.data.text.size() <= 4000)
           || (active() && changed().hasOnly(['reactions'])
