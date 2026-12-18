@@ -82,8 +82,21 @@ export class Vaszon extends DurableObject {
         for (const r of sorok) { const x = r.i % rw, y = Math.floor(r.i / rw); if (x < this.W && y < this.H) this.sql.exec('INSERT INTO pixel (i, c, k, a, t) VALUES (?, ?, ?, ?, ?)', y * this.W + x, r.c, r.k, r.a, r.t); }
       }
       this.sql.exec("INSERT INTO allapot (k, v) VALUES ('meret', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", most);
+      this.sql.exec('CREATE INDEX IF NOT EXISTS pixel_t ON pixel (t)');
+      // A vászon betöltése olvasástakarékosan (a Durable Objects ingyenes kerete napi 5 millió beolvasott sor, az objektum pedig
+      // minden ébredéskor újratölt): a legutóbbi mentés képe egyetlen sor, erre jönnek rá az azóta lerakott pixelek.
+      // Régen minden ébredés az egész pixel táblát végigolvasta. Törlés és visszaállítás után ezért azonnal új mentés készül.
       this.v = new Uint8Array(this.W * this.H);
-      for (const r of this.sql.exec('SELECT i, c FROM pixel')) if (r.i < this.v.length) this.v[r.i] = r.c;
+      const m = [...this.sql.exec('SELECT t, w, h, adat FROM mentes ORDER BY id DESC LIMIT 1')][0];
+      const uj = [...this.sql.exec("SELECT v FROM allapot WHERE k = 'betoltes'")][0]?.v === '2';   // az átállás utáni első indulás még a teljes táblából tölt
+      this.sql.exec("INSERT INTO allapot (k, v) VALUES ('betoltes', '2') ON CONFLICT(k) DO UPDATE SET v = '2'");
+      if (uj && m && m.w === this.W && m.h === this.H && m.adat.byteLength === this.v.length && (!regi || regi.v === most)) {
+        this.v.set(new Uint8Array(m.adat));
+        for (const r of this.sql.exec('SELECT i, c FROM pixel WHERE t >= ?', m.t)) if (r.i < this.v.length) this.v[r.i] = r.c;
+      } else {
+        for (const r of this.sql.exec('SELECT i, c FROM pixel')) if (r.i < this.v.length) this.v[r.i] = r.c;
+        this.mentes();
+      }
       try { this.sql.exec('ALTER TABLE tiltas ADD COLUMN nev TEXT'); } catch {}
       // a régi, IP-alapú tiltások és várakozások megszűnnek: mostantól csak fiókra szól a tiltás
       this.sql.exec("DELETE FROM tiltas WHERE k NOT LIKE 'u:%'"); this.sql.exec("DELETE FROM varakozas WHERE k NOT LIKE 'u:%' AND k NOT LIKE 'admin:%'");
@@ -153,7 +166,7 @@ export class Vaszon extends DurableObject {
     const i = y * this.W + x;
     if (this.v[i] !== c) {
       this.v[i] = c;
-      this.sql.exec('INSERT INTO pixel (i, c, k, a, t) VALUES (?, ?, ?, ?, ?) ON CONFLICT(i) DO UPDATE SET c = excluded.c, k = excluded.k, a = excluded.a, t = excluded.t', i, c, k || 'admin', k ? att.nev : 'Admin', most);
+      this.sql.exec('INSERT INTO pixel (i, c, k, a, t) VALUES (?, ?, ?, ?, ?) ON CONFLICT(i) DO UPDATE SET c = excluded.c, k = excluded.k, a = excluded.a, t = excluded.t', i, c, k || 'admin', k ? att.nev : 'Admin', Date.now());   // nem az üzenet elején mért idő: a betöltés a mentés utáni pixeleket az idejük alapján találja meg
       this.sql.exec("INSERT INTO allapot (k, v) VALUES ('valtozott', '1') ON CONFLICT(k) DO UPDATE SET v = '1'");
       this.mind(JSON.stringify({ t: 'p', x, y, c }));
     }
@@ -172,7 +185,7 @@ export class Vaszon extends DurableObject {
   }
   mentes() {
     this.sql.exec('INSERT INTO mentes (t, w, h, adat) VALUES (?, ?, ?, ?)', Date.now(), this.W, this.H, this.v.buffer.slice(0));
-    this.sql.exec('DELETE FROM mentes WHERE id NOT IN (SELECT id FROM mentes ORDER BY id DESC LIMIT 144)');
+    this.sql.exec('DELETE FROM mentes WHERE id <= (SELECT id FROM mentes ORDER BY id DESC LIMIT 1 OFFSET 144)');
     this.sql.exec("INSERT INTO allapot (k, v) VALUES ('valtozott', '0') ON CONFLICT(k) DO UPDATE SET v = '0'");
   }
   // egy terület újrarajzolása mindenkinél
@@ -205,7 +218,7 @@ export class Vaszon extends DurableObject {
       const x = Math.max(0, body.x | 0), y = Math.max(0, body.y | 0), w = Math.min(this.W - x, body.w | 0), h = Math.min(this.H - y, body.h | 0);
       if (w <= 0 || h <= 0) return json({ hiba: 'Üres terület' }, 400);
       for (let j = 0; j < h; j++) { this.v.fill(0, (y + j) * this.W + x, (y + j) * this.W + x + w); this.sql.exec('DELETE FROM pixel WHERE i >= ? AND i < ?', (y + j) * this.W + x, (y + j) * this.W + x + w); }
-      this.sql.exec("INSERT INTO allapot (k, v) VALUES ('valtozott', '1') ON CONFLICT(k) DO UPDATE SET v = '1'");
+      this.mentes();   // a betöltés a legutóbbi mentésből indul, ezért a törlésnek azonnal benne kell lennie
       this.terulet(x, y, w, h); return json({ ok: true });
     }
     if (ut === 'mentesek') return json({ mentesek: [...this.sql.exec('SELECT id, t, w, h FROM mentes ORDER BY id DESC')] });
@@ -216,6 +229,7 @@ export class Vaszon extends DurableObject {
       this.v.fill(0); for (let y = 0; y < Math.min(r.h, this.H); y++) for (let x = 0; x < Math.min(r.w, this.W); x++) this.v[y * this.W + x] = a[y * r.w + x];
       this.sql.exec('DELETE FROM pixel');
       for (let i = 0; i < this.v.length; i++) if (this.v[i]) this.sql.exec('INSERT INTO pixel (i, c) VALUES (?, ?)', i, this.v[i]);
+      this.mentes();   // a betöltés a legutóbbi mentésből indul
       this.terulet(0, 0, this.W, this.H); return json({ ok: true });
     }
     if (ut === 'tiltasok') return json({ tiltasok: [...this.sql.exec('SELECT t1.k, t1.ok, t1.t, COALESCE(t1.nev, f.nev) AS nev FROM tiltas t1 LEFT JOIN fiok f ON f.k = t1.k ORDER BY t1.t DESC')] });
