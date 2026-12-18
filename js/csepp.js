@@ -2,6 +2,8 @@
    Az EuroLLM 1.7B (wllama) – nincs tartalék válaszoló: ha a modell nem indul, nem válaszol helyette semmi. */
 export const WLLAMA_VER = '4.0.0';
 export const KIS_MODELL = { repo: 'mradermacher/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q4_K_M.gguf', mb: 1000 };
+// telefonon ugyanez a modell kisebb (3 bites) változatban: kevesebb memória, gyorsabb – ha a nagyobb már le van töltve, az marad
+export const KIS_MOBIL = { repo: 'QuantFactory/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q3_K_M.gguf', mb: 880 };
 // rövid és egyszerű: a kis modell a hosszú, „meta” utasítást hajlamos szó szerint visszamondani
 export const HYDRA_PROMPT = 'Hydra vagy, a HGWS öntözéstechnikai weboldal barátságos chatbotja. Röviden, két-három mondatban, magyarul válaszolj a kérdésre. '
   + 'Háttértudás: a HGWS öntözőrendszerekkel és PLC-vezérléssel foglalkozik. Szilárd a HGWS vicces ősellensége, akit szívesen ugratsz.';
@@ -14,24 +16,38 @@ export const mobil = () => !!(navigator.userAgentData?.mobile || /Android|iPhone
 export const futhat = () => typeof WebAssembly === 'object' && !!navigator.storage?.getDirectory && (navigator.deviceMemory || 4) >= 3;
 const eros = futhat;
 let lib = null, w = null, nincs = false;
-const libLoad = () => lib || (lib = import(BASE + 'index.js'));
-export async function letoltve() {
-  if (nincs || !eros()) return false;
+const libLoad = () => lib || (lib = import(BASE + 'index.js').catch(e => { lib = null; throw e; }));
+async function tarban() {
   try {
     const { CacheManager } = await libLoad();
-    const l = await new CacheManager().list();
-    return l.some(e => e.name.endsWith(KIS_MODELL.file) && (!e.metadata?.originalSize || e.size === e.metadata.originalSize));
-  } catch (_) { return false; }
+    const l = await new CacheManager().list(), ok = f => l.some(e => e.name.endsWith(f) && (!e.metadata?.originalSize || e.size === e.metadata.originalSize));
+    return ok(KIS_MODELL.file) ? KIS_MODELL : ok(KIS_MOBIL.file) ? KIS_MOBIL : null;
+  } catch (_) { return null; }
 }
+export async function letoltve() { return !nincs && eros() && !!(await tarban()); }
+// melyik változat és mekkora a letöltés ezen a gépen (MB)
+export async function valtozat() { return (await tarban()) || (mobil() ? KIS_MOBIL : KIS_MODELL); }
+/* telefonon: kisebb kontextus és rövidebb válasz – kevesebb memória, hamarabb kész */
+export const profil = () => mobil() ? { n_ctx: 1024, max_tokens: 240, hist: 4 } : { n_ctx: 2048, max_tokens: 380, hist: 7 };
+/* betöltés lépcsőzetesen: először alapból (WebGPU, ha van), ha az nem megy, csak processzoron, végül kisebb kontextussal.
+   A letöltött fájl a böngésző tárában marad, így az újabb próbák már nem töltenek le semmit. */
+export async function betolt(prog) {
+  const { Wllama } = await libLoad(), M = await valtozat(), p = profil();
+  const lepcsok = [{ n_ctx: p.n_ctx }, { n_ctx: p.n_ctx, n_gpu_layers: 0 }, { n_ctx: 512, n_gpu_layers: 0 }];
+  let hiba = null;
+  for (const l of lepcsok) {
+    const x = new Wllama({ default: BASE + 'wasm/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
+    try { await x.loadModelFromHF({ repo: M.repo, file: M.file }, { ...l, progressCallback: q => prog?.(q) }); return x; }
+    catch (e) { hiba = e; console.warn('Hydra – betöltés nem ment', l, e); try { await x.exit(); } catch (_) {} }
+  }
+  throw hiba;
+}
+/* a képernyő ne aludjon el letöltés / válasz közben (telefonon a háttérbe tett lap leáll) */
+export async function ebren() { try { return await navigator.wakeLock?.request('screen'); } catch (_) { return null; } }
 let wp = null;
 function modell(prog) {
   if (w) return Promise.resolve(w);
-  return wp || (wp = (async () => {
-    const { Wllama } = await libLoad();
-    const x = new Wllama({ default: BASE + 'wasm/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
-    await x.loadModelFromHF({ repo: KIS_MODELL.repo, file: KIS_MODELL.file }, { n_ctx: 2048, progressCallback: p => prog?.(p) });
-    return (w = x);
-  })().finally(() => { wp = null; }));
+  return wp || (wp = betolt(prog).then(x => (w = x)).finally(() => { wp = null; }));
 }
 /* 'kesz': a modell itt van (vagy már fut) · 'letoltes': ez a gép elbírja, de még ~1 GB-ot le kell tölteni · 'nem': csak a kulcsszavas válaszoló */
 export async function allapot() {
@@ -45,13 +61,17 @@ const tisztit = s => String(s || '').replace(/@Hydra\b/gi, '').replace(/\s+/g, '
    o.letolthet: a felhasználó rábólintott az ~1 GB-os letöltésre · o.prog: letöltési állapot ({ loaded, total }) */
 export async function csetValasz(hist, o = {}) {
   if (!w && (nincs || !eros() || !(o.letolthet || await letoltve()))) return '';
+  const lock = await ebren();
+  try { return await csetGen(hist, o); } finally { try { await lock?.release(); } catch (_) {} }
+}
+async function csetGen(hist, o) {
   // ha elsőre nem sikerül (pl. megszakadt a letöltés), még egyszer nekifut
   for (let k = 0; k < 2; k++) {
     try {
       const m = await modell(o.prog);
       const messages = [{ role: 'system', content: HYDRA_PROMPT + ' Egy közösségi csevegőben vagy, ahol többen beszélgetnek; annak válaszolj, aki megszólított.' },
         ...hist.slice(-6).map(h => ({ role: h.ai ? 'assistant' : 'user', content: h.ai ? tisztit(h.text).slice(0, 500) : `${h.nev}: ${tisztit(h.text).slice(0, 500)}` }))];
-      const r = await m.createChatCompletion({ messages, max_tokens: 320, temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3 });
+      const r = await m.createChatCompletion({ messages, max_tokens: Math.min(320, profil().max_tokens), temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3 });
       const t = String(r?.choices?.[0]?.message?.content || '').trim();
       if (t) return t.slice(0, 1500);
     } catch (e) { console.warn('Hydra Csepp (cset):', e); w = null; }
