@@ -28,12 +28,31 @@ export async function letoltve() { return !nincs && eros() && !!(await tarban())
 // melyik változat és mekkora a letöltés ezen a gépen (MB)
 export async function valtozat() { return (await tarban()) || (mobil() ? KIS_MOBIL : KIS_MODELL); }
 /* telefonon: kisebb kontextus és rövidebb válasz – kevesebb memória, hamarabb kész */
-export const profil = () => mobil() ? { n_ctx: 1024, max_tokens: 240, hist: 4 } : { n_ctx: 2048, max_tokens: 380, hist: 7 };
+export const profil = () => mobil() ? { n_ctx: 4096, max_tokens: 260, hist: 10 } : { n_ctx: 4096, max_tokens: 400, hist: 14 };
+/* az előzményekből annyit küldünk, amennyi a kontextusba belefér (rendszerutasítás + előzmények + a válasz helye) –
+   így hosszú beszélgetésnél sem telik be; a legutolsó üzenet mindig megy */
+export async function illeszt(m, system, hist, maxTok) {
+  let ctx = 2048; try { ctx = m.getLoadedContextInfo()?.n_ctx || ctx; } catch (_) {}
+  const db = async s => { try { return (await m.tokenize(s)).length + 8; } catch (_) { return Math.ceil(s.length / 2.5) + 8; } };
+  let keret = ctx - maxTok - 48 - await db(system);
+  const ki = [];
+  for (let i = hist.length - 1; i >= 0; i--) {
+    let h = hist[i], n = await db(h.content);
+    if (n > keret) {
+      if (ki.length) break;
+      h = { ...h, content: h.content.slice(-Math.max(200, Math.floor(keret * 2.2))) }; n = await db(h.content);   // egyetlen túl hosszú üzenet: a végét tartjuk meg
+    }
+    ki.unshift(h); keret -= n;
+  }
+  return [{ role: 'system', content: system }, ...ki];
+}
 /* betöltés lépcsőzetesen: először alapból (WebGPU, ha van), ha az nem megy, csak processzoron, végül kisebb kontextussal.
    A letöltött fájl a böngésző tárában marad, így az újabb próbák már nem töltenek le semmit. */
 export async function betolt(prog) {
   const { Wllama } = await libLoad(), M = await valtozat(), p = profil();
-  const lepcsok = [{ n_ctx: p.n_ctx }, { n_ctx: p.n_ctx, n_gpu_layers: 0 }, { n_ctx: 512, n_gpu_layers: 0 }];
+  // a K-gyorsítótár 8 bites: kevesebb memória a nagyobb kontextushoz; ctx_shift: ha mégis betelne, nem hal meg
+  const kozos = { cache_type_k: 'q8_0', ctx_shift: true };
+  const lepcsok = [{ n_ctx: p.n_ctx }, { n_ctx: p.n_ctx, n_gpu_layers: 0 }, { n_ctx: 2048, n_gpu_layers: 0 }, { n_ctx: 1024, n_gpu_layers: 0 }].map(l => ({ ...kozos, ...l }));
   let hiba = null;
   for (const l of lepcsok) {
     const x = new Wllama({ default: BASE + 'wasm/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
@@ -69,8 +88,8 @@ async function csetGen(hist, o) {
   for (let k = 0; k < 2; k++) {
     try {
       const m = await modell(o.prog);
-      const messages = [{ role: 'system', content: HYDRA_PROMPT + ' Egy közösségi csevegőben vagy, ahol többen beszélgetnek; annak válaszolj, aki megszólított.' },
-        ...hist.slice(-6).map(h => ({ role: h.ai ? 'assistant' : 'user', content: h.ai ? tisztit(h.text).slice(0, 500) : `${h.nev}: ${tisztit(h.text).slice(0, 500)}` }))];
+      const messages = await illeszt(m, HYDRA_PROMPT + ' Egy közösségi csevegőben vagy, ahol többen beszélgetnek; annak válaszolj, aki megszólított.',
+        hist.slice(-8).map(h => ({ role: h.ai ? 'assistant' : 'user', content: h.ai ? tisztit(h.text).slice(0, 1500) : `${h.nev}: ${tisztit(h.text).slice(0, 1500)}` })), Math.min(320, profil().max_tokens));
       const r = await m.createChatCompletion({ messages, max_tokens: Math.min(320, profil().max_tokens), temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3 });
       const t = String(r?.choices?.[0]?.message?.content || '').trim();
       if (t) return t.slice(0, 1500);
