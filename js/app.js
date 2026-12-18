@@ -1,28 +1,28 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612180618';
-import * as Tema from './tema.js?v=202612180618';
+import { lang as curLang, setLang } from './i18n.js?v=202612180623';
+import * as Tema from './tema.js?v=202612180623';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612180618';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612180618';
-import * as Admin from './admin.js?v=202612180618';
-import * as Browse from './browse.js?v=202612180618';
-import * as Notif from './notif.js?v=202612180618';
-import * as Profile from './profile.js?v=202612180618';
-import * as Party from './party.js?v=202612180618';
-import * as Premier from './premier.js?v=202612180618';
-import * as Ideas from './ideas.js?v=202612180618';
-import * as Player from './player.js?v=202612180618';
-import * as Cmdk from './cmdk.js?v=202612180618';
-import * as Stk from './stickers.js?v=202612180618';
-import * as Csepp from './csepp.js?v=202612180618';
-import * as Friends from './friends.js?v=202612180618';
-import * as Bo from './bo-ui.js?v=202612180618';
-import * as Tabs from './tabs.js?v=202612180618';
-import * as Eszkozok from './eszkozok.js?v=202612180618';
-import { bootOut, pageIn, I } from './fx.js?v=202612180618';
-import * as Settings from './beallitasok.js?v=202612180618';
-import * as JB from './jatek-beall.js?v=202612180618';
-import * as EB from './eszkoz-beall.js?v=202612180618';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612180623';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612180623';
+import * as Admin from './admin.js?v=202612180623';
+import * as Browse from './browse.js?v=202612180623';
+import * as Notif from './notif.js?v=202612180623';
+import * as Profile from './profile.js?v=202612180623';
+import * as Party from './party.js?v=202612180623';
+import * as Premier from './premier.js?v=202612180623';
+import * as Ideas from './ideas.js?v=202612180623';
+import * as Player from './player.js?v=202612180623';
+import * as Cmdk from './cmdk.js?v=202612180623';
+import * as Stk from './stickers.js?v=202612180623';
+import * as Csepp from './csepp.js?v=202612180623';
+import * as Friends from './friends.js?v=202612180623';
+import * as Bo from './bo-ui.js?v=202612180623';
+import * as Tabs from './tabs.js?v=202612180623';
+import * as Eszkozok from './eszkozok.js?v=202612180623';
+import { bootOut, pageIn, I } from './fx.js?v=202612180623';
+import * as Settings from './beallitasok.js?v=202612180623';
+import * as JB from './jatek-beall.js?v=202612180623';
+import * as EB from './eszkoz-beall.js?v=202612180623';
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
 
@@ -1166,7 +1166,7 @@ class Chat {
       let lp = -1;
       const prog = ({ loaded, total }) => { if (!total) return; const p = Math.floor(loaded / total * 10); if (p === lp) return; lp = p; toast(loaded < total ? `Hydra letöltése: ${Math.round(loaded / 1048576)} / ${Math.round(total / 1048576)} MB` : 'Hydra ébred…'); };
       const out = (await Csepp.csetValasz(hist, { letolthet, prog })).slice(0, 2000);
-      if (!out) toast('A Hydra most nem tudott válaszolni – próbáld újra kicsit később', true);
+      if (!out) { this.hyBusy = false; if (await confirmBox('A Hydra most nem tudott válaszolni.', 'Újraküldés', false, 'Mégse')) return await this.hydra(qid, text, letolthet, depth); return; }
       if (out) { const id = await postTo(kind, cid, { uid: uid(), text: out, bot: 'hydra', replyTo: { id: qid, uid: uid(), text: text.slice(0, 140) }, createdAt: FB.serverTimestamp() }, conv);
         // néha Neptun is hozzászól (ha ébren van) – legfeljebb néhány kör egymással
         if (depth < 3 && ultraOn() && this.id === cid && (NEPTUN_RE.test(out) || Math.random() < .3)) setTimeout(() => this.neptun(id, out, depth + 1, 'Hydra'), 1500); }
@@ -1176,14 +1176,14 @@ class Chat {
   /* @Neptun: kérés a vezérlőpultnak (aiq); a választ ez a böngésző küldi el a szobába. Ha a gép nincs bekapcsolva, nem kérdez. */
   async neptun(qid, text, depth = 0, nev = null) {
     if (S.guest || this.npBusy) return;
-    if (!ultraOn()) { if (!depth) toast('Neptun most nem elérhető – Zero gépe ki van kapcsolva'); return; }
+    if (!ultraOn()) { if (!depth && await confirmBox('Neptun most nem elérhető – Zero gépe ki van kapcsolva.', 'Újraküldés', false, 'Mégse')) return this.neptun(qid, text, depth, nev); return; }
     this.npBusy = true; const cid = this.id, kind = this.kind, conv = this.conv;
     try {
       const ctx = this.msgs.filter(m => m.text && !m.poll && m.id !== qid).slice(-6).map(m => ({ n: (aiOf(m)?.name || U(m.uid).name).slice(0, 40), t: m.text.slice(0, 600) }));
       const rn = kind === 'chan' ? (this.chan?.name || '') : (this.conv?.name || 'privát beszélgetés');
       const ref = await FB.addDoc(FB.collection(db, 'aiq'), { uid: uid(), ai: 'neptun', kind, room: cid, rn: String(rn).slice(0, 60), nev: (nev || S.me.name).slice(0, 40), q: text.slice(0, 2000), qid, ctx, depth, st: 'var', at: FB.serverTimestamp(), posted: false });
       const d = await new Promise(res => { const t = setTimeout(() => { off(); res(null); }, 6 * 60e3), off = FB.onSnapshot(ref, s => { const x = s.data(); if (x && x.st !== 'var') { clearTimeout(t); off(); res(x); } }, () => { clearTimeout(t); off(); res(null); }); });
-      if (!d || d.st !== 'kesz' || !d.answer) { if (!depth) toast(d?.st === 'lejart' ? 'Neptun nem ért rá válaszolni' : 'Neptun most nem tudott válaszolni', true); FB.deleteDoc(ref).catch(() => {}); return; }
+      if (!d || d.st !== 'kesz' || !d.answer) { FB.deleteDoc(ref).catch(() => {}); if (!depth) { this.npBusy = false; if (await confirmBox(d?.st === 'lejart' ? 'Neptun nem ért rá válaszolni.' : 'Neptun most nem tudott válaszolni.', 'Újraküldés', false, 'Mégse')) return await this.neptun(qid, text, depth, nev); } return; }
       await this.neptunPost(ref.id, d, kind, cid, conv);
     } catch (e) { toast(errText(e), true); }
     finally { this.npBusy = false; }
