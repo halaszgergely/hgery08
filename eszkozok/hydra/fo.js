@@ -15,7 +15,7 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612180618';
+import * as Csepp from '../../js/csepp.js?v=202612180622';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -102,7 +102,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612180618');
+  const core = await import('../../js/core.js?v=202612180622');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -330,7 +330,8 @@ function pending() {
   const list = all.filter(x => x.t === cur), last = list[list.length - 1];
   if (!last || last.role !== 'user') { hideThinking(); return; }
   if (last.local) {   // a böngészőben készülő válasz: ha már folyik a szöveg (az utolsó elem a válasz), nem kell jelzés
-    if (!busyLocal) hideThinking();
+    // válasz nélkül maradt kérdés (pl. bezárták közben az oldalt, vagy hiba volt): újraküldhető
+    if (!busyLocal) { $('#thinking')?.remove(); if (!$('#connerr')) showKisHiba(cur, 'Erre még nem válaszoltam'); }
     else if (!$('#thinking') && !$('#wake') && !thread.lastElementChild?.matches('.msg.ai')) showThinking();
     return;
   }
@@ -501,10 +502,10 @@ async function kisProbal(t) {
   return { out, d };
 }
 /* nem sikerült elindítani a modellt: nincs kamu válasz, csak újrapróbálás */
-function showKisHiba(t) {
+function showKisHiba(t, cim = 'Most nem sikerült elindulnom') {
   hideThinking();
   const d = document.createElement('div'); d.className = 'connerr'; d.id = 'connerr';
-  d.innerHTML = `<span class="ce">⚠️</span><div><b>Most nem sikerült elindulnom</b>${kisUtolsoHiba ? `<span style="opacity:.55;font-size:12px">${esc(kisUtolsoHiba)}</span>` : ''}<button id="kisUjra">Újrapróbálom</button></div>`;
+  d.innerHTML = `<span class="ce">⚠️</span><div><b>${esc(cim)}</b>${kisUtolsoHiba ? `<span style="opacity:.55;font-size:12px">${esc(kisUtolsoHiba)}</span>` : ''}<button id="kisUjra">Újraküldés</button></div>`;
   d.querySelector('#kisUjra').onclick = () => { d.remove(); kisUjra(t); };
   if (cur === t) { thread.appendChild(d); toBottom(); }
 }
