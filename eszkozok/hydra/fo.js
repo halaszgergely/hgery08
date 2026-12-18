@@ -15,7 +15,7 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612180634';
+import * as Csepp from '../../js/csepp.js?v=202612180639';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -30,6 +30,8 @@ const GEP = Q.has('gep');
 // az AI-ok szerkeszthető személyisége (meta/hydraszem) – üres mező = a beépített alap
 let szem = {};
 const szemOf = k => String(szem?.[k] || '').trim();
+// Neptun egy személyiség az oldalon és a közösségben (régen külön mező volt: ultra / neptun)
+const szemNeptun = () => szemOf('ultra') || szemOf('neptun');
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const view = v => { for (const el of document.querySelectorAll('[data-v]')) el.hidden = el.dataset.v !== v; };
@@ -102,7 +104,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612180634');
+  const core = await import('../../js/core.js?v=202612180639');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -713,8 +715,8 @@ async function aiqPump() {
         const content = (ctx ? `A(z) ${q.kind === 'chan' ? '#' : ''}${q.rn || 'beszélgetés'} szobában az utolsó üzenetek:\n${ctx}\n\n` : '') + `${q.nev || 'Valaki'} ezt írta neked: ${String(q.q).slice(0, 2000)}`;
         // a Hydra oldal Csepp-jének tartaléka: beszélgetésként, a Hydra (Ultra) személyiségével
         const r = q.kind === 'lap'
-          ? await hid('chat', { messages: [...(q.ctx || []).map(c => ({ role: c.n === 'a' ? 'assistant' : 'user', content: String(c.t || '').slice(0, 1500) })), { role: 'user', content: String(q.q).slice(0, 2000) }], ...(szemOf('ultra') ? { system: szemOf('ultra') } : {}) })
-          : await hid('chat', { messages: [{ role: 'user', content }], persona: 'neptun', ...(szemOf('neptun') ? { system: szemOf('neptun') } : {}) });
+          ? await hid('chat', { messages: [...(q.ctx || []).map(c => ({ role: c.n === 'a' ? 'assistant' : 'user', content: String(c.t || '').slice(0, 1500) })), { role: 'user', content: String(q.q).slice(0, 2000) }], persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}) })
+          : await hid('chat', { messages: [{ role: 'user', content }], persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}) });
         const text = r.ok ? String(r.data?.text || '').trim().slice(0, 3800) : '';
         await api.aiqDone(q.id, text ? { st: 'kesz', answer: text } : { st: 'hiba' });
       } catch (e) { console.warn('Neptun:', e); api.aiqDone(q.id, { st: 'hiba' }).catch(() => {}); }
@@ -754,7 +756,7 @@ async function aiAnswer(c) {
   const list = await mine();
   if (!list.length || list[list.length - 1].role !== 'user') return;
   const messages = list.slice(-12).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: String(m.text).slice(0, 4000) }));
-  const r = await hid('chat', { messages, persona: 'neptun', ...(szemOf('ultra') ? { system: szemOf('ultra') } : {}) });
+  const r = await hid('chat', { messages, persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}) });
   if (!r.ok) throw new Error('híd: ' + r.status);
   const text = String(r.data?.text || '').trim().slice(0, 4000);
   if (!text || !aiActive()) return;
@@ -774,11 +776,11 @@ $('#sw').onclick = () => setOnline(!online);
 addEventListener('pagehide', () => { if (online) api.setOnline(false, false, aiIrtam); });
 /* Személyiség – a három AI rendszerutasítása (meta/hydraszem). Üresen hagyva a beépített alap él:
    az Ultra és a Neptun alapja a hídban (tools/hydra-hid.mjs), a Cseppé a js/csepp.js-ben van. */
-const SZEM = [['ultra', 2000], ['csepp', 1000], ['neptun', 2000]];
-const szemAlap = k => k === 'csepp' ? HYDRA_PROMPT : String(hidAlap?.[k] || '');
+const SZEM = [['ultra', 2000], ['csepp', 1000]];
+const szemAlap = k => k === 'csepp' ? HYDRA_PROMPT : String(hidAlap?.neptun || hidAlap?.[k] || '');
 function szemNyit() {
   for (const [k] of SZEM) {
-    const t = $('#sz_' + k); t.value = szemOf(k);
+    const t = $('#sz_' + k); t.value = k === 'ultra' ? szemNeptun() : szemOf(k);
     t.placeholder = szemAlap(k) || 'Üresen hagyva a beépített alap személyiség él. (Az alap szövege akkor látszik itt, ha a Hydra-híd fut ezen a gépen.)';
   }
   szemSzamol(); $('#szem').hidden = false;
@@ -797,6 +799,7 @@ $('#szemMent').onclick = async () => {
   const d = {}; for (const [k, max] of SZEM) { d[k] = $('#sz_' + k).value.trim(); if (d[k].length > max) { toast('Túl hosszú szöveg – rövidítsd le.'); return; } }
   // ami szóról szóra az alap, azt üresként mentjük, így az alap későbbi javítása is érvényesül
   for (const [k] of SZEM) if (d[k] === szemAlap(k).trim()) d[k] = '';
+  d.neptun = d.ultra;   // egy Neptun-személyiség: az oldalé és a közösségé ugyanaz
   try { await api.setSzem(d); $('#szem').hidden = true; toast('🎭 Személyiség elmentve'); }
   catch (e) { toast(e.code === 'permission-denied' ? 'Nem menthető: az új firestore.rules még nincs közzétéve.' : 'Nem sikerült menteni: ' + (e.code || e.message)); }
 };
