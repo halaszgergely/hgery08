@@ -95,7 +95,7 @@ async function csetGen(hist, o) {
   for (let k = 0; k < 2; k++) {
     try {
       const m = await modell(o.prog);
-      const messages = await illeszt(m, HYDRA_PROMPT + ' Egy közösségi csevegőben vagy, ahol többen beszélgetnek; annak válaszolj, aki megszólított.',
+      const messages = await illeszt(m, (String(o.system || '').trim() || HYDRA_PROMPT) + ' Egy közösségi csevegőben vagy, ahol többen beszélgetnek; annak válaszolj, aki megszólított.',
         hist.slice(-8).map(h => ({ role: h.ai ? 'assistant' : 'user', content: h.ai ? tisztit(h.text).slice(0, 1500) : `${h.nev}: ${tisztit(h.text).slice(0, 1500)}` })), Math.min(320, profil().max_tokens));
       const r = await m.createChatCompletion({ messages, max_tokens: Math.min(320, profil().max_tokens), temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3 });
       const t = String(r?.choices?.[0]?.message?.content || '').trim();
