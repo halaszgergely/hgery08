@@ -1,17 +1,17 @@
 // HGWS – Netflix-stílusú filmes felület: kezdőlap, filmtár, saját lista, keresés, részletek, lejátszó
-import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612180654';
-import { stageHtml, confirmBox, modal } from './ui.js?v=202612180654';
-import * as Player from './player.js?v=202612180654';
-import * as Party from './party.js?v=202612180654';
-import * as Premier from './premier.js?v=202612180654';
-import * as VP from './vplayer.js?v=202612180654';
-import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612180654';
-import * as Promo from './promo.js?v=202612180654';
-import * as ArcL from './arcade-lista.js?v=202612180654';
-import { JATEKOK } from './arcade-manifest.js?v=202612180654';
-import * as JB from './jatek-beall.js?v=202612180654';
-import * as Tabs from './tabs.js?v=202612180654';
-import { unlistedHtml as eszkozUnl } from './eszkozok.js?v=202612180654';
+import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612180739';
+import { stageHtml, confirmBox, modal } from './ui.js?v=202612180739';
+import * as Player from './player.js?v=202612180739';
+import * as Party from './party.js?v=202612180739';
+import * as Premier from './premier.js?v=202612180739';
+import * as VP from './vplayer.js?v=202612180739';
+import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612180739';
+import * as Promo from './promo.js?v=202612180739';
+import * as ArcL from './arcade-lista.js?v=202612180739';
+import { JATEKOK } from './arcade-manifest.js?v=202612180739';
+import * as JB from './jatek-beall.js?v=202612180739';
+import * as Tabs from './tabs.js?v=202612180739';
+import { unlistedHtml as eszkozUnl } from './eszkozok.js?v=202612180739';
 
 let C = null;
 export function init(ctx) { C = ctx; Promo.setup({ videos: () => C.S.videos, open: id => detail(id) }); }
@@ -295,6 +295,7 @@ export const GAMES = [
   { id: 'licit', name: 'HGWS Licit', icon: '🔨', unit: 'pont', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' pont', desc: 'Árverés-draft bot ellen vagy online: licitálj brigádot, nyerd meg a döntőt – rekord: a legjobb meccsed pontszáma.', c: '#f2c230' },
   { id: 'locsololiga', name: 'HGWS Locsolóliga', icon: '⚽', unit: 'pont', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' pont', desc: 'Autós foci turbóval és vetődéssel, botok ellen vagy online – rekord: a legjobb meccsed pontszáma.', c: '#2f8bff' },
   { id: 'dronkert', name: 'HGWS Drónkert', icon: '🛸', unit: 'pont', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' pont', desc: 'Programozós kertjáték: a drónt a saját kódod vezérli – rekord: minél hamarabb megszerzett Arany Locsolófej.', c: '#5ee08a' },
+  { id: 'hodvolgy', name: 'HGWS Hódvölgy', icon: '🦫', unit: 'nap', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' nap', desc: 'Hódkolónia a folyó mentén: gátak, víztározók, szórófejek – rekord: hány napig él a kolónia.', c: '#5f9a3a' },
   { id: 'gozszivattyu', name: 'HGWS Gőzszivattyú-telep', icon: '♨️', unit: 'm³', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' m³', desc: 'Gőzgépes szivattyútelep-szimulátor: kazán, gőzgép, víztorony – rekord: a szabad játékban leszállított összes víz.', c: '#e0803a' },
   { id: 'kohovar', name: 'Kohóvár', icon: '⛏️', unit: 'hullám', fmt: v => Math.floor(+v || 0) + '. hullám', desc: 'Gyárépítő toronyvédelem a Mindustry alapján – rekord: a szabad játék végtelen módjának legmagasabb hulláma.', c: '#ffd37f' },
   { id: 'vasut', name: 'Derail Hungary', icon: '🚂', unit: 'Ft', fmt: v => Math.floor(+v || 0).toLocaleString((globalThis.HG_LOC || 'hu-HU')) + ' Ft', desc: 'Teherfuvarozás Magyarország valódi vasúthálózatán – rekord: az összes megkeresett fuvardíj.', c: '#a9b4c2' },
@@ -325,7 +326,7 @@ async function loadPlays() {
   return PLAYS;
 }
 /* felhőmentés idle játékokhoz: cloudsaves/{uid}/g/{játék} = { life, st, updatedAt } – a szabály csak nagyobb vagy egyenlő life-ot enged */
-const CS_GAMES = ['birodalom', 'szerver', 'szerver2', 'szerver3', 'kohovar', 'aszalyb'], CS_GAP = 30 * 60e3; // automatikus mentés legfeljebb 30 percenként + kilépéskor; kézi mentést csak admin indíthat (minden felhőmentéses játékra)
+const CS_GAMES = ['birodalom', 'szerver', 'szerver2', 'szerver3', 'kohovar', 'aszalyb', 'hodvolgy'], CS_GAP = 30 * 60e3; // automatikus mentés legfeljebb 30 percenként + kilépéskor; kézi mentést csak admin indíthat (minden felhőmentéses játékra)
 const csLast = g => { try { return +localStorage.getItem('hgws_cs_' + g) || 0; } catch (_) { return 0; } };
 const csMan = () => C.isOwner() || (!guest() && ((ROLES[S().me?.role] || ROLES.user).rank || 0) >= ((ROLES.moderator && ROLES.moderator.rank) || 40)); // kézi felhőmentés: csak rang alapján (moderátor és afölött), tagtől és külön engedélytől függetlenül
 async function cloudGet(win, game) {

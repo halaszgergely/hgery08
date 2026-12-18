@@ -1,0 +1,31 @@
+<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="robots" content="noindex,nofollow">
+<title>HGWS Hódvölgy</title>
+<link rel="icon" type="image/png" href="../../img/favicon-32.png">
+<link rel="stylesheet" href="ui.css?v=202612180739">
+</head><body>
+<section id="kezdo" hidden>
+  <div class="kart">
+    <div class="logo">🦫</div>
+    <h1>HÓDVÖLGY</h1>
+    <p class="al">HGWS kolónia a folyó mentén</p>
+    <button class="fo" id="folytat" hidden>Folytatás</button>
+    <button class="fo" id="ujJatek">Új kolónia</button>
+    <p class="legj" id="kezdoLegj"></p>
+  </div>
+</section>
+<section id="jatek" hidden>
+  <canvas id="c"></canvas>
+  <header id="fent">
+    <div id="ido"></div>
+    <div id="keszlet"></div>
+    <div id="seb"><button data-s="p">⏸</button><button data-s="1">1×</button><button data-s="2">2×</button><button data-s="3">3×</button></div>
+    <button id="menuBtn">☰</button>
+  </header>
+  <div id="menu" hidden><button data-m="kozep">Térkép középre</button><button data-m="ment" id="kezMent" hidden>Felhőmentés most</button><button data-m="uj">Új kolónia</button></div>
+  <div id="uzenet" hidden></div>
+  <aside id="info" hidden></aside>
+  <footer id="also"><div id="katok"></div><div id="elemek"></div></footer>
+  <div id="vege" hidden><div class="kart"><div class="logo">🏜️</div><h1>A KOLÓNIA ELPUSZTULT</h1><p id="vegeSzov"></p><button class="fo" id="vegeUj">Új kolónia</button></div></div>
+</section>
+<script type="module" src="fo.js?v=202612180739"></script>
+</body></html>
