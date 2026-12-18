@@ -15,7 +15,7 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612172251';
+import * as Csepp from '../../js/csepp.js?v=202612180607';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -102,7 +102,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612172251');
+  const core = await import('../../js/core.js?v=202612180607');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -420,13 +420,10 @@ const mobilGep = Csepp.mobil();
 
 
 /* ---------- a kis modell (wllama): első alkalommal letöltés, utána a böngésző tárából indul ---------- */
-let kis = null, kisKesz = false, kisProg = null;
+let kis = null, kisKesz = false, kisProg = null, kisUtolsoHiba = '';
 function loadKis() {
   if (!kis) kis = (async () => {
-    const base = `https://cdn.jsdelivr.net/npm/@wllama/wllama@${WLLAMA_VER}/esm/`;
-    const { Wllama } = await import(base + 'index.js');
-    const w = new Wllama({ default: base + 'wasm/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
-    await w.loadModelFromHF({ repo: KIS_MODELL.repo, file: KIS_MODELL.file }, { n_ctx: 2048, progressCallback: p => kisProg?.(p) });
+    const w = await Csepp.betolt(p => kisProg?.(p));
     kisKesz = true;
     return w;
   })();
@@ -448,17 +445,21 @@ kisProg = ({ loaded, total }) => {
 };
 async function kisValasz(t) {
   if (!kisKesz && cur === t) showWake();
-  const w = await loadKis();
+  const lock = await Csepp.ebren();
+  try { return await kisGen(t); } finally { try { await lock?.release(); } catch (_) {} }
+}
+async function kisGen(t) {
+  const w = await loadKis(), P = Csepp.profil();
   $('#wake')?.remove();
   if (cur === t && !$('#thinking')) showThinking();
-  const hist = all.filter(m => m.t === t && m.local).slice(-7).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text.slice(0, 700) }));
+  const hist = all.filter(m => m.t === t && m.local).slice(-P.hist).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text.slice(0, 700) }));
   let text = '', d = null, raf = 0;
   const paint = () => {
     raf = 0; if (cur !== t) return;
     if (!d || !d.isConnected) d = aiEl();
     const stick = nearBottom(); d.querySelector('.body').innerHTML = withCursor(text); if (stick) toBottom();
   };
-  const it = await w.createChatCompletion({ messages: [{ role: 'system', content: szemOf('csepp') || HYDRA_PROMPT }, ...hist], max_tokens: 380, temperature: 0.6, top_p: 0.9,
+  const it = await w.createChatCompletion({ messages: [{ role: 'system', content: szemOf('csepp') || HYDRA_PROMPT }, ...hist], max_tokens: P.max_tokens, temperature: 0.6, top_p: 0.9,
     frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });   // a büntetések az önismétlés ellen kellenek
   for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) { text += piece; if (!raf) raf = requestAnimationFrame(paint); } }
   if (raf) cancelAnimationFrame(raf);
@@ -471,7 +472,7 @@ function kerdezLetolt(t) {
   return new Promise(res => {
     hideThinking();
     const d = document.createElement('div'); d.className = 'wake'; d.id = 'wake';
-    d.innerHTML = `<div class="hero">${logo(48)}</div><div class="wtxt"><b>Letöltsem a Hydrát?</b><span>Egyszer kb. 1 GB-ot kell letölteni, utána a telefonod megjegyzi. Wi-Fi ajánlott.</span>
+    d.innerHTML = `<div class="hero">${logo(48)}</div><div class="wtxt"><b>Letöltsem a Hydrát?</b><span>Egyszer kb. 900 MB-ot kell letölteni, utána a telefonod megjegyzi. Wi-Fi ajánlott.</span>
       <div style="display:flex;gap:8px;margin-top:8px"><button class="ce-btn" data-v="1">Igen</button><button class="ce-btn ghost" data-v="0">Nem</button></div></div>`;
     d.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const ok = b.dataset.v === '1'; if (ok) store.set(KIS_OK, '1'); d.remove(); res(ok); };
     if (cur === t) { thread.appendChild(d); toBottom(); } else res(false);
@@ -482,7 +483,7 @@ async function kisProbal(t) {
   let out = '', d = null;
   for (let k = 0; k < 2 && !out; k++) {
     try { ({ text: out, d } = await kisValasz(t)); }
-    catch (e) { console.warn('Hydra Csepp:', e); kis = null; kisKesz = false; }
+    catch (e) { console.warn('Hydra Csepp:', e); kis = null; kisKesz = false; kisUtolsoHiba = String(e?.message || e || '').slice(0, 90); }
     $('#wake')?.remove();
     if (!out && d) { d.remove(); d = null; }
   }
@@ -492,7 +493,7 @@ async function kisProbal(t) {
 function showKisHiba(t) {
   hideThinking();
   const d = document.createElement('div'); d.className = 'connerr'; d.id = 'connerr';
-  d.innerHTML = `<span class="ce">⚠️</span><div><b>Most nem sikerült elindulnom</b><button id="kisUjra">Újrapróbálom</button></div>`;
+  d.innerHTML = `<span class="ce">⚠️</span><div><b>Most nem sikerült elindulnom</b>${kisUtolsoHiba ? `<span style="opacity:.55;font-size:12px">${esc(kisUtolsoHiba)}</span>` : ''}<button id="kisUjra">Újrapróbálom</button></div>`;
   d.querySelector('#kisUjra').onclick = () => { d.remove(); kisUjra(t); };
   if (cur === t) { thread.appendChild(d); toBottom(); }
 }
