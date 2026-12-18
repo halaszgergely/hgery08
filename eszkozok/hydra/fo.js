@@ -15,7 +15,7 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612180627';
+import * as Csepp from '../../js/csepp.js?v=202612180633';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -102,7 +102,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612180627');
+  const core = await import('../../js/core.js?v=202612180633');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -461,23 +461,26 @@ async function kisGen(t) {
   if (cur === t && !$('#thinking')) showThinking();
   const hist = all.filter(m => m.t === t && m.local).slice(-P.hist).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text.slice(0, 3000) }));
   const messages = await Csepp.illeszt(w, szemOf('csepp') || HYDRA_PROMPT, hist, P.max_tokens);
-  let text = '', d = null, raf = 0;
+  let text = '', d = null, raf = 0, tok = 0, t0 = 0;
   const paint = () => {
     raf = 0; if (cur !== t) return;
     if (!d || !d.isConnected) d = aiEl();
-    const stick = nearBottom(); d.querySelector('.body').innerHTML = withCursor(text); if (stick) toBottom();
+    const s = (performance.now() - t0) / 1000, tps = s > .3 ? `<div class="tps">${(tok / s).toFixed(1).replace('.', ',')} token/mp</div>` : '';
+    const stick = nearBottom(); d.querySelector('.body').innerHTML = withCursor(text) + tps; if (stick) toBottom();
   };
+  const darab = piece => { if (!t0) t0 = performance.now(); tok++; text += piece; if (!raf) raf = requestAnimationFrame(paint); };
   // a válaszadás hibája nem a modell betöltéséé: ilyenkor a modell marad, csak rövidebb előzménnyel próbáljuk újra
   try {
     const it = await w.createChatCompletion({ messages, max_tokens: P.max_tokens, temperature: 0.6, top_p: 0.9,
       frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });   // a büntetések az önismétlés ellen kellenek
-    for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) { text += piece; if (!raf) raf = requestAnimationFrame(paint); } }
+    for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
   } catch (e) {
     if (raf) cancelAnimationFrame(raf); raf = 0;
     if (text.trim()) return { text: text.trim(), d };
+    if (/crash/i.test(e?.message || '')) throw e;   // összeomlott példánnyal nincs értelme újra próbálni
     console.warn('Hydra – válasz rövidebb előzménnyel:', e);
     const it = await w.createChatCompletion({ messages: [messages[0], ...messages.slice(-1)], max_tokens: P.max_tokens, temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
-    for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) { text += piece; if (!raf) raf = requestAnimationFrame(paint); } }
+    for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
   }
   if (raf) cancelAnimationFrame(raf);
   return { text: text.trim(), d };
@@ -498,10 +501,12 @@ function kerdezLetolt(t) {
 // a kis modell válasza – ha elsőre nem sikerül (pl. megszakadt a letöltés), még egyszer nekifut
 async function kisProbal(t) {
   let out = '', d = null;
-  for (let k = 0; k < 2 && !out; k++) {
+  for (let k = 0; k < 3 && !out; k++) {
     try { ({ text: out, d } = await kisValasz(t)); }
     catch (e) { console.warn('Hydra Csepp:', e); kisUtolsoHiba = String(e?.message || e || '').slice(0, 90);
-      if (!(kisKesz && k === 0)) await kisLeall(); }   // ha a modell már futott, előbb újra próbálja újratöltés nélkül
+      const crash = /crash/i.test(kisUtolsoHiba);
+      if (crash) Csepp.osszeomlott();   // összeomlott: újra, óvatosabb beállítással (pl. videókártya helyett processzoron)
+      if (crash || !(kisKesz && k === 0)) await kisLeall(); }   // ha a modell már futott, előbb újra próbálja újratöltés nélkül
     $('#wake')?.remove();
     if (!out && d) { d.remove(); d = null; }
   }

@@ -1,8 +1,8 @@
 /* HGWS RALLY – látvány: terep (közeli és távoli rács), útszalag, fák és kövek példányosítva (modell/taj.bin), rajt- és célkapu, égbolt, köd, árnyék, por, autók. */
 import * as THREE from 'three';
-import { DS, fbm, rng } from './palya.js?v=202612180627';
-import { loadCars, makeCar } from '../../locsolovaros/src/models.js?v=202612180627';
-import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612180627';
+import { DS, fbm, rng } from './palya.js?v=202612180633';
+import { loadCars, makeCar } from '../../locsolovaros/src/models.js?v=202612180633';
+import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612180633';
 /* letöltött autómodellek (modell/auto/*.glb, a Trabó és a Ladó a Vízfuvarból): a test és a kerekek külön csomópont (tools/glbjarmu.py) */
 const GLB_KOZOS = { trabo: '../../vizfuvar/modell/jarmu/trabo.glb', lado: '../../vizfuvar/modell/jarmu/lado.glb' }, GLB_SAJAT = ['skodi', 'sztratosz', 'eszkort', 'kvattro', 'pezso', 'l037', 'delta4', 'integrale', 'impreza', 'celika', 'fabia', 'i20', 'jarisz', 'puma', 'raketa'];
 const glbUt = id => GLB_KOZOS[id] || (GLB_SAJAT.includes(id) ? '../modell/auto/' + id + '.glb' : null), GLB = {}, RAJZOLT = new URLSearchParams(location.search).has('rajzolt');

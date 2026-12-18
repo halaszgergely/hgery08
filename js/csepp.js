@@ -16,7 +16,9 @@ export const mobil = () => !!(navigator.userAgentData?.mobile || /Android|iPhone
 export const futhat = () => typeof WebAssembly === 'object' && !!navigator.storage?.getDirectory && (navigator.deviceMemory || 4) >= 3;
 const eros = futhat;
 let lib = null, w = null, nincs = false;
-const libLoad = () => lib || (lib = import(BASE + 'index.js').catch(e => { lib = null; throw e; }));
+// összeomlás után a modult is frissen töltjük be („please reload the module”)
+let libSo = '';
+const libLoad = () => lib || (lib = import(BASE + 'index.js' + libSo).catch(e => { lib = null; throw e; }));
 async function tarban() {
   try {
     const { CacheManager } = await libLoad();
@@ -48,16 +50,21 @@ export async function illeszt(m, system, hist, maxTok) {
 }
 /* betöltés lépcsőzetesen: először alapból (WebGPU, ha van), ha az nem megy, csak processzoron, végül kisebb kontextussal.
    A letöltött fájl a böngésző tárában marad, így az újabb próbák már nem töltenek le semmit. */
+/* szintek: 0 – videókártya (WebGPU), 1 – csak processzor, 2–3 – processzor kisebb kontextussal.
+   Ha egy szinten a modell összeomlik, a böngésző megjegyzi, és legközelebb eggyel óvatosabban indul. Telefonon a processzorral kezd. */
+const SZINT = 'hgws_hydra_szint';
+const lepcsok = () => { const p = profil(); return [{ n_ctx: p.n_ctx }, { n_ctx: p.n_ctx, n_gpu_layers: 0 }, { n_ctx: 1024, n_gpu_layers: 0 }, { n_ctx: 512, n_gpu_layers: 0 }]; };
+const szintGet = () => { let s = 0; try { s = +localStorage.getItem(SZINT) || 0; } catch (_) {} return Math.min(3, Math.max(s, mobil() ? 1 : 0)); };
+export function osszeomlott() { try { localStorage.setItem(SZINT, String(Math.min(3, szintGet() + 1))); } catch (_) {} lib = null; libSo = '?r=' + Date.now().toString(36); }
 export async function betolt(prog) {
-  const { Wllama } = await libLoad(), M = await valtozat(), p = profil();
-  // a K-gyorsítótár 8 bites: kevesebb memória a nagyobb kontextushoz; ctx_shift: ha mégis betelne, nem hal meg
-  const kozos = { cache_type_k: 'q8_0', ctx_shift: true };
-  const lepcsok = [{ n_ctx: p.n_ctx }, { n_ctx: p.n_ctx, n_gpu_layers: 0 }, ...(p.n_ctx > 2048 ? [{ n_ctx: 2048, n_gpu_layers: 0 }] : []), { n_ctx: 1024, n_gpu_layers: 0 }].map(l => ({ ...kozos, ...l }));
+  const { Wllama } = await libLoad(), M = await valtozat();
   let hiba = null;
-  for (const l of lepcsok) {
+  const L = lepcsok().slice(szintGet());
+  for (const [i, l] of L.entries()) {
     const x = new Wllama({ default: BASE + 'wasm/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
     try { await x.loadModelFromHF({ repo: M.repo, file: M.file }, { ...l, progressCallback: q => prog?.(q) }); return x; }
-    catch (e) { hiba = e; console.warn('Hydra – betöltés nem ment', l, e); try { await x.exit(); } catch (_) {} }
+    catch (e) { hiba = e; console.warn('Hydra – betöltés nem ment', l, e); try { await x.exit(); } catch (_) {}
+      if (i < L.length - 1 && !/fetch|network|download|abort/i.test(e?.message || '')) osszeomlott(); }   // hálózati hiba nem a gép hibája
   }
   throw hiba;
 }
@@ -93,7 +100,7 @@ async function csetGen(hist, o) {
       const r = await m.createChatCompletion({ messages, max_tokens: Math.min(320, profil().max_tokens), temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3 });
       const t = String(r?.choices?.[0]?.message?.content || '').trim();
       if (t) return t.slice(0, 1500);
-    } catch (e) { console.warn('Hydra Csepp (cset):', e); if (k) { const r = w; w = null; try { await r?.exit(); } catch (_) {} } }   // előbb ugyanazzal újra, csak utána tölt újra – a régit leállítva
+    } catch (e) { console.warn('Hydra Csepp (cset):', e); if (k || /crash/i.test(e?.message || '')) { if (/crash/i.test(e?.message || '')) osszeomlott(); const r = w; w = null; try { await r?.exit(); } catch (_) {} } }   // előbb ugyanazzal újra, csak utána tölt újra – a régit leállítva
   }
   return '';
 }
