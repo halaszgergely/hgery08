@@ -65,7 +65,7 @@ import {
 	SRGBColorSpace,
 	InstancedBufferAttribute
 } from 'three';
-import { toTrianglesDrawMode } from '../utils/BufferGeometryUtils.js?v=202612180622';
+import { toTrianglesDrawMode } from '../utils/BufferGeometryUtils.js?v=202612180623';
 
 class GLTFLoader extends Loader {
 
