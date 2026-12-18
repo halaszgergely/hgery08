@@ -15,7 +15,7 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612180639';
+import * as Csepp from '../../js/csepp.js?v=202612180654';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -104,7 +104,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612180639');
+  const core = await import('../../js/core.js?v=202612180654');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -484,6 +484,13 @@ async function kisGen(t) {
     const it = await w.createChatCompletion({ messages: [messages[0], ...messages.slice(-1)], max_tokens: P.max_tokens, temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
     for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
   }
+  // üres válasz (a modell rögtön befejezte): még egyszer, csak a legutolsó kérdéssel és büntetések nélkül
+  if (!text.trim()) {
+    console.warn('Hydra – üres válasz, újra csak az utolsó kérdéssel');
+    const it = await w.createChatCompletion({ messages: [messages[0], ...messages.slice(-1)], max_tokens: P.max_tokens, temperature: 0.8, top_p: 0.95, stream: true });
+    for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
+    if (!text.trim()) { let n = 0; try { n = w.getLoadedContextInfo()?.n_ctx || 0; } catch (_) {} kisUtolsoHiba = `üres válasz (szint ${Csepp.szint()}, kontextus ${n})`; }
+  }
   if (raf) cancelAnimationFrame(raf);
   return { text: text.trim(), d };
 }
@@ -502,7 +509,7 @@ function kerdezLetolt(t) {
 }
 // a kis modell válasza – ha elsőre nem sikerül (pl. megszakadt a letöltés), még egyszer nekifut
 async function kisProbal(t) {
-  let out = '', d = null;
+  let out = '', d = null; kisUtolsoHiba = '';
   for (let k = 0; k < 3 && !out; k++) {
     try { ({ text: out, d } = await kisValasz(t)); }
     catch (e) { console.warn('Hydra Csepp:', e); kisUtolsoHiba = String(e?.message || e || '').slice(0, 90);

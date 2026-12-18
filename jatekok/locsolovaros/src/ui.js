@@ -1,10 +1,10 @@
 // Kezelőfelület: HUD (forgó minitérkép útvonallal, élet/páncél, pénz, csillagok), nagy térkép (zoom, útpont), telefon (küldetések, névjegyek, HGWS Banki App),
 // fegyverkerék, menük (főmenü HGWS STUDIOS intróval, szünet, beállítások, irányítás), átvezetők feliratai, értesítések.
-import * as W from './world.js?v=202612180639';
-import { mapXZ, unmapXZ, mapAngle } from './warp.js?v=202612180639';
-import { WEAPONS } from './weapons.js?v=202612180639';
-import { MAIN } from './missions.js?v=202612180639';
-import { VEH } from './vehicles.js?v=202612180639';
+import * as W from './world.js?v=202612180654';
+import { mapXZ, unmapXZ, mapAngle } from './warp.js?v=202612180654';
+import { WEAPONS } from './weapons.js?v=202612180654';
+import { MAIN } from './missions.js?v=202612180654';
+import { VEH } from './vehicles.js?v=202612180654';
 
 const $ = (h, p) => { const d = document.createElement('div'); d.innerHTML = h.trim(); const e = d.firstChild; p && p.appendChild(e); return e; };
 const fmt = n => Math.round(n).toLocaleString('hu') + ' Ft';
