@@ -52,8 +52,11 @@ export async function illeszt(m, system, hist, maxTok) {
    A letöltött fájl a böngésző tárában marad, így az újabb próbák már nem töltenek le semmit. */
 /* szintek: 0 – videókártya (WebGPU), 1 – csak processzor, 2–3 – processzor kisebb kontextussal.
    Ha egy szinten a modell összeomlik, a böngésző megjegyzi, és legközelebb eggyel óvatosabban indul. Telefonon a processzorral kezd. */
-const SZINT = 'hgws_hydra_szint';
-const lepcsok = () => { const p = profil(); return [{ n_ctx: p.n_ctx }, { n_ctx: p.n_ctx, n_gpu_layers: 0 }, { n_ctx: 1024, n_gpu_layers: 0 }, { n_ctx: 512, n_gpu_layers: 0 }]; };
+const SZINT = 'hgws_hydra_szint2';   // új kulcs: a korábbi (memóriahibák miatti) visszalépések nem ragadnak meg
+// n_parallel: 1 – egyetlen beszélgetőhely. Alapból 4 van, közös memóriával: a régi kérdések bent ragadnak a többi helyen,
+// és pár üzenet után betelik a kontextus (a modell ilyenkor üres választ ad)
+const lepcsok = () => { const p = profil(); return [{ n_ctx: p.n_ctx }, { n_ctx: p.n_ctx, n_gpu_layers: 0 }, { n_ctx: 1024, n_gpu_layers: 0 }, { n_ctx: 512, n_gpu_layers: 0 }].map(l => ({ n_parallel: 1, cache_idle_slots: false, ...l })); };
+export const szint = () => szintGet();
 const szintGet = () => { let s = 0; try { s = +localStorage.getItem(SZINT) || 0; } catch (_) {} return Math.min(3, Math.max(s, mobil() ? 1 : 0)); };
 export function osszeomlott() { try { localStorage.setItem(SZINT, String(Math.min(3, szintGet() + 1))); } catch (_) {} lib = null; libSo = '?r=' + Date.now().toString(36); }
 export async function betolt(prog) {
