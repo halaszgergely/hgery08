@@ -28,7 +28,7 @@ export async function letoltve() { return !nincs && eros() && !!(await tarban())
 // melyik változat és mekkora a letöltés ezen a gépen (MB)
 export async function valtozat() { return (await tarban()) || (mobil() ? KIS_MOBIL : KIS_MODELL); }
 /* telefonon: kisebb kontextus és rövidebb válasz – kevesebb memória, hamarabb kész */
-export const profil = () => mobil() ? { n_ctx: 4096, max_tokens: 260, hist: 10 } : { n_ctx: 4096, max_tokens: 400, hist: 14 };
+export const profil = () => mobil() ? { n_ctx: 2048, max_tokens: 260, hist: 10 } : { n_ctx: 4096, max_tokens: 400, hist: 14 };
 /* az előzményekből annyit küldünk, amennyi a kontextusba belefér (rendszerutasítás + előzmények + a válasz helye) –
    így hosszú beszélgetésnél sem telik be; a legutolsó üzenet mindig megy */
 export async function illeszt(m, system, hist, maxTok) {
@@ -52,7 +52,7 @@ export async function betolt(prog) {
   const { Wllama } = await libLoad(), M = await valtozat(), p = profil();
   // a K-gyorsítótár 8 bites: kevesebb memória a nagyobb kontextushoz; ctx_shift: ha mégis betelne, nem hal meg
   const kozos = { cache_type_k: 'q8_0', ctx_shift: true };
-  const lepcsok = [{ n_ctx: p.n_ctx }, { n_ctx: p.n_ctx, n_gpu_layers: 0 }, { n_ctx: 2048, n_gpu_layers: 0 }, { n_ctx: 1024, n_gpu_layers: 0 }].map(l => ({ ...kozos, ...l }));
+  const lepcsok = [{ n_ctx: p.n_ctx }, { n_ctx: p.n_ctx, n_gpu_layers: 0 }, ...(p.n_ctx > 2048 ? [{ n_ctx: 2048, n_gpu_layers: 0 }] : []), { n_ctx: 1024, n_gpu_layers: 0 }].map(l => ({ ...kozos, ...l }));
   let hiba = null;
   for (const l of lepcsok) {
     const x = new Wllama({ default: BASE + 'wasm/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
@@ -93,7 +93,7 @@ async function csetGen(hist, o) {
       const r = await m.createChatCompletion({ messages, max_tokens: Math.min(320, profil().max_tokens), temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3 });
       const t = String(r?.choices?.[0]?.message?.content || '').trim();
       if (t) return t.slice(0, 1500);
-    } catch (e) { console.warn('Hydra Csepp (cset):', e); w = null; }
+    } catch (e) { console.warn('Hydra Csepp (cset):', e); if (k) { const r = w; w = null; try { await r?.exit(); } catch (_) {} } }   // előbb ugyanazzal újra, csak utána tölt újra – a régit leállítva
   }
   return '';
 }
