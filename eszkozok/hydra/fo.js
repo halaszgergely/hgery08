@@ -15,7 +15,7 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612180623';
+import * as Csepp from '../../js/csepp.js?v=202612180627';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -102,7 +102,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612180623');
+  const core = await import('../../js/core.js?v=202612180627');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -422,13 +422,19 @@ const mobilGep = Csepp.mobil();
 
 /* ---------- a kis modell (wllama): első alkalommal letöltés, utána a böngésző tárából indul ---------- */
 let kis = null, kisKesz = false, kisProg = null, kisUtolsoHiba = '';
+let kisPeldany = null;
 function loadKis() {
   if (!kis) kis = (async () => {
     const w = await Csepp.betolt(p => kisProg?.(p));
-    kisKesz = true;
+    kisKesz = true; kisPeldany = w;
     return w;
   })();
   return kis;
+}
+/* a régi példányt le kell állítani, mielőtt újat töltünk: különben a memóriában marad (~1 GB), és telefonon az új már nem fér el */
+async function kisLeall() {
+  const w = kisPeldany; kis = null; kisKesz = false; kisPeldany = null;
+  if (w) try { await w.exit(); } catch (_) {}
 }
 /* „ébredés”: hullámzó csepp + letöltési sáv (csak ha tényleg tölteni kell) */
 function showWake() {
@@ -495,7 +501,7 @@ async function kisProbal(t) {
   for (let k = 0; k < 2 && !out; k++) {
     try { ({ text: out, d } = await kisValasz(t)); }
     catch (e) { console.warn('Hydra Csepp:', e); kisUtolsoHiba = String(e?.message || e || '').slice(0, 90);
-      if (!(kisKesz && k === 0)) { kis = null; kisKesz = false; } }   // ha a modell már futott, előbb újra próbálja újratöltés nélkül
+      if (!(kisKesz && k === 0)) await kisLeall(); }   // ha a modell már futott, előbb újra próbálja újratöltés nélkül
     $('#wake')?.remove();
     if (!out && d) { d.remove(); d = null; }
   }
