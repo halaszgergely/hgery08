@@ -120,6 +120,26 @@ let foglalt = Promise.resolve();
 export function kizar(fn) { const p = foglalt.then(fn, fn); foglalt = p.catch(() => {}); return p; }
 /* emlékek a rendszerutasításhoz (a hydramem.js rangsorából) */
 export const emlekBlokk = l => l?.length ? '\nAmit korábbi beszélgetésekből tudsz (csak akkor használd, ha ide tartozik):\n' + l.map(t => '- ' + String(t).slice(0, 600)).join('\n') : '';
+export const betoltve = (tip = 'hydra') => !!w && wTip === tip;
+/* Mély gondolkodás: a jelölt emlékek közül a modell kiválogatja, melyik segít a kérdésben (egy hívás, csak sorszámok).
+   Visszaad: a kiválasztottak indexei · null, ha nem értelmezhető a válasz (akkor marad a sima rangsor) */
+export async function emlekSzures(kerdes, lista, o = {}) {
+  if (!lista.length) return [];
+  const u = `Kérdés: ${String(kerdes).replace(/@(?:Hydra|Harmat)\b/gi, '').slice(0, 600)}\n\nEmlékek:\n` + lista.map((t, i) => `${i + 1}. ${String(t).replace(/\s+/g, ' ').slice(0, 140)}`).join('\n')
+    + '\n\nMelyik emlék segít a kérdés megválaszolásában? Írd le a sorszámukat vesszővel elválasztva (pl. 2, 5), vagy ha egyik sem: SEMMI.';
+  try {
+    // o.zar === false: a hívó már a kizárt részben fut (különben holtpont lenne)
+    const fut = async () => {
+      const m = o.m || await modell(o.prog, o.tip || 'hydra');
+      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Emlékeket válogatsz egy kérdéshez. Csak sorszámokat írsz, vagy azt, hogy SEMMI.' }, { role: 'user', content: u }], max_tokens: 40, temperature: 0.1 });
+      const t = gondolatNelkul(r?.choices?.[0]?.message?.content || '');
+      if (/semmi/i.test(t)) return [];
+      const l = [...new Set((t.match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= lista.length).map(n => n - 1))];
+      return l.length ? l : null;
+    };
+    return o.zar === false ? await fut() : await kizar(fut);
+  } catch (e) { console.warn('Hydra – mély gondolkodás:', e); return null; }
+}
 /* emlékformálás: a Hydra maga mérlegeli, van-e a beszélgetésben tartós, megjegyzendő tény. m: a betöltött modell (alapból a cset példánya) */
 export async function emlekKivon(nev, kerdes, valasz, m = null) {
   if (!m && !w) return '';

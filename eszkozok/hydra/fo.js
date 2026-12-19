@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612191207';
-import * as HM from '../../js/hydramem.js?v=202612191207';
-import { halo } from './halo.js?v=202612191207';
+import * as Csepp from '../../js/csepp.js?v=202612191256';
+import * as HM from '../../js/hydramem.js?v=202612191256';
+import { halo } from './halo.js?v=202612191256';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -130,7 +130,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612191207');
+  const core = await import('../../js/core.js?v=202612191256');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -278,6 +278,10 @@ $('#modelBtn').onclick = e => { e.stopPropagation(); drawMenu(); $('#menu').clas
 $('#menu').onclick = e => { const b = e.target.closest('button'); if (!b) return; setModel(+b.dataset.i); $('#menu').classList.remove('open'); input.focus(); };
 document.addEventListener('click', () => $('#menu').classList.remove('open'));
 $('#fileBtn').onclick = () => toast('A fájlfeltöltés a Hydra Pro csomag része ✨');
+/* Mély gondolkodás kapcsoló (a böngésző megjegyzi – a közösségi csetben is ez érvényes) */
+const melyRajz = () => { const b = $('#melyBtn'), on = HM.mely(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
+$('#melyBtn').onclick = () => { store.set(HM.MELY, HM.mely() ? '0' : '1'); melyRajz(); };
+melyRajz();
 
 const nearBottom = () => scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight < 120;
 const toBottom = () => { scrollEl.scrollTop = scrollEl.scrollHeight; };
@@ -541,9 +545,21 @@ async function kisGen(t) {
   const hist = all.filter(m => m.t === t && m.local).slice(-P.hist).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text.slice(0, 3000) }));
   const kerdes = [...all].reverse().find(m => m.t === t && m.local && m.role === 'user')?.text || '';
   g.lep('Emlékeket keresek…');
-  kisUsed = HM.valaszhoz(await Promise.race([memek(), new Promise(r => setTimeout(() => r(mems), 4000))]).catch(() => []), kerdes);
-  g.kesz(kisUsed.length ? `${kisUsed.length} ide tartozó emléket találtam` : 'Nem találtam ide tartozó emléket');
-  for (const m of kisUsed) g.info((m.kozvetlen ? '' : '↳ ') + (m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text));
+  const ml = await Promise.race([memek(), new Promise(r => setTimeout(() => r(mems), 4000))]).catch(() => []);
+  let alig = new Set();
+  if (HM.mely()) {
+    // Mély gondolkodás: legfeljebb 20 emlék ellenőrzése (2–3 alig használttal), a modell válogat
+    const J = HM.melyJeloltek(ml, kerdes); alig = J.alig;
+    g.kesz(`Mély gondolkodás: ${J.lista.length} emlék átnézése (${alig.size} alig használt)`);
+    g.lep('Kiválogatom, mi tartozik ide…');
+    const v = J.lista.length ? await Csepp.emlekSzures(kerdes, J.lista.map(m => m.text), { m: w, zar: false }) : [];
+    kisUsed = v === null ? HM.valaszhoz(ml, kerdes) : v.map(i => J.lista[i]).slice(0, Csepp.mobil() ? 4 : 6);
+    g.kesz(v === null ? `Nem sikerült válogatni – a legjobb ${kisUsed.length} emlék` : kisUsed.length ? `${kisUsed.length} ide tartozót választottam` : 'Egyik sem tartozik ide');
+  } else {
+    kisUsed = HM.valaszhoz(ml, kerdes);
+    g.kesz(kisUsed.length ? `${kisUsed.length} ide tartozó emléket találtam` : 'Nem találtam ide tartozó emléket');
+  }
+  for (const m of kisUsed) g.info((m.kozvetlen ? '' : '↳ ') + (m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text) + (alig.has(m.id) ? ' (alig használt)' : ''));
   const sys = (szemOf('csepp') || HYDRA_PROMPT) + Csepp.emlekBlokk(kisUsed.map(m => m.text));
   const messages = await Csepp.illeszt(w, sys, hist, P.max_tokens);
   let text = '', d = null, raf = 0, tok = 0, t0 = 0;

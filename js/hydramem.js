@@ -83,6 +83,21 @@ export function rangsor(mems, text, o = {}) {
   out.sort((a, b) => b.pont - a.pont || (b.atMs || 0) - (a.atMs || 0));
   return out;
 }
+/* Mély gondolkodás: legfeljebb 20 jelölt – a kérdéshez legjobban illők, plusz kifejezetten 2–3 alig / soha nem használt emlék
+   (előbb a kérdéshez valamennyire illő ritkák, ha nincs elég, véletlenszerű ritkák) – ezeket a modell válogatja át */
+export const MELY = 'hgws_hydra_mely';
+export const mely = () => { try { return localStorage.getItem(MELY) === '1'; } catch (_) { return false; } };
+export function melyJeloltek(mems, text, o = {}) {
+  const r = rangsor(mems, text, o).filter(m => m.pont >= 0.1);
+  const fo = r.slice(0, 17), bent = new Set(fo.map(m => m.id));
+  const ritka = m => (m.uses || 0) <= 1 && !kiesett(m) && !bent.has(m.id);
+  const alig = r.filter(ritka).slice(0, 3);
+  if (alig.length < 3) {
+    const tobbi = mems.filter(m => ritka(m) && !alig.some(a => a.id === m.id)).sort(() => Math.random() - 0.5);
+    alig.push(...tobbi.slice(0, 3 - alig.length));
+  }
+  return { lista: [...fo.slice(0, 20 - alig.length), ...alig], alig: new Set(alig.map(m => m.id)) };
+}
 /* a válaszhoz: a legjobb néhány, egy minimális pontszám fölött */
 export const valaszhoz = (mems, text, o = {}) => rangsor(mems, text, o).filter(m => m.pont >= (o.min ?? 0.35)).slice(0, o.n ?? 4);
 /* új emlék kezdő kötései: a hasonló kulcsszavú emlékekhez gyenge, az ugyanabban a beszélgetésben felhasználtakhoz erősebb */
