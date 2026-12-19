@@ -550,8 +550,8 @@ service cloud.firestore {
       allow create: if (active() || vendegMemKeret()) && request.resource.data.keys().hasOnly(['text', 'kw', 'by', 'nev', 'src', 'hol', 'msg', 'k', 'at', 'v', 'uses', 'vendeg'])
         && request.resource.data.get('vendeg', false) == !active()
         && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time
-        && request.resource.data.text is string && request.resource.data.text.size() >= 8 && request.resource.data.text.size() <= 300
-        && request.resource.data.kw is list && request.resource.data.kw.size() <= 24
+        && request.resource.data.text is string && request.resource.data.text.size() >= 8 && request.resource.data.text.size() <= 2400
+        && request.resource.data.kw is list && request.resource.data.kw.size() <= 60
         && request.resource.data.src in ['auto', 'kert'] && request.resource.data.nev is string && request.resource.data.nev.size() <= 40
         && request.resource.data.hol is string && request.resource.data.hol.size() <= 60
         && request.resource.data.get('msg', '') is string && request.resource.data.get('msg', '').size() <= 60
@@ -567,8 +567,8 @@ service cloud.firestore {
             && (!changed().hasAny(['lastAt']) || request.resource.data.lastAt == request.time));
       // rendrakás (moderátorok, a Hydra adminjai): átírás (text, kw), összevonáskor a szavazatok / használat / kötések átvétele
       allow update: if (perm('moderate') || hydraAdmin()) && changed().hasOnly(['text', 'kw', 'k', 'v', 'uses', 'lastAt'])
-        && request.resource.data.text is string && request.resource.data.text.size() >= 8 && request.resource.data.text.size() <= 300
-        && request.resource.data.kw is list && request.resource.data.kw.size() <= 24
+        && request.resource.data.text is string && request.resource.data.text.size() >= 8 && request.resource.data.text.size() <= 2400
+        && request.resource.data.kw is list && request.resource.data.kw.size() <= 60
         && request.resource.data.get('k', {}) is map && request.resource.data.get('k', {}).size() <= 30
         && request.resource.data.get('v', {}) is map && request.resource.data.get('uses', 0) is int;
       allow delete: if perm('moderate') || hydraAdmin();

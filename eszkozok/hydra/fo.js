@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612191142';
-import * as HM from '../../js/hydramem.js?v=202612191142';
-import { halo } from './halo.js?v=202612191142';
+import * as Csepp from '../../js/csepp.js?v=202612191207';
+import * as HM from '../../js/hydramem.js?v=202612191207';
+import { halo } from './halo.js?v=202612191207';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -130,7 +130,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612191142');
+  const core = await import('../../js/core.js?v=202612191207');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1021,8 +1021,8 @@ async function rendrakas() {
     try {
       const out = await Csepp.kizar(async () => Csepp.gondolatNelkul((await w.createChatCompletion({ messages: [
         { role: 'system', content: 'Egy közösségi oldal AI-jának emlékeit tartod rendben. Szigorúan a megadott formában válaszolsz.' },
-        { role: 'user', content: `Emlék: „${m.text}”\n\nDöntsd el:\n- Ha hibás, értelmetlen, csak egy kérdés vagy köszönés, vagy nincs benne semmi hasznos tény: írd: TÖRÖLD\n- Ha jó, de lehetne rövidebb vagy érthetőbb: írd át EGY rövid kijelentő mondatba (legfeljebb 12 szó), a nevek megtartásával, és csak az új mondatot írd.\n- Ha már jó így: írd: MARAD` }],
-        max_tokens: 50, temperature: 0.2 }))?.choices?.[0]?.message?.content || '').trim());
+        { role: 'user', content: `Emlék: „${m.text}”\n\nDöntsd el:\n- Ha hibás, értelmetlen, csak egy kérdés vagy köszönés, vagy nincs benne semmi hasznos tény: írd: TÖRÖLD\n- Ha jó, de lehetne rövidebb vagy érthetőbb: írd át röviden és tömören, de minden fontos részletet megtartva (nevek, időpontok, számok; legfeljebb 300 szó), és csak az új szöveget írd.\n- Ha már jó így: írd: MARAD` }],
+        max_tokens: 420, temperature: 0.2 }))?.choices?.[0]?.message?.content || '').trim());
       if (/^t[öo]r[öo]ld/i.test(out)) J.push({ tip: 'torol', id: m.id, regi: m.text, ind: 'A Hydra szerint hibás vagy fölösleges', ok: true });
       else if (!/^marad/i.test(out)) { const uj = HM.emlekMondat(out);
         if (uj && Csepp.normal(uj) !== Csepp.normal(m.text) && uj.length < m.text.length + 10) J.push({ tip: 'atir', id: m.id, regi: m.text, uj, ind: 'Rövidebben / érthetőbben', ok: true }); }
