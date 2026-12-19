@@ -4,7 +4,7 @@ export const WLLAMA_VER = '4.0.0';
 export const KIS_MODELL = { repo: 'mradermacher/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q4_K_M.gguf', mb: 1000 };
 // telefonon ugyanez a modell kisebb (3 bites) változatban: kevesebb memória, gyorsabb – ha a nagyobb már le van töltve, az marad
 export const KIS_MOBIL = { repo: 'QuantFactory/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q3_K_M.gguf', mb: 880 };
-// tesztmodell (csak a tulaj kapcsolhatja be a Hydra oldalon; azon a gépen a közösségi csetben is ez válaszol)
+// tesztmodell (az adminok és a béta-tesztelők kapcsolhatják be a Hydra oldalon; azon a gépen a közösségi csetben is ez válaszol)
 export const TESZT_MODELL = { repo: 'jordanwoodson/Qwen3.5-2B-heretic-GGUF', file: 'Qwen3.5-2B-heretic-Q4_K_M.gguf', mb: 1200, nev: 'Qwen3.5-2B heretic' };
 const TESZT = 'hgws_hydra_teszt';
 export const teszt = () => { try { return localStorage.getItem(TESZT) === '1'; } catch (_) { return false; } };
@@ -74,7 +74,8 @@ export async function betolt(prog) {
   const L = lepcsok().slice(szintGet());
   for (const [i, l] of L.entries()) {
     const x = new Wllama({ default: BASE + 'wasm/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
-    try { await x.loadModelFromHF({ repo: M.repo, file: M.file }, { ...l, progressCallback: q => prog?.(q) }); return x; }
+    // enable_thinking: false – a Qwen ne „gondolkodjon” percekig a rejtett <think> blokkban (a többi modellnél hatástalan)
+    try { await x.loadModelFromHF({ repo: M.repo, file: M.file }, { ...l, default_template_kwargs: { enable_thinking: false }, progressCallback: q => prog?.(q) }); return x; }
     catch (e) { hiba = e; console.warn('Hydra – betöltés nem ment', l, e); try { await x.exit(); } catch (_) {}
       if (i < L.length - 1 && !/fetch|network|download|abort/i.test(e?.message || '')) osszeomlott(); }   // hálózati hiba nem a gép hibája
   }
