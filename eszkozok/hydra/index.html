@@ -231,6 +231,11 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 .amlink:hover{background:var(--hover)}
 .amwarn{margin-top:10px;font-size:12px;color:#ffd79a;background:rgba(224,160,59,.12);border:1px solid rgba(224,160,59,.35);border-radius:10px;padding:8px 10px}
 .amwarn code{font-size:11.5px}
+/* bontás: mennyire bontsa több, kisebb témára */
+.bontas{display:flex;align-items:center;gap:4px;margin:-2px 0 8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.bontas span{margin-right:4px}
+.bontas button{padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(0,0,0,.2);color:var(--muted);font-size:12px}
+.bontas button.on{color:#fff;border-color:var(--accent);background:rgba(58,167,255,.18)}
 /* a háló jelmagyarázata: témák színes címkéi */
 .memtemak{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .memtemak button{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(0,0,0,.2);color:var(--muted)}
@@ -373,6 +378,7 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
     <div class="amh"><span class="logo"></span><b>🧠 Emlékek</b><i id="memDb" style="margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)"></i><button class="pill" id="memVendeg" hidden style="margin-left:8px;padding:4px 11px"></button><button class="pill" id="memRend" hidden style="margin-left:6px;padding:4px 11px">🧹 Rendrakás</button></div>
     <div class="memtop"><div class="seg" id="memSeg"><button data-n="lista" class="on">Lista</button><button data-n="halo">Háló</button></div>
       <input id="memQ" class="memq" placeholder="Keresés témára…" autocomplete="off"></div>
+    <div class="bontas" id="memBontas"><span>Bontás</span><button data-b="osszevont">Összevont</button><button data-b="kozepes">Közepes</button><button data-b="reszletes">Részletes</button></div>
     <div id="memList" class="memlist"></div>
     <div id="memHalo" hidden><div id="memTemak" class="memtemak"></div><canvas id="memCv" class="memcv"></canvas><div id="memInfo" class="meminfo" hidden></div></div>
     <div id="memRendP" hidden></div>
@@ -381,5 +387,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612200029"></script>
+<script type="module" src="fo.js?v=202612200033"></script>
 </body></html>

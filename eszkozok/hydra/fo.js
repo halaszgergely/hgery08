@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612200029';
-import * as HM from '../../js/hydramem.js?v=202612200029';
-import { halo } from './halo.js?v=202612200029';
+import * as Csepp from '../../js/csepp.js?v=202612200033';
+import * as HM from '../../js/hydramem.js?v=202612200033';
+import { halo } from './halo.js?v=202612200033';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -130,7 +130,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612200029');
+  const core = await import('../../js/core.js?v=202612200033');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1028,6 +1028,8 @@ function memRender() {
   $('#memDb').textContent = mems.length ? mems.length + ' emlék' : '';
   vendegGomb();
   if (rend) return rendRajz();   // rendrakás közben a javaslatlista látszik
+  const bo = HM.bontas(); for (const b of $('#memBontas').children) b.classList?.toggle('on', b.dataset?.b === bo);
+  $('#memBontas').hidden = !!$('#memQ').value.trim() || !mems.length;
   for (const b of document.querySelectorAll('#memSeg button')) b.classList.toggle('on', b.dataset.n === memNezet);
   $('#memList').hidden = memNezet !== 'lista'; $('#memHalo').hidden = memNezet !== 'halo';
   if (memNezet === 'halo') return haloRender();
@@ -1167,6 +1169,7 @@ function vendegGomb() { const n = mems.filter(m => m.vendeg).length, b = $('#mem
 function memNyit() { $('#memRend').hidden = !api.me.mod; $('#mem').hidden = false; memRender(); memek().then(memRender); if (memNezet === 'lista' && matchMedia('(pointer:fine)').matches) setTimeout(() => $('#memQ').focus(), 50); }
 $('#memBtn').onclick = memNyit; $('#memBtnM').onclick = memNyit;
 $('#memQ').oninput = memRender;
+$('#memBontas').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; store.set(HM.BONTAS, b.dataset.b); temaNyit = null; memRender(); };
 $('#memTemak').onclick = e => { const b = e.target.closest('[data-tema]'); if (!b || !H) return; H.temara(b.dataset.tema); for (const x of $('#memTemak').children) x.classList.toggle('on', x.dataset.tema === H.fokusz); };
 $('#mem').onclick = async e => {
   if (e.target.id === 'mem' || e.target.id === 'memBezar') { $('#mem').hidden = true; H?.stop(); return; }
