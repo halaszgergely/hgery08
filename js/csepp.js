@@ -119,17 +119,17 @@ export const tokMp = (tok, ms) => (tok / Math.max(.3, ms / 1000)).toFixed(1).rep
 let foglalt = Promise.resolve();
 export function kizar(fn) { const p = foglalt.then(fn, fn); foglalt = p.catch(() => {}); return p; }
 /* emlékek a rendszerutasításhoz (a hydramem.js rangsorából) */
-export const emlekBlokk = l => l?.length ? '\nAmit korábbi beszélgetésekből tudsz (csak akkor használd, ha ide tartozik):\n' + l.map(t => '- ' + String(t).slice(0, 220)).join('\n') : '';
+export const emlekBlokk = l => l?.length ? '\nAmit korábbi beszélgetésekből tudsz (csak akkor használd, ha ide tartozik):\n' + l.map(t => '- ' + String(t).slice(0, 600)).join('\n') : '';
 /* emlékformálás: a Hydra maga mérlegeli, van-e a beszélgetésben tartós, megjegyzendő tény. m: a betöltött modell (alapból a cset példánya) */
 export async function emlekKivon(nev, kerdes, valasz, m = null) {
   if (!m && !w) return '';
   const u = `Beszélgetés:\n${nev}: ${String(kerdes).replace(/@Hydra\b/gi, '').slice(0, 600)}\nHydra: ${String(valasz).slice(0, 600)}\n\n`
     + 'Van ebben olyan tartós tény (a felhasználóról, a közösségről, a HGWS-ről vagy a játékokról), amit érdemes később is tudnod? '
-    + 'Ha igen, írd le EGYETLEN rövid mondatban, legfeljebb 12 szóban, harmadik személyben, a név megemlítésével, részletek nélkül (pl. „Levi kedvenc játéka a Kohóvár.”). Ha nincs (csak köszönés, kérdés, vicc, általános tudás), írd: NINCS.';
+    + 'Ha igen, írd le röviden és tömören, de minden fontos részlettel (nevek, időpontok, számok), harmadik személyben, a név megemlítésével. Ha elég, egy-két mondat is jó; legfeljebb 300 szó (pl. „Levi kedvenc játéka a Kohóvár.”). Ha nincs (csak köszönés, kérdés, vicc, általános tudás), írd: NINCS.';
   try {
     return await kizar(async () => {
       const mm = m || w; if (!mm) return '';
-      const r = await mm.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi oldal AI-jának emlékezetét kezeled: csak a valóban hasznos, tartós tényeket jegyzed meg.' }, { role: 'user', content: u }], max_tokens: 45, temperature: 0.3, top_p: 0.9 });
+      const r = await mm.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi oldal AI-jának emlékezetét kezeled: csak a valóban hasznos, tartós tényeket jegyzed meg.' }, { role: 'user', content: u }], max_tokens: 420, temperature: 0.3, top_p: 0.9 });
       return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim();
     });
   } catch (e) { console.warn('Hydra emlékformálás:', e); return ''; }

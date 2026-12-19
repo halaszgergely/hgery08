@@ -18,7 +18,7 @@ export function kulcsok(text) {
     if (w.length < 3 || STOP.has(w) || /^\d{1,2}$/.test(w)) continue;
     out.add(w.slice(0, 5));
   }
-  return [...out].slice(0, 24);
+  return [...out].slice(0, 60);
 }
 export const pontok = m => { let fel = 0, le = 0; for (const x of Object.values(m.v || {})) x > 0 ? fel++ : le++; return { fel, le }; };
 /* a szavazatok súlya: szavazat nélkül 1, csupa like ~1,6, csupa dislike ~0,4; erősen leszavazott emlék nem kerül elő */
@@ -151,20 +151,26 @@ export function kertEmlek(text, elozo = '') {
   if (CSUPA_NAGY(s)) s = s.toLowerCase();   // CSUPA NAGYBETŰVEL írt kérés: kisbetűsen tároljuk
   const m = s.match(KERT_RE); if (!m) return null;
   let utan = s.slice(m.index + m[0].length).replace(/^[\s,:;–-]*(?:(?:nekem|kérlek|légyszi|pls)[\s,]*)*(?:hogy\s+)?/i, '');
-  utan = utan.replace(/^(?:mert|mivel|ugyanis)\b.*$/i, '').replace(/[!.?\s]+$/, '').trim();
-  let elott = s.slice(0, m.index).replace(/[\s,:;–-]*(?:(?:ezt|ezt is|is|és|kérlek|légyszi|pls|hydra|szóval)[\s,:;–-]*)*$/i, '').trim();
-  const mondatok = elott.split(/(?<=[.!?])\s+/).filter(Boolean);
-  elott = mondatok.pop() || '';
-  if (kulcsok(elott).length < 2 && mondatok.length) elott = mondatok.pop() + ' ' + elott;   // túl rövid: az előző mondat is
+  const kerdesNelkul = x => x.split(/(?<=[.!?])\s+/).filter(m => !/\?\s*$/.test(m)).join(' ');   // a kérdő mondatok nem részei az emléknek
+  utan = kerdesNelkul(utan).replace(/^(?:mert|mivel|ugyanis)\b.*$/i, '').replace(/[!.?\s]+$/, '').trim();
+  let elott = kerdesNelkul(s.slice(0, m.index)).replace(/[\s,:;–-]*(?:(?:ezt|ezt is|is|és|kérlek|légyszi|pls|hydra|szóval)[\s,:;–-]*)*$/i, '').trim();
   let t = kulcsok(utan).length >= 2 || (utan.length >= 4 && !elott) ? utan : elott;
   t = t.replace(/[!.?\s]+$/, '').trim();
   // „ezt jegyezd meg” tartalom nélkül: a felhasználó előző üzenetére vonatkozik
   if ((t.length < 4 || !kulcsok(t).length) && elozo && !KERT_RE.test(elozo)) { t = String(elozo).replace(/@\S+/g, ' ').replace(/\s+/g, ' ').trim(); if (CSUPA_NAGY(t)) t = t.toLowerCase(); t = t.replace(/[!.?\s]+$/, ''); }
   if (t.length < 4 || !kulcsok(t).length) return null;
-  t = rovidit(t, 90).replace(/\.$/, '');
+  t = szoKorlat(t).replace(/\.$/, '');
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 /* rövidítés: csak az első mondat; ha az is hosszú, az utolsó tagmondat-határig (vessző, gondolatjel, „és”) – különben szóhatárig */
+/* egy emlék legfeljebb MAX_SZO szó: a fölösleget mondathatáron (ha lehet), különben szóhatáron vágja */
+export const MAX_SZO = 300;
+export function szoKorlat(s, n = MAX_SZO) {
+  s = String(s || '').replace(/\s+/g, ' ').trim();
+  const sz = s.split(' '); if (sz.length <= n) return s;
+  const cut = sz.slice(0, n).join(' '), v = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  return v > cut.length * 0.6 ? cut.slice(0, v + 1) : cut.replace(/[,;:\s–-]+$/, '') + '…';
+}
 export function rovidit(s, max = 120) {
   s = String(s || '').replace(/\s+/g, ' ').trim();
   const m = s.match(/^.+?[.!?](?=\s|$)/); if (m && m[0].length >= 12) s = m[0];
@@ -181,10 +187,10 @@ export function vanMar(mems, text) {
 }
 /* a kis modell válaszából egy emlék-mondat (vagy null) */
 export function emlekMondat(t) {
-  let s = String(t || '').trim().split('\n').map(x => x.trim()).filter(Boolean)[0] || '';
+  let s = String(t || '').trim().split('\n').map(x => x.trim()).filter(Boolean).join(' ');
   s = s.replace(/^[-*•\d.)\s]+/, '').replace(/^(eml[eé]k|t[eé]ny|v[aá]lasz)\s*:\s*/i, '').replace(/^["„'“]+|["”'“]+$/g, '').trim();
   if (!s || /^nincs\b/i.test(s) || /\bnincs\s+(ilyen|semmi|olyan)/i.test(s) || /\?$/.test(s)) return null;
-  s = rovidit(s, 90);
+  s = szoKorlat(s);
   return s.length < 12 ? null : s;
 }
 
@@ -198,7 +204,7 @@ export function figyel(FB, db, cb) {
 const adat = (FB, d, text) => ({ text, kw: kulcsok(text), by: d.by, nev: String(d.nev || '').slice(0, 40), src: d.src === 'kert' ? 'kert' : 'auto',
   hol: String(d.hol || '').slice(0, 60), ...(d.msg ? { msg: String(d.msg).slice(0, 60) } : {}), k: d.k || {}, at: FB.serverTimestamp(), v: {}, uses: 0 });
 export async function ment(FB, db, d) {
-  const text = String(d.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  const text = szoKorlat(d.text).slice(0, 2400);
   if (text.length < 8) return null;
   const ref = await FB.addDoc(FB.collection(db, COLL), adat(FB, d, text));
   return ref.id;
@@ -207,7 +213,7 @@ export async function ment(FB, db, d) {
 export const VENDEG_MAX = 5;
 export async function vendegKeret(FB, db, uid) { try { const s = await FB.getDoc(FB.doc(db, 'hydramemv', uid)); return s.exists() ? s.data().n || 0 : 0; } catch (_) { return 0; } }
 export async function mentVendeg(FB, db, d) {
-  const text = String(d.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  const text = szoKorlat(d.text).slice(0, 2400);
   if (text.length < 8) return null;
   const n = await vendegKeret(FB, db, d.by);
   if (n >= VENDEG_MAX) { const e = new Error('A vendégkeret betelt'); e.code = 'vendeg-tele'; throw e; }
