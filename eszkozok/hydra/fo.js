@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612200037';
-import * as HM from '../../js/hydramem.js?v=202612200037';
-import { halo } from './halo.js?v=202612200037';
+import * as Csepp from '../../js/csepp.js?v=202612200047';
+import * as HM from '../../js/hydramem.js?v=202612200047';
+import { halo } from './halo.js?v=202612200047';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -130,7 +130,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612200037');
+  const core = await import('../../js/core.js?v=202612200047');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1040,7 +1040,7 @@ function memRender() {
   if (q) { const l = HM.rangsor(mems, q, { mind: true }); $('#memList').innerHTML = l.length ? l.slice(0, 300).map(memSor).join('') : '<div class="amnote">Nincs találat.</div>'; return; }
   const T = HM.temak(mems), srt = l => [...l].sort((a, b) => netto(b) - netto(a) || (b.atMs || 0) - (a.atMs || 0));
   if (!temaNyit) temaNyit = new Set(T.slice(0, 3).map(t => t.nev));
-  $('#memList').innerHTML = T.map(t => `<details class="tema${t.egyeb ? ' egyeb' : ''}" data-t="${esc(t.nev)}"${temaNyit.has(t.nev) ? ' open' : ''}><summary><b>${esc(t.nev)}</b><span>${t.l.length}</span></summary>${srt(t.l).map(memSor).join('')}</details>`).join('');
+  $('#memList').innerHTML = T.map(t => `<details class="tema${t.egyeb ? ' egyeb' : ''}" data-t="${esc(t.nev)}"${temaNyit.has(t.nev) ? ' open' : ''}><summary><b>${esc(t.nev)}</b><span>${t.l.length}</span>${api.me.mod ? `<button class="tdel" data-tdel="${esc(t.nev)}" title="Az egész téma törlése">🗑</button>` : ''}</summary>${srt(t.l).map(memSor).join('')}</details>`).join('');
 }
 let temaNyit = null;
 $('#memList').addEventListener('toggle', e => { const d = e.target.closest?.('details.tema'); if (!d || !temaNyit) return; d.open ? temaNyit.add(d.dataset.t) : temaNyit.delete(d.dataset.t); }, true);
@@ -1048,6 +1048,9 @@ function haloRender() {
   if (!H) H = halo($('#memCv'), { onValaszt: memInfo });
   const adj = HM.szomszedsag(mems), q = $('#memQ').value.trim();
   const T = H.adat(mems, adj, HM.temak(mems));
+  if (H.mod !== haloMod()) H.modValt(haloMod());
+  for (const b of $('#memMod').children) b.classList?.toggle('on', b.dataset?.m === H.mod);
+  temaGomb();
   // jelmagyarázat: a témák színes címkéi – koppintásra arra a témára közelít
   $('#memTemak').innerHTML = T.map(t => `<button data-tema="${esc(t.nev)}" class="${H.fokusz === t.nev ? 'on' : ''}" style="--c:${t.szin}"><i></i>${esc(t.nev)} <span>${t.n}</span></button>`).join('');
   if (q) { const r = HM.rangsor(mems, q, { mind: true, adj }).slice(0, 30), max = r[0]?.pont || 1; H.aktival(new Map(r.map(m => [m.id, Math.max(.15, Math.min(1, m.pont / max))]))); }
@@ -1170,7 +1173,22 @@ function memNyit() { $('#memRend').hidden = !api.me.mod; $('#mem').hidden = fals
 $('#memBtn').onclick = memNyit; $('#memBtnM').onclick = memNyit;
 $('#memQ').oninput = memRender;
 $('#memBontas').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; store.set(HM.BONTAS, b.dataset.b); temaNyit = null; memRender(); };
-$('#memTemak').onclick = e => { const b = e.target.closest('[data-tema]'); if (!b || !H) return; H.temara(b.dataset.tema); for (const x of $('#memTemak').children) x.classList.toggle('on', x.dataset.tema === H.fokusz); };
+$('#memTemak').onclick = e => { const b = e.target.closest('[data-tema]'); if (!b || !H) return; H.temara(b.dataset.tema); for (const x of $('#memTemak').children) x.classList.toggle('on', x.dataset.tema === H.fokusz); temaGomb(); };
+/* megjelenítési mód (a böngésző megjegyzi) */
+const HALO_MOD = 'hgws_hydra_halomod', haloMod = () => ['szigetek', 'szabad', 'kor', 'idovonal', 'nepszeruseg'].includes(store.get(HALO_MOD)) ? store.get(HALO_MOD) : 'szigetek';
+$('#memMod').onclick = e => { const b = e.target.closest('[data-m]'); if (!b || !H) return; store.set(HALO_MOD, b.dataset.m); H.modValt(b.dataset.m); for (const x of $('#memMod').children) x.classList.toggle('on', x.dataset.m === b.dataset.m); };
+/* egész téma törlése (moderátorok): a listában a téma fejlécén, a hálóban a kiemelt témánál – kétlépcsős, felugró ablak nélkül */
+function temaIds(nev) { return (HM.temak(mems).find(t => t.nev === nev)?.l || []).map(m => m.id); }
+async function temaTorol(nev, b) {
+  const ids = temaIds(nev); if (!ids.length || !api.me.mod) return;
+  if (!b.classList.contains('bad')) { const r = b.textContent; b.classList.add('bad'); b.textContent = `Biztos? (${ids.length})`; setTimeout(() => { if (b.isConnected && b.classList.contains('bad')) { b.classList.remove('bad'); b.textContent = r; } }, 3000); return; }
+  b.classList.remove('bad'); b.disabled = true; let n = 0;
+  for (const id of ids) { try { await api.memDel(id); n++; } catch (err) { console.warn(err); } }
+  b.disabled = false; toast(`🗑 „${nev}” téma törölve (${n} emlék)`); if (H?.fokusz === nev) H.temara(nev); memRender();
+}
+function temaGomb() { const b = $('#temaDel'), f = H?.fokusz; b.hidden = !api.me.mod || !f; if (f && !b.classList.contains('bad')) b.textContent = `🗑 „${f}” téma törlése (${temaIds(f).length})`; }
+$('#temaDel').onclick = e => temaTorol(H?.fokusz, e.currentTarget);
+$('#memList').addEventListener('click', e => { const b = e.target.closest('[data-tdel]'); if (!b) return; e.preventDefault(); e.stopPropagation(); temaTorol(b.dataset.tdel, b); }, true);
 $('#mem').onclick = async e => {
   if (e.target.id === 'mem' || e.target.id === 'memBezar') { $('#mem').hidden = true; H?.stop(); return; }
   const n = e.target.closest('#memSeg button'); if (n) { memNezet = n.dataset.n; memRender(); return; }
