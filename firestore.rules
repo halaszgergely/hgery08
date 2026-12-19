@@ -553,6 +553,12 @@ service cloud.firestore {
             && request.resource.data.get('k', {}) is map && request.resource.data.get('k', {}).size() <= 30
             && request.resource.data.get('uses', 0) >= resource.data.get('uses', 0) && request.resource.data.get('uses', 0) <= resource.data.get('uses', 0) + 50
             && (!changed().hasAny(['lastAt']) || request.resource.data.lastAt == request.time));
+      // rendrakás (moderátorok, a Hydra adminjai): átírás (text, kw), összevonáskor a szavazatok / használat / kötések átvétele
+      allow update: if (perm('moderate') || hydraAdmin()) && changed().hasOnly(['text', 'kw', 'k', 'v', 'uses', 'lastAt'])
+        && request.resource.data.text is string && request.resource.data.text.size() >= 8 && request.resource.data.text.size() <= 300
+        && request.resource.data.kw is list && request.resource.data.kw.size() <= 24
+        && request.resource.data.get('k', {}) is map && request.resource.data.get('k', {}).size() <= 30
+        && request.resource.data.get('v', {}) is map && request.resource.data.get('uses', 0) is int;
       allow delete: if perm('moderate') || hydraAdmin();
     }
     // a válaszolók jelenléte – a látogatók ebből látják, „ébren van-e” a Hydra

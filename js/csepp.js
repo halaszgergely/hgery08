@@ -4,7 +4,7 @@ export const WLLAMA_VER = '4.0.0';
 // a Hydra: Qwen3.5-2B (Heretic, kioldott) – gépen és telefonon ugyanaz
 export const KIS_MODELL = { repo: 'jordanwoodson/Qwen3.5-2B-heretic-GGUF', file: 'Qwen3.5-2B-heretic-Q4_K_M.gguf', mb: 1200, nev: 'Qwen3.5-2B' };
 export const KIS_MOBIL = KIS_MODELL;
-// Csepp: a Hydra régi verziója (EuroLLM-1.7B) – választható; telefonon a kisebb (3 bites) változata
+// Harmat: a Hydra régi verziója (EuroLLM-1.7B) – választható; telefonon a kisebb (3 bites) változata
 export const REGI_MODELL = { repo: 'mradermacher/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q4_K_M.gguf', mb: 1000, nev: 'EuroLLM-1.7B' };
 export const REGI_MOBIL = { repo: 'QuantFactory/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q3_K_M.gguf', mb: 880, nev: 'EuroLLM-1.7B' };
 const REGI = 'hgws_hydra_regi';
@@ -37,7 +37,7 @@ async function tarban() {
 export async function letoltve() { return !nincs && eros() && !!(await tarban()); }
 // melyik változat és mekkora a letöltés ezen a gépen (MB)
 export async function valtozat() { return (await tarban()) || (regi() ? (mobil() ? REGI_MOBIL : REGI_MODELL) : KIS_MODELL); }
-/* Csepp (régi) be/ki: a futó példány leáll, a következő válasz már a másikkal készül */
+/* Harmat (a régi Hydra) be/ki: a futó példány leáll, a következő válasz már a másikkal készül */
 export async function regiValt(be) { try { be ? localStorage.setItem(REGI, '1') : localStorage.removeItem(REGI); localStorage.removeItem('hgws_hydra_teszt'); } catch (_) {} const r = w; w = null; try { await r?.exit(); } catch (_) {} }
 /* telefonon: kisebb kontextus és rövidebb válasz – kevesebb memória, hamarabb kész */
 export const profil = () => mobil() ? { n_ctx: 2048, max_tokens: 260, hist: 10 } : { n_ctx: 4096, max_tokens: 400, hist: 14 };
@@ -139,7 +139,7 @@ export async function csetValasz(hist, o = {}) {
 /* A kis modell a „Név: szöveg” csetnaplót hajlamos folytatni (és a korábbi válaszokat szó szerint másolni).
    Ezért: a korábbi AI-válaszok nem mennek be, az előzmény egyetlen tájékoztató blokk, a kérdés külön sor;
    a válaszból levágjuk a név-előtagot és a „folytatott naplót”, és ha mégis egy korábbi válasz ismétlése, újrakérdezünk. */
-const normal = t => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export const normal = t => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 function tisztitValasz(t, nevek) {
   let o = String(t || '').trim();
   const nevRe = new RegExp('^\\s*(' + nevek.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\s*:\\s*', 'iu'), nagy = /^\s*[\p{Lu}\d_]{2,20}\s*:\s*/u;   // ismert név vagy CSUPA NAGYBETŰS előtag (pl. „SLANDO:”)
