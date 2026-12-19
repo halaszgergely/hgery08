@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612190849';
-import * as HM from '../../js/hydramem.js?v=202612190849';
-import { halo } from './halo.js?v=202612190849';
+import * as Csepp from '../../js/csepp.js?v=202612191026';
+import * as HM from '../../js/hydramem.js?v=202612191026';
+import { halo } from './halo.js?v=202612191026';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -128,7 +128,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612190849');
+  const core = await import('../../js/core.js?v=202612191026');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -530,7 +530,7 @@ async function kisGen(t) {
   kisUsed = HM.valaszhoz(await Promise.race([memek(), new Promise(r => setTimeout(() => r(mems), 4000))]).catch(() => []), kerdes);
   g.kesz(kisUsed.length ? `${kisUsed.length} ide tartozó emléket találtam` : 'Nem találtam ide tartozó emléket');
   for (const m of kisUsed) g.info((m.kozvetlen ? '' : '↳ ') + (m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text));
-  const sys = (szemOf('csepp') || HYDRA_PROMPT) + Csepp.emlekBlokk(kisUsed.map(m => m.text)) + (HM.kertEmlek(kerdes) ? ' Most megkértek, hogy jegyezz meg valamit: megjegyezted, ezt röviden erősítsd meg.' : '');
+  const sys = (szemOf('csepp') || HYDRA_PROMPT) + Csepp.emlekBlokk(kisUsed.map(m => m.text));
   const messages = await Csepp.illeszt(w, sys, hist, P.max_tokens);
   let text = '', d = null, raf = 0, tok = 0, t0 = 0;
   g.lep('Gondolkodom…'); const tg = performance.now();
@@ -604,6 +604,7 @@ function showKisHiba(t, cim = 'Most nem sikerült elindulnom') {
   if (cur === t) { thread.appendChild(d); toBottom(); }
 }
 async function kisVege(t, out, d, valasz = true) {
+  out = String(out).replace(/^\s*(?:Hydra|Neptun)\s*:\s*/i, '');   // a kis modell néha a saját nevével kezdi
   const a = { id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), role: 'ai', text: out, at: Date.now(), t, local: true };
   if (valasz && kisUsed.length) a.mem = kisUsed.map(m => m.id);
   const g = kisGond?.t === t ? kisGond : null; if (g && valasz) a.gond = gondMent(g.lista);
@@ -632,9 +633,36 @@ async function emlekFormal(a, q, usedIds = [], g = null) {
     vege('Megjegyeztem: „' + (text.length > 90 ? text.slice(0, 88) + '…' : text) + '”');
   } catch (e) { console.warn('Hydra emlék:', e); vege('Nem sikerült elmenteni az emléket'); }
 }
+/* „jegyezd meg …” kérdés nélkül: modell nélkül, biztosan – elmenti, és megmondja, mit jegyzett meg */
+const elozoKerdes = (t, q) => { const l = all.filter(m => m.t === t && m.local && m.role === 'user'); const i = l.map(m => m.text).lastIndexOf(q); return (i > 0 ? l[i - 1] : l[l.length - 2])?.text || ''; };
+async function kertValasz(t, q) {
+  const g = kisGond = Object.assign(new Csepp.Gondolat(gondRajz), { t }); gondCel = null;
+  const a = { id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), role: 'ai', text: '', at: Date.now(), t, local: true };
+  const kert = HM.kertEmlek(q, elozoKerdes(t, q)); let out;
+  g.lep('Megjegyzem, amit kértél…');
+  if (!api.me.reg) { g.kesz('Vendégként nem menthetek emléket'); out = 'Vendégként sajnos nem tudok megjegyezni semmit. Jelentkezz be, és utána megjegyzem!'; }
+  else try {
+    const l = await memek(), text = `${api.me.name}: „${kert}”`;
+    if (HM.vanMar(l, text)) { g.kesz('Ezt már tudtam'); out = `Ezt már tudom: „${kert}” 😊`; }
+    else {
+      const id = await api.memAdd({ text, nev: api.me.name, src: 'kert', hol: 'hydra', msg: a.id, k: HM.kezdoKotesek(l, text, []) });
+      if (id) a.mem = [id];
+      g.kesz('Megjegyeztem: ' + text); out = `Rendben, megjegyeztem: „${kert}” 🧠`;
+    }
+  } catch (e) { console.warn('Hydra emlék:', e); g.kesz('Nem sikerült elmenteni az emléket'); out = 'Most nem sikerült elmentenem, próbáld újra egy kicsit később.'; }
+  a.text = out; a.gond = gondMent(g.lista);
+  helyi.push(a); all.push(a); saveHelyi();
+  if (cur === t) {
+    await addAI(out, false); const d = thread.querySelector('.msg.ai:last-of-type');
+    if (d) { d._msg = a; gondCel = d; gondBlokk(d.querySelector('.gond'), g.lista, false); }
+    lastRole = 'ai'; hideThinking(); toBottom();
+  }
+}
 async function kisUjra(t) {
   if (busyLocal) return; busyLocal = true;
-  try { const { out, d } = await kisProbal(t); if (out) await kisVege(t, out, d); else showKisHiba(t); }
+  try {
+    const q = [...all].reverse().find(m => m.t === t && m.local && m.role === 'user')?.text || '';
+    if (HM.kertCsak(q, elozoKerdes(t, q))) return await kertValasz(t, q); const { out, d } = await kisProbal(t); if (out) await kisVege(t, out, d); else showKisHiba(t); }
   finally { busyLocal = false; }
 }
 async function sendLocal(text) {
@@ -644,6 +672,7 @@ async function sendLocal(text) {
   helyi.push(u); all.push(u); saveHelyi();
   addUser(text); lastRole = 'user'; drawThreads(); toBottom();
   try {
+    if (HM.kertCsak(text, elozoKerdes(t, text))) return await kertValasz(t, text);
     if (mobilGep && !kisKesz && store.get(KIS_OK) !== '1' && !(await Csepp.letoltve()) && !(await kerdezLetolt(t))) {
       await kisVege(t, 'Rendben, most nem töltöm le. Letöltés nélkül nem tudok válaszolni – ha meggondolod, kérdezz újra.', null, false); return;
     }
