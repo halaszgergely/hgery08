@@ -201,11 +201,21 @@ export function vanMar(mems, text) {
   return mems.some(m => { const b = new Set(m.kw || kulcsok(m.text)); let k = 0; for (const x of a) if (b.has(x)) k++; return k / Math.max(a.size, b.size) >= 0.7; });
 }
 /* a mérlegelés kimenetéből a megjegyzendők listája (legfeljebb 3, soronként egy „- ” kezdetű) */
+/* normalizálás: egy szóköz, nagy kezdőbetű, pont a végén; az önálló mérlegelésből jövő emlék legfeljebb ~60 szó (mondathatáron) */
+export function normalizal(s, maxSzo = MAX_SZO) {
+  s = szoKorlat(String(s || '').replace(/\s+/g, ' ').trim(), maxSzo);
+  if (!s) return '';
+  s = s.charAt(0).toUpperCase() + s.slice(1);
+  return /[.!?…”"]$/.test(s) ? s : s + '.';
+}
+/* minőség: ami csak a beszélgetést írja le, homályos vagy átmeneti, az nem emlék */
+const GYENGE = /\b(megk[eé]rdezte|k[eé]rdezte|k[eé]rdez(ett|i)|[eé]rdekl[oő]d(ik|ött)|besz[eé]lget|k[oö]sz[oö]nt|azt [ií]rta|tudni szeretn[eé]|seg[ií]ts[eé]get k[eé]r|a besz[eé]lget[eé]s|a felhaszn[aá]l[oó] (szerint|azt)|nincs (inform[aá]ci[oó]|adat))/i;
+export const minoseges = s => !!s && s.length >= 15 && !GYENGE.test(s) && kulcsok(s).length >= 2;
 export function emlekMondatok(t) {
   const s = String(t || '').trim(); if (!s || /^nincs\b/i.test(s)) return [];
   const sorok = s.split('\n').map(x => x.trim()).filter(x => /^[-*•\d]/.test(x));
-  const l = (sorok.length ? sorok : [s]).map(x => emlekMondat(x)).filter(Boolean);
-  return [...new Set(l)].slice(0, 3);
+  const l = (sorok.length ? sorok : [s]).map(x => emlekMondat(x)).filter(Boolean).map(x => normalizal(x, 60)).filter(minoseges);
+  return [...new Set(l)].slice(0, 2);
 }
 /* a kis modell válaszából egy emlék-mondat (vagy null) */
 export function emlekMondat(t) {
