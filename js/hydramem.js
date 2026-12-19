@@ -1,5 +1,5 @@
 /* HGWS – a Hydra emlékezete (közös, a Firebase-ben).
-   hydramem/{id} { text, kw, by, nev, src: 'auto' | 'kert', hol, msg?, at, v: { uid: 1 | -1 }, uses, lastAt? }
+   hydramem/{id} { text, kw, by, nev, src: 'auto' | 'kert', hol, msg?, k: { másikId: súly }, at, v: { uid: 1 | -1 }, uses, lastAt? }
      src 'auto': a Hydra maga döntötte el egy beszélgetés után, hogy megjegyzi · 'kert': valaki megkérte („jegyezd meg…”)
      v: a felhasználók szavazata (a válasz Like / Dislike reakciója): a válaszban felhasznált és az abból formált emlékekre megy
      msg: az az üzenet (a Hydra válasza), amelyből az emlék formálódott
@@ -25,28 +25,121 @@ export const pontok = m => { let fel = 0, le = 0; for (const x of Object.values(
 const suly = m => { const { fel, le } = pontok(m); return 0.4 + 1.2 * (fel + 1) / (fel + le + 2); };
 export const kiesett = m => { const { fel, le } = pontok(m); return le - fel >= 3; };
 
-/* rangsor egy szöveghez (kérdés) – ha üres a szöveg, a szavazatok szerint (vezérlőpult) */
+/* ---------- emlékháló ----------
+   Minden emlék egy csomópont; k: { másikId: súly 0..1 } a legerősebb kötései (legfeljebb 30).
+   A háló szimmetrikus: két emlék kötése a két irány közül az erősebb. */
+export function szomszedsag(mems) {
+  const ids = new Set(mems.map(m => m.id)), adj = new Map(mems.map(m => [m.id, new Map()]));
+  for (const m of mems) for (const [o, w] of Object.entries(m.k || {})) {
+    if (!ids.has(o) || o === m.id || !(w > 0)) continue;
+    const ww = Math.min(1, w);
+    if ((adj.get(m.id).get(o) || 0) < ww) adj.get(m.id).set(o, ww);
+    if ((adj.get(o).get(m.id) || 0) < ww) adj.get(o).set(m.id, ww);
+  }
+  return adj;
+}
+/* a kérdés egy szótöve egyezik-e az emlék valamelyikével (rövid töveknél előtagként is: „levi” = „levinek”) */
+function egyezik(k, kw) {
+  if (kw.has(k)) return k;
+  for (const s of kw) if (Math.min(s.length, k.length) >= 4 && s.length !== k.length && (s.startsWith(k) || k.startsWith(s))) return s;
+  return null;
+}
+/* rangsor egy szöveghez (kérdés) – ha üres a szöveg, a szavazatok szerint (vezérlőpult)
+   1. közvetlen találat: kulcsszó-egyezés (a ritka szó többet ér) × a szavazatok súlya
+   2. terjedő aktiváció: a felgyúlt emlékek a kötéseiken át két lépésig továbbadják az aktiváció egy részét
+      (így előjön az is, ami nem tartalmazza a kérdés szavait, de szorosan kapcsolódik egy találathoz) */
 export function rangsor(mems, text, o = {}) {
   const q = kulcsok(text), N = mems.length || 1, df = new Map();
   for (const m of mems) for (const k of new Set(m.kw || kulcsok(m.text))) df.set(k, (df.get(k) || 0) + 1);
-  const out = [];
+  const kozv = new Map(), byId = new Map(mems.map(m => [m.id, m]));
   for (const m of mems) {
     if (!o.mind && kiesett(m)) continue;
     const kw = new Set(m.kw || kulcsok(m.text));
     let egyezes = 0, ritka = 0;
-    for (const k of q) if (kw.has(k)) { const d = df.get(k) || 1; egyezes += Math.log(1 + N / d); if (N < 12 || d / N < 0.3) ritka++; }
+    for (const k of q) { const s = egyezik(k, kw); if (!s) continue; const d = df.get(s) || 1; egyezes += Math.log(1 + N / d); if (N < 12 || d / N < 0.3) ritka++; }
     if (q.length && !ritka) continue;
     let p = (q.length ? egyezes / Math.sqrt(Math.max(3, kw.size)) : 1) * suly(m);
     if (m.src === 'kert') p *= 1.1;
     if (o.hol && m.hol === o.hol) p *= 1.1;
     p *= 1 + Math.min(10, m.uses || 0) * 0.02;
-    out.push({ m, p });
+    kozv.set(m.id, p);
   }
-  out.sort((a, b) => b.p - a.p || (b.m.atMs || 0) - (a.m.atMs || 0));
-  return out.map(x => ({ ...x.m, pont: x.p }));
+  const akt = new Map(kozv);
+  if (q.length && kozv.size) {
+    const adj = o.adj || szomszedsag(mems);
+    let front = new Map(kozv);
+    for (let lep = 1; lep <= 2; lep++) {
+      const kov = new Map();
+      for (const [id, x] of front) for (const [nb, w] of adj.get(id) || []) {
+        const m = byId.get(nb); if (!m || (!o.mind && kiesett(m))) continue;
+        const d = x * w * 0.55 * suly(m); if (d < 0.05) continue;
+        kov.set(nb, (kov.get(nb) || 0) + d);
+      }
+      for (const [id, d] of kov) akt.set(id, (akt.get(id) || 0) + d);
+      front = kov;
+    }
+  }
+  const out = [...akt].map(([id, p]) => ({ ...byId.get(id), pont: p, kozvetlen: kozv.has(id) }));
+  out.sort((a, b) => b.pont - a.pont || (b.atMs || 0) - (a.atMs || 0));
+  return out;
 }
 /* a válaszhoz: a legjobb néhány, egy minimális pontszám fölött */
 export const valaszhoz = (mems, text, o = {}) => rangsor(mems, text, o).filter(m => m.pont >= (o.min ?? 0.35)).slice(0, o.n ?? 4);
+/* új emlék kezdő kötései: a hasonló kulcsszavú emlékekhez gyenge, az ugyanabban a beszélgetésben felhasználtakhoz erősebb */
+export function kezdoKotesek(mems, text, hasznaltIds = []) {
+  const a = new Set(kulcsok(text)), k = {};
+  for (const m of mems) {
+    const b = new Set(m.kw || kulcsok(m.text)); let x = 0; for (const s of a) if (b.has(s)) x++;
+    const j = x / Math.max(1, a.size + b.size - x); if (j >= 0.2) k[m.id] = +(0.15 + 0.5 * j).toFixed(3);
+  }
+  for (const id of hasznaltIds) k[id] = Math.max(k[id] || 0, 0.3);
+  return Object.fromEntries(Object.entries(k).sort((x, y) => y[1] - x[1]).slice(0, 30));
+}
+
+/* ---------- tanulás (Hebb: ami együtt tüzel, összeköt) – kötegelve, 5 percenként megy fel ----------
+   hasznalt(ids): a válaszban együtt felhasznált emlékek – használat +1, egymás közti kötés +0,05
+   erosit(ids, d): a válasz Like / Dislike-ja – a kötések ±d
+   Feltöltéskor a módosított emlék minden kötése kicsit halványul (×0,98), a nagyon gyengék (< 0,05) elszakadnak. */
+const KOTEG_MS = 5 * 60e3;
+const sor = { uses: new Map(), k: new Map() };
+let iro = null, lista = () => [], idozito = 0;
+export function beallit(ir, mems) {
+  iro = ir; lista = mems;
+  if (!idozito) {
+    idozito = setInterval(urit, KOTEG_MS);
+    addEventListener('pagehide', () => urit());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) urit(); });
+  }
+}
+const kotSor = (a, b, d) => { if (a === b) return; const m = sor.k.get(a) || new Map(); m.set(b, (m.get(b) || 0) + d); sor.k.set(a, m); };
+export function kot(a, b, d) { kotSor(a, b, d); kotSor(b, a, d); }
+export function hasznalt(ids) {
+  ids = [...new Set(ids)];
+  for (const id of ids) sor.uses.set(id, (sor.uses.get(id) || 0) + 1);
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) kot(ids[i], ids[j], 0.05);
+}
+export function erosit(ids, d) {
+  ids = [...new Set(ids)];
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) kot(ids[i], ids[j], d);
+}
+export const varakozik = () => sor.uses.size + sor.k.size;
+let urul = false;
+export async function urit() {
+  if (urul || !iro || !varakozik()) return; urul = true;
+  try {
+    const mems = new Map(lista().map(m => [m.id, m])), ids = new Set([...sor.uses.keys(), ...sor.k.keys()]);
+    const uses = new Map(sor.uses), kk = new Map(sor.k); sor.uses.clear(); sor.k.clear();
+    for (const id of ids) {
+      const m = mems.get(id); if (!m) continue;   // közben törölték
+      const k = {};
+      for (const [o, w] of Object.entries(m.k || {})) if (mems.has(o)) k[o] = w * 0.98;
+      for (const [o, d] of kk.get(id) || []) if (mems.has(o)) k[o] = Math.max(0, Math.min(1, (k[o] || 0) + d));
+      const uj = Object.fromEntries(Object.entries(k).filter(([, w]) => w >= 0.05).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([o, w]) => [o, +w.toFixed(3)]));
+      try { await iro(id, { k: uj, uses: Math.min(50, uses.get(id) || 0) }); m.k = uj; }
+      catch (e) { console.warn('hydramem feltöltés', id, e); }
+    }
+  } finally { urul = false; }
+}
 
 /* „jegyezd meg, hogy …” – a kérés szövege (vagy null) */
 const KERT_RE = /(?:jegyezd\s+meg|ne\s+felejtsd\s+el|eml[eé]kezz\s+(?:r[aá]|arra))[\s,:]*(?:hogy\s+)?([\s\S]{4,})/i;
@@ -79,14 +172,13 @@ export async function ment(FB, db, d) {
   const text = String(d.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   if (text.length < 8) return null;
   const ref = await FB.addDoc(FB.collection(db, COLL), { text, kw: kulcsok(text), by: d.by, nev: String(d.nev || '').slice(0, 40), src: d.src === 'kert' ? 'kert' : 'auto',
-    hol: String(d.hol || '').slice(0, 60), ...(d.msg ? { msg: String(d.msg).slice(0, 60) } : {}), at: FB.serverTimestamp(), v: {}, uses: 0 });
+    hol: String(d.hol || '').slice(0, 60), ...(d.msg ? { msg: String(d.msg).slice(0, 60) } : {}), k: d.k || {}, at: FB.serverTimestamp(), v: {}, uses: 0 });
   return ref.id;
 }
 /* szavazat: 1 (like), -1 (dislike), 0 (visszavonás) */
 export function szavaz(FB, db, id, uid, v) {
   return FB.updateDoc(FB.doc(db, COLL, id), new FB.FieldPath('v', uid), v ? v : FB.deleteField()).catch(e => console.warn('hydramem szavazat', e));
 }
-export function hasznalt(FB, db, id) {
-  return FB.updateDoc(FB.doc(db, COLL, id), { uses: FB.increment(1), lastAt: FB.serverTimestamp() }).catch(() => {});
-}
+/* a kötegelt feltöltés Firebase-írója: kötések + használat */
+export const fbIro = (FB, db) => (id, d) => FB.updateDoc(FB.doc(db, COLL, id), { k: d.k, ...(d.uses ? { uses: FB.increment(d.uses), lastAt: FB.serverTimestamp() } : {}) });
 export const torol = (FB, db, id) => FB.deleteDoc(FB.doc(db, COLL, id));

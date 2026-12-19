@@ -15,8 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612190601';
-import * as HM from '../../js/hydramem.js?v=202612190601';
+import * as Csepp from '../../js/csepp.js?v=202612190634';
+import * as HM from '../../js/hydramem.js?v=202612190634';
+import { halo } from './halo.js?v=202612190634';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -65,6 +66,21 @@ const when = t => new Date(ms(t)).toLocaleString('hu-HU', { month: 'short', day:
    ADATRÉTEG – Firestore, vagy ?demo esetén memóriában
    ============================================================ */
 let api;
+/* ?demo&mem: mintaemlékek kötésekkel (a háló kipróbálásához) */
+function demoEmlekek() {
+  const T = [['Zero kedvenc játéka a Kohóvár.', 4, 0], ['A HGWS öntözőfejeit Hgery tervezte.', 1, 0], ['Levi decemberben ünnepli a születésnapját.', 2, 0], ['Zero szerint az Ólomtél a legnehezebb játék.', 1, 1],
+    ['Levi imádja a Kohóvárt, órákig játszik vele.', 2, 0], ['Levi kedvenc kajája a pizza.', 0, 0], ['A Kohóvárban a kohót érdemes először fejleszteni.', 3, 0], ['Az Ólomtélben télen fogy a legtöbb szén.', 0, 0],
+    ['Hgery a HGWS alapítója.', 2, 0], ['A HGWS öntözőrendszerei csepegtető technológiát használnak.', 1, 0], ['Dani gépén fut a Neptun.', 0, 0], ['Zero a Neptun gazdája.', 1, 0], ['Szilárd a HGWS vicces ősellensége.', 3, 0],
+    ['Szilárd szerint a locsolás felesleges.', 0, 2], ['A Hódvölgyben a gátak tartják vissza a vizet aszály idején.', 0, 0], ['A Hódvölgy a HGWS Timberborn-szerű játéka.', 1, 0], ['Zero a Hódvölgyben mindig gátat épít először.', 0, 0],
+    ['Levi a karácsonyi ajándékát a Tömj és Tölts oldalon kapta.', 1, 0], ['A közösségi csetben a Like és a Dislike saját emoji.', 0, 0], ['Szilárd egyszer kiszárította a teszt kertet.', 0, 4], ['Az Aszálytúlélő DLC neve A Kiszáradt Korona.', 2, 0],
+    ['A Kiszáradt Korona bossai néha lecserélik a régieket.', 0, 0], ['Zero szerint a DLC bossai jobban néznek ki.', 0, 0], ['A paradicsomnak naponta kb. 2 liter víz kell nyáron.', 1, 0]];
+  const l = [];
+  T.forEach(([text, fel, le], i) => l.push({ id: 'e' + i, text, kw: HM.kulcsok(text), nev: ['Zero', 'Levi', 'Hgery', 'Dani'][i % 4], src: i % 3 ? 'auto' : 'kert', hol: 'hydra', atMs: Date.now() - i * 36e5 * 7, uses: (i * 7) % 11,
+    k: HM.kezdoKotesek(l, text), v: Object.fromEntries([...Array(fel)].map((_, k) => ['f' + k, 1]).concat([...Array(le)].map((_, k) => ['l' + k, -1]))) }));
+  // néhány „tanult” kötés (együtt használt emlékek)
+  for (const [a, b, w] of [[2, 4, .6], [2, 5, .5], [4, 5, .4], [2, 17, .5], [0, 16, .3], [10, 11, .7], [12, 13, .6], [12, 19, .5], [20, 22, .5], [14, 16, .6], [8, 1, .5], [9, 23, .4]]) l[a].k[l[b].id] = w;
+  return l;
+}
 function demoApi() {
   const uid = 'demo' + Math.random().toString(36).slice(2, 6), chats = {}, subs = new Set();
   const fire = () => subs.forEach(f => f());
@@ -79,13 +95,11 @@ function demoApi() {
     me: { uid, name: 'Teszt Elek', owner: Q.has('owner'), mod: Q.has('owner') || Q.has('mod'), reg: true },
     admins: {},
     // emlékek memóriában (?demo&mem: néhány mintaemlék)
-    memWatch(cb) { this._mem = this._mem || (Q.has('mem') ? [['Zero kedvenc játéka a Kohóvár.', 2, 0], ['A HGWS öntözőfejeit Hgery tervezte.', 0, 0], ['Levi decemberben ünnepli a születésnapját.', 0, 3], ['Zero szerint az Ólomtél a legnehezebb játék.', 1, 1]]
-      .map(([text, fel, le], i) => ({ id: 'e' + i, text, kw: HM.kulcsok(text), nev: 'Teszt', src: i % 2 ? 'kert' : 'auto', hol: 'hydra', atMs: Date.now() - i * 864e5, uses: i,
-        v: Object.fromEntries([...Array(fel)].map((_, k) => ['f' + k, 1]).concat([...Array(le)].map((_, k) => ['l' + k, -1]))) })) : []);
+    memWatch(cb) { this._mem = this._mem || (Q.has('mem') ? demoEmlekek() : []);
       this._memCb = cb; cb([...this._mem]); return () => {}; },
-    memAdd(d) { const id = 'e' + Date.now(); this._mem.unshift({ id, ...d, kw: HM.kulcsok(d.text), by: uid, atMs: Date.now(), v: {}, uses: 0 }); this._memCb?.([...this._mem]); return Promise.resolve(id); },
+    memAdd(d) { const id = 'e' + Date.now(); this._mem.unshift({ id, ...d, k: d.k || {}, kw: HM.kulcsok(d.text), by: uid, atMs: Date.now(), v: {}, uses: 0 }); this._memCb?.([...this._mem]); return Promise.resolve(id); },
     memVote(id, v) { const m = this._mem.find(x => x.id === id); if (m) { m.v = { ...m.v }; if (v) m.v[uid] = v; else delete m.v[uid]; this._memCb?.([...this._mem]); } return Promise.resolve(); },
-    memUse(id) { const m = this._mem.find(x => x.id === id); if (m) m.uses = (m.uses || 0) + 1; return Promise.resolve(); },
+    memIr(id, d) { const m = this._mem.find(x => x.id === id); if (m) { m.k = d.k; m.uses = (m.uses || 0) + (d.uses || 0); this._memCb?.([...this._mem]); } return Promise.resolve(); },
     memDel(id) { this._mem = this._mem.filter(x => x.id !== id); this._memCb?.([...this._mem]); return Promise.resolve(); },
     sendUser(text, t, model, name) {
       const c = chats[uid]; c.msgs.push({ id: 'm' + (++n), role: 'user', text, at: Date.now(), t });
@@ -114,7 +128,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612190601');
+  const core = await import('../../js/core.js?v=202612190634');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -144,7 +158,7 @@ async function fireApi() {
     memWatch: cb => HM.figyel(FB, db, cb),
     memAdd: d => HM.ment(FB, db, { ...d, by: u.uid }),
     memVote: (id, v) => HM.szavaz(FB, db, id, u.uid, v),
-    memUse: id => HM.hasznalt(FB, db, id),
+    memIr: HM.fbIro(FB, db),
     memDel: id => HM.torol(FB, db, id),
     admins: { [core.OWNER_UID]: 'Hgery', [ZERO_UID]: 'Zero' },
     async sendUser(text, t, model, name, csendben) {
@@ -306,7 +320,7 @@ function aiDone(d, text) {
     for (const x of d.querySelectorAll('[data-a="up"],[data-a="down"]')) x.classList.remove('on');
     if (!volt) { b.classList.add('on'); toast('Köszönjük a visszajelzést!'); }
     // a válaszban felhasznált és az abból formált emlékekre szavaz
-    const a = d._msg; if (a?.mem?.length && api.me.reg) for (const id of a.mem) api.memVote(id, volt ? 0 : b.dataset.a === 'up' ? 1 : -1);
+    const a = d._msg; if (a?.mem?.length && api.me.reg) { for (const id of a.mem) api.memVote(id, volt ? 0 : b.dataset.a === 'up' ? 1 : -1); if (!volt) HM.erosit(a.mem, b.dataset.a === 'up' ? 0.1 : -0.1); }
   };
 }
 const withCursor = text => md(text).replace(/(<\/p>)?$/, '<span class="cursor"></span>$1');
@@ -482,7 +496,7 @@ async function kisValasz(t) {
 }
 /* a Hydra emlékei: az első használatkor töltődnek be, utána élőben frissülnek */
 let mems = [], memVar = null;
-const memek = () => memVar || (memVar = new Promise(res => { try { api.memWatch(l => { mems = l || mems; res(mems); if (!$('#mem').hidden) memRender(); }); } catch (_) { res(mems); } }));
+const memek = () => memVar || (memVar = new Promise(res => { HM.beallit((id, d) => api.memIr(id, d), () => mems); try { api.memWatch(l => { mems = l || mems; res(mems); if (!$('#mem').hidden) memRender(); }); } catch (_) { res(mems); } }));
 let kisUsed = [];
 async function kisGen(t) {
   const w = await loadKis(), P = Csepp.profil();
@@ -569,17 +583,17 @@ async function kisVege(t, out, d, valasz = true) {
     lastRole = 'ai'; hideThinking(); toBottom();
   }
   if (!valasz) return;
-  kisUsed.forEach(m => api.memUse?.(m.id)); kisUsed = [];
+  const usedIds = kisUsed.map(m => m.id); HM.hasznalt(usedIds); kisUsed = [];
   const q = [...all].reverse().find(m => m.t === t && m.local && m.role === 'user')?.text || '';
-  if (api.me.reg) emlekFormal(a, q);
+  if (api.me.reg) emlekFormal(a, q, usedIds);
 }
 /* a válasz után: ha kérték („jegyezd meg…”), elmenti; különben a Hydra maga mérlegeli, van-e megjegyzendő tény */
-async function emlekFormal(a, q) {
+async function emlekFormal(a, q, usedIds = []) {
   try {
     const l = await memek(), kert = HM.kertEmlek(q);
     const text = kert ? `${api.me.name} kérte, hogy jegyezzem meg: ${kert}` : HM.emlekMondat(await Csepp.emlekKivon(api.me.name, q, a.text, kisPeldany));
     if (!text || HM.vanMar(l, text)) return;
-    const id = await api.memAdd({ text, nev: api.me.name, src: kert ? 'kert' : 'auto', hol: 'hydra', msg: a.id });
+    const id = await api.memAdd({ text, nev: api.me.name, src: kert ? 'kert' : 'auto', hol: 'hydra', msg: a.id, k: HM.kezdoKotesek(l, text, usedIds) });
     if (id) { a.mem = [...(a.mem || []), id]; saveHelyi(); }
   } catch (e) { console.warn('Hydra emlék:', e); }
 }
@@ -757,7 +771,7 @@ function aiSweep() {
 async function neptunEmlek(q, hol) {
   try {
     const l = HM.valaszhoz(await Promise.race([memek(), new Promise(r => setTimeout(() => r(mems), 3000))]), q, { hol, n: 5 });
-    l.forEach(m => api.memUse?.(m.id));
+    HM.hasznalt(l.map(m => m.id));
     return l.length ? Csepp.emlekBlokk(l.map(m => m.text)).trim() + '\n\n' : '';
   } catch (_) { return ''; }
 }
@@ -851,21 +865,47 @@ function szemNyit() {
 function szemSzamol() { for (const [k, max] of SZEM) { const n = $('#sz_' + k).value.length; const c = $('#szc_' + k); c.textContent = n ? `${n} / ${max}` : 'alap'; c.classList.toggle('bad', n > max); } }
 $('#szemBtn').onclick = szemNyit;
 
-/* Emlékek – a Hydra közös emlékezete (hydramem): keresés témára (a válaszadás rangsora szerint), törlés moderátoroknak */
+/* Emlékek – a Hydra közös emlékezete (hydramem): Lista (keresés témára a válaszadás rangsora szerint) és Háló (a kötések rajza);
+   törlés moderátoroknak */
 const nap = ms => new Date(ms).toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' });
+let memNezet = 'lista', H = null;
+function memSor(m) {
+  const { fel, le } = HM.pontok(m), kot = Object.keys(m.k || {}).length;
+  return `<div class="memrow${HM.kiesett(m) ? ' ki' : ''}" data-id="${esc(m.id)}"><div><p>${esc(m.text)}</p><span>${esc(m.nev || '?')} · ${m.src === 'kert' ? 'kérésre' : 'saját döntés'} · ${nap(m.atMs || Date.now())} · 👍 ${fel} · 👎 ${le} · ${m.uses || 0}× használva${kot ? ` · ${kot} kötés` : ''}</span></div>${api.me.mod ? '<button class="pill" data-del>🗑</button>' : ''}</div>`;
+}
 function memRender() {
+  $('#memDb').textContent = mems.length ? mems.length + ' emlék' : '';
+  for (const b of document.querySelectorAll('#memSeg button')) b.classList.toggle('on', b.dataset.n === memNezet);
+  $('#memList').hidden = memNezet !== 'lista'; $('#memHalo').hidden = memNezet !== 'halo';
+  if (memNezet === 'halo') return haloRender();
+  H?.stop();
   const q = $('#memQ').value.trim(), netto = m => { const { fel, le } = HM.pontok(m); return fel - le; };
   const l = q ? HM.rangsor(mems, q, { mind: true }) : [...mems].sort((a, b) => netto(b) - netto(a) || (b.atMs || 0) - (a.atMs || 0));
-  $('#memDb').textContent = mems.length ? mems.length + ' emlék' : '';
-  $('#memList').innerHTML = l.length ? l.slice(0, 300).map(m => { const { fel, le } = HM.pontok(m);
-    return `<div class="memrow${HM.kiesett(m) ? ' ki' : ''}" data-id="${esc(m.id)}"><div><p>${esc(m.text)}</p><span>${esc(m.nev || '?')} · ${m.src === 'kert' ? 'kérésre' : 'saját döntés'} · ${nap(m.atMs || Date.now())} · 👍 ${fel} · 👎 ${le} · ${m.uses || 0}× használva</span></div>${api.me.mod ? '<button class="pill" data-del>🗑</button>' : ''}</div>`; }).join('')
-    : `<div class="amnote">${q ? 'Nincs találat.' : 'Még nincs emlék.'}</div>`;
+  $('#memList').innerHTML = l.length ? l.slice(0, 300).map(memSor).join('') : `<div class="amnote">${q ? 'Nincs találat.' : 'Még nincs emlék.'}</div>`;
 }
-function memNyit() { $('#mem').hidden = false; memRender(); memek().then(memRender); setTimeout(() => $('#memQ').focus(), 50); }
+function haloRender() {
+  if (!H) H = halo($('#memCv'), { onValaszt: memInfo });
+  const adj = HM.szomszedsag(mems), q = $('#memQ').value.trim();
+  H.adat(mems, adj);
+  if (q) { const r = HM.rangsor(mems, q, { mind: true, adj }).slice(0, 30), max = r[0]?.pont || 1; H.aktival(new Map(r.map(m => [m.id, Math.max(.15, Math.min(1, m.pont / max))]))); }
+  else H.aktival(null);
+  H.indit(); memInfo(H.sel);
+}
+/* a kiválasztott emlék a háló alatt: adatai és a szomszédai (koppintásra arra ugrik) */
+function memInfo(id) {
+  const m = mems.find(x => x.id === id), el = $('#memInfo');
+  if (!m) { el.innerHTML = ''; el.hidden = true; return; }
+  const nb = [...(HM.szomszedsag(mems).get(id) || [])].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  el.hidden = false;
+  el.innerHTML = memSor(m) + (nb.length ? `<div class="memnb">${nb.map(([o, w]) => { const x = mems.find(y => y.id === o); return x ? `<button data-nb="${esc(o)}"><i style="opacity:${(.35 + .65 * w).toFixed(2)}">●</i>${esc(x.text.length > 46 ? x.text.slice(0, 44) + '…' : x.text)}</button>` : ''; }).join('')}</div>` : '');
+}
+function memNyit() { $('#mem').hidden = false; memRender(); memek().then(memRender); if (memNezet === 'lista' && matchMedia('(pointer:fine)').matches) setTimeout(() => $('#memQ').focus(), 50); }
 $('#memBtn').onclick = memNyit; $('#memBtnM').onclick = memNyit;
 $('#memQ').oninput = memRender;
 $('#mem').onclick = async e => {
-  if (e.target.id === 'mem' || e.target.id === 'memBezar') { $('#mem').hidden = true; return; }
+  if (e.target.id === 'mem' || e.target.id === 'memBezar') { $('#mem').hidden = true; H?.stop(); return; }
+  const n = e.target.closest('#memSeg button'); if (n) { memNezet = n.dataset.n; memRender(); return; }
+  const nb = e.target.closest('[data-nb]'); if (nb) { H?.valaszt(nb.dataset.nb); return; }
   const b = e.target.closest('[data-del]'); if (!b) return;
   // kétlépcsős törlés (felugró ablak nélkül): első koppintásra „Biztos?”
   if (!b.classList.contains('bad')) { b.classList.add('bad'); b.textContent = 'Biztos?'; setTimeout(() => { if (b.isConnected) { b.classList.remove('bad'); b.textContent = '🗑'; } }, 3000); return; }
