@@ -1,8 +1,8 @@
 // Víz-fegyverek: vízpisztoly, locsolótömlő, vízbomba, öntözőpuska, vízágyú (+ a locsolókocsi és a tank fecskendője). Találat: elázás, nem vér.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612200033';
-import { hurt } from './physics.js?v=202612200033';
-import { playOnce } from './models.js?v=202612200033';
+import * as W from './world.js?v=202612200037';
+import { hurt } from './physics.js?v=202612200037';
+import { playOnce } from './models.js?v=202612200037';
 
 export const WEAPONS = [
   { id: 'kez', n: 'Puszta kéz', icon: '✋', rate: 2, ammo: Infinity },
