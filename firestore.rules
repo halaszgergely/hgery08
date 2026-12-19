@@ -106,7 +106,7 @@ service cloud.firestore {
                 && get(/databases/$(db)/documents/aiq/$(d.aiq)).data.get('answer', '') == d.text))))
         && (!('aiq' in d) || d.get('bot', '') == 'neptun')
         // mem: a Hydra válaszában felhasznált emlékek (hydramem) – a reakciók ezekre szavaznak
-        && (!('mem' in d) || (d.get('bot', '') in ['hydra', 'harmat'] && d.mem is list && d.mem.size() <= 4))
+        && (!('mem' in d) || (d.get('bot', '') in ['hydra', 'harmat'] && d.mem is list && d.mem.size() <= 8))
         // gond: a Hydra gondolatmenete (lépések, rövid szövegek) – a válasz alatt összecsukva látszik
         && (!('gond' in d) || (d.get('bot', '') in ['hydra', 'harmat'] && d.gond is list && d.gond.size() <= 12))
         && (d.text.size() > 0 || d.get('film', null) is string || d.get('track', null) is string || 'sticker' in d)

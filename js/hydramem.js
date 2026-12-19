@@ -99,7 +99,7 @@ export function melyJeloltek(mems, text, o = {}) {
   return { lista: [...fo.slice(0, 20 - alig.length), ...alig], alig: new Set(alig.map(m => m.id)) };
 }
 /* a válaszhoz: a legjobb néhány, egy minimális pontszám fölött */
-export const valaszhoz = (mems, text, o = {}) => rangsor(mems, text, o).filter(m => m.pont >= (o.min ?? 0.35)).slice(0, o.n ?? 4);
+export const valaszhoz = (mems, text, o = {}) => rangsor(mems, text, o).filter(m => m.pont >= (o.min ?? 0.35)).slice(0, o.n ?? 5);
 /* új emlék kezdő kötései: a hasonló kulcsszavú emlékekhez gyenge, az ugyanabban a beszélgetésben felhasználtakhoz erősebb */
 export function kezdoKotesek(mems, text, hasznaltIds = []) {
   const a = new Set(kulcsok(text)), k = {};

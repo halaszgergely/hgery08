@@ -632,3 +632,11 @@ body{background:var(--bg)}
 .hgond[open]>summary{color:#cfe3f7}
 .hgond ol{list-style:none;margin:.35rem 0 0;padding:0 0 0 .4rem;display:flex;flex-direction:column;gap:.12rem}
 @media (prefers-reduced-motion:reduce){.hyd.fut,.shim{animation:none}.shim{color:#cfe3f7;background:none}}
+
+/* Mély gondolkodás kapcsoló a beviteli mező fölött (ha @Hydra / @Harmat szerepel az üzenetben) */
+.melysav{display:flex;margin:0 0 .35rem}
+.melykap{display:inline-flex;align-items:center;gap:.45rem;font-size:.82rem;color:var(--muted);padding:.28rem .7rem .28rem .45rem;border:1px solid var(--line);border-radius:999px;background:rgba(8,16,30,.6);cursor:pointer}
+.melykap .kap{width:26px;height:15px;border-radius:999px;background:rgba(255,255,255,.14);position:relative;transition:background .2s;flex:none}
+.melykap .kap::after{content:'';position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#cfd8e3;transition:transform .2s}
+.melykap.on{color:#dff3ff;border-color:#3aa7ff;box-shadow:0 0 10px rgba(58,167,255,.25)}
+.melykap.on .kap{background:#3aa7ff}.melykap.on .kap::after{transform:translateX(11px);background:#fff}
