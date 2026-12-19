@@ -109,10 +109,10 @@ export async function emlekKivon(nev, kerdes, valasz, m = w) {
   if (!m) return '';
   const u = `Beszélgetés:\n${nev}: ${String(kerdes).replace(/@Hydra\b/gi, '').slice(0, 600)}\nHydra: ${String(valasz).slice(0, 600)}\n\n`
     + 'Van ebben olyan tartós tény (a felhasználóról, a közösségről, a HGWS-ről vagy a játékokról), amit érdemes később is tudnod? '
-    + 'Ha igen, írd le EGY rövid, önálló kijelentő mondatban, harmadik személyben, a név megemlítésével. Ha nincs (csak köszönés, kérdés, vicc, általános tudás), írd: NINCS.';
+    + 'Ha igen, írd le EGYETLEN rövid mondatban, legfeljebb 12 szóban, harmadik személyben, a név megemlítésével, részletek nélkül (pl. „Levi kedvenc játéka a Kohóvár.”). Ha nincs (csak köszönés, kérdés, vicc, általános tudás), írd: NINCS.';
   try {
     return await kizar(async () => {
-      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi oldal AI-jának emlékezetét kezeled: csak a valóban hasznos, tartós tényeket jegyzed meg.' }, { role: 'user', content: u }], max_tokens: 70, temperature: 0.3, top_p: 0.9 });
+      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi oldal AI-jának emlékezetét kezeled: csak a valóban hasznos, tartós tényeket jegyzed meg.' }, { role: 'user', content: u }], max_tokens: 45, temperature: 0.3, top_p: 0.9 });
       return String(r?.choices?.[0]?.message?.content || '').trim();
     });
   } catch (e) { console.warn('Hydra emlékformálás:', e); return ''; }

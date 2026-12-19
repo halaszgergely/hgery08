@@ -143,10 +143,18 @@ export async function urit() {
 
 /* „jegyezd meg, hogy …” – a kérés szövege (vagy null) */
 const KERT_RE = /(?:jegyezd\s+meg|ne\s+felejtsd\s+el|eml[eé]kezz\s+(?:r[aá]|arra))[\s,:]*(?:hogy\s+)?([\s\S]{4,})/i;
+/* rövidítés: csak az első mondat; ha az is hosszú, az utolsó tagmondat-határig (vessző, gondolatjel, „és”) – különben szóhatárig */
+export function rovidit(s, max = 120) {
+  s = String(s || '').replace(/\s+/g, ' ').trim();
+  const m = s.match(/^.+?[.!?](?=\s|$)/); if (m && m[0].length >= 12) s = m[0];
+  if (s.length <= max) return s.replace(/[,;:\s–-]+$/, '');
+  const cut = s.slice(0, max), h = Math.max(cut.lastIndexOf(', '), cut.lastIndexOf(' – '), cut.lastIndexOf(' és '), cut.lastIndexOf('; '));
+  return (h >= max * 0.5 ? cut.slice(0, h) : cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : max)).replace(/[,;:\s–-]+$/, '') + '.';
+}
 export function kertEmlek(text) {
   const m = String(text || '').replace(/@\S+/g, ' ').match(KERT_RE); if (!m) return null;
   const t = m[1].replace(/\s+/g, ' ').trim().replace(/[!.?]+$/, '');
-  return t.length >= 4 ? t.slice(0, 260) : null;
+  return t.length >= 4 ? rovidit(t, 90).replace(/\.$/, '') : null;
 }
 /* már van ilyen emlék? (a kulcsszavak nagyrészt egyeznek) */
 export function vanMar(mems, text) {
@@ -157,8 +165,9 @@ export function vanMar(mems, text) {
 export function emlekMondat(t) {
   let s = String(t || '').trim().split('\n').map(x => x.trim()).filter(Boolean)[0] || '';
   s = s.replace(/^[-*•\d.)\s]+/, '').replace(/^(eml[eé]k|t[eé]ny|v[aá]lasz)\s*:\s*/i, '').replace(/^["„'“]+|["”'“]+$/g, '').trim();
-  if (!s || /^nincs\b/i.test(s) || /\bnincs\s+(ilyen|semmi|olyan)/i.test(s) || s.length < 12 || s.length > 240 || /\?$/.test(s)) return null;
-  return s;
+  if (!s || /^nincs\b/i.test(s) || /\bnincs\s+(ilyen|semmi|olyan)/i.test(s) || /\?$/.test(s)) return null;
+  s = rovidit(s, 90);
+  return s.length < 12 ? null : s;
 }
 
 /* ---------- Firebase ---------- */
