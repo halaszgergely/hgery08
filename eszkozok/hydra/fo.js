@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612191930';
-import * as HM from '../../js/hydramem.js?v=202612191930';
-import { halo } from './halo.js?v=202612191930';
+import * as Csepp from '../../js/csepp.js?v=202612192004';
+import * as HM from '../../js/hydramem.js?v=202612192004';
+import { halo } from './halo.js?v=202612192004';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -130,7 +130,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612191930');
+  const core = await import('../../js/core.js?v=202612192004');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -553,10 +553,10 @@ async function kisGen(t) {
     g.kesz(`Mély gondolkodás: ${J.lista.length} emlék átnézése (${alig.size} alig használt)`);
     g.lep('Kiválogatom, mi tartozik ide…');
     const v = J.lista.length ? await Csepp.emlekSzures(kerdes, J.lista.map(m => m.text), { m: w, zar: false }) : [];
-    kisUsed = v === null ? HM.valaszhoz(ml, kerdes) : v.map(i => J.lista[i]).slice(0, Csepp.mobil() ? 4 : 6);
+    kisUsed = v === null ? HM.valaszhoz(ml, kerdes, { nev: api.me.name }) : v.map(i => J.lista[i]).slice(0, Csepp.mobil() ? 4 : 6);
     g.kesz(v === null ? `Nem sikerült válogatni – a legjobb ${kisUsed.length} emlék` : kisUsed.length ? `${kisUsed.length} ide tartozót választottam` : 'Egyik sem tartozik ide');
   } else {
-    kisUsed = HM.valaszhoz(ml, kerdes);
+    kisUsed = HM.valaszhoz(ml, kerdes, { nev: api.me.name });
     g.kesz(kisUsed.length ? `${kisUsed.length} ide tartozó emléket találtam` : 'Nem találtam ide tartozó emléket');
   }
   for (const m of kisUsed) g.info((m.kozvetlen ? '' : '↳ ') + (m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text) + (alig.has(m.id) ? ' (alig használt)' : ''));
@@ -568,7 +568,7 @@ async function kisGen(t) {
     g.kesz(ossz ? 'Összegeztem: „' + (ossz.length > 110 ? ossz.slice(0, 108) + '…' : ossz) + '”' : 'Nincs közös következtetés');
   }
   const szem = szemOf('csepp'), maxT = Csepp.tokenKeret(kerdes);
-  const sys = (szem ? szem + ' ' + Csepp.HOSSZ_SZABALY : HYDRA_PROMPT) + (ossz ? Csepp.osszBlokk(ossz) : Csepp.emlekBlokk(kisUsed.map(m => m.text)));
+  const sys = (szem ? szem + ' ' + Csepp.HOSSZ_SZABALY : HYDRA_PROMPT) + ' ' + HM.tudat(ml.length) + (ossz ? Csepp.osszBlokk(ossz) : Csepp.emlekBlokk(kisUsed.map(m => m.text)));
   const messages = await Csepp.illeszt(w, sys, hist, maxT);
   let text = '', d = null, raf = 0, tok = 0, t0 = 0;
   g.lep('Gondolkodom…'); const tg = performance.now();
@@ -881,11 +881,13 @@ function aiSweep() {
   aiJelez(); aiPump(); aiqPump();
 }
 /* Neptun is a Hydra közös emlékeiből dolgozik: a kérdéshez illő néhány emlék a kérdés elé kerül */
-async function neptunEmlek(q, hol) {
+async function neptunEmlek(q, hol, nev = '') {
   try {
-    const l = HM.valaszhoz(await Promise.race([memek(), new Promise(r => setTimeout(() => r(mems), 3000))]), q, { hol, n: 5 });
+    const ml = await Promise.race([memek(), new Promise(r => setTimeout(() => r(mems), 3000))]);
+    const l = HM.valaszhoz(ml, q, { hol, n: 5, nev });
     HM.hasznalt(l.map(m => m.id));
-    return l.length ? Csepp.emlekBlokk(l.map(m => m.text)).trim() + '\n\n' : '';
+    // mindig tudja, hogy van emlékezete – akkor is, ha ehhez a kérdéshez egyik sem illik
+    return '[' + HM.tudat(ml.length) + (l.length ? ' Ehhez a kérdéshez ezek tartoznak:]\n' + l.map(m => '- ' + String(m.text).slice(0, 600)).join('\n') : ' Ehhez a kérdéshez egyik sem illik.]') + '\n\n';
   } catch (_) { return ''; }
 }
 /* Neptun – a közösségi cset kérései: ugyanaz a gép és híd, a hídon rögzített „Neptun” személyiséggel */
@@ -900,7 +902,7 @@ async function aiqPump() {
       if (Date.now() - ms(q.at) > 10 * 60e3) { api.aiqDone(q.id, { st: 'lejart' }).catch(() => {}); continue; }
       try {
         const ctx = (q.ctx || []).map(c => `${String(c.n || '?').slice(0, 40)}: ${String(c.t || '').slice(0, 600)}`).join('\n');
-        const em = await neptunEmlek(q.q, q.room);
+        const em = await neptunEmlek(q.q, q.room, q.nev);
         const content = em + (ctx ? `A(z) ${q.kind === 'chan' ? '#' : ''}${q.rn || 'beszélgetés'} szobában az utolsó üzenetek:\n${ctx}\n\n` : '') + `${q.nev || 'Valaki'} ezt írta neked: ${String(q.q).slice(0, 2000)}`;
         // a Hydra oldal Csepp-jének tartaléka: beszélgetésként, a Hydra (Ultra) személyiségével
         const r = q.kind === 'lap'

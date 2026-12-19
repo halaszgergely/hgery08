@@ -99,7 +99,24 @@ export function melyJeloltek(mems, text, o = {}) {
   return { lista: [...fo.slice(0, 20 - alig.length), ...alig], alig: new Set(alig.map(m => m.id)) };
 }
 /* a válaszhoz: a legjobb néhány, egy minimális pontszám fölött */
-export const valaszhoz = (mems, text, o = {}) => rangsor(mems, text, o).filter(m => m.pont >= (o.min ?? 0.35)).slice(0, o.n ?? 5);
+/* kérdés az emlékekről / a kérdezőről („mire emlékszel?”, „mit tudsz rólam?”) – ilyenkor a kérdezőről szóló (vagy a legjobb) emlékek is előjönnek */
+export const emlekKerdes = t => /eml[eé]k|eml[eé]kszel|eml[eé]kez|mit tudsz (?:r[oó]lam|r[oó]la|r[oó]luk|a k[oö]z[oö]ss[eé]gr[oő]l)|ismersz|tudsz r[oó]lam|mit jegyezt[eé]l/i.test(String(t || ''));
+export function rola(mems, nev, n = 6) {
+  const N = ekezet(nev).trim(), elso = N.split(/\s+/)[0] || '', netto = m => { const { fel, le } = pontok(m); return fel - le; };
+  // a kérdező neve (vagy a keresztneve / beceneve, ha legalább 3 betű) az emlék szövegében, vagy ő mondta
+  const ezt = m => { const t = ekezet(m.text); return ekezet(m.nev) === N || t.includes(N) || (elso.length >= 3 && new RegExp('\\b' + elso.replace(/[^a-z0-9]/g, '') + '\\b').test(t)); };
+  const l = N.length >= 2 && N !== 'vendeg' ? mems.filter(m => !kiesett(m) && ezt(m)) : [];
+  return (l.length ? l : mems.filter(m => !kiesett(m))).sort((a, b) => netto(b) - netto(a) || (b.uses || 0) - (a.uses || 0) || (b.atMs || 0) - (a.atMs || 0)).slice(0, n);
+}
+export function valaszhoz(mems, text, o = {}) {
+  // csak töltelékszavas kérdésnél (nincs kulcsszó) nincs találat – a kulcsszó nélküli rangsor csak a vezérlőpulti listához való
+  const l = kulcsok(text).length ? rangsor(mems, text, o).filter(m => m.pont >= (o.min ?? 0.35)).slice(0, o.n ?? 5) : [];
+  if (!emlekKerdes(text)) return l;
+  const ki = new Set(l.map(m => m.id));
+  return [...l, ...rola(mems, o.nev || '', o.n ?? 5).filter(m => !ki.has(m.id))].slice(0, Math.max(o.n ?? 5, 6));
+}
+/* hogy az AI tudja: van közös emlékezete (akkor is, ha épp semmi nem illik a kérdéshez) */
+export const tudat = n => `Van egy közös emlékezeted (a Hydra, a Harmat és Neptun közösen gyűjti; most ${n} emlék van benne).`;
 /* új emlék kezdő kötései: a hasonló kulcsszavú emlékekhez gyenge, az ugyanabban a beszélgetésben felhasználtakhoz erősebb */
 export function kezdoKotesek(mems, text, hasznaltIds = []) {
   const a = new Set(kulcsok(text)), k = {};
