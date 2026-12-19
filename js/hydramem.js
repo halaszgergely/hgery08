@@ -200,6 +200,13 @@ export function vanMar(mems, text) {
   const a = new Set(kulcsok(text)); if (!a.size) return true;
   return mems.some(m => { const b = new Set(m.kw || kulcsok(m.text)); let k = 0; for (const x of a) if (b.has(x)) k++; return k / Math.max(a.size, b.size) >= 0.7; });
 }
+/* a mérlegelés kimenetéből a megjegyzendők listája (legfeljebb 3, soronként egy „- ” kezdetű) */
+export function emlekMondatok(t) {
+  const s = String(t || '').trim(); if (!s || /^nincs\b/i.test(s)) return [];
+  const sorok = s.split('\n').map(x => x.trim()).filter(x => /^[-*•\d]/.test(x));
+  const l = (sorok.length ? sorok : [s]).map(x => emlekMondat(x)).filter(Boolean);
+  return [...new Set(l)].slice(0, 3);
+}
 /* a kis modell válaszából egy emlék-mondat (vagy null) */
 export function emlekMondat(t) {
   let s = String(t || '').trim().split('\n').map(x => x.trim()).filter(Boolean).join(' ');

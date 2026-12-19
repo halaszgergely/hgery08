@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612191335';
-import * as HM from '../../js/hydramem.js?v=202612191335';
-import { halo } from './halo.js?v=202612191335';
+import * as Csepp from '../../js/csepp.js?v=202612191404';
+import * as HM from '../../js/hydramem.js?v=202612191404';
+import { halo } from './halo.js?v=202612191404';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -130,7 +130,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612191335');
+  const core = await import('../../js/core.js?v=202612191404');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -560,8 +560,16 @@ async function kisGen(t) {
     g.kesz(kisUsed.length ? `${kisUsed.length} ide tartozó emléket találtam` : 'Nem találtam ide tartozó emléket');
   }
   for (const m of kisUsed) g.info((m.kozvetlen ? '' : '↳ ') + (m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text) + (alig.has(m.id) ? ' (alig használt)' : ''));
-  const sys = (szemOf('csepp') || HYDRA_PROMPT) + Csepp.emlekBlokk(kisUsed.map(m => m.text));
-  const messages = await Csepp.illeszt(w, sys, hist, P.max_tokens);
+  // több emlék: előbb egységes következtetés belőlük, a válasz ebből készül
+  let ossz = '';
+  if (kisUsed.length >= 2) {
+    g.lep('Összegzem, amit tudok…');
+    ossz = await Csepp.emlekOsszegzes(kerdes, kisUsed.map(m => m.text), { m: w, zar: false, hossz: Csepp.mobil() ? 250 : 400 });
+    g.kesz(ossz ? 'Összegeztem: „' + (ossz.length > 110 ? ossz.slice(0, 108) + '…' : ossz) + '”' : 'Nincs közös következtetés');
+  }
+  const szem = szemOf('csepp'), maxT = Csepp.tokenKeret(kerdes);
+  const sys = (szem ? szem + ' ' + Csepp.HOSSZ_SZABALY : HYDRA_PROMPT) + (ossz ? Csepp.osszBlokk(ossz) : Csepp.emlekBlokk(kisUsed.map(m => m.text)));
+  const messages = await Csepp.illeszt(w, sys, hist, maxT);
   let text = '', d = null, raf = 0, tok = 0, t0 = 0;
   g.lep('Gondolkodom…'); const tg = performance.now();
   const paint = () => {
@@ -574,7 +582,7 @@ async function kisGen(t) {
   const darab = piece => { tok++; text += piece; if (!t0 && Csepp.gondolatNelkul(text).trim()) { t0 = performance.now(); g.kesz(`Gondolkodtam (${Csepp.mp(t0 - tg)})`); g.lep('Írom a választ…'); } if (t0 && !raf) raf = requestAnimationFrame(paint); };
   // a válaszadás hibája nem a modell betöltéséé: ilyenkor a modell marad, csak rövidebb előzménnyel próbáljuk újra
   try {
-    const it = await w.createChatCompletion({ messages, max_tokens: P.max_tokens, temperature: 0.6, top_p: 0.9,
+    const it = await w.createChatCompletion({ messages, max_tokens: maxT, temperature: 0.6, top_p: 0.9,
       frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });   // a büntetések az önismétlés ellen kellenek
     for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
   } catch (e) {
@@ -583,14 +591,14 @@ async function kisGen(t) {
     if (/crash/i.test(e?.message || '')) { g.kesz('Összeomlott a modell'); throw e; }   // összeomlott példánnyal nincs értelme újra próbálni
     console.warn('Hydra – válasz rövidebb előzménnyel:', e);
     g.kesz('Elakadtam'); g.lep('Újra nekifutok rövidebb előzménnyel…');
-    const it = await w.createChatCompletion({ messages: [messages[0], ...messages.slice(-1)], max_tokens: P.max_tokens, temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
+    const it = await w.createChatCompletion({ messages: [messages[0], ...messages.slice(-1)], max_tokens: maxT, temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
     for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
   }
   // üres válasz (a modell rögtön befejezte): még egyszer, csak a legutolsó kérdéssel és büntetések nélkül
   if (!Csepp.gondolatNelkul(text).trim()) {
     console.warn('Hydra – üres válasz, újra csak az utolsó kérdéssel');
     g.kesz('Üres lett a válaszom'); g.lep('Újragondolom csak a kérdéssel…');
-    const it = await w.createChatCompletion({ messages: [messages[0], ...messages.slice(-1)], max_tokens: P.max_tokens, temperature: 0.8, top_p: 0.95, stream: true });
+    const it = await w.createChatCompletion({ messages: [messages[0], ...messages.slice(-1)], max_tokens: maxT, temperature: 0.8, top_p: 0.95, stream: true });
     for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
     if (!Csepp.gondolatNelkul(text).trim()) { let n = 0; try { n = w.getLoadedContextInfo()?.n_ctx || 0; } catch (_) {} kisUtolsoHiba = `üres válasz (szint ${Csepp.szint()}, kontextus ${n})`; }
   }
@@ -656,12 +664,17 @@ async function emlekFormal(a, q, usedIds = [], g = null) {
   try {
     const l = await memek(), kert = HM.kertEmlek(q);
     g?.lep(kert ? 'Megjegyzem, amit kértél…' : 'Mérlegelem, mit érdemes megjegyezni…');
-    const text = kert ? `${api.me.name}: „${kert}”` : HM.emlekMondat(await Csepp.emlekKivon(api.me.name, q, a.text, kisPeldany));
-    if (!text) return vege('Nem találtam megjegyezni valót');
-    if (HM.vanMar(l, text)) return vege('Ezt már tudtam');
-    const id = await api.memAdd({ text, nev: api.me.name, src: kert ? 'kert' : 'auto', hol: 'hydra', msg: a.id, k: HM.kezdoKotesek(l, text, usedIds) });
-    if (id) a.mem = [...(a.mem || []), id];
-    vege('Megjegyeztem: „' + (text.length > 90 ? text.slice(0, 88) + '…' : text) + '”');
+    const lista = kert ? [`${api.me.name}: „${kert}”`] : HM.emlekMondatok(await Csepp.emlekKivon(api.me.name, q, a.text, kisPeldany));
+    if (!lista.length) return vege('Nem találtam megjegyezni valót');
+    const uj = [];
+    for (const text of lista) {
+      if (HM.vanMar(l, text) || uj.some(u => HM.vanMar([{ text: u }], text))) continue;
+      const id = await api.memAdd({ text, nev: api.me.name, src: kert ? 'kert' : 'auto', hol: 'hydra', msg: a.id, k: HM.kezdoKotesek(l, text, usedIds) });
+      if (id) a.mem = [...(a.mem || []), id]; uj.push(text);
+    }
+    if (!uj.length) return vege('Ezt már tudtam');
+    if (uj.length > 1) { g?.kesz(`${uj.length} dolgot jegyeztem meg`); for (const t of uj) g?.info(t.length > 90 ? t.slice(0, 88) + '…' : t); return vege(); }
+    vege('Megjegyeztem: „' + (uj[0].length > 90 ? uj[0].slice(0, 88) + '…' : uj[0]) + '”');
   } catch (e) { console.warn('Hydra emlék:', e); vege('Nem sikerült elmenteni az emléket'); }
 }
 /* „jegyezd meg …” kérdés nélkül: modell nélkül, biztosan – elmenti, és megmondja, mit jegyzett meg */
