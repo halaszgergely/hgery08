@@ -556,7 +556,8 @@ service cloud.firestore {
     }
     match /hydramem/{id} {
       allow read: if signedIn();
-      allow create: if (active() || vendegMemKeret()) && request.resource.data.keys().hasOnly(['text', 'kw', 'by', 'nev', 'src', 'hol', 'msg', 'k', 'at', 'v', 'uses', 'vendeg'])
+      allow create: if (active() || vendegMemKeret()) && request.resource.data.keys().hasOnly(['text', 'kw', 'by', 'nev', 'src', 'hol', 'msg', 'k', 'at', 'v', 'uses', 'vendeg', 'ai'])
+        && (!('ai' in request.resource.data) || (request.resource.data.ai == 'neptun' && hydraAdmin()))
         && request.resource.data.get('vendeg', false) == !active()
         && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time
         && request.resource.data.text is string && request.resource.data.text.size() >= 8 && request.resource.data.text.size() <= 2400

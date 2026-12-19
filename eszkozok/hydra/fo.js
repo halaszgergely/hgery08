@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612192004';
-import * as HM from '../../js/hydramem.js?v=202612192004';
-import { halo } from './halo.js?v=202612192004';
+import * as Csepp from '../../js/csepp.js?v=202612192010';
+import * as HM from '../../js/hydramem.js?v=202612192010';
+import { halo } from './halo.js?v=202612192010';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -130,7 +130,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612192004');
+  const core = await import('../../js/core.js?v=202612192010');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -890,6 +890,35 @@ async function neptunEmlek(q, hol, nev = '') {
     return '[' + HM.tudat(ml.length) + (l.length ? ' Ehhez a kérdéshez ezek tartoznak:]\n' + l.map(m => '- ' + String(m.text).slice(0, 600)).join('\n') : ' Ehhez a kérdéshez egyik sem illik.]') + '\n\n';
   } catch (_) { return ''; }
 }
+/* Neptun emlékformálása: a válasza után még egyszer megkérdezzük, alaposan gondolja át, mit érdemes megjegyezni
+   (ő a legerősebb modellünk) – látja a témához már meglévő emlékeket is, hogy ne ismételjen, hanem pontosítson; legfeljebb 3 emlék.
+   Sorban fut (egyszerre egy), hogy ne torlódjon a hídon. */
+let neptunSor = Promise.resolve();
+const NEPTUN_EMLEK_SYS = 'Te vagy a HGWS közösség emlékezetének őre. Alaposan, lépésről lépésre átgondolod, mit érdemes egy beszélgetésből tartósan megjegyezni, és csak a valóban értékeset jegyzed fel – pontosan, egységes formában.';
+function neptunFormal(nev, kerdes, valasz, hol) {
+  neptunSor = neptunSor.then(async () => {
+    try {
+      if (!aiActive()) return;
+      const l = await memek(), rokon = HM.valaszhoz(l, kerdes + ' ' + valasz, { n: 8 });
+      // a híd üzenetenként max. 4000 karaktert fogad: előbb az utasítás, utána a (vágott) beszélgetés és a rokon emlékek
+      const u = 'Gondold át komolyan: mi az ebből a beszélgetésből, ami hónapok múlva is értékes lesz a közösségnek vagy a tagjainak? '
+        + '(tény, vélemény, ízlés, terv, esemény, időpont, kapcsolat, döntés – a felhasználóról, másokról, a közösségről, a HGWS-ről, a játékokról) '
+        + 'Ne ismételd a meglévő emlékeket; ha valami pontosít vagy kiegészít egy meglévőt, írd meg a pontosabb, teljes változatot. Az általános tudást és az átmeneti dolgokat hagyd ki. '
+        + 'A végén írd ki ezt a sort: „EMLÉKEK:”, alatta legfeljebb 3 emlék, mindegyik külön sorban „- ” jellel kezdve, egységes formában: „Név + állítás.” '
+        + 'Alapból egy rövid, pontos mondat; hosszabb csak akkor, ha maga a tény összetett. Ha nincs igazán értékes új tény, az „EMLÉKEK:” alá csak ennyit írj: NINCS.\n\n'
+        + `Beszélgetés:\n${nev}: ${String(kerdes).replace(/@Neptun\b/gi, '').slice(0, 700)}\nNeptun: ${String(valasz).slice(0, 1000)}`
+        + (rokon.length ? '\n\nA témához már meglévő emlékek:\n' + rokon.slice(0, 6).map(m => '- ' + String(m.text).slice(0, 180)).join('\n') : '');
+      const r = await hid('chat', { messages: [{ role: 'user', content: u }], system: NEPTUN_EMLEK_SYS });
+      const raw = Csepp.gondolatNelkul(r.ok ? String(r.data?.text || '') : ''), i = raw.lastIndexOf('EMLÉKEK:');
+      const lista = HM.emlekMondatok(i >= 0 ? raw.slice(i + 8) : raw, 3);
+      for (const text of lista) {
+        if (HM.vanMar(await memek(), text)) continue;
+        await api.memAdd({ text, nev: String(nev || 'Valaki').slice(0, 40), src: 'auto', ai: 'neptun', hol: hol || 'hydra', k: HM.kezdoKotesek(l, text, rokon.map(m => m.id)) });
+      }
+      if (lista.length) console.info('Neptun emlékei:', lista);
+    } catch (e) { console.warn('Neptun emlékformálás:', e); }
+  });
+}
 /* Neptun – a közösségi cset kérései: ugyanaz a gép és híd, a hídon rögzített „Neptun” személyiséggel */
 let aiqList = [], aiqMost = false; const aiqVolt = new Set();
 function onAiq(l) { aiqList = l; aiqPump(); }
@@ -910,6 +939,7 @@ async function aiqPump() {
           : await hid('chat', { messages: [{ role: 'user', content }], persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}) });
         const text = r.ok ? String(r.data?.text || '').trim().slice(0, 3800) : '';
         await api.aiqDone(q.id, text ? { st: 'kesz', answer: text } : { st: 'hiba' });
+        if (text) neptunFormal(q.nev || 'Valaki', q.q, text, q.room);
       } catch (e) { console.warn('Neptun:', e); api.aiqDone(q.id, { st: 'hiba' }).catch(() => {}); }
     }
   } finally { aiqMost = false; }
@@ -947,7 +977,7 @@ async function aiAnswer(c) {
   const list = await mine();
   if (!list.length || list[list.length - 1].role !== 'user') return;
   const messages = list.slice(-12).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: String(m.text).slice(0, 4000) }));
-  const last = messages[messages.length - 1]; last.content = (await neptunEmlek(last.content, 'hydra')) + last.content;
+  const last = messages[messages.length - 1], kerdes = last.content; last.content = (await neptunEmlek(last.content, 'hydra', c.name)) + last.content;
   const r = await hid('chat', { messages, persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}) });
   if (!r.ok) throw new Error('híd: ' + r.status);
   const text = String(r.data?.text || '').trim().slice(0, 4000);
@@ -955,6 +985,7 @@ async function aiAnswer(c) {
   // közben válaszolhatott valaki kézzel
   const now = await mine(); if (!now.length || now[now.length - 1].role !== 'user') return;
   await api.reply(c.id, text, t);
+  neptunFormal(c.name || 'Látogató', kerdes, text, 'hydra');
 }
 
 function setOnline(v) {
@@ -986,7 +1017,7 @@ const nap = ms => new Date(ms).toLocaleDateString('hu-HU', { month: 'short', day
 let memNezet = 'lista', H = null;
 function memSor(m) {
   const { fel, le } = HM.pontok(m), kot = Object.keys(m.k || {}).length;
-  return `<div class="memrow${HM.kiesett(m) ? ' ki' : ''}" data-id="${esc(m.id)}"><div><p>${esc(m.text)}</p><span>${m.vendeg ? '<b class="vendeg">vendég</b> ' : ''}${esc(m.nev || '?')} · ${m.src === 'kert' ? 'kérésre' : 'saját döntés'} · ${nap(m.atMs || Date.now())} · 👍 ${fel} · 👎 ${le} · ${m.uses || 0}× használva${kot ? ` · ${kot} kötés` : ''}</span></div>${api.me.mod ? '<button class="pill" data-del>🗑</button>' : ''}</div>`;
+  return `<div class="memrow${HM.kiesett(m) ? ' ki' : ''}" data-id="${esc(m.id)}"><div><p>${esc(m.text)}</p><span>${m.vendeg ? '<b class="vendeg">vendég</b> ' : ''}${esc(m.nev || '?')} · ${m.ai === 'neptun' ? '🔱 Neptun formálta' : m.src === 'kert' ? 'kérésre' : 'saját döntés'} · ${nap(m.atMs || Date.now())} · 👍 ${fel} · 👎 ${le} · ${m.uses || 0}× használva${kot ? ` · ${kot} kötés` : ''}</span></div>${api.me.mod ? '<button class="pill" data-del>🗑</button>' : ''}</div>`;
 }
 function memRender() {
   $('#memDb').textContent = mems.length ? mems.length + ' emlék' : '';

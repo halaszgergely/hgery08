@@ -60,6 +60,7 @@ export function rangsor(mems, text, o = {}) {
     if (q.length && !ritka) continue;
     let p = (q.length ? egyezes / Math.sqrt(Math.max(3, kw.size)) : 1) * suly(m);
     if (m.src === 'kert') p *= 1.1;
+    if (m.ai === 'neptun') p *= 1.15;   // Neptun (a legerősebb modell) emlékei kicsit többet érnek
     if (o.hol && m.hol === o.hol) p *= 1.1;
     p *= 1 + Math.min(10, m.uses || 0) * 0.02;
     kozv.set(m.id, p);
@@ -228,11 +229,11 @@ export function normalizal(s, maxSzo = MAX_SZO) {
 /* minőség: ami csak a beszélgetést írja le, homályos vagy átmeneti, az nem emlék */
 const GYENGE = /\b(megk[eé]rdezte|k[eé]rdezte|k[eé]rdez(ett|i)|[eé]rdekl[oő]d(ik|ött)|besz[eé]lget|k[oö]sz[oö]nt|azt [ií]rta|tudni szeretn[eé]|seg[ií]ts[eé]get k[eé]r|a besz[eé]lget[eé]s|a felhaszn[aá]l[oó] (szerint|azt)|nincs (inform[aá]ci[oó]|adat))/i;
 export const minoseges = s => !!s && s.length >= 15 && !GYENGE.test(s) && kulcsok(s).length >= 2;
-export function emlekMondatok(t) {
+export function emlekMondatok(t, max = 2) {
   const s = String(t || '').trim(); if (!s || /^nincs\b/i.test(s)) return [];
   const sorok = s.split('\n').map(x => x.trim()).filter(x => /^[-*•\d]/.test(x));
   const l = (sorok.length ? sorok : [s]).map(x => emlekMondat(x)).filter(Boolean).map(x => normalizal(x, 60)).filter(minoseges);
-  return [...new Set(l)].slice(0, 2);
+  return [...new Set(l)].slice(0, max);
 }
 /* a kis modell válaszából egy emlék-mondat (vagy null) */
 export function emlekMondat(t) {
@@ -251,7 +252,7 @@ export function figyel(FB, db, cb) {
     e => { console.warn('hydramem', e); cb(null); });
 }
 const adat = (FB, d, text) => ({ text, kw: kulcsok(text), by: d.by, nev: String(d.nev || '').slice(0, 40), src: d.src === 'kert' ? 'kert' : 'auto',
-  hol: String(d.hol || '').slice(0, 60), ...(d.msg ? { msg: String(d.msg).slice(0, 60) } : {}), k: d.k || {}, at: FB.serverTimestamp(), v: {}, uses: 0 });
+  hol: String(d.hol || '').slice(0, 60), ...(d.msg ? { msg: String(d.msg).slice(0, 60) } : {}), ...(d.ai === 'neptun' ? { ai: 'neptun' } : {}), k: d.k || {}, at: FB.serverTimestamp(), v: {}, uses: 0 });
 export async function ment(FB, db, d) {
   const text = szoKorlat(d.text).slice(0, 2400);
   if (text.length < 8) return null;
