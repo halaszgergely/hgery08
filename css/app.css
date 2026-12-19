@@ -613,3 +613,22 @@ body{background:var(--bg)}
 .mt .at.mass{background:rgba(232,182,86,.18);color:var(--gold1)}
 .mt .at[data-r]{background:color-mix(in srgb,var(--rc) 18%,transparent);color:var(--rc)}
 .atico{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:var(--rc);background:color-mix(in srgb,var(--rc) 18%,transparent);flex:none}
+
+/* a Hydra / Neptun gondolatmenete: sáv a csevegő alján (a kérdezőnek), és a válasz alatt összecsukva */
+.hyall{margin:0 .8rem .35rem;padding:.55rem .8rem;border:1px solid var(--line);border-radius:12px;background:rgba(8,16,30,.72);font-size:.84rem;display:flex;flex-direction:column;gap:.5rem}
+.hyg ol{list-style:none;margin:.3rem 0 0;padding:0 0 0 1.1rem;display:flex;flex-direction:column;gap:.12rem;color:var(--muted);font-size:.78rem}
+.hyg li::before,.hgond li::before{content:'✓';color:#5fd39a;margin-right:.4rem}
+.hyg li.info::before,.hgond li.info::before{content:'•';color:#7fbfff}
+.hyg li.info,.hgond li.info{padding-left:.9rem;font-style:italic}
+.hyh{display:flex;align-items:center;gap:.5rem;min-width:0}.hyh>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hyd{width:9px;height:9px;border-radius:50%;flex:none;background:var(--rc)}
+.hyd.fut{animation:hyp 1.1s ease-in-out infinite}
+@keyframes hyp{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--rc) 22%,transparent);opacity:.65}}
+.shim{background:linear-gradient(90deg,#9fb6cc 0%,#fff 45%,#9fb6cc 90%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shim 1.6s linear infinite}
+@keyframes shim{from{background-position:120% 0}to{background-position:-100% 0}}
+.hgond{margin:.3rem 0 .1rem;font-size:.8rem;color:var(--muted)}
+.hgond>summary{cursor:pointer;list-style:none;display:inline-flex;gap:.3rem;padding:.12rem .5rem;border-radius:999px;border:1px solid var(--line)}
+.hgond>summary::-webkit-details-marker{display:none}
+.hgond[open]>summary{color:#cfe3f7}
+.hgond ol{list-style:none;margin:.35rem 0 0;padding:0 0 0 .4rem;display:flex;flex-direction:column;gap:.12rem}
+@media (prefers-reduced-motion:reduce){.hyd.fut,.shim{animation:none}.shim{color:#cfe3f7;background:none}}

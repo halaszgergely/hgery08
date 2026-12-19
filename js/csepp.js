@@ -85,6 +85,20 @@ export async function allapot() {
   try { await libLoad(); } catch (_) { nincs = true; return 'nem'; }
   return (await letoltve()) ? 'kesz' : 'letoltes';
 }
+/* Gondolatmenet: a Hydra lépései (emlékek keresése, gondolkodás, válaszírás, mérlegelés), hogy a felület kiírhassa.
+   lep(txt): új lépés indul (az előző futó lépés kész) · kesz(txt?): a futó lépés kész (átnevezhető) · info(txt): megjegyzés az előző lépéshez */
+export class Gondolat {
+  constructor(valt) { this.lista = []; this.valt = valt; this.t0 = Date.now(); }
+  get aktiv() { return this.lista.find(x => x.a === 'fut') || null; }
+  get fut() { return !!this.aktiv; }
+  lep(txt) { for (const x of this.lista) if (x.a === 'fut') x.a = 'kesz'; this.lista.push({ txt, a: 'fut' }); this.valt?.(this); }
+  kesz(txt) { const x = this.aktiv; if (x) { x.a = 'kesz'; if (txt) x.txt = txt; } this.valt?.(this); }
+  info(txt) { this.lista.push({ txt, a: 'info' }); this.valt?.(this); }
+  /* mentéshez (üzenet / helyi napló): rövid szövegek, „· ” = megjegyzés */
+  ment() { return this.lista.filter(x => x.a !== 'fut').slice(0, 12).map(x => (x.a === 'info' ? '· ' : '') + String(x.txt).slice(0, 140)); }
+}
+export const mp = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' mp';
+export const tokMp = (tok, ms) => (tok / Math.max(.3, ms / 1000)).toFixed(1).replace('.', ',') + ' token/mp';
 /* egyszerre csak egy generálás futhat a modellen (válasz és emlékformálás egymás után) */
 let foglalt = Promise.resolve();
 export function kizar(fn) { const p = foglalt.then(fn, fn); foglalt = p.catch(() => {}); return p; }
@@ -132,16 +146,30 @@ async function csetGen(hist, o) {
   const ismetles = t => { const n = normal(t); return regiAI.some(r => r === n || (n.length > 12 && (r.includes(n) || n.includes(r)))); };
   const sys = (String(o.system || '').trim() || HYDRA_PROMPT) + ' Egy közösségi csevegőben vagy. Csak a saját válaszodat írd meg a feltett kérdésre: név, előtag és mások üzenetei nélkül, és ne ismételd a korábbi üzeneteket.' + emlekBlokk(o.emlekek) + (o.megjegyez ? ' Most megkértek, hogy jegyezz meg valamit: megjegyezted, ezt röviden erősítsd meg.' : '');
   const kerd = `${kerdes.nev} ezt kérdezi tőled: ${tisztit(kerdes.text).slice(0, 1500)}`;
+  const g = o.gond || new Gondolat();
   // ha elsőre nem sikerül (pl. megszakadt a letöltés), még egyszer nekifut
   for (let k = 0; k < 3; k++) {
     try {
+      if (!w) g.lep('Felébredek – betöltöm a modellt…');
       const m = await modell(o.prog);
+      if (g.aktiv?.txt.startsWith('Felébredek')) g.kesz('Felébredtem');
       const tartalom = (elozo && k < 2 ? `A csevegés előzménye (csak háttérnek):\n${elozo}\n\n` : '') + kerd;
-      const r = await kizar(() => m.createChatCompletion({ messages: [{ role: 'system', content: sys }, { role: 'user', content: tartalom }], max_tokens: Math.min(320, profil().max_tokens), temperature: k ? 0.85 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3 }));
-      const t = tisztitValasz(r?.choices?.[0]?.message?.content, nevek);
+      g.lep(k ? 'Újragondolom – az előző válaszom nem volt jó…' : 'Gondolkodom…');
+      const t0 = performance.now(); let raw = '', t1 = 0, tok = 0;
+      await kizar(async () => {
+        const it = await m.createChatCompletion({ messages: [{ role: 'system', content: sys }, { role: 'user', content: tartalom }], max_tokens: Math.min(320, profil().max_tokens), temperature: k ? 0.85 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
+        for await (const ch of it) {
+          const p = ch?.choices?.[0]?.delta?.content; if (!p) continue;
+          if (!t1) { t1 = performance.now(); g.kesz(`${k ? 'Újragondoltam' : 'Gondolkodtam'} (${mp(t1 - t0)})`); g.lep('Írom a választ…'); }
+          raw += p; tok++;
+        }
+      });
+      if (t1) g.kesz(`Megírtam a választ (${tokMp(tok, performance.now() - t1)})`); else g.kesz('Nem jött válasz');
+      const t = tisztitValasz(raw, nevek);
       if (t && !ismetles(t)) return t.slice(0, 1500);
+      if (t) g.info('Ez egy korábbi válaszom ismétlése lett – újra');
       console.warn('Hydra – üres vagy ismételt válasz, újra:', t);
-    } catch (e) { console.warn('Hydra Csepp (cset):', e); if (k || /crash/i.test(e?.message || '')) { if (/crash/i.test(e?.message || '')) osszeomlott(); const r = w; w = null; try { await r?.exit(); } catch (_) {} } }   // előbb ugyanazzal újra, csak utána tölt újra – a régit leállítva
+    } catch (e) { console.warn('Hydra Csepp (cset):', e); g.kesz('Hiba: ' + String(e?.message || e).slice(0, 60)); if (k || /crash/i.test(e?.message || '')) { if (/crash/i.test(e?.message || '')) osszeomlott(); const r = w; w = null; try { await r?.exit(); } catch (_) {} } }   // előbb ugyanazzal újra, csak utána tölt újra – a régit leállítva
   }
   return '';
 }
