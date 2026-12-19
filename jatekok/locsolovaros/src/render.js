@@ -1,12 +1,12 @@
 // Megjelenítés: renderer, ég (napszakciklus), nap + árnyék (a kamerát követő kaszkád), köd, eső, utófeldolgozás (bloom, GTAO), minőségi szintek
 import * as THREE from 'three';
-import { initWarp, setCamera } from './warp.js?v=202612191026';
+import { initWarp, setCamera } from './warp.js?v=202612191027';
 initWarp();
-import { EffectComposer } from '../lib/addons/postprocessing/EffectComposer.js?v=202612191026';
-import { RenderPass } from '../lib/addons/postprocessing/RenderPass.js?v=202612191026';
-import { UnrealBloomPass } from '../lib/addons/postprocessing/UnrealBloomPass.js?v=202612191026';
-import { OutputPass } from '../lib/addons/postprocessing/OutputPass.js?v=202612191026';
-import { GTAOPass } from '../lib/addons/postprocessing/GTAOPass.js?v=202612191026';
+import { EffectComposer } from '../lib/addons/postprocessing/EffectComposer.js?v=202612191027';
+import { RenderPass } from '../lib/addons/postprocessing/RenderPass.js?v=202612191027';
+import { UnrealBloomPass } from '../lib/addons/postprocessing/UnrealBloomPass.js?v=202612191027';
+import { OutputPass } from '../lib/addons/postprocessing/OutputPass.js?v=202612191027';
+import { GTAOPass } from '../lib/addons/postprocessing/GTAOPass.js?v=202612191027';
 
 export const QUALITY = {
   alacsony: { px: .75, shadow: 0, bloom: 0, ao: 0, far: 900, detail: 170, props: 150, peds: 26, cars: 16 },
