@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612191132';
-import * as HM from '../../js/hydramem.js?v=202612191132';
-import { halo } from './halo.js?v=202612191132';
+import * as Csepp from '../../js/csepp.js?v=202612191134';
+import * as HM from '../../js/hydramem.js?v=202612191134';
+import { halo } from './halo.js?v=202612191134';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -73,7 +73,7 @@ function demoEmlekek() {
     ['Hgery a HGWS alapítója.', 2, 0], ['A HGWS öntözőrendszerei csepegtető technológiát használnak.', 1, 0], ['Dani gépén fut a Neptun.', 0, 0], ['Zero a Neptun gazdája.', 1, 0], ['Szilárd a HGWS vicces ősellensége.', 3, 0],
     ['Szilárd szerint a locsolás felesleges.', 0, 2], ['A Hódvölgyben a gátak tartják vissza a vizet aszály idején.', 0, 0], ['A Hódvölgy a HGWS Timberborn-szerű játéka.', 1, 0], ['Zero a Hódvölgyben mindig gátat épít először.', 0, 0],
     ['Levi a karácsonyi ajándékát a Tömj és Tölts oldalon kapta.', 1, 0], ['A közösségi csetben a Like és a Dislike saját emoji.', 0, 0], ['Szilárd egyszer kiszárította a teszt kertet.', 0, 4], ['Az Aszálytúlélő DLC neve A Kiszáradt Korona.', 2, 0],
-    ['A Kiszáradt Korona bossai néha lecserélik a régieket.', 0, 0], ['Zero szerint a DLC bossai jobban néznek ki.', 0, 0], ['A paradicsomnak naponta kb. 2 liter víz kell nyáron.', 1, 0]];
+    ['A Kiszáradt Korona bossai néha lecserélik a régieket.', 0, 0], ['Zero szerint a DLC bossai jobban néznek ki.', 0, 0], ['A paradicsomnak naponta kb. 2 liter víz kell nyáron.', 1, 0], ['Zero kedvenc játéka a Kohóvár, mondta.', 0, 0]];
   const l = [];
   T.forEach(([text, fel, le], i) => l.push({ id: 'e' + i, text, kw: HM.kulcsok(text), nev: ['Zero', 'Levi', 'Hgery', 'Dani'][i % 4], src: i % 3 ? 'auto' : 'kert', hol: 'hydra', atMs: Date.now() - i * 36e5 * 7, uses: (i * 7) % 11,
     k: HM.kezdoKotesek(l, text), v: Object.fromEntries([...Array(fel)].map((_, k) => ['f' + k, 1]).concat([...Array(le)].map((_, k) => ['l' + k, -1]))) }));
@@ -101,6 +101,7 @@ function demoApi() {
     memVote(id, v) { const m = this._mem.find(x => x.id === id); if (m) { m.v = { ...m.v }; if (v) m.v[uid] = v; else delete m.v[uid]; this._memCb?.([...this._mem]); } return Promise.resolve(); },
     memIr(id, d) { const m = this._mem.find(x => x.id === id); if (m) { m.k = d.k; m.uses = (m.uses || 0) + (d.uses || 0); this._memCb?.([...this._mem]); } return Promise.resolve(); },
     memDel(id) { this._mem = this._mem.filter(x => x.id !== id); this._memCb?.([...this._mem]); return Promise.resolve(); },
+    memFrissit(id, d) { const m = this._mem.find(x => x.id === id); if (m) Object.assign(m, d); this._memCb?.([...this._mem]); return Promise.resolve(); },
     sendUser(text, t, model, name) {
       const c = chats[uid]; c.msgs.push({ id: 'm' + (++n), role: 'user', text, at: Date.now(), t });
       c.doc = { lastAt: Date.now(), lastText: text.slice(0, 160), unread: true, model, name, t }; fire();
@@ -128,7 +129,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612191132');
+  const core = await import('../../js/core.js?v=202612191134');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -160,6 +161,7 @@ async function fireApi() {
     memVote: (id, v) => HM.szavaz(FB, db, id, u.uid, v),
     memIr: HM.fbIro(FB, db),
     memDel: id => HM.torol(FB, db, id),
+    memFrissit: (id, d) => FB.updateDoc(FB.doc(db, 'hydramem', id), d),
     admins: { [core.OWNER_UID]: 'Hgery', [ZERO_UID]: 'Zero' },
     async sendUser(text, t, model, name, csendben) {
       // szólunk a tulajnak, ha ez egy új „olvasatlan sorozat” eleje, vagy ha az előző üzenet óta eltelt 3 perc
@@ -251,17 +253,17 @@ async function fireApi() {
    ============================================================ */
 // 0: a vezérlőpult válaszol (Zero gépe vagy kézzel) · 1: a látogató böngészőjében fut (a kis modell)
 const MODELS = [['Neptun', 'A legokosabb modellünk összetett feladatokhoz'], ['Hydra', 'Könnyű modell, a te eszközödön fut – mindig elérhető']];
-// Csepp: a Hydra régi verziója (Csepp.REGI_MODELL) – a Hydra helyett választható, a te eszközödön fut
-const CSEPP_SOR = ['Csepp', 'A Hydra régi verziója – kisebb, régebbi modell, érezhetően gyengébb: gyakran félreérti vagy visszamondja a kérdést'];
+// Harmat: a Hydra régi verziója (Csepp.REGI_MODELL) – a Hydra helyett választható, a te eszközödön fut
+const REGI_SOR = ['Harmat', 'A Hydra régi verziója – kisebb, régebbi modell, érezhetően gyengébb: gyakran félreérti vagy visszamondja a kérdést'];
 const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
 const THOUGHTS = ['Gondolkodik…', 'Víznyomás felépítése…', 'Neurális csővezetékek átöblítése…', 'Szórófejek kalibrálása…', 'Adatfolyam szűrése…', 'Válasz lecsepegtetése…', 'Még egy csepp türelem…', 'Ez egy mély vizű kérdés…'];
 const CHIPS = ['💧 Mennyit locsoljak ma?', '✍️ Írj egy verset a szórófejekről', '💡 Magyarázd el a PLC-t egyszerűen', '🌊 Mondj egy vizes érdekességet'];
 let model = store.get('hgws_hydra_modell') === '1' ? 1 : 0;
 const thread = $('#thread'), scrollEl = $('#scroll'), input = $('#input'), sendBtn = $('#send');
 
-const modelNev = () => model === 1 && Csepp.regi() ? CSEPP_SOR[0] : MODELS[model][0];
+const modelNev = () => model === 1 && Csepp.regi() ? REGI_SOR[0] : MODELS[model][0];
 function drawMenu() {
-  const r = Csepp.regi(), l = [...MODELS.map((m, i) => [i, m[0], m[1], i === model && !(i === 1 && r)]), [2, CSEPP_SOR[0] + '<span class="regi">régi</span>', CSEPP_SOR[1], model === 1 && r]];
+  const r = Csepp.regi(), l = [...MODELS.map((m, i) => [i, m[0], m[1], i === model && !(i === 1 && r)]), [2, REGI_SOR[0] + '<span class="regi">régi</span>', REGI_SOR[1], model === 1 && r]];
   $('#menu').innerHTML = l.map(([i, n, s, on]) => `<button data-i="${i}"><b>${n}${on ? '<span class="chk">✓</span>' : ''}</b><span>${s}</span></button>`).join('');
 }
 async function setModel(i) {
@@ -950,6 +952,7 @@ function memSor(m) {
 }
 function memRender() {
   $('#memDb').textContent = mems.length ? mems.length + ' emlék' : '';
+  if (rend) return rendRajz();   // rendrakás közben a javaslatlista látszik
   for (const b of document.querySelectorAll('#memSeg button')) b.classList.toggle('on', b.dataset.n === memNezet);
   $('#memList').hidden = memNezet !== 'lista'; $('#memHalo').hidden = memNezet !== 'halo';
   if (memNezet === 'halo') return haloRender();
@@ -974,7 +977,84 @@ function memInfo(id) {
   el.hidden = false;
   el.innerHTML = memSor(m) + (nb.length ? `<div class="memnb">${nb.map(([o, w]) => { const x = mems.find(y => y.id === o); return x ? `<button data-nb="${esc(o)}"><i style="opacity:${(.35 + .65 * w).toFixed(2)}">●</i>${esc(x.text.length > 46 ? x.text.slice(0, 44) + '…' : x.text)}</button>` : ''; }).join('')}</div>` : '');
 }
-function memNyit() { $('#mem').hidden = false; memRender(); memek().then(memRender); if (memNezet === 'lista' && matchMedia('(pointer:fine)').matches) setTimeout(() => $('#memQ').focus(), 50); }
+/* 🧹 Rendrakás (moderátorok, adminok): a Hydra átnézi az emlékeit – a leszavazottak és az ismétlődők kiesnek (az ismétlődő
+   összevonódik a jobbikba: szavazatok, használat, kötések megmaradnak), a többinél a modell dönt: MARAD / átírja rövidebbre / TÖRÖLD.
+   Semmi nem történik, amíg az „Alkalmaz” nincs megnyomva – addig csak javaslatlista (kipipálható). */
+let rend = null;
+const netto = m => { const { fel, le } = HM.pontok(m); return fel - le; };
+const jobb = (a, b) => netto(a) - netto(b) || (a.uses || 0) - (b.uses || 0) || (a.src === 'kert') - (b.src === 'kert') || (b.text.length - a.text.length);
+function hasonlo(a, b) { const x = new Set(a.kw || HM.kulcsok(a.text)), y = new Set(b.kw || HM.kulcsok(b.text)); let k = 0; for (const s of x) if (y.has(s)) k++; return k / Math.max(1, x.size + y.size - k) >= 0.6; }
+function rendRajz() {
+  const el = $('#memRendP'); if (!rend) { el.hidden = true; $('#memList').hidden = memNezet !== 'lista'; return; }
+  el.hidden = false; $('#memList').hidden = true; $('#memHalo').hidden = true;
+  const j = rend.javaslat, ic = { torol: '🗑', atir: '✏️', osszevon: '🔗' };
+  el.innerHTML = `<div class="rendfej"><b>🧹 Rendrakás</b><span class="${rend.fut ? 'shimmer' : ''}">${esc(rend.allapot)}</span></div>`
+    + (j.length ? `<div class="rendlista">${j.map((x, i) => `<label class="rendsor"><input type="checkbox" data-j="${i}"${x.ok ? ' checked' : ''}${rend.fut ? ' disabled' : ''}><span class="ri">${ic[x.tip]}</span><div><p>${esc(x.regi)}</p>${x.uj ? `<p class="uj">→ ${esc(x.uj)}</p>` : ''}<span>${esc(x.ind)}</span></div></label>`).join('')}</div>` : '')
+    + `<div class="szgomb">${rend.fut ? '<button class="pill" id="rendStop">Leállítás</button>' : `<button class="pill" id="rendMegse">${rend.kesz ? 'Bezárás' : 'Mégse'}</button>${j.length && !rend.kesz ? `<button class="pill" id="rendOk" style="border-color:var(--accent)">Alkalmaz (${j.filter(x => x.ok).length})</button>` : ''}`}</div>`;
+}
+async function rendrakas() {
+  if (rend?.fut || !api.me.mod) return;
+  await memek();
+  rend = { fut: true, kesz: false, allapot: 'Átnézem az emlékeket…', javaslat: [] }; rendRajz();
+  const J = rend.javaslat, kiesik = new Set();
+  // 1. leszavazottak
+  for (const m of mems) if (HM.kiesett(m)) { J.push({ tip: 'torol', id: m.id, regi: m.text, ind: 'Leszavazták', ok: true }); kiesik.add(m.id); }
+  // 2. ismétlődők: a gyengébb a jobbikba olvad
+  const l = mems.filter(m => !kiesik.has(m.id)).sort((a, b) => jobb(b, a));
+  for (let i = 0; i < l.length; i++) { if (kiesik.has(l[i].id)) continue;
+    for (let k = i + 1; k < l.length; k++) if (!kiesik.has(l[k].id) && hasonlo(l[i], l[k])) { J.push({ tip: 'osszevon', id: l[k].id, cel: l[i].id, regi: l[k].text, ind: 'Ugyanaz, mint: „' + l[i].text.slice(0, 70) + '”', ok: true }); kiesik.add(l[k].id); } }
+  rendRajz();
+  // 3. a Hydra dönt a többiről
+  const marad = l.filter(m => !kiesik.has(m.id)).slice(0, 200);
+  let w;
+  try { rend.allapot = 'Felébredek – betöltöm a modellt…'; rendRajz(); w = await loadKis(); }
+  catch (e) { console.warn(e); rend.allapot = 'Nem sikerült betölteni a modellt – csak a gépies javaslatok'; marad.length = 0; }
+  for (const [i, m] of marad.entries()) {
+    if (!rend?.fut) return;
+    rend.allapot = `Átnézem: ${i + 1} / ${marad.length}`; rendRajz();
+    try {
+      const out = await Csepp.kizar(async () => Csepp.gondolatNelkul((await w.createChatCompletion({ messages: [
+        { role: 'system', content: 'Egy közösségi oldal AI-jának emlékeit tartod rendben. Szigorúan a megadott formában válaszolsz.' },
+        { role: 'user', content: `Emlék: „${m.text}”\n\nDöntsd el:\n- Ha hibás, értelmetlen, csak egy kérdés vagy köszönés, vagy nincs benne semmi hasznos tény: írd: TÖRÖLD\n- Ha jó, de lehetne rövidebb vagy érthetőbb: írd át EGY rövid kijelentő mondatba (legfeljebb 12 szó), a nevek megtartásával, és csak az új mondatot írd.\n- Ha már jó így: írd: MARAD` }],
+        max_tokens: 50, temperature: 0.2 }))?.choices?.[0]?.message?.content || '').trim());
+      if (/^t[öo]r[öo]ld/i.test(out)) J.push({ tip: 'torol', id: m.id, regi: m.text, ind: 'A Hydra szerint hibás vagy fölösleges', ok: true });
+      else if (!/^marad/i.test(out)) { const uj = HM.emlekMondat(out);
+        if (uj && Csepp.normal(uj) !== Csepp.normal(m.text) && uj.length < m.text.length + 10) J.push({ tip: 'atir', id: m.id, regi: m.text, uj, ind: 'Rövidebben / érthetőbben', ok: true }); }
+    } catch (e) { console.warn('Rendrakás:', e); }
+    if (i % 3 === 2) rendRajz();
+  }
+  rend.fut = false; rend.allapot = J.length ? `${J.length} javaslat` : 'Minden rendben, nincs teendő'; rendRajz();
+}
+async function rendAlkalmaz() {
+  const J = rend.javaslat.filter(x => x.ok); rend.fut = true; let n = 0, hiba = 0;
+  for (const x of J) {
+    rend.allapot = `Végrehajtom: ${++n} / ${J.length}`; rendRajz();
+    try {
+      if (x.tip === 'torol') await api.memDel(x.id);
+      else if (x.tip === 'atir') await api.memFrissit(x.id, { text: x.uj, kw: HM.kulcsok(x.uj) });
+      else if (x.tip === 'osszevon') {
+        const a = mems.find(m => m.id === x.cel), b = mems.find(m => m.id === x.id);
+        if (a && b) {   // a jobbik örökli a szavazatokat, a használatot és a kötéseket
+          const k = { ...(b.k || {}) }; for (const [o, ww] of Object.entries(a.k || {})) k[o] = Math.max(k[o] || 0, ww);
+          delete k[a.id]; delete k[b.id];
+          const kk = Object.fromEntries(Object.entries(k).sort((p, q) => q[1] - p[1]).slice(0, 30));
+          await api.memFrissit(a.id, { v: { ...(b.v || {}), ...(a.v || {}) }, uses: (a.uses || 0) + (b.uses || 0), k: kk });
+        }
+        await api.memDel(x.id);
+      }
+    } catch (e) { console.warn('Rendrakás:', x, e); hiba++; }
+  }
+  rend.fut = false; rend.kesz = true; rend.javaslat = [];
+  rend.allapot = hiba ? `Kész – ${J.length - hiba} végrehajtva, ${hiba} nem sikerült` : `Kész – ${J.length} változtatás végrehajtva`; rendRajz();
+}
+$('#memRendP').onclick = e => {
+  const cb = e.target.closest('input[data-j]'); if (cb) { rend.javaslat[+cb.dataset.j].ok = cb.checked; const b = $('#rendOk'); if (b) b.textContent = `Alkalmaz (${rend.javaslat.filter(x => x.ok).length})`; return; }
+  if (e.target.id === 'rendStop') { rend.fut = false; rend.allapot = `Leállítva – ${rend.javaslat.length} javaslat`; rendRajz(); }
+  else if (e.target.id === 'rendMegse') { rend = null; rendRajz(); memRender(); }
+  else if (e.target.id === 'rendOk') rendAlkalmaz();
+};
+$('#memRend').onclick = rendrakas;
+function memNyit() { $('#memRend').hidden = !api.me.mod; $('#mem').hidden = false; memRender(); memek().then(memRender); if (memNezet === 'lista' && matchMedia('(pointer:fine)').matches) setTimeout(() => $('#memQ').focus(), 50); }
 $('#memBtn').onclick = memNyit; $('#memBtnM').onclick = memNyit;
 $('#memQ').oninput = memRender;
 $('#mem').onclick = async e => {
