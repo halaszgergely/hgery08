@@ -1,28 +1,29 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612190144';
-import * as Tema from './tema.js?v=202612190144';
+import { lang as curLang, setLang } from './i18n.js?v=202612190601';
+import * as Tema from './tema.js?v=202612190601';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612190144';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612190144';
-import * as Admin from './admin.js?v=202612190144';
-import * as Browse from './browse.js?v=202612190144';
-import * as Notif from './notif.js?v=202612190144';
-import * as Profile from './profile.js?v=202612190144';
-import * as Party from './party.js?v=202612190144';
-import * as Premier from './premier.js?v=202612190144';
-import * as Ideas from './ideas.js?v=202612190144';
-import * as Player from './player.js?v=202612190144';
-import * as Cmdk from './cmdk.js?v=202612190144';
-import * as Stk from './stickers.js?v=202612190144';
-import * as Csepp from './csepp.js?v=202612190144';
-import * as Friends from './friends.js?v=202612190144';
-import * as Bo from './bo-ui.js?v=202612190144';
-import * as Tabs from './tabs.js?v=202612190144';
-import * as Eszkozok from './eszkozok.js?v=202612190144';
-import { bootOut, pageIn, I } from './fx.js?v=202612190144';
-import * as Settings from './beallitasok.js?v=202612190144';
-import * as JB from './jatek-beall.js?v=202612190144';
-import * as EB from './eszkoz-beall.js?v=202612190144';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612190601';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612190601';
+import * as Admin from './admin.js?v=202612190601';
+import * as Browse from './browse.js?v=202612190601';
+import * as Notif from './notif.js?v=202612190601';
+import * as Profile from './profile.js?v=202612190601';
+import * as Party from './party.js?v=202612190601';
+import * as Premier from './premier.js?v=202612190601';
+import * as Ideas from './ideas.js?v=202612190601';
+import * as Player from './player.js?v=202612190601';
+import * as Cmdk from './cmdk.js?v=202612190601';
+import * as Stk from './stickers.js?v=202612190601';
+import * as Csepp from './csepp.js?v=202612190601';
+import * as HM from './hydramem.js?v=202612190601';
+import * as Friends from './friends.js?v=202612190601';
+import * as Bo from './bo-ui.js?v=202612190601';
+import * as Tabs from './tabs.js?v=202612190601';
+import * as Eszkozok from './eszkozok.js?v=202612190601';
+import { bootOut, pageIn, I } from './fx.js?v=202612190601';
+import * as Settings from './beallitasok.js?v=202612190601';
+import * as JB from './jatek-beall.js?v=202612190601';
+import * as EB from './eszkoz-beall.js?v=202612190601';
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
 
@@ -75,6 +76,8 @@ const mutedUntil = () => { const d = toDate(S.me?.mutedUntil); return d && d > n
 const U = id => S.users.get(id) || { id, name: 'Ismeretlen', color: '#55606f' };
 /* Hydra (Hydra 8 Csepp) a közösségi csetben: aki @Hydra-val megszólítja, annak a böngészője futtatja és küldi el a választ (bot: 'hydra') */
 const HYDRA = { id: 'hydra', name: 'Hydra', color: '#3aa7ff', photoURL: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#0d2a44"/><defs><linearGradient id="a" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#5fd8ff"/><stop offset="1" stop-color="#1565c0"/></linearGradient></defs><path fill="url(#a)" d="M16 5C16 5 8.5 14 8.5 19a7.5 7.5 0 0 0 15 0C23.5 14 16 5 16 5z"/><path fill="#fff" opacity=".55" d="M12.6 18.6c0 2.3 1.4 4 3.2 4.4-.3.7-1 .8-1.7.6-1.8-.7-2.9-2.6-2.7-4.7.1-.7 1.2-.8 1.2-.3z"/></svg>') };
+// a Hydra válaszán ezek a reakciók szavaznak az emlékeire (a :dislike: az ellenkezője)
+const HYDRA_LIKE = [':like:', '👍'];
 const HYDRA_RE = /(^|[^\p{L}\p{N}_])@hydra(?![\p{L}\p{N}_])/iu;
 /* Neptun = a Hydra 8 Ultra a közösségben: Zero gépén fut, a Hydra vezérlőpultja válaszol (aiq kérés → válasz → a kérdező küldi el).
    Online, ha a vezérlőpulton a modell be van kapcsolva (meta/hydra: mod 'ai' + friss szívverés). */
@@ -990,7 +993,8 @@ class Chat {
   async react(m, emoji, btn) {
     const has = (m.reactions?.[emoji] || []).includes(uid());
     btn?.classList.add('pop');
-    try { await FB.updateDoc(FB.doc(this.ref(), m.id), new FB.FieldPath('reactions', emoji), has ? FB.arrayRemove(uid()) : FB.arrayUnion(uid())); }
+    try { await FB.updateDoc(FB.doc(this.ref(), m.id), new FB.FieldPath('reactions', emoji), has ? FB.arrayRemove(uid()) : FB.arrayUnion(uid()));
+      if (m.bot === 'hydra' && (HYDRA_LIKE.includes(emoji) || emoji === ':dislike:')) this.memSzavaz(m, emoji, has); }
     catch (e) { toast(errText(e), true); }
   }
   jump(id) {
@@ -1159,6 +1163,30 @@ class Chat {
     }
     catch (e) { toast(errText(e), true); if (ta && textIn == null && !ta.value) { ta.value = text; ta.dispatchEvent(new Event('input')); } }
   }
+  /* a Hydra emlékei (hydramem): az első használatkor töltődnek be, utána élőben frissülnek */
+  memLista() {
+    if (S.hydraMem) return Promise.resolve(S.hydraMem);
+    return S.hydraMemVar || (S.hydraMemVar = new Promise(res => HM.figyel(FB, db, l => { S.hydraMem = l || S.hydraMem || []; res(S.hydraMem); })));
+  }
+  /* a válasz után: ha kérték („jegyezd meg…”), elmenti; különben a Hydra maga mérlegeli, van-e megjegyzendő tény */
+  async emlekFormal(msgId, kerdes, valasz, hol) {
+    try {
+      const mems = await this.memLista(), kert = HM.kertEmlek(kerdes);
+      const text = kert ? `${S.me.name} kérte, hogy jegyezzem meg: ${kert}` : HM.emlekMondat(await Csepp.emlekKivon(S.me.name, kerdes, valasz));
+      if (!text || HM.vanMar(mems, text)) return;
+      await HM.ment(FB, db, { text, by: uid(), nev: S.me.name, src: kert ? 'kert' : 'auto', hol, msg: msgId });
+    } catch (e) { console.warn('Hydra emlék:', e); }
+  }
+  /* Like / Dislike a Hydra válaszán: a felhasznált és az abból formált emlékekre szavaz */
+  async memSzavaz(m, emoji, volt) {
+    const like = HYDRA_LIKE.includes(emoji), v = volt ? 0 : like ? 1 : -1, mems = await this.memLista().catch(() => []);
+    const ids = new Set([...(m.mem || []), ...mems.filter(x => x.msg === m.id).map(x => x.id)]);
+    for (const id of ids) {
+      const cur = mems.find(x => x.id === id)?.v?.[uid()];
+      if (!v && cur !== (like ? 1 : -1)) continue;   // a visszavont reakció csak a saját, ugyanolyan szavazatot veszi le
+      HM.szavaz(FB, db, id, uid(), v);
+    }
+  }
   /* @Hydra: a válasz ebben a böngészőben készül (Hydra 8 Csepp), és válaszként kerül a csatornába */
   async hydra(qid, text, letolthet = false, depth = 0) {
     if (this.hyBusy || S.guest) return; this.hyBusy = true; const cid = this.id, kind = this.kind, conv = this.conv;
@@ -1167,9 +1195,12 @@ class Chat {
       if (!hist.length || hist[hist.length - 1].text !== text) hist.push({ nev: S.me.name, text, ai: false });
       let lp = -1;
       const prog = ({ loaded, total }) => { if (!total) return; const p = Math.floor(loaded / total * 10); if (p === lp) return; lp = p; toast(loaded < total ? `Hydra letöltése: ${Math.round(loaded / 1048576)} / ${Math.round(total / 1048576)} MB` : 'Hydra ébred…'); };
-      const out = (await Csepp.csetValasz(hist, { letolthet, prog, system: S.hydraSzem?.csepp })).slice(0, 2000);
+      const used = depth ? [] : HM.valaszhoz(await Promise.race([this.memLista(), new Promise(r => setTimeout(() => r(S.hydraMem || []), 4000))]).catch(() => []), text, { hol: cid });
+      const out = (await Csepp.csetValasz(hist, { letolthet, prog, system: S.hydraSzem?.csepp, emlekek: used.map(m => m.text), megjegyez: !depth && !!HM.kertEmlek(text) })).slice(0, 2000);
       if (!out) { this.hyBusy = false; if (await confirmBox('A Hydra most nem tudott válaszolni.', 'Újraküldés', false, 'Mégse')) return await this.hydra(qid, text, letolthet, depth); return; }
-      if (out) { const id = await postTo(kind, cid, { uid: uid(), text: out, bot: 'hydra', replyTo: { id: qid, uid: uid(), text: text.slice(0, 140) }, createdAt: FB.serverTimestamp() }, conv);
+      if (out) { const id = await postTo(kind, cid, { uid: uid(), text: out, bot: 'hydra', replyTo: { id: qid, uid: uid(), text: text.slice(0, 140) }, ...(used.length ? { mem: used.map(m => m.id) } : {}), createdAt: FB.serverTimestamp() }, conv);
+        used.forEach(m => HM.hasznalt(FB, db, m.id));
+        if (!depth) this.emlekFormal(id, text, out, cid);
         // néha Neptun is hozzászól (ha ébren van) – legfeljebb néhány kör egymással
         if (depth < 3 && ultraOn() && this.id === cid && (NEPTUN_RE.test(out) || Math.random() < .3)) setTimeout(() => this.neptun(id, out, depth + 1, 'Hydra'), 1500); }
     } catch (e) { toast(errText(e), true); }
