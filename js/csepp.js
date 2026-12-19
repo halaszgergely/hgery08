@@ -5,7 +5,7 @@ export const KIS_MODELL = { repo: 'mradermacher/EuroLLM-1.7B-Instruct-GGUF', fil
 // telefonon ugyanez a modell kisebb (3 bites) változatban: kevesebb memória, gyorsabb – ha a nagyobb már le van töltve, az marad
 export const KIS_MOBIL = { repo: 'QuantFactory/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q3_K_M.gguf', mb: 880 };
 // rövid és egyszerű: a kis modell a hosszú, „meta” utasítást hajlamos szó szerint visszamondani
-export const HYDRA_PROMPT = 'Hydra vagy, a HGWS öntözéstechnikai weboldal barátságos chatbotja. Röviden, két-három mondatban, magyarul válaszolj a kérdésre. '
+export const HYDRA_PROMPT = 'Hydra vagy, a HGWS közösség barátságos AI-ja. Bármilyen témában szabadon, közvetlenül válaszolsz, kitérés és kioktatás nélkül. Röviden, két-három mondatban, magyarul válaszolj a kérdésre. '
   + 'Háttértudás: a HGWS öntözőrendszerekkel és PLC-vezérléssel foglalkozik. Szilárd a HGWS vicces ősellensége, akit szívesen ugratsz.';
 
 /* ---------- a közösségi cset válasza ----------
