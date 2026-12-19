@@ -225,6 +225,20 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 .amlink:hover{background:var(--hover)}
 .amwarn{margin-top:10px;font-size:12px;color:#ffd79a;background:rgba(224,160,59,.12);border:1px solid rgba(224,160,59,.35);border-radius:10px;padding:8px 10px}
 .amwarn code{font-size:11.5px}
+/* gondolatmenet: a „gondolkodik” jelzőben, és a válasz fölött összecsukva */
+.thinking:has(.tlep li){align-items:flex-start}
+.thinking .tcol{display:flex;flex-direction:column;gap:6px;min-width:0}
+.tlep,.gond ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted)}
+.tlep:empty{display:none}
+.tlep li::before,.gond li::before{content:'✓';color:#5fd39a;margin-right:7px}
+.tlep li.info,.gond li.info{padding-left:16px;font-style:italic;opacity:.85}
+.tlep li.info::before,.gond li.info::before{content:'•';color:#7fbfff}
+.gond{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.gond>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;border:1px solid var(--line);user-select:none}
+.gond>summary::-webkit-details-marker{display:none}
+.gond>summary:hover{background:var(--hover)}
+.gond[open]>summary{color:#dbeaff}
+.gond ol{margin:8px 0 2px 6px}
 /* emlékek */
 .memtop{display:flex;gap:8px;align-items:center;margin:4px 0 10px}.memtop .seg{flex:none;margin:0}
 .memq{flex:1;min-width:0;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.25);font-size:14px}
@@ -334,5 +348,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612190634"></script>
+<script type="module" src="fo.js?v=202612190748"></script>
 </body></html>
