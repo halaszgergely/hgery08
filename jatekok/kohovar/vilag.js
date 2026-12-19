@@ -1,10 +1,10 @@
 // Kohóvár – a világ szimulációja: térképgenerálás, épületek, szállítás, folyadékok, áram, tornyok, egységek, hullámok, építés, felfedezés.
-import { genMapSerpulo } from './terkep.js?v=202612191134';
-import { FW } from './keret.js?v=202612191134';
-import { toWorld } from './msav.js?v=202612191134';
-import { TS, ITEMS, ITEM_IDS, LIQUIDS, STATUS, FLOORS, WALLS, WALL_SAND, WALL_DROP, BIO, BLOCKS, UNITS, waveUnits } from './adat.js?v=202612191134';
-import { SN } from './kepadat.js?v=202612191134';
-import { BCM, FOGB, FOGU } from './epitesido.js?v=202612191134';
+import { genMapSerpulo } from './terkep.js?v=202612191138';
+import { FW } from './keret.js?v=202612191138';
+import { toWorld } from './msav.js?v=202612191138';
+import { TS, ITEMS, ITEM_IDS, LIQUIDS, STATUS, FLOORS, WALLS, WALL_SAND, WALL_DROP, BIO, BLOCKS, UNITS, waveUnits } from './adat.js?v=202612191138';
+import { SN } from './kepadat.js?v=202612191138';
+import { BCM, FOGB, FOGU } from './epitesido.js?v=202612191138';
 
 export const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
 const NX = [1, 0, -1, 0, 1, 1, -1, -1], NY = [0, 1, 0, -1, 1, -1, 1, -1];
