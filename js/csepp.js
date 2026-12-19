@@ -166,13 +166,14 @@ export async function emlekOsszegzes(kerdes, lista, o = {}) {
 export async function emlekKivon(nev, kerdes, valasz, m = null) {
   if (!m && !w) return '';
   const u = `Beszélgetés:\n${nev}: ${String(kerdes).replace(/@Hydra\b/gi, '').slice(0, 600)}\nHydra: ${String(valasz).slice(0, 600)}\n\n`
-    + 'Mit érdemes ebből később is tudnod? Gondolj mindenre, ami a jövőben hasznos lehet: tények, vélemények, ízlés, tervek, események, időpontok, kapcsolatok – a felhasználóról, másokról, a közösségről, a HGWS-ről vagy a játékokról. '
-    + 'Legfeljebb 3 külön dolgot írj, mindegyiket külön sorba, „- ” jellel kezdve. '
-    + 'Mindegyiket röviden és tömören, de minden fontos részlettel (nevek, időpontok, számok), harmadik személyben, a név megemlítésével (pl. „- Levi kedvenc játéka a Kohóvár.”). Ha tényleg semmi nincs benne (csak köszönés, általános tudás), írd: NINCS.';
+    + 'Van ebben valami új, ami később is tartósan hasznos? (tény, vélemény, ízlés, terv, esemény, időpont, kapcsolat – a felhasználóról, másokról, a közösségről, a HGWS-ről vagy a játékokról) '
+    + 'Kevesebb, de értékes: legfeljebb 2 dolgot írj, mindegyiket külön sorba, „- ” jellel kezdve. Egy sor = egy tény, egységes formában: „Név + állítás.” '
+    + 'Alapból egy rövid mondat (5–20 szó); hosszabb csak akkor, ha maga a tény összetett (pl. több időpont vagy szabály). Ne írd le, miről beszélgettetek vagy mit kérdezett – csak magát a tényt. '
+    + 'Minden fontos részlet (név, időpont, szám) maradjon benne, harmadik személyben (pl. „- Levi kedvenc játéka a Kohóvár.”). Ha nincs igazán értékes új tény (csak köszönés, kérdés, általános tudás, átmeneti dolog), írd: NINCS.';
   try {
     return await kizar(async () => {
       const mm = m || w; if (!mm) return '';
-      const r = await mm.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi oldal AI-jának emlékezetét kezeled: mindent megjegyzel, ami később hasznos lehet a közösségről és a tagjairól.' }, { role: 'user', content: u }], max_tokens: 420, temperature: 0.3, top_p: 0.9 });
+      const r = await mm.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi oldal AI-jának emlékezetét kezeled: kevés, de pontos és tartósan hasznos tényt jegyzel meg, egységes formában.' }, { role: 'user', content: u }], max_tokens: 160, temperature: 0.3, top_p: 0.9 });
       return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim();
     });
   } catch (e) { console.warn('Hydra emlékformálás:', e); return ''; }
