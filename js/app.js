@@ -1,29 +1,29 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612191926';
-import * as Tema from './tema.js?v=202612191926';
+import { lang as curLang, setLang } from './i18n.js?v=202612191930';
+import * as Tema from './tema.js?v=202612191930';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612191926';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612191926';
-import * as Admin from './admin.js?v=202612191926';
-import * as Browse from './browse.js?v=202612191926';
-import * as Notif from './notif.js?v=202612191926';
-import * as Profile from './profile.js?v=202612191926';
-import * as Party from './party.js?v=202612191926';
-import * as Premier from './premier.js?v=202612191926';
-import * as Ideas from './ideas.js?v=202612191926';
-import * as Player from './player.js?v=202612191926';
-import * as Cmdk from './cmdk.js?v=202612191926';
-import * as Stk from './stickers.js?v=202612191926';
-import * as Csepp from './csepp.js?v=202612191926';
-import * as HM from './hydramem.js?v=202612191926';
-import * as Friends from './friends.js?v=202612191926';
-import * as Bo from './bo-ui.js?v=202612191926';
-import * as Tabs from './tabs.js?v=202612191926';
-import * as Eszkozok from './eszkozok.js?v=202612191926';
-import { bootOut, pageIn, I } from './fx.js?v=202612191926';
-import * as Settings from './beallitasok.js?v=202612191926';
-import * as JB from './jatek-beall.js?v=202612191926';
-import * as EB from './eszkoz-beall.js?v=202612191926';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612191930';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612191930';
+import * as Admin from './admin.js?v=202612191930';
+import * as Browse from './browse.js?v=202612191930';
+import * as Notif from './notif.js?v=202612191930';
+import * as Profile from './profile.js?v=202612191930';
+import * as Party from './party.js?v=202612191930';
+import * as Premier from './premier.js?v=202612191930';
+import * as Ideas from './ideas.js?v=202612191930';
+import * as Player from './player.js?v=202612191930';
+import * as Cmdk from './cmdk.js?v=202612191930';
+import * as Stk from './stickers.js?v=202612191930';
+import * as Csepp from './csepp.js?v=202612191930';
+import * as HM from './hydramem.js?v=202612191930';
+import * as Friends from './friends.js?v=202612191930';
+import * as Bo from './bo-ui.js?v=202612191930';
+import * as Tabs from './tabs.js?v=202612191930';
+import * as Eszkozok from './eszkozok.js?v=202612191930';
+import { bootOut, pageIn, I } from './fx.js?v=202612191930';
+import * as Settings from './beallitasok.js?v=202612191930';
+import * as JB from './jatek-beall.js?v=202612191930';
+import * as EB from './eszkoz-beall.js?v=202612191930';
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
 
@@ -927,6 +927,7 @@ class Chat {
       $('#welcome').hidden = s.size >= this.n;
       const mine = s.docChanges().some(c => c.type === 'added' && c.doc.data().uid === uid() && c.doc.metadata.hasPendingWrites);
       this.render(mine);
+      this.neptunFigyel(s);
       if (fresh && document.hidden && this.kind === 'chan') blip();
     }, e => { this.loading = false; if (e.code === 'permission-denied') $('#view').innerHTML = '<div class="full"><div><div class="big"><i class="ic ic-lock"></i></div><h2>Ehhez nincs hozzáférésed</h2></div></div>'; else toast(errText(e), true); });
   }
@@ -1327,10 +1328,34 @@ class Chat {
     finally { this.npBusy = false; }
   }
   async neptunPost(aiqId, d, kind, cid, conv) {
-    const id = await postTo(kind, cid, { uid: uid(), text: d.answer, bot: 'neptun', aiq: aiqId, replyTo: { id: d.qid, uid: uid(), text: String(d.q).slice(0, 140) }, createdAt: FB.serverTimestamp() }, conv);
+    // ha Neptun megszólítja a Hydrát / a Harmatot, egy válaszol (ha mindkettőt: véletlenül az egyik; ha egyiket sem: néha a Hydra) – legfeljebb 3 kör
+    const depth = d.depth || 0, h = HYDRA_RE.test(d.answer), r = HARMAT_RE.test(d.answer);
+    const nk = depth >= 3 ? null : h && r ? (Math.random() < .5 ? 'hydra' : 'harmat') : r ? 'harmat' : h ? 'hydra' : Math.random() < .3 ? 'hydra' : null;
+    const id = await postTo(kind, cid, { uid: uid(), text: d.answer, bot: 'neptun', aiq: aiqId, replyTo: { id: d.qid, uid: uid(), text: String(d.q).slice(0, 140) }, ...(nk ? { nk, nd: depth } : {}), createdAt: FB.serverTimestamp() }, conv);
+    if (nk && this.id === cid) setTimeout(() => this.aiAtvesz(id, d.answer, nk, depth), 1200);
     FB.updateDoc(FB.doc(db, 'aiq', aiqId), { posted: true }).catch(() => {});
-    // néha Hydra is hozzászól
-    if ((d.depth || 0) < 3 && this.id === cid) { const k = HARMAT_RE.test(d.answer) ? 'harmat' : (HYDRA_RE.test(d.answer) || Math.random() < .3) ? 'hydra' : null; if (k) setTimeout(() => this.hydra(id, d.answer, false, (d.depth || 0) + 1, k, 'Neptun'), 1200); }
+  }
+  /* Neptun megszólított egy helyi AI-t (nk): pontosan egy kliens vállalja (aiclaim/{üzenet}: aki elsőként létrehozza), és az futtatja a választ */
+  async aiAtvesz(id, text, ki, depth) {
+    try { await FB.setDoc(FB.doc(db, 'aiclaim', id), { uid: uid(), ki, at: FB.serverTimestamp() }); } catch (_) { return; }   // már más vállalta
+    this.hydra(id, text, false, depth + 1, ki, 'Neptun');
+  }
+  /* a többi kliens: ha a kérdező böngészője nem vállalta el (pl. elment a szobából), egy ide figyelő, letöltött modellel rendelkező kliens átveszi */
+  neptunFigyel(s) {
+    if (S.guest) return;
+    this.nfKesz = this.nfKesz || new Set();
+    for (const c of s.docChanges()) {
+      if (c.type !== 'added') continue;
+      const m = { id: c.doc.id, ...c.doc.data() }, t = m.createdAt?.toMillis?.() || 0;
+      if (m.bot !== 'neptun' || !HELYI[m.nk] || m.uid === uid() || !t || Date.now() - t > 120e3 || this.nfKesz.has(m.id)) continue;
+      this.nfKesz.add(m.id); const cid = this.id;
+      setTimeout(async () => {
+        if (this.id !== cid || document.hidden || this.aiBusy?.[m.nk]) return;
+        if (this.msgs.some(x => x.bot === m.nk && x.replyTo?.id === m.id)) return;   // már válaszolt valaki
+        if (await Csepp.allapot(HELYI[m.nk].tip) !== 'kesz') return;                 // csak letöltött modellel (kérdezés nélkül)
+        this.aiAtvesz(m.id, m.text, m.nk, m.nd || 0);
+      }, 8000 + Math.random() * 6000);
+    }
   }
   async sendSticker(id) {
     if (!Stk.sticker(id)) return;

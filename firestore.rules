@@ -96,7 +96,7 @@ service cloud.firestore {
       return d.uid == request.auth.uid
         && d.createdAt == request.time
         && d.text is string && d.text.size() <= 4000
-        && d.keys().hasOnly(['uid', 'text', 'createdAt', 'film', 'track', 'replyTo', 'reactions', 'poll', 'sticker', 'bot', 'aiq', 'mem', 'gond'])
+        && d.keys().hasOnly(['uid', 'text', 'createdAt', 'film', 'track', 'replyTo', 'reactions', 'poll', 'sticker', 'bot', 'aiq', 'mem', 'gond', 'nk', 'nd'])
         // AI válasza: a megszólító böngészője küldi, csak a saját nevében küldött üzenetre adott szöveges válaszként.
         // Hydra (Csepp): a böngészőben készül. Neptun (Ultra): csak szó szerint az a szöveg, amit a vezérlőpult a kérésbe (aiq) beírt.
         && (!('bot' in d) || (d.text.size() > 0 && 'replyTo' in d && d.replyTo.uid == request.auth.uid
@@ -105,6 +105,9 @@ service cloud.firestore {
                 && get(/databases/$(db)/documents/aiq/$(d.aiq)).data.uid == request.auth.uid
                 && get(/databases/$(db)/documents/aiq/$(d.aiq)).data.get('answer', '') == d.text))))
         && (!('aiq' in d) || d.get('bot', '') == 'neptun')
+        // nk / nd: Neptun melyik helyi AI-t szólította meg, és hányadik körben – egy kliens átveszi (aiclaim)
+        && (!('nk' in d) || (d.get('bot', '') == 'neptun' && d.nk in ['hydra', 'harmat'] && d.get('nd', 0) is int && d.get('nd', 0) <= 5))
+        && (!('nd' in d) || 'nk' in d)
         // mem: a Hydra válaszában felhasznált emlékek (hydramem) – a reakciók ezekre szavaznak
         && (!('mem' in d) || (d.get('bot', '') in ['hydra', 'harmat'] && d.mem is list && d.mem.size() <= 8))
         // gond: a Hydra gondolatmenete (lépések, rövid szövegek) – a válasz alatt összecsukva látszik
@@ -530,6 +533,12 @@ service cloud.firestore {
             && request.resource.data.get('answer', '').size() <= 4000 && request.resource.data.st in ['kesz', 'hiba', 'lejart'])
         || (signedIn() && resource.data.uid == request.auth.uid && changed().hasOnly(['posted']) && request.resource.data.posted == true);
       allow delete: if signedIn() && (resource.data.uid == request.auth.uid || hydraAdmin());
+    }
+    // ha Neptun megszólít egy helyi AI-t: pontosan egy kliens vállalja a választ (aki elsőként létrehozza a dokumentumot)
+    match /aiclaim/{id} {
+      allow read: if signedIn();
+      allow create: if active() && request.resource.data.keys().hasOnly(['uid', 'ki', 'at']) && request.resource.data.uid == request.auth.uid
+        && request.resource.data.ki in ['hydra', 'harmat'] && request.resource.data.at == request.time;
     }
     // a Hydra emlékezete (js/hydramem.js): bárki beszélgetéséből formálódhat, mindenki olvashatja.
     // A felhasználók csak a saját szavazatukat (v.{uid}: 1 | -1) állíthatják; a háló kötéseit (k) és a használatot a kötegelt tanulás írja.
