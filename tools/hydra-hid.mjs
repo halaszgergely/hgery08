@@ -48,7 +48,7 @@ const hello = () => { try { if (opener && !opener.closed) opener.postMessage({ h
 hello(); setInterval(hello, 5000);
 </script></body></html>`;
 
-const MAX_BODY = 64 * 1024, MAX_MSGS = 16, MAX_CHARS = 4000, MAX_TOKENS = 700, MAX_SYSTEM = 2000;
+const MAX_BODY = 64 * 1024, MAX_MSGS = 16, MAX_CHARS = 4000, MAX_TOKENS = 2000, MAX_SYSTEM = 2000, MAX_VALASZ = 9000;   // válasz: max. 2000 token / 9000 karakter
 
 const SYSTEM = `A neved Hydra. Te vagy a HGWS (Halász Gergely Watering Solutions) weboldal mesterséges intelligenciája, a HGWS saját modellje.
 Helyes, természetes magyarsággal válaszolsz (ha a kérdező más nyelven ír, azon a nyelven), tömören, barátságosan, néha egy kis vizes humorral.
@@ -120,7 +120,7 @@ async function chat(raw) {
     : await ollama('/api/chat', { model: MODEL, stream: false, keep_alive: '30m', messages: all, options: { num_ctx: 8192, num_predict: MAX_TOKENS, temperature: 0.7 } });
   const text = String((LLAMA ? r.json?.choices?.[0]?.message?.content : r.json?.message?.content) || '').trim();
   if (r.status !== 200 || !text) throw Object.assign(new Error(String(r.json?.error?.message || r.json?.error || 'üres válasz')), { status: 502 });
-  return text.slice(0, MAX_CHARS);
+  return text.slice(0, MAX_VALASZ);
 }
 
 const server = http.createServer(async (req, res) => {

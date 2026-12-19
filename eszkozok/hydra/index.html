@@ -69,9 +69,11 @@ header{display:flex;align-items:center;gap:8px;padding:10px 16px;min-height:54px
 .composer{max-width:760px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:0 6px 24px rgba(0,0,0,.3);padding:12px 12px 10px 18px}
 .composer:focus-within{border-color:rgba(58,167,255,.45)}
 textarea{width:100%;border:0;outline:0;resize:none;background:none;color:var(--text);max-height:220px;min-height:26px;padding:2px 0}
-.crow{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.crow{display:flex;align-items:center;justify-content:space-between;margin-top:6px;flex-wrap:wrap;row-gap:6px}
 .tool{font-size:13px;color:var(--muted);padding:5px 10px;border:1px solid var(--line);border-radius:999px}
-.crow .tool{white-space:nowrap;flex:none}.tool.mely{margin-left:6px;display:inline-flex;align-items:center;gap:6px;padding-left:6px}
+.crow .tool{white-space:nowrap;flex:none}
+.melypar{display:inline-flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);margin-left:8px;white-space:nowrap}
+.melypar input{width:44px;margin-left:4px;padding:2px 4px;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.3);color:inherit;font-size:12px;text-align:center}.tool.mely{margin-left:6px;display:inline-flex;align-items:center;gap:6px;padding-left:6px}
 .tool.mely .kap{width:24px;height:14px;border-radius:999px;background:rgba(255,255,255,.14);position:relative;transition:background .2s;flex:none}
 .tool.mely .kap::after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#cfd8e3;transition:transform .2s}
 .tool.mely.on .kap{background:var(--accent)}.tool.mely.on .kap::after{transform:translateX(10px);background:#fff}.tool.mely.on{color:#dff3ff;border-color:var(--accent);background:rgba(58,167,255,.16);box-shadow:0 0 12px rgba(58,167,255,.25)}
@@ -229,6 +231,15 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 .amlink:hover{background:var(--hover)}
 .amwarn{margin-top:10px;font-size:12px;color:#ffd79a;background:rgba(224,160,59,.12);border:1px solid rgba(224,160,59,.35);border-radius:10px;padding:8px 10px}
 .amwarn code{font-size:11.5px}
+/* témák az emléklistában */
+.memlist details.tema{border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.12)}
+.memlist details.tema>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:14px}
+.memlist details.tema>summary::-webkit-details-marker{display:none}
+.memlist details.tema>summary::before{content:'▸';color:var(--muted);transition:transform .15s}
+.memlist details.tema[open]>summary::before{transform:rotate(90deg)}
+.memlist details.tema>summary span{margin-left:auto;font-size:12px;color:var(--muted);padding:0 8px;border:1px solid var(--line);border-radius:999px}
+.memlist details.tema[open]{padding-bottom:6px}.memlist details.tema .memrow{margin:0 6px 6px}
+.memlist details.tema.egyeb>summary b{color:var(--muted);font-weight:500}
 /* rendrakás */
 #mem .amh{flex-wrap:wrap;row-gap:8px}#mem .amh .pill{white-space:nowrap}
 .memrow b.vendeg{font-weight:600;font-size:10.5px;padding:0 6px;border-radius:999px;border:1px solid rgba(255,190,90,.45);color:#ffc773;margin-right:2px}
@@ -298,7 +309,7 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
       <div class="status" id="status" hidden><span class="dot"></span><span>A Hydra most alacsony víznyomáson üzemel – a válasz kicsit tovább tarthat.</span></div>
       <div class="composer">
         <textarea id="input" rows="1" placeholder="Írj a Hydrának…" maxlength="4000"></textarea>
-        <div class="crow"><button class="tool" id="fileBtn">＋ Fájl</button><button class="tool mely" id="melyBtn" aria-pressed="false"><span class="kap"></span>🧠 Mély gondolkodás</button>
+        <div class="crow"><button class="tool" id="fileBtn">＋ Fájl</button><button class="tool mely" id="melyBtn" aria-pressed="false"><span class="kap"></span>🧠 Mély gondolkodás</button><span class="melypar" id="melyPar" hidden><label>Átnéz <input id="melyN" type="number" min="5" max="50"></label><label>Legalább <input id="melyMin" type="number" min="0" max="10"></label></span>
           <div class="model"><button id="modelBtn" aria-label="Modell választása"><span id="modelName"></span>
             <svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 7.5l3-3 3 3" stroke="currentColor" fill="none" stroke-width="1.5"/></svg></button>
             <div class="menu" id="menu"></div></div>
@@ -364,5 +375,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612192010"></script>
+<script type="module" src="fo.js?v=202612200019"></script>
 </body></html>

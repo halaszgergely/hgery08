@@ -95,7 +95,7 @@ service cloud.firestore {
       let d = request.resource.data;
       return d.uid == request.auth.uid
         && d.createdAt == request.time
-        && d.text is string && d.text.size() <= 4000
+        && d.text is string && d.text.size() <= ('bot' in d ? 9000 : 4000)   // az AI-válaszok hosszabbak lehetnek
         && d.keys().hasOnly(['uid', 'text', 'createdAt', 'film', 'track', 'replyTo', 'reactions', 'poll', 'sticker', 'bot', 'aiq', 'mem', 'gond', 'nk', 'nd'])
         // AI válasza: a megszólító böngészője küldi, csak a saját nevében küldött üzenetre adott szöveges válaszként.
         // Hydra (Csepp): a böngészőben készül. Neptun (Ultra): csak szó szerint az a szöveg, amit a vezérlőpult a kérésbe (aiq) beírt.
@@ -530,7 +530,7 @@ service cloud.firestore {
         && request.resource.data.q is string && request.resource.data.q.size() <= 2000
         && request.resource.data.ctx is list && request.resource.data.ctx.size() <= 8 && request.resource.data.depth is int;
       allow update: if (hydraAdmin() && changed().hasOnly(['answer', 'st', 'doneAt']) && request.resource.data.get('answer', '') is string
-            && request.resource.data.get('answer', '').size() <= 4000 && request.resource.data.st in ['kesz', 'hiba', 'lejart'])
+            && request.resource.data.get('answer', '').size() <= 9000 && request.resource.data.st in ['kesz', 'hiba', 'lejart'])
         || (signedIn() && resource.data.uid == request.auth.uid && changed().hasOnly(['posted']) && request.resource.data.posted == true);
       allow delete: if signedIn() && (resource.data.uid == request.auth.uid || hydraAdmin());
     }

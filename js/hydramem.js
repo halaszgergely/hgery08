@@ -88,16 +88,31 @@ export function rangsor(mems, text, o = {}) {
    (előbb a kérdéshez valamennyire illő ritkák, ha nincs elég, véletlenszerű ritkák) – ezeket a modell válogatja át */
 export const MELY = 'hgws_hydra_mely';
 export const mely = () => { try { return localStorage.getItem(MELY) === '1'; } catch (_) { return false; } };
+/* paraméterek (kézzel állítható): hány emléket nézzen át (5–50, alap 20), és legalább hányat használjon fel (0–10, alap 0) */
+const szam = (k, d, a, f) => { try { const v = parseInt(localStorage.getItem(k), 10); return Number.isFinite(v) ? Math.max(a, Math.min(f, v)) : d; } catch (_) { return d; } };
+export const MELY_N = 'hgws_hydra_mely_n', MELY_MIN = 'hgws_hydra_mely_min';
+export const melyBeall = () => ({ atnez: szam(MELY_N, 20, 5, 50), min: szam(MELY_MIN, 0, 0, 10) });
+export function melyBeallit(k, v) { try { localStorage.setItem(k, String(v)); } catch (_) {} }
 export function melyJeloltek(mems, text, o = {}) {
+  const N = o.atnez || 20, aligN = Math.min(5, Math.max(2, Math.round(N * 0.12)));
   const r = rangsor(mems, text, o).filter(m => m.pont >= 0.1);
-  const fo = r.slice(0, 17), bent = new Set(fo.map(m => m.id));
+  const fo = r.slice(0, N - aligN), bent = new Set(fo.map(m => m.id));
   const ritka = m => (m.uses || 0) <= 1 && !kiesett(m) && !bent.has(m.id);
-  const alig = r.filter(ritka).slice(0, 3);
-  if (alig.length < 3) {
+  const alig = r.filter(ritka).slice(0, aligN);
+  if (alig.length < aligN) {
     const tobbi = mems.filter(m => ritka(m) && !alig.some(a => a.id === m.id)).sort(() => Math.random() - 0.5);
-    alig.push(...tobbi.slice(0, 3 - alig.length));
+    alig.push(...tobbi.slice(0, aligN - alig.length));
   }
-  return { lista: [...fo.slice(0, 20 - alig.length), ...alig], alig: new Set(alig.map(m => m.id)) };
+  // ha kevés illik a kérdéshez, a maradék helyet a legjobb (nem ritka) emlékek töltik ki – így tényleg N-et néz át
+  const lista = [...fo, ...alig], benne = new Set(lista.map(m => m.id)), netto = m => { const { fel, le } = pontok(m); return fel - le; };
+  if (lista.length < N) lista.push(...mems.filter(m => !benne.has(m.id) && !kiesett(m)).sort((a, b) => netto(b) - netto(a) || (b.uses || 0) - (a.uses || 0)).slice(0, N - lista.length));
+  return { lista: lista.slice(0, N), alig: new Set(alig.map(m => m.id)) };
+}
+/* a kiválasztottak legalább min darabra kiegészítve (a jelöltek sorrendjében), legfeljebb max */
+export function melyVegleg(J, v, o = {}) {
+  const max = Math.max(o.max || 6, o.min || 0), l = (v || []).map(i => J.lista[i]).filter(Boolean);
+  for (const m of J.lista) { if (l.length >= (o.min || 0)) break; if (!l.includes(m)) l.push(m); }
+  return l.slice(0, max);
 }
 /* a válaszhoz: a legjobb néhány, egy minimális pontszám fölött */
 /* kérdés az emlékekről / a kérdezőről („mire emlékszel?”, „mit tudsz rólam?”) – ilyenkor a kérdezőről szóló (vagy a legjobb) emlékek is előjönnek */
@@ -172,6 +187,80 @@ export async function urit() {
       catch (e) { console.warn('hydramem feltöltés', id, e); }
     }
   } finally { urul = false; }
+}
+
+/* ---------- átláthatóság: témák (az Emlékek ablak listájához) ----------
+   Összetartozó emlékek: erős kötés (≥ 0,35) vagy sok közös kulcsszó (≥ 0,35) – ezek egy témába kerülnek.
+   A téma neve a csoport leggyakoribb (lehetőleg nagybetűs, tulajdonnév-szerű) szava. */
+const egyezes = (a, b) => { const x = new Set(a.kw || kulcsok(a.text)), y = new Set(b.kw || kulcsok(b.text)); let k = 0; for (const s of x) if (y.has(s)) k++; return k / Math.max(1, x.size + y.size - k); };
+export function temak(mems) {
+  const adj = szomszedsag(mems), p = new Map(mems.map(m => [m.id, m.id])), f = x => (p.get(x) === x ? x : (p.set(x, f(p.get(x))), p.get(x)));
+  const egy = (a, b) => p.set(f(a), f(b));
+  for (const [a, l] of adj) for (const [b, w] of l) if (w >= 0.35) egy(a, b);
+  for (let i = 0; i < mems.length; i++) for (let j = i + 1; j < mems.length; j++) if (egyezes(mems[i], mems[j]) >= 0.35) egy(mems[i].id, mems[j].id);
+  // „Név + állítás.”: azonos alany (nagybetűs első szó, a „Név: „…”” kérésre mentetteknél a név) → egy téma
+  const alany = m => { const w = (String(m.text).match(/^[„"]?(\p{Lu}[\p{L}\d-]{2,})/u) || [])[1]; return w && !STOP.has(ekezet(w)) && !/^(A|Az|Egy|Ez|Az|Ha|Van|Nincs)$/i.test(w) ? ekezet(w) : null; };
+  const alanyok = new Map(); for (const m of mems) { const a = alany(m); if (!a) continue; if (alanyok.has(a)) egy(m.id, alanyok.get(a)); else alanyok.set(a, m.id); }
+  const g = new Map(); for (const m of mems) { const r = f(m.id); (g.get(r) || g.set(r, []).get(r)).push(m); }
+  const out = [], egyeb = [];
+  for (const l of g.values()) {
+    if (l.length < 2) { egyeb.push(...l); continue; }
+    const db = new Map();
+    for (const m of l) for (const w of new Set(String(m.text).match(/[\p{L}\d]{3,}/gu) || [])) {
+      const k = ekezet(w); if (STOP.has(k)) continue;
+      const e = db.get(k) || { w, n: 0, nagy: 0 }; e.n++; if (/^\p{Lu}/u.test(w)) e.nagy++; db.set(k, e);
+    }
+    const kozos = l.map(m => (String(m.text).match(/^[„"]?(\p{Lu}[\p{L}\d-]{2,})/u) || [])[1]).filter(Boolean), elso = kozos.length === l.length && new Set(kozos.map(ekezet)).size === 1 ? kozos[0] : null;
+    const nev = elso || [...db.values()].sort((a, b) => (b.n + b.nagy * 0.6) - (a.n + a.nagy * 0.6) || b.w.length - a.w.length)[0]?.w || 'Téma';
+    out.push({ nev: nev.charAt(0).toUpperCase() + nev.slice(1), l });
+  }
+  out.sort((a, b) => b.l.length - a.l.length);
+  if (egyeb.length) out.push({ nev: 'Egyéb', l: egyeb, egyeb: true });
+  return out;
+}
+
+/* ---------- összevonás információvesztés nélkül ----------
+   Hasonló emlékek (2–3) egyetlen emlékbe fűzve, de csak ha együtt sem túl hosszúak (a nagy szövegtömböket a kis modellek rosszul kezelik).
+   A modell kimenetét ellenőrizzük: minden szám és név (nagybetűs szó) benne kell legyen, különben nem vonjuk össze. */
+export const OSSZE_MAX = 450;   // karakter: ennél hosszabb együttes szöveget nem vonunk össze
+export function osszevonJeloltek(mems, o = {}) {
+  const max = o.max || OSSZE_MAX, adj = szomszedsag(mems), volt = new Set(), out = [];
+  const netto = m => { const { fel, le } = pontok(m); return fel - le; };
+  const l = mems.filter(m => !kiesett(m)).sort((a, b) => netto(b) - netto(a) || (b.uses || 0) - (a.uses || 0));
+  for (const a of l) {
+    if (volt.has(a.id)) continue;
+    const cs = [a];
+    for (const b of l) {
+      if (cs.length >= 3 || b === a || volt.has(b.id)) continue;
+      const hasonlo = egyezes(a, b) >= 0.4 || (adj.get(a.id)?.get(b.id) || 0) >= 0.6;
+      if (hasonlo && cs.reduce((s, x) => s + x.text.length, 0) + b.text.length <= max) cs.push(b);
+    }
+    if (cs.length > 1) { cs.forEach(x => volt.add(x.id)); out.push(cs); if (out.length >= (o.n || 3)) break; }
+  }
+  return out;
+}
+export const osszefuzPrompt = l => 'Vond össze az alábbi emlékeket EGYETLEN emlékbe úgy, hogy SEMMILYEN információ ne vesszen el (minden név, időpont, szám, részlet maradjon benne), az ismétléseket viszont hagyd el. '
+  + 'Egységes forma: „Név + állítás.”, legfeljebb 60 szó. Csak az összevont emléket írd. Ha nem ugyanarról szólnak, írd: NEM.\n\n' + l.map(t => '- ' + t).join('\n');
+const jelek = t => new Set([...(String(t).match(/\d+/g) || []), ...((String(t).match(/(?<![.!?]\s|^)\b\p{Lu}[\p{L}]{2,}/gu) || []).map(ekezet))]);
+export function osszefuzEllenoriz(l, out) {
+  let s = String(out || '').trim().split('\n').map(x => x.trim()).filter(Boolean).join(' ').replace(/^[-*•\s]+/, '').replace(/^["„'“]+|["”'“]+$/g, '').trim();
+  if (!s || /^nem\b/i.test(s) || s.split(/\s+/).length > 80 || s.length > OSSZE_MAX + 200) return null;
+  const e = ekezet(s), hiany = [...new Set(l.flatMap(t => [...jelek(t)]))].filter(j => !e.includes(ekezet(j)));
+  return hiany.length ? null : normalizal(s, 80);
+}
+/* az összevont emlék adatai: a megtartott örökli a többiek szavazatait, használatát és kötéseit */
+export function osszevonAdat(a, tobbi, text) {
+  const k = { ...(a.k || {}) }, v = { ...(a.v || {}) }; let uses = a.uses || 0;
+  for (const b of tobbi) { for (const [o, w] of Object.entries(b.k || {})) k[o] = Math.max(k[o] || 0, w); Object.assign(v, { ...(b.v || {}), ...v }); uses += b.uses || 0; }
+  for (const x of [a, ...tobbi]) delete k[x.id];
+  const kk = Object.fromEntries(Object.entries(k).sort((p, q) => q[1] - p[1]).slice(0, 30));
+  return { ...(text ? { text, kw: kulcsok(text) } : {}), v, uses, k: kk };
+}
+/* érdemes-e a beszélgetésből emléket formálni (az önálló mérlegelés ritkább): van-e benne érdemi kijelentés, nem csak rövid kérdés */
+export function erdemes(kerdes) {
+  const s = String(kerdes || '').replace(/@\S+/g, ' ').trim();
+  if (s.length < 25 || kulcsok(s).length < 3) return false;
+  return s.split(/(?<=[.!?])\s+/).some(m => !/\?\s*$/.test(m) && kulcsok(m).length >= 2);
 }
 
 /* „jegyezd meg, hogy …” – a kérés szövege (vagy null)
