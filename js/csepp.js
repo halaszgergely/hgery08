@@ -1,13 +1,14 @@
 /* HGWS – Hydra 8 Csepp: a böngészőben futó, kis „AI”. Közös a Hydra oldalnak (eszkozok/hydra/fo.js) és a közösségi csetnek (js/app.js, @Hydra).
    Az EuroLLM 1.7B (wllama) – nincs tartalék válaszoló: ha a modell nem indul, nem válaszol helyette semmi. */
 export const WLLAMA_VER = '4.0.0';
-export const KIS_MODELL = { repo: 'mradermacher/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q4_K_M.gguf', mb: 1000 };
-// telefonon ugyanez a modell kisebb (3 bites) változatban: kevesebb memória, gyorsabb – ha a nagyobb már le van töltve, az marad
-export const KIS_MOBIL = { repo: 'QuantFactory/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q3_K_M.gguf', mb: 880 };
-// tesztmodell (az adminok és a béta-tesztelők kapcsolhatják be a Hydra oldalon; azon a gépen a közösségi csetben is ez válaszol)
-export const TESZT_MODELL = { repo: 'jordanwoodson/Qwen3.5-2B-heretic-GGUF', file: 'Qwen3.5-2B-heretic-Q4_K_M.gguf', mb: 1200, nev: 'Qwen3.5-2B heretic' };
-const TESZT = 'hgws_hydra_teszt';
-export const teszt = () => { try { return localStorage.getItem(TESZT) === '1'; } catch (_) { return false; } };
+// a Hydra: Qwen3.5-2B (Heretic, kioldott) – gépen és telefonon ugyanaz
+export const KIS_MODELL = { repo: 'jordanwoodson/Qwen3.5-2B-heretic-GGUF', file: 'Qwen3.5-2B-heretic-Q4_K_M.gguf', mb: 1200, nev: 'Qwen3.5-2B' };
+export const KIS_MOBIL = KIS_MODELL;
+// Csepp: a Hydra régi verziója (EuroLLM-1.7B) – választható; telefonon a kisebb (3 bites) változata
+export const REGI_MODELL = { repo: 'mradermacher/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q4_K_M.gguf', mb: 1000, nev: 'EuroLLM-1.7B' };
+export const REGI_MOBIL = { repo: 'QuantFactory/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q3_K_M.gguf', mb: 880, nev: 'EuroLLM-1.7B' };
+const REGI = 'hgws_hydra_regi';
+export const regi = () => { try { return localStorage.getItem(REGI) === '1'; } catch (_) { return false; } };
 /* a Qwen „gondolkodó” blokkja (<think>…</think>) nem része a válasznak; a még le nem zárt blokk sem látszik */
 export const gondolatNelkul = t => String(t || '').replace(/<think>[\s\S]*?(?:<\/think>|$)/g, '').replace(/^\s*<\/think>/, '').trimStart();
 // rövid és egyszerű: a kis modell a hosszú, „meta” utasítást hajlamos szó szerint visszamondani
@@ -29,15 +30,15 @@ async function tarban() {
   try {
     const { CacheManager } = await libLoad();
     const l = await new CacheManager().list(), ok = f => l.some(e => e.name.endsWith(f) && (!e.metadata?.originalSize || e.size === e.metadata.originalSize));
-    if (teszt()) return ok(TESZT_MODELL.file) ? TESZT_MODELL : null;
-    return ok(KIS_MODELL.file) ? KIS_MODELL : ok(KIS_MOBIL.file) ? KIS_MOBIL : null;
+    if (regi()) return ok(REGI_MODELL.file) ? REGI_MODELL : ok(REGI_MOBIL.file) ? REGI_MOBIL : null;
+    return ok(KIS_MODELL.file) ? KIS_MODELL : null;
   } catch (_) { return null; }
 }
 export async function letoltve() { return !nincs && eros() && !!(await tarban()); }
 // melyik változat és mekkora a letöltés ezen a gépen (MB)
-export async function valtozat() { return (await tarban()) || (teszt() ? TESZT_MODELL : mobil() ? KIS_MOBIL : KIS_MODELL); }
-/* tesztmodell be/ki: a futó példány leáll, a következő válasz már az újjal készül */
-export async function tesztValt(be) { try { be ? localStorage.setItem(TESZT, '1') : localStorage.removeItem(TESZT); } catch (_) {} const r = w; w = null; try { await r?.exit(); } catch (_) {} }
+export async function valtozat() { return (await tarban()) || (regi() ? (mobil() ? REGI_MOBIL : REGI_MODELL) : KIS_MODELL); }
+/* Csepp (régi) be/ki: a futó példány leáll, a következő válasz már a másikkal készül */
+export async function regiValt(be) { try { be ? localStorage.setItem(REGI, '1') : localStorage.removeItem(REGI); localStorage.removeItem('hgws_hydra_teszt'); } catch (_) {} const r = w; w = null; try { await r?.exit(); } catch (_) {} }
 /* telefonon: kisebb kontextus és rövidebb válasz – kevesebb memória, hamarabb kész */
 export const profil = () => mobil() ? { n_ctx: 2048, max_tokens: 260, hist: 10 } : { n_ctx: 4096, max_tokens: 400, hist: 14 };
 /* az előzményekből annyit küldünk, amennyi a kontextusba belefér (rendszerutasítás + előzmények + a válasz helye) –

@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612191128';
-import * as HM from '../../js/hydramem.js?v=202612191128';
-import { halo } from './halo.js?v=202612191128';
+import * as Csepp from '../../js/csepp.js?v=202612191132';
+import * as HM from '../../js/hydramem.js?v=202612191132';
+import { halo } from './halo.js?v=202612191132';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -92,7 +92,7 @@ function demoApi() {
     chats['d' + i] = { doc: { lastAt: at, lastText: text, unread: true, model: 'Hydra 8 Ultra', name: nev, t: 0 }, msgs: [{ id: 'd' + i, role: 'user', text, at, t: 0 }] }; });
   const stSubs = new Set(), szemSubs = new Set(); let szemD = null;
   return {
-    me: { uid, name: 'Teszt Elek', owner: Q.has('owner'), mod: Q.has('owner') || Q.has('mod'), reg: true, teszt: Q.has('owner') || Q.has('beta') },
+    me: { uid, name: 'Teszt Elek', owner: Q.has('owner'), mod: Q.has('owner') || Q.has('mod'), reg: true, },
     admins: {},
     // emlékek memóriában (?demo&mem: néhány mintaemlék)
     memWatch(cb) { this._mem = this._mem || (Q.has('mem') ? demoEmlekek() : []);
@@ -128,7 +128,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612191128');
+  const core = await import('../../js/core.js?v=202612191132');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -139,25 +139,21 @@ async function fireApi() {
     });
   });
   if (!u) throw new Error('nem sikerült belépni');
-  let name = u.isAnonymous ? 'Vendég' : (u.displayName || 'Tag'), mod = ADMINS.includes(u.uid), admin = ADMINS.includes(u.uid), beta = false;
+  let name = u.isAnonymous ? 'Vendég' : (u.displayName || 'Tag'), mod = ADMINS.includes(u.uid);
   try {
     const s = await FB.getDoc(FB.doc(db, u.isAnonymous ? 'guests' : 'users', u.uid));
     if (s.exists()) name = s.data().name || s.data().nick || name;
     // moderátor (moderate jog): törölheti a Hydra emlékeit – a firestore.rules perm('moderate')-jével egyezik
     const role = !u.isAnonymous && s.exists() ? s.data().role || 'user' : 'user';
     if (['admin', 'szerkeszto', 'moderator'].includes(role)) mod = true;
-    if (role === 'admin') admin = true;
-    if (role !== 'user') { const r = await FB.getDoc(FB.doc(db, 'roles', role)).catch(() => null), p = r?.data()?.perms; if (p?.moderate) mod = true; if (p?.publishMedia) admin = true; }
-    // béta-tesztelő: van „Béta” nevű tagje (ugyanaz, mint a Zero Questnél / a DLC-nél)
-    const tags = !u.isAnonymous && s.exists() ? s.data().tags || [] : [];
-    if (tags.length) { const t = await FB.getDocs(FB.collection(db, 'tags')).catch(() => null); beta = !!t?.docs.some(d => tags.includes(d.id) && /b[eé]ta/i.test(d.data().name || '')); }
+    if (role !== 'user') { const r = await FB.getDoc(FB.doc(db, 'roles', role)).catch(() => null); if (r?.data()?.perms?.moderate) mod = true; }
   } catch (_) {}
   const est = { serverTimestamps: 'estimate' };
   const rows = snap => snap.docs.map(d => ({ id: d.id, ...d.data(est) }));
   let myDoc = null;   // a látogató saját fő dokumentuma (az értesítés eldöntéséhez)
   const msgsQ = id => FB.query(FB.collection(db, 'hydra', id, 'msgs'), FB.orderBy('at'));
   return {
-    me: { uid: u.uid, name: String(name).slice(0, 40), owner: ADMINS.includes(u.uid), mod, reg: !u.isAnonymous, teszt: !u.isAnonymous && (admin || beta) },
+    me: { uid: u.uid, name: String(name).slice(0, 40), owner: ADMINS.includes(u.uid), mod, reg: !u.isAnonymous },
     // a Hydra emlékei (js/hydramem.js)
     memWatch: cb => HM.figyel(FB, db, cb),
     memAdd: d => HM.ment(FB, db, { ...d, by: u.uid }),
@@ -255,22 +251,22 @@ async function fireApi() {
    ============================================================ */
 // 0: a vezérlőpult válaszol (Zero gépe vagy kézzel) · 1: a látogató böngészőjében fut (a kis modell)
 const MODELS = [['Neptun', 'A legokosabb modellünk összetett feladatokhoz'], ['Hydra', 'Könnyű modell, a te eszközödön fut – mindig elérhető']];
+// Csepp: a Hydra régi verziója (Csepp.REGI_MODELL) – a Hydra helyett választható, a te eszközödön fut
+const CSEPP_SOR = ['Csepp', 'A Hydra régi verziója – kisebb, régebbi modell, érezhetően gyengébb: gyakran félreérti vagy visszamondja a kérdést'];
 const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
 const THOUGHTS = ['Gondolkodik…', 'Víznyomás felépítése…', 'Neurális csővezetékek átöblítése…', 'Szórófejek kalibrálása…', 'Adatfolyam szűrése…', 'Válasz lecsepegtetése…', 'Még egy csepp türelem…', 'Ez egy mély vizű kérdés…'];
 const CHIPS = ['💧 Mennyit locsoljak ma?', '✍️ Írj egy verset a szórófejekről', '💡 Magyarázd el a PLC-t egyszerűen', '🌊 Mondj egy vizes érdekességet'];
 let model = store.get('hgws_hydra_modell') === '1' ? 1 : 0;
 const thread = $('#thread'), scrollEl = $('#scroll'), input = $('#input'), sendBtn = $('#send');
 
-// az adminoknak és a béta-tesztelőknek egy harmadik, teszt sor: a Hydra a tesztmodellel (Csepp.TESZT_MODELL)
-const modelNev = () => model === 1 && Csepp.teszt() ? 'Hydra · teszt' : MODELS[model][0];
+const modelNev = () => model === 1 && Csepp.regi() ? CSEPP_SOR[0] : MODELS[model][0];
 function drawMenu() {
-  const t = Csepp.teszt(), l = [...MODELS.map((m, i) => [i, m[0], m[1], i === model && !(i === 1 && t)])];
-  if (api?.me?.teszt) l.push([2, 'Hydra · teszt', Csepp.TESZT_MODELL.nev + ' – béta', model === 1 && t]);
+  const r = Csepp.regi(), l = [...MODELS.map((m, i) => [i, m[0], m[1], i === model && !(i === 1 && r)]), [2, CSEPP_SOR[0] + '<span class="regi">régi</span>', CSEPP_SOR[1], model === 1 && r]];
   $('#menu').innerHTML = l.map(([i, n, s, on]) => `<button data-i="${i}"><b>${n}${on ? '<span class="chk">✓</span>' : ''}</b><span>${s}</span></button>`).join('');
 }
 async function setModel(i) {
-  const t = i === 2; if (i === 2) i = 1;
-  if (i === 1 && api?.me?.teszt && t !== Csepp.teszt()) { await Csepp.tesztValt(t); await kisLeall(); }
+  const r = i === 2; if (i === 2) i = 1;
+  if (i === 1 && r !== Csepp.regi()) { await Csepp.regiValt(r); await kisLeall(); }
   model = i; store.set('hgws_hydra_modell', String(i)); $('#modelName').textContent = modelNev();
 }
 $('#modelName').textContent = modelNev();
@@ -584,12 +580,13 @@ async function kisGen(t) {
 }
 
 /* telefonon az első (~1 GB-os) letöltés előtt rákérdezünk – a válasz megmarad */
-const KIS_OK = 'hgws_hydra_kis_ok';
+const KIS_OK = 'hgws_hydra_kis_ok2';   // új modell (Qwen) – a régi beleegyezés nem érvényes rá
 function kerdezLetolt(t) {
-  return new Promise(res => {
+  return new Promise(async res => {
+    const mb = (await Csepp.valtozat()).mb, meret = mb >= 1000 ? `${(mb / 1000).toFixed(1).replace('.', ',')} GB` : `${Math.round(mb / 100) * 100} MB`;
     hideThinking();
     const d = document.createElement('div'); d.className = 'wake'; d.id = 'wake';
-    d.innerHTML = `<div class="hero">${logo(48)}</div><div class="wtxt"><b>Letöltsem a Hydrát?</b><span>Egyszer kb. 900 MB-ot kell letölteni, utána a telefonod megjegyzi. Wi-Fi ajánlott.</span>
+    d.innerHTML = `<div class="hero">${logo(48)}</div><div class="wtxt"><b>Letöltsem a Hydrát?</b><span>Egyszer kb. ${meret}-ot kell letölteni, utána a telefonod megjegyzi. Wi-Fi ajánlott.</span>
       <div style="display:flex;gap:8px;margin-top:8px"><button class="ce-btn" data-v="1">Igen</button><button class="ce-btn ghost" data-v="0">Nem</button></div></div>`;
     d.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const ok = b.dataset.v === '1'; if (ok) store.set(KIS_OK, '1'); d.remove(); res(ok); };
     if (cur === t) { thread.appendChild(d); toBottom(); } else res(false);
@@ -1125,7 +1122,6 @@ addEventListener('hashchange', () => { if (api) route(); });
   catch (e) { console.warn(e); $('[data-v="load"]').textContent = 'A Hydra most nem érhető el. Próbáld újra később!'; return; }
   $('#toAdmin').hidden = !api.me.owner;
   $('#memBtnM').hidden = !api.me.mod || api.me.owner;
-  if (!api.me.teszt && Csepp.teszt()) Csepp.tesztValt(false);   // aki már nem béta, annál kikapcsol
   $('#modelName').textContent = modelNev();
   route();
 })();
