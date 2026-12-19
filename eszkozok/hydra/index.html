@@ -71,7 +71,10 @@ header{display:flex;align-items:center;gap:8px;padding:10px 16px;min-height:54px
 textarea{width:100%;border:0;outline:0;resize:none;background:none;color:var(--text);max-height:220px;min-height:26px;padding:2px 0}
 .crow{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
 .tool{font-size:13px;color:var(--muted);padding:5px 10px;border:1px solid var(--line);border-radius:999px}
-.crow .tool{white-space:nowrap;flex:none}.tool.mely{margin-left:6px}.tool.mely.on{color:#dff3ff;border-color:var(--accent);background:rgba(58,167,255,.16);box-shadow:0 0 12px rgba(58,167,255,.25)}
+.crow .tool{white-space:nowrap;flex:none}.tool.mely{margin-left:6px;display:inline-flex;align-items:center;gap:6px;padding-left:6px}
+.tool.mely .kap{width:24px;height:14px;border-radius:999px;background:rgba(255,255,255,.14);position:relative;transition:background .2s;flex:none}
+.tool.mely .kap::after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#cfd8e3;transition:transform .2s}
+.tool.mely.on .kap{background:var(--accent)}.tool.mely.on .kap::after{transform:translateX(10px);background:#fff}.tool.mely.on{color:#dff3ff;border-color:var(--accent);background:rgba(58,167,255,.16);box-shadow:0 0 12px rgba(58,167,255,.25)}
 .tool:hover{background:var(--hover)}
 #send{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;transition:opacity .2s}
 #send:disabled{opacity:.3;cursor:default}
@@ -295,7 +298,7 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
       <div class="status" id="status" hidden><span class="dot"></span><span>A Hydra most alacsony víznyomáson üzemel – a válasz kicsit tovább tarthat.</span></div>
       <div class="composer">
         <textarea id="input" rows="1" placeholder="Írj a Hydrának…" maxlength="4000"></textarea>
-        <div class="crow"><button class="tool" id="fileBtn">＋ Fájl</button><button class="tool mely" id="melyBtn" aria-pressed="false">🧠 Mély gondolkodás</button>
+        <div class="crow"><button class="tool" id="fileBtn">＋ Fájl</button><button class="tool mely" id="melyBtn" aria-pressed="false"><span class="kap"></span>🧠 Mély gondolkodás</button>
           <div class="model"><button id="modelBtn" aria-label="Modell választása"><span id="modelName"></span>
             <svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 7.5l3-3 3 3" stroke="currentColor" fill="none" stroke-width="1.5"/></svg></button>
             <div class="menu" id="menu"></div></div>
@@ -361,5 +364,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612191256"></script>
+<script type="module" src="fo.js?v=202612191335"></script>
 </body></html>
