@@ -141,8 +141,29 @@ export async function urit() {
   } finally { urul = false; }
 }
 
-/* „jegyezd meg, hogy …” – a kérés szövege (vagy null) */
-const KERT_RE = /(?:jegyezd\s+meg|ne\s+felejtsd\s+el|eml[eé]kezz\s+(?:r[aá]|arra))[\s,:]*(?:hogy\s+)?([\s\S]{4,})/i;
+/* „jegyezd meg, hogy …” – a kérés szövege (vagy null)
+   A kérés a mondat elején és végén is lehet: „jegyezd meg, hogy X” · „X – ezt jegyezd meg, mert fontos”.
+   Ha a kérés után nincs érdemi tartalom (csak „mert fontos”, „légyszi” stb.), az előtte álló mondat az emlék. */
+const KERT_RE = /(?:jegyezd\s+(?:meg|fel)|jegyezz\s+meg|[ií]rd\s+fel|ne\s+felejtsd\s+el|eml[eé]kezz\s+(?:r[aá]|arra)|tartsd\s+(?:[eé]szben|fejben))/i;
+const CSUPA_NAGY = s => { const b = s.replace(/[^\p{L}]/gu, ''); return b.length > 6 && b === b.toUpperCase() && b !== b.toLowerCase(); };
+export function kertEmlek(text, elozo = '') {
+  let s = String(text || '').replace(/@\S+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (CSUPA_NAGY(s)) s = s.toLowerCase();   // CSUPA NAGYBETŰVEL írt kérés: kisbetűsen tároljuk
+  const m = s.match(KERT_RE); if (!m) return null;
+  let utan = s.slice(m.index + m[0].length).replace(/^[\s,:;–-]*(?:(?:nekem|kérlek|légyszi|pls)[\s,]*)*(?:hogy\s+)?/i, '');
+  utan = utan.replace(/^(?:mert|mivel|ugyanis)\b.*$/i, '').replace(/[!.?\s]+$/, '').trim();
+  let elott = s.slice(0, m.index).replace(/[\s,:;–-]*(?:(?:ezt|ezt is|is|és|kérlek|légyszi|pls|hydra|szóval)[\s,:;–-]*)*$/i, '').trim();
+  const mondatok = elott.split(/(?<=[.!?])\s+/).filter(Boolean);
+  elott = mondatok.pop() || '';
+  if (kulcsok(elott).length < 2 && mondatok.length) elott = mondatok.pop() + ' ' + elott;   // túl rövid: az előző mondat is
+  let t = kulcsok(utan).length >= 2 || (utan.length >= 4 && !elott) ? utan : elott;
+  t = t.replace(/[!.?\s]+$/, '').trim();
+  // „ezt jegyezd meg” tartalom nélkül: a felhasználó előző üzenetére vonatkozik
+  if ((t.length < 4 || !kulcsok(t).length) && elozo && !KERT_RE.test(elozo)) { t = String(elozo).replace(/@\S+/g, ' ').replace(/\s+/g, ' ').trim(); if (CSUPA_NAGY(t)) t = t.toLowerCase(); t = t.replace(/[!.?\s]+$/, ''); }
+  if (t.length < 4 || !kulcsok(t).length) return null;
+  t = rovidit(t, 90).replace(/\.$/, '');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
 /* rövidítés: csak az első mondat; ha az is hosszú, az utolsó tagmondat-határig (vessző, gondolatjel, „és”) – különben szóhatárig */
 export function rovidit(s, max = 120) {
   s = String(s || '').replace(/\s+/g, ' ').trim();
@@ -151,11 +172,8 @@ export function rovidit(s, max = 120) {
   const cut = s.slice(0, max), h = Math.max(cut.lastIndexOf(', '), cut.lastIndexOf(' – '), cut.lastIndexOf(' és '), cut.lastIndexOf('; '));
   return (h >= max * 0.5 ? cut.slice(0, h) : cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : max)).replace(/[,;:\s–-]+$/, '') + '.';
 }
-export function kertEmlek(text) {
-  const m = String(text || '').replace(/@\S+/g, ' ').match(KERT_RE); if (!m) return null;
-  const t = m[1].replace(/\s+/g, ' ').trim().replace(/[!.?]+$/, '');
-  return t.length >= 4 ? rovidit(t, 90).replace(/\.$/, '') : null;
-}
+/* a kérés csak annyi, hogy jegyezzen meg valamit (nincs benne kérdés): erre a Hydra modell nélkül, biztosan válaszol */
+export const kertCsak = (text, elozo) => !!kertEmlek(text, elozo) && !/\?/.test(String(text || ''));
 /* már van ilyen emlék? (a kulcsszavak nagyrészt egyeznek) */
 export function vanMar(mems, text) {
   const a = new Set(kulcsok(text)); if (!a.size) return true;

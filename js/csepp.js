@@ -144,7 +144,7 @@ async function csetGen(hist, o) {
   const nevek = [...new Set([...hist.map(h => h.nev), 'Hydra', 'Neptun'])].filter(Boolean);
   const regiAI = hist.filter(h => h.ai).map(h => normal(tisztitValasz(h.text, nevek))).filter(x => x.length > 3);
   const ismetles = t => { const n = normal(t); return regiAI.some(r => r === n || (n.length > 12 && (r.includes(n) || n.includes(r)))); };
-  const sys = (String(o.system || '').trim() || HYDRA_PROMPT) + ' Egy közösségi csevegőben vagy. Csak a saját válaszodat írd meg a feltett kérdésre: név, előtag és mások üzenetei nélkül, és ne ismételd a korábbi üzeneteket.' + emlekBlokk(o.emlekek) + (o.megjegyez ? ' Most megkértek, hogy jegyezz meg valamit: megjegyezted, ezt röviden erősítsd meg.' : '');
+  const sys = (String(o.system || '').trim() || HYDRA_PROMPT) + ' Egy közösségi csevegőben vagy. Csak a saját válaszodat írd meg a feltett kérdésre: név, előtag és mások üzenetei nélkül, és ne ismételd a korábbi üzeneteket.' + emlekBlokk(o.emlekek);
   const kerd = `${kerdes.nev} ezt kérdezi tőled: ${tisztit(kerdes.text).slice(0, 1500)}`;
   const g = o.gond || new Gondolat();
   // ha elsőre nem sikerül (pl. megszakadt a letöltés), még egyszer nekifut
