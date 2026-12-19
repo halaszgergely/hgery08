@@ -1,6 +1,6 @@
 // HGWS Útvonaltervező – megállók, optimális sorrend, költség, menetlevél
-import { $, $$, esc, toast, tar, letolt, masol, ft } from '../kozos.js?v=202612200029';
-import { Terkep } from './terkep.js?v=202612200029';
+import { $, $$, esc, toast, tar, letolt, masol, ft } from '../kozos.js?v=202612200032';
+import { Terkep } from './terkep.js?v=202612200032';
 
 const OSRM = 'https://router.project-osrm.org', MAXM = 25;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

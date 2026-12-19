@@ -193,27 +193,69 @@ export async function urit() {
    Összetartozó emlékek: erős kötés (≥ 0,35) vagy sok közös kulcsszó (≥ 0,35) – ezek egy témába kerülnek.
    A téma neve a csoport leggyakoribb (lehetőleg nagybetűs, tulajdonnév-szerű) szava. */
 const egyezes = (a, b) => { const x = new Set(a.kw || kulcsok(a.text)), y = new Set(b.kw || kulcsok(b.text)); let k = 0; for (const s of x) if (y.has(s)) k++; return k / Math.max(1, x.size + y.size - k); };
-export function temak(mems) {
-  const adj = szomszedsag(mems), p = new Map(mems.map(m => [m.id, m.id])), f = x => (p.get(x) === x ? x : (p.set(x, f(p.get(x))), p.get(x)));
-  const egy = (a, b) => p.set(f(a), f(b));
-  for (const [a, l] of adj) for (const [b, w] of l) if (w >= 0.35) egy(a, b);
-  for (let i = 0; i < mems.length; i++) for (let j = i + 1; j < mems.length; j++) if (egyezes(mems[i], mems[j]) >= 0.35) egy(mems[i].id, mems[j].id);
-  // „Név + állítás.”: azonos alany (nagybetűs első szó, a „Név: „…”” kérésre mentetteknél a név) → egy téma
-  const alany = m => { const w = (String(m.text).match(/^[„"]?(\p{Lu}[\p{L}\d-]{2,})/u) || [])[1]; return w && !STOP.has(ekezet(w)) && !/^(A|Az|Egy|Ez|Az|Ha|Van|Nincs)$/i.test(w) ? ekezet(w) : null; };
-  const alanyok = new Map(); for (const m of mems) { const a = alany(m); if (!a) continue; if (alanyok.has(a)) egy(m.id, alanyok.get(a)); else alanyok.set(a, m.id); }
-  const g = new Map(); for (const m of mems) { const r = f(m.id); (g.get(r) || g.set(r, []).get(r)).push(m); }
+/* bontás: mennyire bontsa több, kisebb témára (Összevont / Közepes / Részletes) – a böngésző megjegyzi */
+export const BONTAS = 'hgws_hydra_bontas';
+const BONTASOK = { osszevont: { gamma: 1, cap: 24 }, kozepes: { gamma: 1.6, cap: 12 }, reszletes: { gamma: 2.6, cap: 7 } };
+export const bontas = () => { try { return BONTASOK[localStorage.getItem(BONTAS)] ? localStorage.getItem(BONTAS) : 'kozepes'; } catch (_) { return 'kozepes'; } };
+/* közösségkeresés (Louvain helyi lépései, γ felbontással): az emlékek oda kerülnek, ahová erősebben kötődnek, mint átlagosan –
+   nem láncol össze mindent egy nagy halmazzá. A túl nagyra nőtt csoportot nagyobb γ-val még egyszer szétbontja. */
+function kozossegek(ids, el, gamma) {
+  const k = new Map(ids.map(i => [i, 0])); let m2 = 0;
+  for (const i of ids) for (const [, w] of el.get(i) || []) { k.set(i, k.get(i) + w); m2 += w; }
+  const c = new Map(ids.map(i => [i, i])), tot = new Map(ids.map(i => [i, k.get(i)]));
+  if (!m2) return c;
+  for (let kor = 0; kor < 25; kor++) {
+    let mozdult = false;
+    for (const i of ids) {
+      const ki = k.get(i), sajat = c.get(i), be = new Map();
+      for (const [j, w] of el.get(i) || []) { const cj = c.get(j); if (cj !== undefined) be.set(cj, (be.get(cj) || 0) + w); }
+      tot.set(sajat, tot.get(sajat) - ki);
+      let best = sajat, bg = (be.get(sajat) || 0) - gamma * tot.get(sajat) * ki / m2;
+      for (const [cc, w] of be) { const g = w - gamma * tot.get(cc) * ki / m2; if (g > bg + 1e-9) { bg = g; best = cc; } }
+      c.set(i, best); tot.set(best, tot.get(best) + ki); if (best !== sajat) mozdult = true;
+    }
+    if (!mozdult) break;
+  }
+  return c;
+}
+export function temak(mems, o = {}) {
+  const B = BONTASOK[o.bontas || bontas()] || BONTASOK.kozepes, adj = szomszedsag(mems), el = new Map(mems.map(m => [m.id, new Map()]));
+  const add = (a, b, w) => { if (a === b || w <= 0) return; const x = el.get(a), y = el.get(b); if (!x || !y) return; const v = Math.max(x.get(b) || 0, w); x.set(b, v); y.set(a, v); };
+  for (const [a, l] of adj) for (const [b, w] of l) if (w >= 0.2) add(a, b, w);
+  for (let i = 0; i < mems.length; i++) for (let j = i + 1; j < mems.length; j++) { const e = egyezes(mems[i], mems[j]); if (e >= 0.25) add(mems[i].id, mems[j].id, e); }
+  // „Név + állítás.”: azonos alany (nagybetűs első szó) – erős, de nem kizárólagos kapcsolat
+  const alany = m => { const w = (String(m.text).match(/^[„"]?(\p{Lu}[\p{L}\d-]{2,})/u) || [])[1]; return w && !STOP.has(ekezet(w)) && !/^(A|Az|Egy|Ez|Ha|Van|Nincs)$/i.test(w) ? ekezet(w) : null; };
+  const alanyok = new Map(); for (const m of mems) { const a = alany(m); if (a) (alanyok.get(a) || alanyok.set(a, []).get(a)).push(m.id); }
+  for (const l of alanyok.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) add(l[i], l[j], (el.get(l[i]).get(l[j]) || 0) + 0.45);
+  // közösen említett tulajdonnév (játék, hely, csapat – nagybetűs szó a mondat belsejében is): témát köt össze
+  const tulaj = new Map(mems.map(m => [m.id, new Set((String(m.text).match(/\p{Lu}[\p{L}\d-]{2,}/gu) || []).map(w => ekezet(w).slice(0, 5)).filter(w => !STOP.has(w) && !/^(az|egy|ez|ha|van|nincs)$/.test(w)))]));
+  const tm = new Map(); for (const [id, t] of tulaj) for (const w of t) (tm.get(w) || tm.set(w, []).get(w)).push(id);
+  for (const l of tm.values()) if (l.length <= 12) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) add(l[i], l[j], (el.get(l[i]).get(l[j]) || 0) + 0.3);
+  let c = kozossegek(mems.map(m => m.id), el, B.gamma);
+  // túl nagy csoport: még egyszer, nagyobb felbontással
+  for (let kor = 0; kor < 3; kor++) {
+    const g = new Map(); for (const [id, cc] of c) (g.get(cc) || g.set(cc, []).get(cc)).push(id);
+    const nagy = [...g.values()].filter(l => l.length > B.cap); if (!nagy.length) break;
+    for (const l of nagy) { const al = kozossegek(l, el, B.gamma * (1.8 + kor)); for (const id of l) c.set(id, 'r' + kor + ':' + al.get(id)); }
+  }
+  const byId = new Map(mems.map(m => [m.id, m])), g = new Map();
+  for (const [id, cc] of c) (g.get(cc) || g.set(cc, []).get(cc)).push(byId.get(id));
   const out = [], egyeb = [];
   for (const l of g.values()) {
     if (l.length < 2) { egyeb.push(...l); continue; }
+    // a téma neve: a leggyakoribb (lehetőleg nagybetűs) szótő, a legrövidebb előforduló alakjában („Kohóvárban” → „Kohóvár”)
     const db = new Map();
     for (const m of l) for (const w of new Set(String(m.text).match(/[\p{L}\d]{3,}/gu) || [])) {
-      const k = ekezet(w); if (STOP.has(k)) continue;
-      const e = db.get(k) || { w, n: 0, nagy: 0 }; e.n++; if (/^\p{Lu}/u.test(w)) e.nagy++; db.set(k, e);
+      const e = ekezet(w); if (STOP.has(e)) continue;
+      const t = e.slice(0, 5), x = db.get(t) || { alak: w, n: 0, nagy: 0 }; x.n++; if (/^\p{Lu}/u.test(w)) x.nagy++;
+      if (w.length < x.alak.length || (/^\p{Lu}/u.test(w) && !/^\p{Lu}/u.test(x.alak))) x.alak = w; db.set(t, x);
     }
-    const kozos = l.map(m => (String(m.text).match(/^[„"]?(\p{Lu}[\p{L}\d-]{2,})/u) || [])[1]).filter(Boolean), elso = kozos.length === l.length && new Set(kozos.map(ekezet)).size === 1 ? kozos[0] : null;
-    const nev = elso || [...db.values()].sort((a, b) => (b.n + b.nagy * 0.6) - (a.n + a.nagy * 0.6) || b.w.length - a.w.length)[0]?.w || 'Téma';
-    out.push({ nev: nev.charAt(0).toUpperCase() + nev.slice(1), l });
+    const rend = [...db.values()].filter(x => x.n >= 1).sort((a, b) => (b.n + b.nagy * 0.6) - (a.n + a.nagy * 0.6) || a.alak.length - b.alak.length);
+    out.push({ nev: rend[0]?.alak || 'Téma', masod: rend[1]?.alak || '', l });
   }
+  // azonos nevű témák: egy második jellemző szóval („Levi · pizza”)
+  const szam = new Map(); for (const t of out) szam.set(ekezet(t.nev), (szam.get(ekezet(t.nev)) || 0) + 1);
+  for (const t of out) { if (szam.get(ekezet(t.nev)) > 1 && t.masod) t.nev = t.nev + ' · ' + t.masod.toLowerCase(); t.nev = t.nev.charAt(0).toUpperCase() + t.nev.slice(1); delete t.masod; }
   out.sort((a, b) => b.l.length - a.l.length);
   if (egyeb.length) out.push({ nev: 'Egyéb', l: egyeb, egyeb: true });
   return out;
