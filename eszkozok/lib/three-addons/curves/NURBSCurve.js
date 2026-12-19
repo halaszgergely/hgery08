@@ -3,7 +3,7 @@ import {
 	Vector3,
 	Vector4
 } from 'three';
-import * as NURBSUtils from '../curves/NURBSUtils.js?v=202612191134';
+import * as NURBSUtils from '../curves/NURBSUtils.js?v=202612191138';
 
 /**
  * NURBS curve object

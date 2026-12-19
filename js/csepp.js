@@ -9,6 +9,8 @@ export const REGI_MODELL = { repo: 'mradermacher/EuroLLM-1.7B-Instruct-GGUF', fi
 export const REGI_MOBIL = { repo: 'QuantFactory/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q3_K_M.gguf', mb: 880, nev: 'EuroLLM-1.7B' };
 const REGI = 'hgws_hydra_regi';
 export const regi = () => { try { return localStorage.getItem(REGI) === '1'; } catch (_) { return false; } };
+/* melyik modell: tip 'harmat' (a régi) / 'hydra' (a mostani) – ha nincs megadva, a Hydra oldalon választott */
+const harmatE = tip => tip ? tip === 'harmat' : regi();
 /* a Qwen „gondolkodó” blokkja (<think>…</think>) nem része a válasznak; a még le nem zárt blokk sem látszik */
 export const gondolatNelkul = t => String(t || '').replace(/<think>[\s\S]*?(?:<\/think>|$)/g, '').replace(/^\s*<\/think>/, '').trimStart();
 // rövid és egyszerű: a kis modell a hosszú, „meta” utasítást hajlamos szó szerint visszamondani
@@ -26,17 +28,17 @@ let lib = null, w = null, nincs = false;
 // összeomlás után a modult is frissen töltjük be („please reload the module”)
 let libSo = '';
 const libLoad = () => lib || (lib = import(BASE + 'index.js' + libSo).catch(e => { lib = null; throw e; }));
-async function tarban() {
+async function tarban(tip) {
   try {
     const { CacheManager } = await libLoad();
     const l = await new CacheManager().list(), ok = f => l.some(e => e.name.endsWith(f) && (!e.metadata?.originalSize || e.size === e.metadata.originalSize));
-    if (regi()) return ok(REGI_MODELL.file) ? REGI_MODELL : ok(REGI_MOBIL.file) ? REGI_MOBIL : null;
+    if (harmatE(tip)) return ok(REGI_MODELL.file) ? REGI_MODELL : ok(REGI_MOBIL.file) ? REGI_MOBIL : null;
     return ok(KIS_MODELL.file) ? KIS_MODELL : null;
   } catch (_) { return null; }
 }
-export async function letoltve() { return !nincs && eros() && !!(await tarban()); }
+export async function letoltve(tip) { return !nincs && eros() && !!(await tarban(tip)); }
 // melyik változat és mekkora a letöltés ezen a gépen (MB)
-export async function valtozat() { return (await tarban()) || (regi() ? (mobil() ? REGI_MOBIL : REGI_MODELL) : KIS_MODELL); }
+export async function valtozat(tip) { return (await tarban(tip)) || (harmatE(tip) ? (mobil() ? REGI_MOBIL : REGI_MODELL) : KIS_MODELL); }
 /* Harmat (a régi Hydra) be/ki: a futó példány leáll, a következő válasz már a másikkal készül */
 export async function regiValt(be) { try { be ? localStorage.setItem(REGI, '1') : localStorage.removeItem(REGI); localStorage.removeItem('hgws_hydra_teszt'); } catch (_) {} const r = w; w = null; try { await r?.exit(); } catch (_) {} }
 /* telefonon: kisebb kontextus és rövidebb válasz – kevesebb memória, hamarabb kész */
@@ -69,8 +71,8 @@ const lepcsok = () => { const p = profil(); return [{ n_ctx: p.n_ctx }, { n_ctx:
 export const szint = () => szintGet();
 const szintGet = () => { let s = 0; try { s = +localStorage.getItem(SZINT) || 0; } catch (_) {} return Math.min(3, Math.max(s, mobil() ? 1 : 0)); };
 export function osszeomlott() { try { localStorage.setItem(SZINT, String(Math.min(3, szintGet() + 1))); } catch (_) {} lib = null; libSo = '?r=' + Date.now().toString(36); }
-export async function betolt(prog) {
-  const { Wllama } = await libLoad(), M = await valtozat();
+export async function betolt(prog, tip) {
+  const { Wllama } = await libLoad(), M = await valtozat(tip);
   let hiba = null;
   const L = lepcsok().slice(szintGet());
   for (const [i, l] of L.entries()) {
@@ -84,17 +86,20 @@ export async function betolt(prog) {
 }
 /* a képernyő ne aludjon el letöltés / válasz közben (telefonon a háttérbe tett lap leáll) */
 export async function ebren() { try { return await navigator.wakeLock?.request('screen'); } catch (_) { return null; } }
-let wp = null;
-function modell(prog) {
-  if (w) return Promise.resolve(w);
-  return wp || (wp = betolt(prog).then(x => (w = x)).finally(() => { wp = null; }));
+let wp = null, wTip = null;
+/* a cset példánya: ha a másik modell kell (Hydra ↔ Harmat), a régit leállítja – egyszerre csak egy fér el a memóriában */
+async function modell(prog, tip = 'hydra') {
+  if (w && wTip === tip) return w;
+  if (wp) { await wp.catch(() => {}); if (w && wTip === tip) return w; }
+  if (w) { const r = w; w = null; try { await r.exit(); } catch (_) {} }
+  return wp || (wp = betolt(prog, tip).then(x => { wTip = tip; return (w = x); }).finally(() => { wp = null; }));
 }
 /* 'kesz': a modell itt van (vagy már fut) · 'letoltes': ez a gép elbírja, de még ~1 GB-ot le kell tölteni · 'nem': csak a kulcsszavas válaszoló */
-export async function allapot() {
-  if (w) return 'kesz';
+export async function allapot(tip = 'hydra') {
+  if (w && wTip === tip) return 'kesz';
   if (nincs || !eros()) return 'nem';
   try { await libLoad(); } catch (_) { nincs = true; return 'nem'; }
-  return (await letoltve()) ? 'kesz' : 'letoltes';
+  return (await letoltve(tip)) ? 'kesz' : 'letoltes';
 }
 /* Gondolatmenet: a Hydra lépései (emlékek keresése, gondolkodás, válaszírás, mérlegelés), hogy a felület kiírhassa.
    lep(txt): új lépés indul (az előző futó lépés kész) · kesz(txt?): a futó lépés kész (átnevezhető) · info(txt): megjegyzés az előző lépéshez */
@@ -116,23 +121,25 @@ export function kizar(fn) { const p = foglalt.then(fn, fn); foglalt = p.catch(()
 /* emlékek a rendszerutasításhoz (a hydramem.js rangsorából) */
 export const emlekBlokk = l => l?.length ? '\nAmit korábbi beszélgetésekből tudsz (csak akkor használd, ha ide tartozik):\n' + l.map(t => '- ' + String(t).slice(0, 220)).join('\n') : '';
 /* emlékformálás: a Hydra maga mérlegeli, van-e a beszélgetésben tartós, megjegyzendő tény. m: a betöltött modell (alapból a cset példánya) */
-export async function emlekKivon(nev, kerdes, valasz, m = w) {
-  if (!m) return '';
+export async function emlekKivon(nev, kerdes, valasz, m = null) {
+  if (!m && !w) return '';
   const u = `Beszélgetés:\n${nev}: ${String(kerdes).replace(/@Hydra\b/gi, '').slice(0, 600)}\nHydra: ${String(valasz).slice(0, 600)}\n\n`
     + 'Van ebben olyan tartós tény (a felhasználóról, a közösségről, a HGWS-ről vagy a játékokról), amit érdemes később is tudnod? '
     + 'Ha igen, írd le EGYETLEN rövid mondatban, legfeljebb 12 szóban, harmadik személyben, a név megemlítésével, részletek nélkül (pl. „Levi kedvenc játéka a Kohóvár.”). Ha nincs (csak köszönés, kérdés, vicc, általános tudás), írd: NINCS.';
   try {
     return await kizar(async () => {
-      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi oldal AI-jának emlékezetét kezeled: csak a valóban hasznos, tartós tényeket jegyzed meg.' }, { role: 'user', content: u }], max_tokens: 45, temperature: 0.3, top_p: 0.9 });
+      const mm = m || w; if (!mm) return '';
+      const r = await mm.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi oldal AI-jának emlékezetét kezeled: csak a valóban hasznos, tartós tényeket jegyzed meg.' }, { role: 'user', content: u }], max_tokens: 45, temperature: 0.3, top_p: 0.9 });
       return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim();
     });
   } catch (e) { console.warn('Hydra emlékformálás:', e); return ''; }
 }
-const tisztit = s => String(s || '').replace(/@Hydra\b/gi, '').replace(/\s+/g, ' ').trim();
+const tisztit = s => String(s || '').replace(/@(?:Hydra|Harmat)\b/gi, '').replace(/\s+/g, ' ').trim();
 /* hist: [{ nev, text, ai }] – a csatorna utolsó néhány üzenete (a legutolsó a kérdés)
    o.letolthet: a felhasználó rábólintott az ~1 GB-os letöltésre · o.prog: letöltési állapot ({ loaded, total }) */
 export async function csetValasz(hist, o = {}) {
-  if (!w && (nincs || !eros() || !(o.letolthet || await letoltve()))) return '';
+  const tip = o.tip || 'hydra';
+  if (!(w && wTip === tip) && (nincs || !eros() || !(o.letolthet || await letoltve(tip)))) return '';
   const lock = await ebren();
   try { return await csetGen(hist, o); } finally { try { await lock?.release(); } catch (_) {} }
 }
@@ -152,7 +159,7 @@ function tisztitValasz(t, nevek) {
 async function csetGen(hist, o) {
   const kerdes = hist[hist.length - 1] || { nev: '?', text: '' };
   const elozo = hist.slice(0, -1).filter(h => !h.ai).slice(-4).map(h => `- ${h.nev}: ${tisztit(h.text).slice(0, 300)}`).join('\n');
-  const nevek = [...new Set([...hist.map(h => h.nev), 'Hydra', 'Neptun'])].filter(Boolean);
+  const nevek = [...new Set([...hist.map(h => h.nev), 'Hydra', 'Harmat', 'Neptun'])].filter(Boolean);
   const regiAI = hist.filter(h => h.ai).map(h => normal(tisztitValasz(h.text, nevek))).filter(x => x.length > 3);
   const ismetles = t => { const n = normal(t); return regiAI.some(r => r === n || (n.length > 12 && (r.includes(n) || n.includes(r)))); };
   const sys = (String(o.system || '').trim() || HYDRA_PROMPT) + ' Egy közösségi csevegőben vagy. Csak a saját válaszodat írd meg a feltett kérdésre: név, előtag és mások üzenetei nélkül, és ne ismételd a korábbi üzeneteket.' + emlekBlokk(o.emlekek);
@@ -161,13 +168,15 @@ async function csetGen(hist, o) {
   // ha elsőre nem sikerül (pl. megszakadt a letöltés), még egyszer nekifut
   for (let k = 0; k < 3; k++) {
     try {
-      if (!w) g.lep('Felébredek – betöltöm a modellt…');
-      const m = await modell(o.prog);
+      const tip = o.tip || 'hydra';
+      if (!(w && wTip === tip)) g.lep('Felébredek – betöltöm a modellt…');
+      const m = await kizar(() => modell(o.prog, tip));
       if (g.aktiv?.txt.startsWith('Felébredek')) g.kesz('Felébredtem');
       const tartalom = (elozo && k < 2 ? `A csevegés előzménye (csak háttérnek):\n${elozo}\n\n` : '') + kerd;
       g.lep(k ? 'Újragondolom – az előző válaszom nem volt jó…' : 'Gondolkodom…');
       const t0 = performance.now(); let raw = '', t1 = 0, tok = 0;
       await kizar(async () => {
+        if (w !== m) throw new Error('modellcsere közben – újra');
         const it = await m.createChatCompletion({ messages: [{ role: 'system', content: sys }, { role: 'user', content: tartalom }], max_tokens: Math.min(320, profil().max_tokens), temperature: k ? 0.85 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
         for await (const ch of it) {
           const p = ch?.choices?.[0]?.delta?.content; if (!p) continue;

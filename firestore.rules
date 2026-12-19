@@ -101,14 +101,14 @@ service cloud.firestore {
         // Hydra (Csepp): a böngészőben készül. Neptun (Ultra): csak szó szerint az a szöveg, amit a vezérlőpult a kérésbe (aiq) beírt.
         && (!('bot' in d) || (d.text.size() > 0 && 'replyTo' in d && d.replyTo.uid == request.auth.uid
             && !('poll' in d) && !('film' in d) && !('track' in d) && !('sticker' in d)
-            && (d.bot == 'hydra' || (d.bot == 'neptun' && d.aiq is string
+            && (d.bot == 'hydra' || d.bot == 'harmat' || (d.bot == 'neptun' && d.aiq is string
                 && get(/databases/$(db)/documents/aiq/$(d.aiq)).data.uid == request.auth.uid
                 && get(/databases/$(db)/documents/aiq/$(d.aiq)).data.get('answer', '') == d.text))))
         && (!('aiq' in d) || d.get('bot', '') == 'neptun')
         // mem: a Hydra válaszában felhasznált emlékek (hydramem) – a reakciók ezekre szavaznak
-        && (!('mem' in d) || (d.get('bot', '') == 'hydra' && d.mem is list && d.mem.size() <= 4))
+        && (!('mem' in d) || (d.get('bot', '') in ['hydra', 'harmat'] && d.mem is list && d.mem.size() <= 4))
         // gond: a Hydra gondolatmenete (lépések, rövid szövegek) – a válasz alatt összecsukva látszik
-        && (!('gond' in d) || (d.get('bot', '') == 'hydra' && d.gond is list && d.gond.size() <= 12))
+        && (!('gond' in d) || (d.get('bot', '') in ['hydra', 'harmat'] && d.gond is list && d.gond.size() <= 12))
         && (d.text.size() > 0 || d.get('film', null) is string || d.get('track', null) is string || 'sticker' in d)
         && (!('poll' in d) || (d.poll.q is string && d.poll.q.size() <= 200 && d.poll.opts is list && d.poll.opts.size() >= 2 && d.poll.opts.size() <= 6))
         // matrica: külön üzenettípus, szöveg és melléklet nélkül, csak ismert azonosítóval
