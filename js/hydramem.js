@@ -195,11 +195,26 @@ export function figyel(FB, db, cb) {
     s => cb(s.docs.map(d => { const x = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, ...x, atMs: x.at?.toMillis?.() || Date.now() }; })),
     e => { console.warn('hydramem', e); cb(null); });
 }
+const adat = (FB, d, text) => ({ text, kw: kulcsok(text), by: d.by, nev: String(d.nev || '').slice(0, 40), src: d.src === 'kert' ? 'kert' : 'auto',
+  hol: String(d.hol || '').slice(0, 60), ...(d.msg ? { msg: String(d.msg).slice(0, 60) } : {}), k: d.k || {}, at: FB.serverTimestamp(), v: {}, uses: 0 });
 export async function ment(FB, db, d) {
   const text = String(d.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   if (text.length < 8) return null;
-  const ref = await FB.addDoc(FB.collection(db, COLL), { text, kw: kulcsok(text), by: d.by, nev: String(d.nev || '').slice(0, 40), src: d.src === 'kert' ? 'kert' : 'auto',
-    hol: String(d.hol || '').slice(0, 60), ...(d.msg ? { msg: String(d.msg).slice(0, 60) } : {}), k: d.k || {}, at: FB.serverTimestamp(), v: {}, uses: 0 });
+  const ref = await FB.addDoc(FB.collection(db, COLL), adat(FB, d, text));
+  return ref.id;
+}
+/* vendégfiók: legfeljebb VENDEG_MAX emléket készíttethet (a számláló a hydramemv/{uid}-ben, a szabályok ellenőrzik) */
+export const VENDEG_MAX = 5;
+export async function vendegKeret(FB, db, uid) { try { const s = await FB.getDoc(FB.doc(db, 'hydramemv', uid)); return s.exists() ? s.data().n || 0 : 0; } catch (_) { return 0; } }
+export async function mentVendeg(FB, db, d) {
+  const text = String(d.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (text.length < 8) return null;
+  const n = await vendegKeret(FB, db, d.by);
+  if (n >= VENDEG_MAX) { const e = new Error('A vendégkeret betelt'); e.code = 'vendeg-tele'; throw e; }
+  const b = FB.writeBatch(db), ref = FB.doc(FB.collection(db, COLL));
+  b.set(FB.doc(db, 'hydramemv', d.by), { n: n + 1 });
+  b.set(ref, { ...adat(FB, d, text), vendeg: true });
+  await b.commit();
   return ref.id;
 }
 /* szavazat: 1 (like), -1 (dislike), 0 (visszavonás) */

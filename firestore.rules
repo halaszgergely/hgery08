@@ -534,9 +534,21 @@ service cloud.firestore {
     // a Hydra emlékezete (js/hydramem.js): bárki beszélgetéséből formálódhat, mindenki olvashatja.
     // A felhasználók csak a saját szavazatukat (v.{uid}: 1 | -1) állíthatják; a háló kötéseit (k) és a használatot a kötegelt tanulás írja.
     // Törölni a moderátorok (moderate jog) és a Hydra adminjai tudnak.
+    // vendégfiók legfeljebb 5 emléket készíttethet: a számláló (hydramemv/{uid}.n) ugyanabban a kötegben nő eggyel
+    function vendegMemKeret() {
+      let p = /databases/$(db)/documents/hydramemv/$(request.auth.uid);
+      let elotte = exists(p) ? get(p).data.n : 0;
+      return isGuest() && getAfter(p).data.n == elotte + 1 && elotte + 1 <= 5;
+    }
+    match /hydramemv/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || perm('moderate') || hydraAdmin());
+      allow create: if isGuest() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
+      allow update: if isGuest() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1 && request.resource.data.n <= 5;
+    }
     match /hydramem/{id} {
       allow read: if signedIn();
-      allow create: if active() && request.resource.data.keys().hasOnly(['text', 'kw', 'by', 'nev', 'src', 'hol', 'msg', 'k', 'at', 'v', 'uses'])
+      allow create: if (active() || vendegMemKeret()) && request.resource.data.keys().hasOnly(['text', 'kw', 'by', 'nev', 'src', 'hol', 'msg', 'k', 'at', 'v', 'uses', 'vendeg'])
+        && request.resource.data.get('vendeg', false) == !active()
         && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time
         && request.resource.data.text is string && request.resource.data.text.size() >= 8 && request.resource.data.text.size() <= 300
         && request.resource.data.kw is list && request.resource.data.kw.size() <= 24
