@@ -85,6 +85,24 @@ export async function allapot() {
   try { await libLoad(); } catch (_) { nincs = true; return 'nem'; }
   return (await letoltve()) ? 'kesz' : 'letoltes';
 }
+/* egyszerre csak egy generálás futhat a modellen (válasz és emlékformálás egymás után) */
+let foglalt = Promise.resolve();
+export function kizar(fn) { const p = foglalt.then(fn, fn); foglalt = p.catch(() => {}); return p; }
+/* emlékek a rendszerutasításhoz (a hydramem.js rangsorából) */
+export const emlekBlokk = l => l?.length ? '\nAmit korábbi beszélgetésekből tudsz (csak akkor használd, ha ide tartozik):\n' + l.map(t => '- ' + String(t).slice(0, 220)).join('\n') : '';
+/* emlékformálás: a Hydra maga mérlegeli, van-e a beszélgetésben tartós, megjegyzendő tény. m: a betöltött modell (alapból a cset példánya) */
+export async function emlekKivon(nev, kerdes, valasz, m = w) {
+  if (!m) return '';
+  const u = `Beszélgetés:\n${nev}: ${String(kerdes).replace(/@Hydra\b/gi, '').slice(0, 600)}\nHydra: ${String(valasz).slice(0, 600)}\n\n`
+    + 'Van ebben olyan tartós tény (a felhasználóról, a közösségről, a HGWS-ről vagy a játékokról), amit érdemes később is tudnod? '
+    + 'Ha igen, írd le EGY rövid, önálló kijelentő mondatban, harmadik személyben, a név megemlítésével. Ha nincs (csak köszönés, kérdés, vicc, általános tudás), írd: NINCS.';
+  try {
+    return await kizar(async () => {
+      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi oldal AI-jának emlékezetét kezeled: csak a valóban hasznos, tartós tényeket jegyzed meg.' }, { role: 'user', content: u }], max_tokens: 70, temperature: 0.3, top_p: 0.9 });
+      return String(r?.choices?.[0]?.message?.content || '').trim();
+    });
+  } catch (e) { console.warn('Hydra emlékformálás:', e); return ''; }
+}
 const tisztit = s => String(s || '').replace(/@Hydra\b/gi, '').replace(/\s+/g, ' ').trim();
 /* hist: [{ nev, text, ai }] – a csatorna utolsó néhány üzenete (a legutolsó a kérdés)
    o.letolthet: a felhasználó rábólintott az ~1 GB-os letöltésre · o.prog: letöltési állapot ({ loaded, total }) */
@@ -112,14 +130,14 @@ async function csetGen(hist, o) {
   const nevek = [...new Set([...hist.map(h => h.nev), 'Hydra', 'Neptun'])].filter(Boolean);
   const regiAI = hist.filter(h => h.ai).map(h => normal(tisztitValasz(h.text, nevek))).filter(x => x.length > 3);
   const ismetles = t => { const n = normal(t); return regiAI.some(r => r === n || (n.length > 12 && (r.includes(n) || n.includes(r)))); };
-  const sys = (String(o.system || '').trim() || HYDRA_PROMPT) + ' Egy közösségi csevegőben vagy. Csak a saját válaszodat írd meg a feltett kérdésre: név, előtag és mások üzenetei nélkül, és ne ismételd a korábbi üzeneteket.';
+  const sys = (String(o.system || '').trim() || HYDRA_PROMPT) + ' Egy közösségi csevegőben vagy. Csak a saját válaszodat írd meg a feltett kérdésre: név, előtag és mások üzenetei nélkül, és ne ismételd a korábbi üzeneteket.' + emlekBlokk(o.emlekek) + (o.megjegyez ? ' Most megkértek, hogy jegyezz meg valamit: megjegyezted, ezt röviden erősítsd meg.' : '');
   const kerd = `${kerdes.nev} ezt kérdezi tőled: ${tisztit(kerdes.text).slice(0, 1500)}`;
   // ha elsőre nem sikerül (pl. megszakadt a letöltés), még egyszer nekifut
   for (let k = 0; k < 3; k++) {
     try {
       const m = await modell(o.prog);
       const tartalom = (elozo && k < 2 ? `A csevegés előzménye (csak háttérnek):\n${elozo}\n\n` : '') + kerd;
-      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: sys }, { role: 'user', content: tartalom }], max_tokens: Math.min(320, profil().max_tokens), temperature: k ? 0.85 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3 });
+      const r = await kizar(() => m.createChatCompletion({ messages: [{ role: 'system', content: sys }, { role: 'user', content: tartalom }], max_tokens: Math.min(320, profil().max_tokens), temperature: k ? 0.85 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3 }));
       const t = tisztitValasz(r?.choices?.[0]?.message?.content, nevek);
       if (t && !ismetles(t)) return t.slice(0, 1500);
       console.warn('Hydra – üres vagy ismételt válasz, újra:', t);
