@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612191027';
-import * as HM from '../../js/hydramem.js?v=202612191027';
-import { halo } from './halo.js?v=202612191027';
+import * as Csepp from '../../js/csepp.js?v=202612191117';
+import * as HM from '../../js/hydramem.js?v=202612191117';
+import { halo } from './halo.js?v=202612191117';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -128,7 +128,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612191027');
+  const core = await import('../../js/core.js?v=202612191117');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -257,9 +257,19 @@ const CHIPS = ['💧 Mennyit locsoljak ma?', '✍️ Írj egy verset a szórófe
 let model = store.get('hgws_hydra_modell') === '1' ? 1 : 0;
 const thread = $('#thread'), scrollEl = $('#scroll'), input = $('#input'), sendBtn = $('#send');
 
-function drawMenu() { $('#menu').innerHTML = MODELS.map((m, i) => `<button data-i="${i}"><b>${m[0]}${i === model ? '<span class="chk">✓</span>' : ''}</b><span>${m[1]}</span></button>`).join(''); }
-function setModel(i) { model = i; store.set('hgws_hydra_modell', String(i)); $('#modelName').textContent = MODELS[model][0]; }
-$('#modelName').textContent = MODELS[model][0];
+// a tulajnak egy harmadik, teszt sor: a Hydra a tesztmodellel (Csepp.TESZT_MODELL)
+const modelNev = () => model === 1 && Csepp.teszt() ? 'Hydra · teszt' : MODELS[model][0];
+function drawMenu() {
+  const t = Csepp.teszt(), l = [...MODELS.map((m, i) => [i, m[0], m[1], i === model && !(i === 1 && t)])];
+  if (api?.me?.owner) l.push([2, 'Hydra · teszt', Csepp.TESZT_MODELL.nev + ' – csak neked', model === 1 && t]);
+  $('#menu').innerHTML = l.map(([i, n, s, on]) => `<button data-i="${i}"><b>${n}${on ? '<span class="chk">✓</span>' : ''}</b><span>${s}</span></button>`).join('');
+}
+async function setModel(i) {
+  const t = i === 2; if (i === 2) i = 1;
+  if (i === 1 && api?.me?.owner && t !== Csepp.teszt()) { await Csepp.tesztValt(t); await kisLeall(); }
+  model = i; store.set('hgws_hydra_modell', String(i)); $('#modelName').textContent = modelNev();
+}
+$('#modelName').textContent = modelNev();
 $('#modelBtn').onclick = e => { e.stopPropagation(); drawMenu(); $('#menu').classList.toggle('open'); };
 $('#menu').onclick = e => { const b = e.target.closest('button'); if (!b) return; setModel(+b.dataset.i); $('#menu').classList.remove('open'); input.focus(); };
 document.addEventListener('click', () => $('#menu').classList.remove('open'));
@@ -539,9 +549,9 @@ async function kisGen(t) {
     if (!d || !d.isConnected) d = aiEl();
     const s = (performance.now() - t0) / 1000, tps = s > .3 ? `<div class="tps">${(tok / s).toFixed(1).replace('.', ',')} token/mp</div>` : '';
     if (kisGond && kisGond.t === t) { gondCel = d; gondRajz(); }
-    const stick = nearBottom(); d.querySelector('.szov').innerHTML = withCursor(text) + tps; if (stick) toBottom();
+    const stick = nearBottom(); d.querySelector('.szov').innerHTML = withCursor(Csepp.gondolatNelkul(text)) + tps; if (stick) toBottom();
   };
-  const darab = piece => { if (!t0) { t0 = performance.now(); g.kesz(`Gondolkodtam (${Csepp.mp(t0 - tg)})`); g.lep('Írom a választ…'); } tok++; text += piece; if (!raf) raf = requestAnimationFrame(paint); };
+  const darab = piece => { tok++; text += piece; if (!t0 && Csepp.gondolatNelkul(text).trim()) { t0 = performance.now(); g.kesz(`Gondolkodtam (${Csepp.mp(t0 - tg)})`); g.lep('Írom a választ…'); } if (t0 && !raf) raf = requestAnimationFrame(paint); };
   // a válaszadás hibája nem a modell betöltéséé: ilyenkor a modell marad, csak rövidebb előzménnyel próbáljuk újra
   try {
     const it = await w.createChatCompletion({ messages, max_tokens: P.max_tokens, temperature: 0.6, top_p: 0.9,
@@ -549,7 +559,7 @@ async function kisGen(t) {
     for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
   } catch (e) {
     if (raf) cancelAnimationFrame(raf); raf = 0;
-    if (text.trim()) { g.kesz('Megírtam a választ (megszakadt)'); return { text: text.trim(), d }; }
+    if (Csepp.gondolatNelkul(text).trim()) { g.kesz('Megírtam a választ (megszakadt)'); return { text: Csepp.gondolatNelkul(text).trim(), d }; }
     if (/crash/i.test(e?.message || '')) { g.kesz('Összeomlott a modell'); throw e; }   // összeomlott példánnyal nincs értelme újra próbálni
     console.warn('Hydra – válasz rövidebb előzménnyel:', e);
     g.kesz('Elakadtam'); g.lep('Újra nekifutok rövidebb előzménnyel…');
@@ -557,16 +567,16 @@ async function kisGen(t) {
     for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
   }
   // üres válasz (a modell rögtön befejezte): még egyszer, csak a legutolsó kérdéssel és büntetések nélkül
-  if (!text.trim()) {
+  if (!Csepp.gondolatNelkul(text).trim()) {
     console.warn('Hydra – üres válasz, újra csak az utolsó kérdéssel');
     g.kesz('Üres lett a válaszom'); g.lep('Újragondolom csak a kérdéssel…');
     const it = await w.createChatCompletion({ messages: [messages[0], ...messages.slice(-1)], max_tokens: P.max_tokens, temperature: 0.8, top_p: 0.95, stream: true });
     for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
-    if (!text.trim()) { let n = 0; try { n = w.getLoadedContextInfo()?.n_ctx || 0; } catch (_) {} kisUtolsoHiba = `üres válasz (szint ${Csepp.szint()}, kontextus ${n})`; }
+    if (!Csepp.gondolatNelkul(text).trim()) { let n = 0; try { n = w.getLoadedContextInfo()?.n_ctx || 0; } catch (_) {} kisUtolsoHiba = `üres válasz (szint ${Csepp.szint()}, kontextus ${n})`; }
   }
   if (raf) cancelAnimationFrame(raf);
   if (g.fut) g.kesz(t0 ? `Megírtam a választ (${Csepp.tokMp(tok, performance.now() - t0)})` : 'Nem jött válasz');
-  return { text: text.trim(), d };
+  return { text: Csepp.gondolatNelkul(text).trim(), d };
 }
 
 /* telefonon az első (~1 GB-os) letöltés előtt rákérdezünk – a válasz megmarad */

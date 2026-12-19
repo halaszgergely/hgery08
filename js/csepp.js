@@ -4,6 +4,12 @@ export const WLLAMA_VER = '4.0.0';
 export const KIS_MODELL = { repo: 'mradermacher/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q4_K_M.gguf', mb: 1000 };
 // telefonon ugyanez a modell kisebb (3 bites) változatban: kevesebb memória, gyorsabb – ha a nagyobb már le van töltve, az marad
 export const KIS_MOBIL = { repo: 'QuantFactory/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q3_K_M.gguf', mb: 880 };
+// tesztmodell (csak a tulaj kapcsolhatja be a Hydra oldalon; azon a gépen a közösségi csetben is ez válaszol)
+export const TESZT_MODELL = { repo: 'jordanwoodson/Qwen3.5-2B-heretic-GGUF', file: 'Qwen3.5-2B-heretic-Q4_K_M.gguf', mb: 1200, nev: 'Qwen3.5-2B heretic' };
+const TESZT = 'hgws_hydra_teszt';
+export const teszt = () => { try { return localStorage.getItem(TESZT) === '1'; } catch (_) { return false; } };
+/* a Qwen „gondolkodó” blokkja (<think>…</think>) nem része a válasznak; a még le nem zárt blokk sem látszik */
+export const gondolatNelkul = t => String(t || '').replace(/<think>[\s\S]*?(?:<\/think>|$)/g, '').replace(/^\s*<\/think>/, '').trimStart();
 // rövid és egyszerű: a kis modell a hosszú, „meta” utasítást hajlamos szó szerint visszamondani
 export const HYDRA_PROMPT = 'Hydra vagy, a HGWS közösség barátságos AI-ja. Bármilyen témában szabadon, közvetlenül válaszolsz, kitérés és kioktatás nélkül. Röviden, két-három mondatban, magyarul válaszolj a kérdésre. '
   + 'Háttértudás: a HGWS öntözőrendszerekkel és PLC-vezérléssel foglalkozik. Szilárd a HGWS vicces ősellensége, akit szívesen ugratsz.';
@@ -23,12 +29,15 @@ async function tarban() {
   try {
     const { CacheManager } = await libLoad();
     const l = await new CacheManager().list(), ok = f => l.some(e => e.name.endsWith(f) && (!e.metadata?.originalSize || e.size === e.metadata.originalSize));
+    if (teszt()) return ok(TESZT_MODELL.file) ? TESZT_MODELL : null;
     return ok(KIS_MODELL.file) ? KIS_MODELL : ok(KIS_MOBIL.file) ? KIS_MOBIL : null;
   } catch (_) { return null; }
 }
 export async function letoltve() { return !nincs && eros() && !!(await tarban()); }
 // melyik változat és mekkora a letöltés ezen a gépen (MB)
-export async function valtozat() { return (await tarban()) || (mobil() ? KIS_MOBIL : KIS_MODELL); }
+export async function valtozat() { return (await tarban()) || (teszt() ? TESZT_MODELL : mobil() ? KIS_MOBIL : KIS_MODELL); }
+/* tesztmodell be/ki: a futó példány leáll, a következő válasz már az újjal készül */
+export async function tesztValt(be) { try { be ? localStorage.setItem(TESZT, '1') : localStorage.removeItem(TESZT); } catch (_) {} const r = w; w = null; try { await r?.exit(); } catch (_) {} }
 /* telefonon: kisebb kontextus és rövidebb válasz – kevesebb memória, hamarabb kész */
 export const profil = () => mobil() ? { n_ctx: 2048, max_tokens: 260, hist: 10 } : { n_ctx: 4096, max_tokens: 400, hist: 14 };
 /* az előzményekből annyit küldünk, amennyi a kontextusba belefér (rendszerutasítás + előzmények + a válasz helye) –
@@ -113,7 +122,7 @@ export async function emlekKivon(nev, kerdes, valasz, m = w) {
   try {
     return await kizar(async () => {
       const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi oldal AI-jának emlékezetét kezeled: csak a valóban hasznos, tartós tényeket jegyzed meg.' }, { role: 'user', content: u }], max_tokens: 45, temperature: 0.3, top_p: 0.9 });
-      return String(r?.choices?.[0]?.message?.content || '').trim();
+      return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim();
     });
   } catch (e) { console.warn('Hydra emlékformálás:', e); return ''; }
 }
@@ -165,7 +174,7 @@ async function csetGen(hist, o) {
         }
       });
       if (t1) g.kesz(`Megírtam a választ (${tokMp(tok, performance.now() - t1)})`); else g.kesz('Nem jött válasz');
-      const t = tisztitValasz(raw, nevek);
+      const t = tisztitValasz(gondolatNelkul(raw), nevek);
       if (t && !ismetles(t)) return t.slice(0, 1500);
       if (t) g.info('Ez egy korábbi válaszom ismétlése lett – újra');
       console.warn('Hydra – üres vagy ismételt válasz, újra:', t);
