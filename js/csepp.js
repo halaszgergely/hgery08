@@ -93,16 +93,36 @@ export async function csetValasz(hist, o = {}) {
   const lock = await ebren();
   try { return await csetGen(hist, o); } finally { try { await lock?.release(); } catch (_) {} }
 }
+/* A kis modell a „Név: szöveg” csetnaplót hajlamos folytatni (és a korábbi válaszokat szó szerint másolni).
+   Ezért: a korábbi AI-válaszok nem mennek be, az előzmény egyetlen tájékoztató blokk, a kérdés külön sor;
+   a válaszból levágjuk a név-előtagot és a „folytatott naplót”, és ha mégis egy korábbi válasz ismétlése, újrakérdezünk. */
+const normal = t => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+function tisztitValasz(t, nevek) {
+  let o = String(t || '').trim();
+  const nevRe = new RegExp('^\\s*(' + nevek.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\s*:\\s*', 'iu'), nagy = /^\s*[\p{Lu}\d_]{2,20}\s*:\s*/u;   // ismert név vagy CSUPA NAGYBETŰS előtag (pl. „SLANDO:”)
+  o = o.replace(nevRe, '').replace(nagy, '');
+  // ha a modell a csetnaplót folytatja („Valaki: …” új sorban), ott vége a válasznak
+  const sorok = o.split('\n'), ki = [];
+  for (const [i, l] of sorok.entries()) { if (i && (nevRe.test(l) || nagy.test(l))) break; ki.push(l); }
+  return ki.join('\n').trim();
+}
 async function csetGen(hist, o) {
+  const kerdes = hist[hist.length - 1] || { nev: '?', text: '' };
+  const elozo = hist.slice(0, -1).filter(h => !h.ai).slice(-4).map(h => `- ${h.nev}: ${tisztit(h.text).slice(0, 300)}`).join('\n');
+  const nevek = [...new Set([...hist.map(h => h.nev), 'Hydra', 'Neptun'])].filter(Boolean);
+  const regiAI = hist.filter(h => h.ai).map(h => normal(tisztitValasz(h.text, nevek))).filter(x => x.length > 3);
+  const ismetles = t => { const n = normal(t); return regiAI.some(r => r === n || (n.length > 12 && (r.includes(n) || n.includes(r)))); };
+  const sys = (String(o.system || '').trim() || HYDRA_PROMPT) + ' Egy közösségi csevegőben vagy. Csak a saját válaszodat írd meg a feltett kérdésre: név, előtag és mások üzenetei nélkül, és ne ismételd a korábbi üzeneteket.';
+  const kerd = `${kerdes.nev} ezt kérdezi tőled: ${tisztit(kerdes.text).slice(0, 1500)}`;
   // ha elsőre nem sikerül (pl. megszakadt a letöltés), még egyszer nekifut
-  for (let k = 0; k < 2; k++) {
+  for (let k = 0; k < 3; k++) {
     try {
       const m = await modell(o.prog);
-      const messages = await illeszt(m, (String(o.system || '').trim() || HYDRA_PROMPT) + ' Egy közösségi csevegőben vagy, ahol többen beszélgetnek; annak válaszolj, aki megszólított.',
-        hist.slice(-8).map(h => ({ role: h.ai ? 'assistant' : 'user', content: h.ai ? tisztit(h.text).slice(0, 1500) : `${h.nev}: ${tisztit(h.text).slice(0, 1500)}` })), Math.min(320, profil().max_tokens));
-      const r = await m.createChatCompletion({ messages, max_tokens: Math.min(320, profil().max_tokens), temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3 });
-      const t = String(r?.choices?.[0]?.message?.content || '').trim();
-      if (t) return t.slice(0, 1500);
+      const tartalom = (elozo && k < 2 ? `A csevegés előzménye (csak háttérnek):\n${elozo}\n\n` : '') + kerd;
+      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: sys }, { role: 'user', content: tartalom }], max_tokens: Math.min(320, profil().max_tokens), temperature: k ? 0.85 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3 });
+      const t = tisztitValasz(r?.choices?.[0]?.message?.content, nevek);
+      if (t && !ismetles(t)) return t.slice(0, 1500);
+      console.warn('Hydra – üres vagy ismételt válasz, újra:', t);
     } catch (e) { console.warn('Hydra Csepp (cset):', e); if (k || /crash/i.test(e?.message || '')) { if (/crash/i.test(e?.message || '')) osszeomlott(); const r = w; w = null; try { await r?.exit(); } catch (_) {} } }   // előbb ugyanazzal újra, csak utána tölt újra – a régit leállítva
   }
   return '';
