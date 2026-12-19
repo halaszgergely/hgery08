@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612191138';
-import * as HM from '../../js/hydramem.js?v=202612191138';
-import { halo } from './halo.js?v=202612191138';
+import * as Csepp from '../../js/csepp.js?v=202612191142';
+import * as HM from '../../js/hydramem.js?v=202612191142';
+import { halo } from './halo.js?v=202612191142';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -92,12 +92,13 @@ function demoApi() {
     chats['d' + i] = { doc: { lastAt: at, lastText: text, unread: true, model: 'Hydra 8 Ultra', name: nev, t: 0 }, msgs: [{ id: 'd' + i, role: 'user', text, at, t: 0 }] }; });
   const stSubs = new Set(), szemSubs = new Set(); let szemD = null;
   return {
-    me: { uid, name: 'Teszt Elek', owner: Q.has('owner'), mod: Q.has('owner') || Q.has('mod'), reg: true, },
+    me: { uid, name: Q.has('vendeg') ? 'Vendég' : 'Teszt Elek', owner: Q.has('owner'), mod: Q.has('owner') || Q.has('mod'), reg: !Q.has('vendeg'), vendeg: Q.has('vendeg') },
     admins: {},
     // emlékek memóriában (?demo&mem: néhány mintaemlék)
     memWatch(cb) { this._mem = this._mem || (Q.has('mem') ? demoEmlekek() : []);
       this._memCb = cb; cb([...this._mem]); return () => {}; },
-    memAdd(d) { const id = 'e' + Date.now(); this._mem.unshift({ id, ...d, k: d.k || {}, kw: HM.kulcsok(d.text), by: uid, atMs: Date.now(), v: {}, uses: 0 }); this._memCb?.([...this._mem]); return Promise.resolve(id); },
+    memKeret() { return Promise.resolve(this._vn || 0); },
+    memAdd(d) { if (this.me.vendeg) { if ((this._vn || 0) >= HM.VENDEG_MAX) { const e = new Error('tele'); e.code = 'vendeg-tele'; return Promise.reject(e); } this._vn = (this._vn || 0) + 1; d = { ...d, vendeg: true }; } const id = 'e' + Date.now(); this._mem.unshift({ id, ...d, k: d.k || {}, kw: HM.kulcsok(d.text), by: uid, atMs: Date.now(), v: {}, uses: 0 }); this._memCb?.([...this._mem]); return Promise.resolve(id); },
     memVote(id, v) { const m = this._mem.find(x => x.id === id); if (m) { m.v = { ...m.v }; if (v) m.v[uid] = v; else delete m.v[uid]; this._memCb?.([...this._mem]); } return Promise.resolve(); },
     memIr(id, d) { const m = this._mem.find(x => x.id === id); if (m) { m.k = d.k; m.uses = (m.uses || 0) + (d.uses || 0); this._memCb?.([...this._mem]); } return Promise.resolve(); },
     memDel(id) { this._mem = this._mem.filter(x => x.id !== id); this._memCb?.([...this._mem]); return Promise.resolve(); },
@@ -129,7 +130,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612191138');
+  const core = await import('../../js/core.js?v=202612191142');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -154,10 +155,11 @@ async function fireApi() {
   let myDoc = null;   // a látogató saját fő dokumentuma (az értesítés eldöntéséhez)
   const msgsQ = id => FB.query(FB.collection(db, 'hydra', id, 'msgs'), FB.orderBy('at'));
   return {
-    me: { uid: u.uid, name: String(name).slice(0, 40), owner: ADMINS.includes(u.uid), mod, reg: !u.isAnonymous },
+    me: { uid: u.uid, name: String(name).slice(0, 40), owner: ADMINS.includes(u.uid), mod, reg: !u.isAnonymous, vendeg: u.isAnonymous },
     // a Hydra emlékei (js/hydramem.js)
     memWatch: cb => HM.figyel(FB, db, cb),
-    memAdd: d => HM.ment(FB, db, { ...d, by: u.uid }),
+    memAdd: d => (u.isAnonymous ? HM.mentVendeg : HM.ment)(FB, db, { ...d, by: u.uid }),
+    memKeret: () => HM.vendegKeret(FB, db, u.uid),
     memVote: (id, v) => HM.szavaz(FB, db, id, u.uid, v),
     memIr: HM.fbIro(FB, db),
     memDel: id => HM.torol(FB, db, id),
@@ -630,7 +632,7 @@ async function kisVege(t, out, d, valasz = true) {
   if (!valasz) return;
   const usedIds = kisUsed.map(m => m.id); HM.hasznalt(usedIds); kisUsed = [];
   const q = [...all].reverse().find(m => m.t === t && m.local && m.role === 'user')?.text || '';
-  if (api.me.reg) emlekFormal(a, q, usedIds, g);
+  if (api.me.reg || (api.me.vendeg && HM.kertEmlek(q))) emlekFormal(a, q, usedIds, g);   // vendégnél csak kérésre (a keret miatt)
 }
 /* a válasz után: ha kérték („jegyezd meg…”), elmenti; különben a Hydra maga mérlegeli, van-e megjegyzendő tény */
 async function emlekFormal(a, q, usedIds = [], g = null) {
@@ -653,16 +655,19 @@ async function kertValasz(t, q) {
   const a = { id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), role: 'ai', text: '', at: Date.now(), t, local: true };
   const kert = HM.kertEmlek(q, elozoKerdes(t, q)); let out;
   g.lep('Megjegyzem, amit kértél…');
-  if (!api.me.reg) { g.kesz('Vendégként nem menthetek emléket'); out = 'Vendégként sajnos nem tudok megjegyezni semmit. Jelentkezz be, és utána megjegyzem!'; }
+  const tele = `Vendég fiókként legfeljebb ${HM.VENDEG_MAX} emléket menthetsz, és ez már betelt. Regisztrálj, és akkor korlátlanul megjegyzem, amit kérsz!`;
+  if (!api.me.reg && !api.me.vendeg) { g.kesz('Nem menthetek emléket'); out = 'Most nem tudok megjegyezni semmit. Jelentkezz be, és utána megjegyzem!'; }
   else try {
     const l = await memek(), text = `${api.me.name}: „${kert}”`;
     if (HM.vanMar(l, text)) { g.kesz('Ezt már tudtam'); out = `Ezt már tudom: „${kert}” 😊`; }
+    else if (api.me.vendeg && await api.memKeret() >= HM.VENDEG_MAX) { g.kesz('Betelt a vendégkeret'); out = tele; }
     else {
       const id = await api.memAdd({ text, nev: api.me.name, src: 'kert', hol: 'hydra', msg: a.id, k: HM.kezdoKotesek(l, text, []) });
       if (id) a.mem = [id];
       g.kesz('Megjegyeztem: ' + text); out = `Rendben, megjegyeztem: „${kert}” 🧠`;
+      if (api.me.vendeg) { const marad = HM.VENDEG_MAX - await api.memKeret(); g.info(`Vendégkeret: még ${marad} / ${HM.VENDEG_MAX}`); out += `\n\nVendég fiókként korlátozott a kapacitásod: ${marad ? `még ${marad} emléket menthetsz` : 'ez volt az utolsó menthető emléked'} (összesen ${HM.VENDEG_MAX}).`; }
     }
-  } catch (e) { console.warn('Hydra emlék:', e); g.kesz('Nem sikerült elmenteni az emléket'); out = 'Most nem sikerült elmentenem, próbáld újra egy kicsit később.'; }
+  } catch (e) { console.warn('Hydra emlék:', e); g.kesz(e?.code === 'vendeg-tele' ? 'Betelt a vendégkeret' : 'Nem sikerült elmenteni az emléket'); out = e?.code === 'vendeg-tele' ? tele : 'Most nem sikerült elmentenem, próbáld újra egy kicsit később.'; }
   a.text = out; a.gond = gondMent(g.lista);
   helyi.push(a); all.push(a); saveHelyi();
   if (cur === t) {
@@ -948,10 +953,11 @@ const nap = ms => new Date(ms).toLocaleDateString('hu-HU', { month: 'short', day
 let memNezet = 'lista', H = null;
 function memSor(m) {
   const { fel, le } = HM.pontok(m), kot = Object.keys(m.k || {}).length;
-  return `<div class="memrow${HM.kiesett(m) ? ' ki' : ''}" data-id="${esc(m.id)}"><div><p>${esc(m.text)}</p><span>${esc(m.nev || '?')} · ${m.src === 'kert' ? 'kérésre' : 'saját döntés'} · ${nap(m.atMs || Date.now())} · 👍 ${fel} · 👎 ${le} · ${m.uses || 0}× használva${kot ? ` · ${kot} kötés` : ''}</span></div>${api.me.mod ? '<button class="pill" data-del>🗑</button>' : ''}</div>`;
+  return `<div class="memrow${HM.kiesett(m) ? ' ki' : ''}" data-id="${esc(m.id)}"><div><p>${esc(m.text)}</p><span>${m.vendeg ? '<b class="vendeg">vendég</b> ' : ''}${esc(m.nev || '?')} · ${m.src === 'kert' ? 'kérésre' : 'saját döntés'} · ${nap(m.atMs || Date.now())} · 👍 ${fel} · 👎 ${le} · ${m.uses || 0}× használva${kot ? ` · ${kot} kötés` : ''}</span></div>${api.me.mod ? '<button class="pill" data-del>🗑</button>' : ''}</div>`;
 }
 function memRender() {
   $('#memDb').textContent = mems.length ? mems.length + ' emlék' : '';
+  vendegGomb();
   if (rend) return rendRajz();   // rendrakás közben a javaslatlista látszik
   for (const b of document.querySelectorAll('#memSeg button')) b.classList.toggle('on', b.dataset.n === memNezet);
   $('#memList').hidden = memNezet !== 'lista'; $('#memHalo').hidden = memNezet !== 'halo';
@@ -1054,6 +1060,15 @@ $('#memRendP').onclick = e => {
   else if (e.target.id === 'rendOk') rendAlkalmaz();
 };
 $('#memRend').onclick = rendrakas;
+/* a vendégek emlékei egyben törölhetők (moderátorok) – kétlépcsős, felugró ablak nélkül */
+$('#memVendeg').onclick = async e => {
+  const b = e.currentTarget, l = mems.filter(m => m.vendeg); if (!l.length) return;
+  if (!b.classList.contains('bad')) { b.classList.add('bad'); b.textContent = `Biztos? (${l.length})`; setTimeout(() => { if (b.isConnected && b.classList.contains('bad')) { b.classList.remove('bad'); vendegGomb(); } }, 3000); return; }
+  b.classList.remove('bad'); b.disabled = true; let n = 0;
+  for (const m of l) { try { await api.memDel(m.id); n++; } catch (err) { console.warn(err); } }
+  b.disabled = false; toast(`🧹 ${n} vendégemlék törölve`); vendegGomb();
+};
+function vendegGomb() { const n = mems.filter(m => m.vendeg).length, b = $('#memVendeg'); b.hidden = !api.me.mod || !n; if (!b.classList.contains('bad')) b.textContent = `🗑 Vendég (${n})`; }
 function memNyit() { $('#memRend').hidden = !api.me.mod; $('#mem').hidden = false; memRender(); memek().then(memRender); if (memNezet === 'lista' && matchMedia('(pointer:fine)').matches) setTimeout(() => $('#memQ').focus(), 50); }
 $('#memBtn').onclick = memNyit; $('#memBtnM').onclick = memNyit;
 $('#memQ').oninput = memRender;
