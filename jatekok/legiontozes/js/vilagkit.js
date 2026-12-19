@@ -1,8 +1,8 @@
 /* A Légi Öntözés világa más játékoknak (HGWS Vízfuvar): domborzat, terep, égbolt és fények, OSM-utak és -épületek, utófeldolgozás.
    Egyetlen belépési pont, hogy a modulok verziója mindig összetartozzon (a hívó verziószám nélkül, dinamikusan importálja). */
-export * as GEO from './geo.js?v=202612200037';
-export { createTerrain } from './terep.js?v=202612200037';
-export { createWorld } from './vilag.js?v=202612200037';
-export { createOSM } from './osm.js?v=202612200037';
-export { createPost } from './utofeldolgozas.js?v=202612200037';
-export { SU } from './kozos.js?v=202612200037';
+export * as GEO from './geo.js?v=202612200048';
+export { createTerrain } from './terep.js?v=202612200048';
+export { createWorld } from './vilag.js?v=202612200048';
+export { createOSM } from './osm.js?v=202612200048';
+export { createPost } from './utofeldolgozas.js?v=202612200048';
+export { SU } from './kozos.js?v=202612200048';
