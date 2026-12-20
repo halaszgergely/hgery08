@@ -1,29 +1,29 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612200617';
-import * as Tema from './tema.js?v=202612200617';
+import { lang as curLang, setLang } from './i18n.js?v=202612200704';
+import * as Tema from './tema.js?v=202612200704';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612200617';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612200617';
-import * as Admin from './admin.js?v=202612200617';
-import * as Browse from './browse.js?v=202612200617';
-import * as Notif from './notif.js?v=202612200617';
-import * as Profile from './profile.js?v=202612200617';
-import * as Party from './party.js?v=202612200617';
-import * as Premier from './premier.js?v=202612200617';
-import * as Ideas from './ideas.js?v=202612200617';
-import * as Player from './player.js?v=202612200617';
-import * as Cmdk from './cmdk.js?v=202612200617';
-import * as Stk from './stickers.js?v=202612200617';
-import * as Csepp from './csepp.js?v=202612200617';
-import * as HM from './hydramem.js?v=202612200617';
-import * as Friends from './friends.js?v=202612200617';
-import * as Bo from './bo-ui.js?v=202612200617';
-import * as Tabs from './tabs.js?v=202612200617';
-import * as Eszkozok from './eszkozok.js?v=202612200617';
-import { bootOut, pageIn, I } from './fx.js?v=202612200617';
-import * as Settings from './beallitasok.js?v=202612200617';
-import * as JB from './jatek-beall.js?v=202612200617';
-import * as EB from './eszkoz-beall.js?v=202612200617';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612200704';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612200704';
+import * as Admin from './admin.js?v=202612200704';
+import * as Browse from './browse.js?v=202612200704';
+import * as Notif from './notif.js?v=202612200704';
+import * as Profile from './profile.js?v=202612200704';
+import * as Party from './party.js?v=202612200704';
+import * as Premier from './premier.js?v=202612200704';
+import * as Ideas from './ideas.js?v=202612200704';
+import * as Player from './player.js?v=202612200704';
+import * as Cmdk from './cmdk.js?v=202612200704';
+import * as Stk from './stickers.js?v=202612200704';
+import * as Csepp from './csepp.js?v=202612200704';
+import * as HM from './hydramem.js?v=202612200704';
+import * as Friends from './friends.js?v=202612200704';
+import * as Bo from './bo-ui.js?v=202612200704';
+import * as Tabs from './tabs.js?v=202612200704';
+import * as Eszkozok from './eszkozok.js?v=202612200704';
+import { bootOut, pageIn, I } from './fx.js?v=202612200704';
+import * as Settings from './beallitasok.js?v=202612200704';
+import * as JB from './jatek-beall.js?v=202612200704';
+import * as EB from './eszkoz-beall.js?v=202612200704';
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
 
@@ -1274,22 +1274,22 @@ class Chat {
         const st = HM.mely() ? await Csepp.allapot(H.tip) : '';
         // sok emlék csak akkor, ha kell (összefoglaló, részletes leírás, „mit tudsz róla”, vagy sok erős találat) – ilyenkor a témákat
         // (klasztereket) veszi elő egészben, a hozzájuk kötődőkkel együtt, és kötegekben dolgozza fel
-        const nagy = HM.sokKell(mems, text, { hol: cid, hosszu: Csepp.hosszuKell(text) }), BOVMAX = Csepp.mobil() ? 15 : 100;
-        const K = nagy ? HM.klaszterekhez(mems, text, { hol: cid, max: Csepp.mobil() ? 25 : 150 }) : null;
+        const nagy = HM.sokKell(mems, text, { hol: cid, hosszu: Csepp.hosszuKell(text) }), BOVMAX = Csepp.mobil() ? 15 : 100, KLMAX = Csepp.mobil() ? 40 : 400;   // klaszteres (témánkénti) gyűjtésnél nagyobb keret
+        const K = nagy ? HM.klaszterekhez(mems, text, { hol: cid, max: KLMAX }) : null;
         if (st === 'kesz' || (st === 'letoltes' && letolthet)) {
           // Mély gondolkodás: legfeljebb 20 emlék ellenőrzése (2–3 alig használttal), a modell válogat
           const B = HM.melyBeall(), N = nagy ? Math.max(B.atnez, Csepp.mobil() ? 25 : 150) : B.atnez;
-          const J = K?.lista.length ? { lista: K.lista.slice(0, N), alig: new Set() } : HM.melyJeloltek(mems, text, { hol: cid, atnez: N }); alig = J.alig;
+          const J = K?.lista.length ? { lista: K.lista, alig: new Set() } : HM.melyJeloltek(mems, text, { hol: cid, atnez: N }); alig = J.alig;
           if (K?.lista.length) g.kesz(HM.klaszterUzenet(K));
           g.kesz(`Mély gondolkodás: ${J.lista.length} emlék átnézése${alig.size ? ` (${alig.size} alig használt)` : ''}`);
           if (!Csepp.betoltve(H.tip)) g.lep('Felébredek – betöltöm a modellt…');
           g.lep('Kiválogatom, mi tartozik ide…');
           const v = J.lista.length ? await Csepp.emlekSzures(text, J.lista.map(m => m.text), { tip: H.tip, prog, g }) : [];
-          used = HM.melyVegleg(J, v || [], { min: v === null ? Math.max(B.min, 3) : B.min, max: nagy ? BOVMAX : Csepp.mobil() ? 4 : 6 });   // legalább B.min emlék (kézzel állítható)
+          used = HM.melyVegleg(J, v || [], { min: v === null ? Math.max(B.min, 3) : B.min, max: K?.lista.length ? KLMAX : nagy ? BOVMAX : Csepp.mobil() ? 4 : 6 });   // legalább B.min emlék (kézzel állítható)
           g.kesz(v === null ? `Nem sikerült válogatni – a legjobb ${used.length} emlék` : used.length ? `${used.length} ide tartozót választottam` : 'Egyik sem tartozik ide');
         } else {
-          used = K?.lista.length ? K.lista.slice(0, BOVMAX) : HM.valaszhoz(mems, text, { hol: cid, nev: S.me.name, bov: nagy, max: BOVMAX });
-          g.kesz(K?.lista.length ? HM.klaszterUzenet(K) + (K.lista.length > BOVMAX ? ` – ebből a legjobb ${BOVMAX}` : '') : used.length ? `${used.length} ide tartozó emléket találtam${used.length > 6 ? ' – sok kell ehhez, kötegekben dolgozom fel' : ''}` : 'Nem találtam ide tartozó emléket');
+          used = K?.lista.length ? K.lista : HM.valaszhoz(mems, text, { hol: cid, nev: S.me.name, bov: nagy, max: BOVMAX });
+          g.kesz(K?.lista.length ? HM.klaszterUzenet(K) + ` – összesen ${K.lista.length} emlék` : used.length ? `${used.length} ide tartozó emléket találtam${used.length > 6 ? ' – sok kell ehhez, kötegekben dolgozom fel' : ''}` : 'Nem találtam ide tartozó emléket');
         }
         if (used.length > 8) g.info(`…és még ${used.length - 8} emlék`);
         for (const m of used.slice(0, 8)) g.info((m.kozvetlen ? '' : '↳ ') + (m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text) + (alig.has(m.id) ? ' (alig használt)' : ''));

@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612200617';
-import * as HM from '../../js/hydramem.js?v=202612200617';
-import { halo } from './halo.js?v=202612200617';
+import * as Csepp from '../../js/csepp.js?v=202612200704';
+import * as HM from '../../js/hydramem.js?v=202612200704';
+import { halo } from './halo.js?v=202612200704';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -141,7 +141,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612200617');
+  const core = await import('../../js/core.js?v=202612200704');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -577,21 +577,21 @@ async function kisGen(t) {
   let alig = new Set();
   // sok emlék csak akkor, ha kell (részletes leírás, összefoglaló, „mit tudsz róla”, vagy sok erős találat) – ilyenkor a témákat
   // (klasztereket) veszi elő egészben, a hozzájuk kötődőkkel együtt, és kötegekben dolgozza fel
-  const nagy = HM.sokKell(ml, kerdes, { hosszu: Csepp.hosszuKell(kerdes) }), BOVMAX = Csepp.mobil() ? 15 : 100;
-  const K = nagy ? HM.klaszterekhez(ml, kerdes, { max: Csepp.mobil() ? 25 : 150 }) : null;
+  const nagy = HM.sokKell(ml, kerdes, { hosszu: Csepp.hosszuKell(kerdes) }), BOVMAX = Csepp.mobil() ? 15 : 100, KLMAX = Csepp.mobil() ? 40 : 400;   // klaszteres (témánkénti) gyűjtésnél nagyobb keret
+  const K = nagy ? HM.klaszterekhez(ml, kerdes, { max: KLMAX }) : null;
   if (HM.mely()) {
     // Mély gondolkodás: legfeljebb 20 emlék ellenőrzése (2–3 alig használttal), a modell válogat
     const B = HM.melyBeall(), N = nagy ? Math.max(B.atnez, Csepp.mobil() ? 25 : 150) : B.atnez;
-    const J = K?.lista.length ? { lista: K.lista.slice(0, N), alig: new Set() } : HM.melyJeloltek(ml, kerdes, { atnez: N }); alig = J.alig;
+    const J = K?.lista.length ? { lista: K.lista, alig: new Set() } : HM.melyJeloltek(ml, kerdes, { atnez: N }); alig = J.alig;
     if (K?.lista.length) g.kesz(HM.klaszterUzenet(K));
     g.kesz(`Mély gondolkodás: ${J.lista.length} emlék átnézése${alig.size ? ` (${alig.size} alig használt)` : ''}`);
     g.lep('Kiválogatom, mi tartozik ide…');
     const v = J.lista.length ? await Csepp.emlekSzures(kerdes, J.lista.map(m => m.text), { m: w, zar: false, g }) : [];
-    kisUsed = HM.melyVegleg(J, v || [], { min: v === null ? Math.max(B.min, 3) : B.min, max: nagy ? BOVMAX : Csepp.mobil() ? 4 : 6 });   // legalább B.min emlék (kézzel állítható)
+    kisUsed = HM.melyVegleg(J, v || [], { min: v === null ? Math.max(B.min, 3) : B.min, max: K?.lista.length ? KLMAX : nagy ? BOVMAX : Csepp.mobil() ? 4 : 6 });   // legalább B.min emlék (kézzel állítható)
     g.kesz(v === null ? `Nem sikerült válogatni – a legjobb ${kisUsed.length} emlék` : kisUsed.length ? `${kisUsed.length} ide tartozót választottam` : 'Egyik sem tartozik ide');
   } else {
-    kisUsed = K?.lista.length ? K.lista.slice(0, BOVMAX) : HM.valaszhoz(ml, kerdes, { nev: api.me.name, bov: nagy, max: BOVMAX });
-    g.kesz(K?.lista.length ? HM.klaszterUzenet(K) + (K.lista.length > BOVMAX ? ` – ebből a legjobb ${BOVMAX}` : '') : kisUsed.length ? `${kisUsed.length} ide tartozó emléket találtam${kisUsed.length > 6 ? ' – sok kell ehhez, kötegekben dolgozom fel' : ''}` : 'Nem találtam ide tartozó emléket');
+    kisUsed = K?.lista.length ? K.lista : HM.valaszhoz(ml, kerdes, { nev: api.me.name, bov: nagy, max: BOVMAX });
+    g.kesz(K?.lista.length ? HM.klaszterUzenet(K) + ` – összesen ${K.lista.length} emlék` : kisUsed.length ? `${kisUsed.length} ide tartozó emléket találtam${kisUsed.length > 6 ? ' – sok kell ehhez, kötegekben dolgozom fel' : ''}` : 'Nem találtam ide tartozó emléket');
   }
   if (kisUsed.length > 8) g.info(`…és még ${kisUsed.length - 8} emlék`);
   for (const m of kisUsed.slice(0, 8)) g.info((m.kozvetlen ? '' : '↳ ') + (m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text) + (alig.has(m.id) ? ' (alig használt)' : ''));
