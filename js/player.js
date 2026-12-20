@@ -1,5 +1,5 @@
 // HGWS – zenelejátszó (lapozás közben is szól tovább)
-import { $, esc, toast } from './core.js?v=202612200820';
+import { $, esc, toast } from './core.js?v=202612200822';
 
 const audio = new Audio();
 audio.preload = 'metadata';
