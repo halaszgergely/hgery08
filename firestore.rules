@@ -95,7 +95,7 @@ service cloud.firestore {
       let d = request.resource.data;
       return d.uid == request.auth.uid
         && d.createdAt == request.time
-        && d.text is string && d.text.size() <= ('bot' in d ? 9000 : 4000)   // az AI-válaszok hosszabbak lehetnek
+        && d.text is string && d.text.size() <= ('bot' in d ? 20000 : 4000)   // az AI-válaszok hosszabbak lehetnek (📏 Dupla hossz)
         && d.keys().hasOnly(['uid', 'text', 'createdAt', 'film', 'track', 'replyTo', 'reactions', 'poll', 'sticker', 'bot', 'aiq', 'mem', 'gond', 'nk', 'nd'])
         // AI válasza: a megszólító böngészője küldi, csak a saját nevében küldött üzenetre adott szöveges válaszként.
         // Hydra (Csepp): a böngészőben készül. Neptun (Ultra): csak szó szerint az a szöveg, amit a vezérlőpult a kérésbe (aiq) beírt.
@@ -574,7 +574,16 @@ service cloud.firestore {
         || (active() && changed().hasOnly(['k', 'uses', 'lastAt'])
             && request.resource.data.get('k', {}) is map && request.resource.data.get('k', {}).size() <= 60
             && request.resource.data.get('uses', 0) >= resource.data.get('uses', 0) && request.resource.data.get('uses', 0) <= resource.data.get('uses', 0) + 50
-            && (!changed().hasAny(['lastAt']) || request.resource.data.lastAt == request.time));
+            && (!changed().hasAny(['lastAt']) || request.resource.data.lastAt == request.time))
+        // frissítés kérésre / a Hydra mély gondolkodásban: új szöveg (a régi az „elozo”-ban marad, visszaállítható);
+        // összevonáskor a beolvadt emlék „olvadt: célId” jelet kap (többé nem látszik)
+        || (active() && changed().hasOnly(['text', 'kw', 'k', 'elozo', 'atirta', 'atirtaAt', 'olvadt'])
+            && request.resource.data.atirta == request.auth.uid && request.resource.data.atirtaAt == request.time
+            && request.resource.data.text is string && request.resource.data.text.size() >= 8 && request.resource.data.text.size() <= 2400
+            && request.resource.data.kw is list && request.resource.data.kw.size() <= 60
+            && request.resource.data.get('k', {}) is map && request.resource.data.get('k', {}).size() <= 60
+            && (!changed().hasAny(['text']) || request.resource.data.elozo == resource.data.text)
+            && (!changed().hasAny(['olvadt']) || (request.resource.data.olvadt is string && request.resource.data.olvadt.size() <= 40)));
       // rendrakás (moderátorok, a Hydra adminjai): átírás (text, kw), összevonáskor a szavazatok / használat / kötések átvétele
       allow update: if (perm('moderate') || hydraAdmin()) && changed().hasOnly(['text', 'kw', 'k', 'v', 'uses', 'lastAt'])
         && request.resource.data.text is string && request.resource.data.text.size() >= 8 && request.resource.data.text.size() <= 2400

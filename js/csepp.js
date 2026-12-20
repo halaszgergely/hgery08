@@ -43,11 +43,15 @@ export async function valtozat(tip) { return (await tarban(tip)) || (harmatE(tip
 /* Harmat (a régi Hydra) be/ki: a futó példány leáll, a következő válasz már a másikkal készül */
 export async function regiValt(be) { try { be ? localStorage.setItem(REGI, '1') : localStorage.removeItem(REGI); localStorage.removeItem('hgws_hydra_teszt'); } catch (_) {} const r = w; w = null; try { await r?.exit(); } catch (_) {} }
 /* telefonon: kisebb kontextus és rövidebb válasz – kevesebb memória, hamarabb kész */
-export const profil = () => mobil() ? { n_ctx: 2048, max_tokens: 1000, hist: 10 } : { n_ctx: 4096, max_tokens: 2400, hist: 14 };
+/* 📏 Dupla hossz (kapcsoló, a böngésző megjegyzi): kétszer akkora válasz – ehhez nagyobb kontextus kell, ezért a modell újratöltődik */
+export const DUPLA = 'hgws_hydra_dupla';
+export const dupla = () => { try { return localStorage.getItem(DUPLA) === '1'; } catch (_) { return false; } };
+export async function duplaAllit(be) { try { localStorage.setItem(DUPLA, be ? '1' : '0'); } catch (_) {} const r = w; w = null; try { await r?.exit(); } catch (_) {} }
+export const profil = () => { const d = dupla(); return mobil() ? { n_ctx: d ? 3072 : 2048, max_tokens: d ? 2000 : 1000, hist: 10 } : { n_ctx: d ? 8192 : 4096, max_tokens: d ? 4800 : 2400, hist: 14 }; };
 /* válaszhossz: alapból tömör, de ha a felhasználó hosszabbat / részletesebbet kér (történet, vers, magyarázat…), annyit, amennyi kell */
 const HOSSZU_RE = /r[eé]szletes|hossz(an|abb|[uú])|b[oő]vebb|t[oö]rt[eé]net|mes[eé]|vers|dal(t|szöveg)|fogalmaz|essz[eé]|cikk|le[ií]r[aá]s|magyar[aá]zd|list[aá](t|z)|[oö]sszefoglal|terv(et|ezd)|level?et|sz[oö]veget|minden(t|r[oő]l)|pontokba/i;
 export const hosszuKell = t => HOSSZU_RE.test(String(t || ''));
-export const tokenKeret = t => hosszuKell(t) ? profil().max_tokens : (mobil() ? 420 : 750);
+export const tokenKeret = t => hosszuKell(t) ? profil().max_tokens : (mobil() ? 420 : 750) * (dupla() ? 2 : 1);
 /* az előzményekből annyit küldünk, amennyi a kontextusba belefér (rendszerutasítás + előzmények + a válasz helye) –
    így hosszú beszélgetésnél sem telik be; a legutolsó üzenet mindig megy */
 export async function illeszt(m, system, hist, maxTok) {
@@ -222,6 +226,37 @@ export async function emlekOsszegzes(kerdes, lista, o = {}) {
   } catch (e) { console.warn('Hydra – összegzés:', e); return ''; }
 }
 /* emlékformálás: a Hydra maga mérlegeli, van-e a beszélgetésben tartós, megjegyzendő tény. m: a betöltött modell (alapból a cset példánya) */
+/* frissítés kérésre: a régi emlék + a felhasználó új közlése → a frissített emlék (ami a régiből továbbra is igaz, marad).
+   Csak ha a modell már be van töltve; az új közlés minden neve / száma benne kell legyen, különben '' (a hívó a közlést menti). */
+export async function emlekFrissit(regi, uj, m = null) {
+  if (!m && !w) return '';
+  try {
+    const out = await kizar(async () => { const mm = m || w; if (!mm) return '';
+      const r = await mm.createChatCompletion({ messages: [{ role: 'system', content: 'Emlékeket frissítesz. Csak a frissített emlék szövegét írod, semmi mást.' },
+        { role: 'user', content: `Régi emlék: „${String(regi).slice(0, 1500)}”\nÚj információ: „${String(uj).slice(0, 800)}”\n\nÍrd meg a frissített emléket egy tömör szövegben: az új információ felülírja, ami ellentmond neki; ami a régiből továbbra is igaz, maradjon meg. Minden név, szám és időpont maradjon meg.` }],
+        max_tokens: 400, temperature: 0.2 }); return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim(); });
+    return out;
+  } catch (e) { console.warn('Hydra – emlékfrissítés:', e); return ''; }
+}
+/* mély gondolkodás: egy új emlék és a rokon meglévők – ÚJ / FELÜLÍR n / ÖSSZEVON n,m + a végső szöveg.
+   Vissza: { mit: 'uj' | 'felulir' | 'osszevon', idx: [0-alapú sorszámok], text } */
+export async function emlekDont(uj, regiek, o = {}) {
+  if (!regiek.length || (!o.m && !w && !o.tip)) return { mit: 'uj', idx: [], text: uj };
+  const u = `Új emlék: „${String(uj).slice(0, 800)}”\n\nMeglévő, rokon emlékek:\n${regiek.map((t, i) => `${i + 1}. ${String(t).slice(0, 600)}`).join('\n')}\n\n`
+    + 'Döntsd el, az első sorba csak ezt írd:\n- ÚJ – ha az új emlék más dologról szól (a meglévők maradnak)\n- FELÜLÍR <szám> – ha ugyanarról szól, és az új a frissebb / helyesebb (a régi elavult)\n- ÖSSZEVON <számok> – ha ugyanarról szólnak, és együtt adnak teljes képet\n'
+    + 'FELÜLÍR és ÖSSZEVON esetén a második sorba írd a végső emléket egy tömör szövegben: összevonásnál minden név, szám és időpont maradjon meg mindegyikből.';
+  try {
+    const fut = async () => { const mm = o.m || await modell(o.prog, o.tip || 'hydra');
+      const r = await mm.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi AI emlékezetét tartod rendben. Szigorúan a megadott formában válaszolsz.' }, { role: 'user', content: u }], max_tokens: 420, temperature: 0.1 });
+      return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim(); };
+    const out = o.zar === false ? await fut() : await kizar(fut);
+    const [elso, ...tobbi] = out.split('\n').map(s => s.trim()).filter(Boolean), szoveg = tobbi.join(' ').replace(/^[-*•\s]+/, '').trim();
+    const sz = [...String(elso || '').matchAll(/\d+/g)].map(x => +x[0] - 1).filter(i => i >= 0 && i < regiek.length);
+    if (/^fel[uü]l[ií]r/i.test(elso) && sz.length && szoveg) return { mit: 'felulir', idx: [sz[0]], text: szoveg };
+    if (/^[oö]sszevon/i.test(elso) && sz.length && szoveg) return { mit: 'osszevon', idx: [...new Set(sz)], text: szoveg };
+  } catch (e) { console.warn('Hydra – emlékdöntés:', e); }
+  return { mit: 'uj', idx: [], text: uj };
+}
 export async function emlekKivon(nev, kerdes, valasz, m = null) {
   if (!m && !w) return '';
   const u = `Beszélgetés:\n${nev}: ${String(kerdes).replace(/@Hydra\b/gi, '').slice(0, 600)}\nHydra: ${String(valasz).slice(0, 600)}\n\n`

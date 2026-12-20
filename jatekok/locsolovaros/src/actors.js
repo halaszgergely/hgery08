@@ -1,8 +1,8 @@
 // Teljes modellű szereplők: vízügyi ellenőrök gyalog, Szilárd emberei, a történet alakjai, taxiutasok.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612200704';
-import { buildHuman, pose, LOOKS, buildWeapon } from './player.js?v=202612200704';
-import { WEAPONS } from './weapons.js?v=202612200704';
+import * as W from './world.js?v=202612200715';
+import { buildHuman, pose, LOOKS, buildWeapon } from './player.js?v=202612200715';
+import { WEAPONS } from './weapons.js?v=202612200715';
 
 export function createActors(ctx) {
   const list = [], V = new THREE.Vector3();
