@@ -592,6 +592,37 @@ service cloud.firestore {
         && request.resource.data.get('v', {}) is map && request.resource.data.get('uses', 0) is int;
       allow delete: if perm('moderate') || hydraAdmin();
     }
+    // közös gépek (js/hydrakozos.js): a béta tesztelők megoszthatják a gépüket – jelenlét (hydragep) + kérés-sor (hydrareq).
+    // A béta címkék azonosítóit a moderátorok kliense tartja a hydracfg/beta-ban. Csak a kész válasz íródik vissza.
+    function betaGep() { return hydraAdmin() || (active() && exists(/databases/$(db)/documents/hydracfg/beta)
+      && me().get('tags', []).hasAny(get(/databases/$(db)/documents/hydracfg/beta).data.get('tags', []))); }
+    match /hydracfg/{id} {
+      allow read: if signedIn();
+      allow write: if perm('moderate') || hydraAdmin();
+    }
+    match /hydragep/{uid} {
+      allow read: if signedIn();
+      allow create, update: if request.auth.uid == uid && betaGep() && request.resource.data.keys().hasOnly(['nev', 'at', 'on', 'n'])
+        && request.resource.data.at == request.time && request.resource.data.on is bool && request.resource.data.n is int
+        && request.resource.data.nev is string && request.resource.data.nev.size() <= 40;
+      allow delete: if request.auth.uid == uid || perm('moderate') || hydraAdmin();
+    }
+    match /hydrareq/{id} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || betaGep());
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid', 'nev', 'q', 'hist', 'mely', 'tilt', 'dupla', 'melyB', 'st', 'at'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.st == 'var' && request.resource.data.at == request.time
+        && request.resource.data.q is string && request.resource.data.q.size() >= 1 && request.resource.data.q.size() <= 4000
+        && request.resource.data.hist is list && request.resource.data.hist.size() <= 14
+        && request.resource.data.tilt is list && request.resource.data.tilt.size() <= 20
+        && request.resource.data.nev is string && request.resource.data.nev.size() <= 40;
+      allow update: if betaGep() && (
+          (resource.data.st == 'var' && request.resource.data.st == 'fut' && request.resource.data.host == request.auth.uid
+            && changed().hasOnly(['st', 'host', 'hostNev', 'claimAt']) && request.resource.data.claimAt == request.time)
+          || (resource.data.st == 'fut' && resource.data.host == request.auth.uid && request.resource.data.st in ['kesz', 'hiba']
+            && changed().hasOnly(['st', 'answer', 'gond', 'mem', 'doneAt']) && request.resource.data.get('answer', '').size() <= 20000
+            && request.resource.data.get('gond', []).size() <= 14 && request.resource.data.get('mem', []).size() <= 8));
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || perm('moderate') || hydraAdmin());
+    }
     // kézi emlékhalmazok: a moderátorok hozzák létre (név, kulcsszavak, prioritás 1–5); az emlékeket a kliens sorolja be
     match /hydrahalmaz/{id} {
       allow read: if signedIn();
