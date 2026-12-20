@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612201249';
-import * as HM from '../../js/hydramem.js?v=202612201249';
-import * as Kozos from '../../js/hydrakozos.js?v=202612201249';
-import { halo } from './halo.js?v=202612201249';
+import * as Csepp from '../../js/csepp.js?v=202612201254';
+import * as HM from '../../js/hydramem.js?v=202612201254';
+import * as Kozos from '../../js/hydrakozos.js?v=202612201254';
+import { halo } from './halo.js?v=202612201254';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -150,7 +150,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612201249');
+  const core = await import('../../js/core.js?v=202612201254');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -578,6 +578,18 @@ function loadKis() {
   return kis;
 }
 /* a régi példányt le kell állítani, mielőtt újat töltünk: különben a memóriában marad (~1 GB), és telefonon az új már nem fér el */
+/* ha a kérés nem fér bele a munkamemóriába: újratöltés nagyobb kontextussal (letöltés nélkül), ha a gép bírja; különben marad a vágás */
+async function memBovit(w, sys, hist, maxT, g) {
+  try {
+    const most = await Csepp.kontextus(w), kell = await Csepp.igeny(w, sys, hist, maxT), n = kell > most ? Csepp.ctxKovetkezo(kell, most) : null;
+    if (!n) return w;
+    g?.lep(`Bővítem a memóriámat (${n} token)…`);
+    await kisLeall(); Csepp.ctxBeallit(n);
+    const u = await loadKis(), lett = await Csepp.kontextus(u);
+    g?.kesz(`Memória bővítve (${lett} token)`); const mj = Csepp.megjegyzes(); if (mj) g?.info(mj);
+    return u;
+  } catch (e) { console.warn('Hydra – memóriabővítés:', e); return kisPeldany || await loadKis(); }
+}
 async function kisLeall() {
   const w = kisPeldany; kis = null; kisKesz = false; kisPeldany = null;
   if (w) try { await w.exit(); } catch (_) {}
@@ -669,7 +681,7 @@ async function emlekElo(kerdes, g, w, o = {}) {
 async function kisGen(t) {
   const g = kisGond?.t === t ? kisGond : (kisGond = Object.assign(new Csepp.Gondolat(gondRajz), { t }));
   if (!kisPeldany) g.lep('Felébredek – betöltöm a modellt…');
-  const w = await loadKis(), P = Csepp.profil();
+  let w = await loadKis(); const P = Csepp.profil();
   if (g.aktiv?.txt.startsWith('Felébredek')) { g.kesz(`Felébredtem (${Csepp.hol() || 'kész'})`); const mj = Csepp.megjegyzes(); if (mj) g.info(mj); }
   $('#wake')?.remove();
   if (cur === t && !$('#thinking')) showThinking();
@@ -678,6 +690,7 @@ async function kisGen(t) {
   if (kisTiltMegj) { g.info(kisTiltMegj.replace(/\n/g, ' ')); kisTiltMegj = ''; }
   const { used, sys } = await emlekElo(kerdes, g, w); kisUsed = used;
   const maxT0 = Csepp.tokenKeret(kerdes);
+  w = await memBovit(w, sys, hist, maxT0, g);
   const messages = await Csepp.illeszt(w, sys, hist, maxT0), maxT = messages.maxTok || maxT0;   // a kontextusba igazítva
   let text = '', d = null, raf = 0, tok = 0, t0 = 0;
   g.lep('Gondolkodom…'); const tg = performance.now();
@@ -761,11 +774,12 @@ async function kozosProbal(t) {
 }
 /* megosztó oldal: egy kapott kérés megválaszolása (a kérdező beállításaival: mély gondolkodás, tiltólista, dupla hossz) */
 async function tavoliGen(req) {
-  const w = await loadKis();
+  let w = await loadKis();
   return Csepp.kizar(async () => {
     const g = new Csepp.Gondolat(null), kerdes = String(req.q || '');
     const { used, sys } = await emlekElo(kerdes, g, w, { mely: !!req.mely, tilt: req.tilt || [], melyB: req.melyB || {}, nev: req.nev, elo: req.melyB?.elo });
     const alap = Csepp.hosszuKell(kerdes) ? 2400 : 750, maxT0 = Math.min(Csepp.profil().max_tokens, alap * (req.dupla ? 2 : 1));
+    w = await memBovit(w, sys, (req.hist || []).slice(-12), maxT0, g);
     const messages = await Csepp.illeszt(w, sys, (req.hist || []).slice(-12), maxT0), maxT = messages.maxTok || maxT0;
     g.lep('Gondolkodom…');
     const kerd = async (msgs, x = {}) => Csepp.gondolatNelkul((await w.createChatCompletion({ messages: msgs, max_tokens: maxT, temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, ...x }))?.choices?.[0]?.message?.content || '').trim();

@@ -82,7 +82,25 @@ export async function regiValt(be) { try { be ? localStorage.setItem(REGI, '1') 
 export const DUPLA = 'hgws_hydra_dupla';
 export const dupla = () => { try { return localStorage.getItem(DUPLA) === '1'; } catch (_) { return false; } };
 export async function duplaAllit(be) { try { localStorage.setItem(DUPLA, be ? '1' : '0'); } catch (_) {} const r = w; w = null; try { await r?.exit(); } catch (_) {} }
-export const profil = () => { const d = dupla(); return mobil() ? { n_ctx: d ? 3072 : 2048, max_tokens: d ? 2000 : 1000, hist: 10 } : { n_ctx: d ? 8192 : 4096, max_tokens: d ? 4800 : 2400, hist: 14 }; };
+/* kontextus (munkamemória) – ha kell, bővül: a választott méret megmarad (CTX), a gép által bírt felső határ is (CTX_MAX).
+   Gépen 8192-ről indul, és 16 384 / 32 768-ra bővülhet; telefonon 2048 → 3072 → 4096. Dupla hossznál legalább a második fokozat. */
+const CTX = 'hgws_hydra_ctx', CTX_MAX = 'hgws_hydra_ctx_max';
+const meretek = () => mobil() ? [2048, 3072, 4096] : [8192, 16384, 32768];
+const lsSzam = k => { try { return +localStorage.getItem(k) || 0; } catch (_) { return 0; } };
+export const ctxFelso = () => Math.min(meretek().at(-1), lsSzam(CTX_MAX) || Infinity);
+export const ctxCel = () => { const M = meretek(); let c = Math.max(M[0], lsSzam(CTX) || 0); if (dupla()) c = Math.max(c, M[1]); return Math.min(c, ctxFelso()); };
+/* mennyi kell (token) → a legkisebb elég nagy méret, ha a gép bírja; null, ha nem lehet nagyobb */
+export function ctxKovetkezo(kell, most) { const n = meretek().find(x => x >= kell && x > most) || meretek().filter(x => x > most).at(-1); return n && n <= ctxFelso() ? n : null; }
+export function ctxBeallit(n) { try { localStorage.setItem(CTX, String(n)); } catch (_) {} }
+export const profil = () => { const d = dupla(), n_ctx = ctxCel(); return mobil() ? { n_ctx, max_tokens: d ? 2000 : 1000, hist: 10 } : { n_ctx, max_tokens: d ? 4800 : 2400, hist: 14 }; };
+/* a kéréshez szükséges kontextus (rendszerutasítás + előzmény + válaszkeret) */
+export async function igeny(m, system, hist, maxTok) {
+  const db = tokSzam(m); let n = await db(system) + maxTok + 64;
+  for (const h of hist) n += await db(h.content);
+  return n;
+}
+/* a csevegő (közös w) példány bővítése: leállít, és a következő betöltés a nagyobb kontextussal indul */
+export async function bovitW(n) { ctxBeallit(n); const r = w; w = null; wTip = null; try { await r?.exit(); } catch (_) {} }
 /* válaszhossz: alapból tömör, de ha a felhasználó hosszabbat / részletesebbet kér (történet, vers, magyarázat…), annyit, amennyi kell */
 const HOSSZU_RE = /r[eé]szletes|hossz(an|abb|[uú])|b[oő]vebb|t[oö]rt[eé]net|mes[eé]|vers|dal(t|szöveg)|fogalmaz|essz[eé]|cikk|le[ií]r[aá]s|magyar[aá]zd|list[aá](t|z)|[oö]sszefoglal|terv(et|ezd)|level?et|sz[oö]veget|minden(t|r[oő]l)|pontokba/i;
 export const hosszuKell = t => HOSSZU_RE.test(String(t || ''));
@@ -91,7 +109,7 @@ export const tokenKeret = t => hosszuKell(t) ? profil().max_tokens : (mobil() ? 
    így hosszú beszélgetésnél sem telik be; a legutolsó üzenet mindig megy */
 /* a kérés mindig beférjen a modell kontextusába: a válaszkeret legfeljebb a kontextus fele, és ha a rendszerutasítás
    (személyiség + emlékek) túl hosszú, a végéről (az emlékblokkból) vág. A kiigazított válaszkeret: visszatérési tömb .maxTok */
-async function kontextus(m) { let ctx = 2048; try { ctx = m.getLoadedContextInfo()?.n_ctx || ctx; } catch (_) {} return ctx; }
+export async function kontextus(m) { let ctx = 2048; try { ctx = m.getLoadedContextInfo()?.n_ctx || ctx; } catch (_) {} return ctx; }
 const tokSzam = m => async s => { try { return (await m.tokenize(s)).length + 8; } catch (_) { return Math.ceil(s.length / 2.5) + 8; } };
 async function rendszerVag(m, system, kellUtana, maxTok) {
   const ctx = await kontextus(m), db = tokSzam(m);
@@ -129,7 +147,7 @@ export async function illeszt(m, system, hist, maxTok) {
 const SZINT = 'hgws_hydra_szint2';   // új kulcs: a korábbi (memóriahibák miatti) visszalépések nem ragadnak meg
 // n_parallel: 1 – egyetlen beszélgetőhely. Alapból 4 van, közös memóriával: a régi kérdések bent ragadnak a többi helyen,
 // és pár üzenet után betelik a kontextus (a modell ilyenkor üres választ ad)
-const lepcsok = () => { const p = profil(), alap = mobil() ? 2048 : 4096; return [{ n_ctx: p.n_ctx }, { n_ctx: alap }, { n_ctx: alap, n_gpu_layers: 0 }, { n_ctx: 1024, n_gpu_layers: 0 }, { n_ctx: 512, n_gpu_layers: 0 }].filter((l, i) => i !== 1 || p.n_ctx > alap).map(l => ({ n_parallel: 1, cache_idle_slots: false, ...l })); };
+const lepcsok = () => { const p = profil(), alap = meretek()[0]; return [{ n_ctx: p.n_ctx }, { n_ctx: alap }, { n_ctx: alap, n_gpu_layers: 0 }, { n_ctx: 1024, n_gpu_layers: 0 }, { n_ctx: 512, n_gpu_layers: 0 }].filter((l, i) => i !== 1 || p.n_ctx > alap).map(l => ({ n_parallel: 1, cache_idle_slots: false, ...l })); };
 /* futtatás helye (a felhasználó választja, a böngésző megjegyzi): 'auto' (videókártya, ha megy, különben processzor) · 'gpu' (csak videókártya) · 'cpu' (csak processzor) */
 export const ESZKOZ = 'hgws_hydra_eszkoz';
 export const eszkoz = () => { try { const v = localStorage.getItem(ESZKOZ); return v === 'gpu' || v === 'cpu' ? v : 'auto'; } catch (_) { return 'auto'; } };
@@ -173,6 +191,8 @@ export async function betolt(prog, tip) {
       if (!megj && !harmatE(tip) && M !== UJ_MODELL && hydraValasztott() === '1.2' && !mobil()) megj = 'Ezen a gépen a Hydra 1.2 túl lassú lenne (nincs használható videókártya) – a Hydra 1.1 válaszol';
       return x; }
     catch (e) { hiba = e; console.warn('Hydra – betöltés nem ment', l, e); try { await x.exit(); } catch (_) {}
+      // a bővített kontextus nem fért el: ennél kisebb a felső határ ezen a gépen, és visszaállunk – ez nem összeomlás
+      if (l.n_ctx > meretek()[0] && !/fetch|network|download|abort/i.test(e?.message || '')) { const M = meretek(), kisebb = M.filter(x => x < l.n_ctx).at(-1) || M[0]; try { localStorage.setItem(CTX_MAX, String(kisebb)); localStorage.setItem(CTX, String(kisebb)); } catch (_) {} megj = `A memóriám nem bővíthető ${l.n_ctx} tokenre ezen a gépen – ${kisebb} tokennel dolgozom`; continue; }
       if (i < L.length - 1 && !/fetch|network|download|abort/i.test(e?.message || '')) osszeomlott(); }   // hálózati hiba nem a gép hibája
   }
   if (e === 'gpu') throw new Error('A videókártyán nem indult el a modell (kevés a memória?) – válts Auto vagy Processzor módra');
@@ -424,9 +444,12 @@ async function csetGen(hist, o) {
     try {
       const tip = o.tip || 'hydra';
       if (!(w && wTip === kulcs(tip))) g.lep('Felébredek – betöltöm a modellt…');
-      const m = await kizar(() => modell(o.prog, tip));
+      let m = await kizar(() => modell(o.prog, tip));
       if (g.aktiv?.txt.startsWith('Felébredek')) { g.kesz(`Felébredtem (${holFut || 'kész'})`); const mj = megjegyzes(); if (mj) g.info(mj); }
       const tartalom = (elozo && k < 2 ? `A csevegés előzménye (csak háttérnek):\n${elozo}\n\n` : '') + kerd;
+      // ha nem fér bele a munkamemóriába: bővítés (újratöltés nagyobb kontextussal), ha a gép bírja
+      { const most = await kontextus(m), kell = await igeny(m, sys, [{ content: tartalom }], tokenKeret(kerdes.text)), n = kell > most ? ctxKovetkezo(kell, most) : null;
+        if (n) { g.lep(`Bővítem a memóriámat (${n} token)…`); await kizar(() => bovitW(n)); m = await kizar(() => modell(o.prog, tip)); g.kesz(`Memória bővítve (${await kontextus(m)} token)`); const mj = megjegyzes(); if (mj) g.info(mj); } }
       g.lep(k ? 'Újragondolom – az előző válaszom nem volt jó…' : 'Gondolkodom…');
       const t0 = performance.now(); let raw = '', t1 = 0, tok = 0;
       await kizar(async () => {
