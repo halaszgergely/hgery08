@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612201052';
-import * as HM from '../../js/hydramem.js?v=202612201052';
-import * as Kozos from '../../js/hydrakozos.js?v=202612201052';
-import { halo } from './halo.js?v=202612201052';
+import * as Csepp from '../../js/csepp.js?v=202612201108';
+import * as HM from '../../js/hydramem.js?v=202612201108';
+import * as Kozos from '../../js/hydrakozos.js?v=202612201108';
+import { halo } from './halo.js?v=202612201108';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -150,7 +150,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612201052');
+  const core = await import('../../js/core.js?v=202612201108');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -300,7 +300,7 @@ const thread = $('#thread'), scrollEl = $('#scroll'), input = $('#input'), sendB
 const modelNev = () => model === 1 ? (Csepp.regi() ? REGI_SOR[0] : 'Hydra ' + Csepp.hydraValasztott()) : MODELS[model][0];
 function drawMenu() {
   const r = Csepp.regi(), v = Csepp.hydraValasztott(), h = model === 1 && !r, l = [[0, MODELS[0][0], MODELS[0][1], model === 0], [1, 'Hydra 1.1', MODELS[1][1], h && v === '1.1'], [3, ...V12_SOR(), h && v === '1.2'], [2, REGI_SOR[0] + '<span class="regi">régi</span>', REGI_SOR[1], model === 1 && r]];
-  $('#menu').innerHTML = l.map(([i, n, s, on]) => `<button data-i="${i}"><b>${n}${on ? '<span class="chk">✓</span>' : ''}</b><span>${s}</span></button>`).join('') + '<button data-tar class="tarbtn"><b>📦 Letöltött modellek</b></button>';
+  $('#menu').innerHTML = l.map(([i, n, s, on]) => `<button data-i="${i}"><b>${n}${on ? '<span class="chk">✓</span>' : ''}</b><span>${s}</span></button>`).join('') + '<button data-tar class="tarbtn"><b>📦 Modellek és futtatás</b></button>';
 }
 async function setModel(i) {
   const r = i === 2, v = i === 3 ? '1.2' : i === 1 ? '1.1' : null; if (i >= 2) i = 1;
@@ -323,7 +323,17 @@ async function tarRajz() {
   el.innerHTML = l.length ? l.map(x => `<div class="tarsor"><div><b>${esc(x.nev)}</b><span>${esc(x.modell)}${x.modell ? ' · ' : ''}${mb(x.size)}${x.kesz ? '' : ' · félbemaradt letöltés'}</span></div><button class="pill" data-del="${esc(x.name)}">🗑 Törlés</button></div>`).join('')
     : '<p class="tarures">Nincs letöltött modell.</p>';
 }
-function tarNyit() { $('#tar').hidden = false; tarRajz(); }
+function eszkozRajz() {
+  const e = Csepp.eszkoz(); for (const b of $('#eszkozSav').querySelectorAll('[data-e]')) b.classList.toggle('on', b.dataset.e === e);
+  $('#eszkozMost').textContent = kisPeldany && Csepp.hol() ? `most ${Csepp.hol()} fut` : '';
+}
+$('#eszkozSav').onclick = async e => {
+  const b = e.target.closest('[data-e]'); if (!b || b.dataset.e === Csepp.eszkoz()) return;
+  if (busyLocal) return toast('Várd meg, amíg befejezi a választ');
+  await kisLeall(); await Csepp.eszkozAllit(b.dataset.e); eszkozRajz();
+  toast({ auto: 'Futtatás: automatikus', gpu: 'Futtatás: csak videókártyán', cpu: 'Futtatás: csak processzoron' }[b.dataset.e] + ' – a következő válasznál töltődik be');
+};
+function tarNyit() { $('#tar').hidden = false; eszkozRajz(); tarRajz(); }
 $('#tarBezar').onclick = () => { $('#tar').hidden = true; };
 $('#tar').addEventListener('click', e => { if (e.target.id === 'tar') $('#tar').hidden = true; });
 $('#tarList').onclick = async e => {
@@ -790,7 +800,8 @@ async function kisProbal(t) {
   const tav = await kozosProbal(t); if (tav) return tav; if (kisStop) return { out: '', d: null };
   for (let k = 0; k < 3 && !out && !kisStop; k++) {
     try { ({ text: out, d } = await kisValasz(t)); }
-    catch (e) { console.warn('Hydra Csepp:', e); kisUtolsoHiba = String(e?.message || e || '').slice(0, 90);
+    catch (e) { console.warn('Hydra Csepp:', e); kisUtolsoHiba = String(e?.message || e || '').slice(0, 160);
+      if (/válts Auto/.test(kisUtolsoHiba)) { await kisLeall(); break; }   // a választott futtatási hely nem megy – nincs értelme újrapróbálni
       const crash = /crash/i.test(kisUtolsoHiba);
       if (crash) Csepp.osszeomlott();   // összeomlott: újra, óvatosabb beállítással (pl. videókártya helyett processzoron)
       if (crash || !(kisKesz && k === 0)) await kisLeall(); }   // ha a modell már futott, előbb újra próbálja újratöltés nélkül
