@@ -4,6 +4,15 @@ export const WLLAMA_VER = '4.0.0';
 // a Hydra: Qwen3.5-2B (Heretic, kioldott) – gépen és telefonon ugyanaz
 export const KIS_MODELL = { repo: 'jordanwoodson/Qwen3.5-2B-heretic-GGUF', file: 'Qwen3.5-2B-heretic-Q4_K_M.gguf', mb: 1200, nev: 'Qwen3.5-2B' };
 export const KIS_MOBIL = KIS_MODELL;
+// Hydra 1.2: Qwen3.5-4B (Heretic) – csak gépen fut helyben (telefonon a közös gépeken keresztül érhető el)
+export const UJ_MODELL = { repo: 'mradermacher/Qwen3.5-4B-heretic-i1-GGUF', file: 'Qwen3.5-4B-heretic.i1-Q4_K_M.gguf', mb: 2800, nev: 'Qwen3.5-4B' };
+const VER = 'hgws_hydra_ver';
+/* a választott Hydra-változat ('1.1' | '1.2'); helyben csak gépen fut az 1.2 */
+export const hydraValasztott = () => { try { return localStorage.getItem(VER) === '1.2' ? '1.2' : '1.1'; } catch (_) { return '1.1'; } };
+export const v12 = () => hydraValasztott() === '1.2' && !mobil();
+export async function verAllit(v) { try { localStorage.setItem(VER, v === '1.2' ? '1.2' : '1.1'); } catch (_) {} if (w && (wTip === 'hydra' || wTip === 'hydra12') && wTip !== kulcs('hydra')) { const r = w; w = null; wTip = null; try { await r.exit(); } catch (_) {} } }
+/* a betöltött példány kulcsa: a Hydra 1.1 és 1.2 külön modell */
+const kulcs = (tip = 'hydra') => tip === 'hydra' && v12() ? 'hydra12' : tip;
 // Harmat: a Hydra régi verziója (EuroLLM-1.7B) – választható; telefonon a kisebb (3 bites) változata
 export const REGI_MODELL = { repo: 'mradermacher/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q4_K_M.gguf', mb: 1000, nev: 'EuroLLM-1.7B' };
 export const REGI_MOBIL = { repo: 'QuantFactory/EuroLLM-1.7B-Instruct-GGUF', file: 'EuroLLM-1.7B-Instruct.Q3_K_M.gguf', mb: 880, nev: 'EuroLLM-1.7B' };
@@ -34,12 +43,13 @@ async function tarban(tip) {
     const { CacheManager } = await libLoad();
     const l = await new CacheManager().list(), ok = f => l.some(e => e.name.endsWith(f) && (!e.metadata?.originalSize || e.size === e.metadata.originalSize));
     if (harmatE(tip)) return ok(REGI_MODELL.file) ? REGI_MODELL : ok(REGI_MOBIL.file) ? REGI_MOBIL : null;
+    if (v12()) return ok(UJ_MODELL.file) ? UJ_MODELL : null;
     return ok(KIS_MODELL.file) ? KIS_MODELL : null;
   } catch (_) { return null; }
 }
 export async function letoltve(tip) { return !nincs && eros() && !!(await tarban(tip)); }
 // melyik változat és mekkora a letöltés ezen a gépen (MB)
-export async function valtozat(tip) { return (await tarban(tip)) || (harmatE(tip) ? (mobil() ? REGI_MOBIL : REGI_MODELL) : KIS_MODELL); }
+export async function valtozat(tip) { return (await tarban(tip)) || (harmatE(tip) ? (mobil() ? REGI_MOBIL : REGI_MODELL) : v12() ? UJ_MODELL : KIS_MODELL); }
 /* Harmat (a régi Hydra) be/ki: a futó példány leáll, a következő válasz már a másikkal készül */
 export async function regiValt(be) { try { be ? localStorage.setItem(REGI, '1') : localStorage.removeItem(REGI); localStorage.removeItem('hgws_hydra_teszt'); } catch (_) {} const r = w; w = null; try { await r?.exit(); } catch (_) {} }
 /* telefonon: kisebb kontextus és rövidebb válasz – kevesebb memória, hamarabb kész */
@@ -98,14 +108,15 @@ export async function ebren() { try { return await navigator.wakeLock?.request('
 let wp = null, wTip = null;
 /* a cset példánya: ha a másik modell kell (Hydra ↔ Harmat), a régit leállítja – egyszerre csak egy fér el a memóriában */
 async function modell(prog, tip = 'hydra') {
-  if (w && wTip === tip) return w;
-  if (wp) { await wp.catch(() => {}); if (w && wTip === tip) return w; }
+  const K = kulcs(tip);
+  if (w && wTip === K) return w;
+  if (wp) { await wp.catch(() => {}); if (w && wTip === K) return w; }
   if (w) { const r = w; w = null; try { await r.exit(); } catch (_) {} }
-  return wp || (wp = betolt(prog, tip).then(x => { wTip = tip; return (w = x); }).finally(() => { wp = null; }));
+  return wp || (wp = betolt(prog, tip).then(x => { wTip = K; return (w = x); }).finally(() => { wp = null; }));
 }
 /* 'kesz': a modell itt van (vagy már fut) · 'letoltes': ez a gép elbírja, de még ~1 GB-ot le kell tölteni · 'nem': csak a kulcsszavas válaszoló */
 export async function allapot(tip = 'hydra') {
-  if (w && wTip === tip) return 'kesz';
+  if (w && wTip === kulcs(tip)) return 'kesz';
   if (nincs || !eros()) return 'nem';
   try { await libLoad(); } catch (_) { nincs = true; return 'nem'; }
   return (await letoltve(tip)) ? 'kesz' : 'letoltes';
@@ -129,7 +140,7 @@ let foglalt = Promise.resolve();
 export function kizar(fn) { const p = foglalt.then(fn, fn); foglalt = p.catch(() => {}); return p; }
 /* emlékek a rendszerutasításhoz (a hydramem.js rangsorából) */
 export const emlekBlokk = l => l?.length ? '\nAmit korábbi beszélgetésekből tudsz (csak akkor használd, ha ide tartozik):\n' + l.slice(0, 6).map(t => '- ' + String(t).slice(0, 600)).join('\n') : '';
-export const betoltve = (tip = 'hydra') => !!w && wTip === tip;
+export const betoltve = (tip = 'hydra') => !!w && wTip === kulcs(tip);
 /* Mély gondolkodás: a jelölt emlékek közül a modell kiválogatja, melyik segít a kérdésben (egy hívás, csak sorszámok).
    Visszaad: a kiválasztottak indexei · null, ha nem értelmezhető a válasz (akkor marad a sima rangsor) */
 export async function emlekSzures(kerdes, lista, o = {}) {
@@ -277,7 +288,7 @@ const tisztit = s => String(s || '').replace(/@(?:Hydra|Harmat)\b/gi, '').replac
    o.letolthet: a felhasználó rábólintott az ~1 GB-os letöltésre · o.prog: letöltési állapot ({ loaded, total }) */
 export async function csetValasz(hist, o = {}) {
   const tip = o.tip || 'hydra';
-  if (!(w && wTip === tip) && (nincs || !eros() || !(o.letolthet || await letoltve(tip)))) return '';
+  if (!(w && wTip === kulcs(tip)) && (nincs || !eros() || !(o.letolthet || await letoltve(tip)))) return '';
   const lock = await ebren();
   try { return await csetGen(hist, o); } finally { try { await lock?.release(); } catch (_) {} }
 }
@@ -307,7 +318,7 @@ async function csetGen(hist, o) {
   for (let k = 0; k < 3; k++) {
     try {
       const tip = o.tip || 'hydra';
-      if (!(w && wTip === tip)) g.lep('Felébredek – betöltöm a modellt…');
+      if (!(w && wTip === kulcs(tip))) g.lep('Felébredek – betöltöm a modellt…');
       const m = await kizar(() => modell(o.prog, tip));
       if (g.aktiv?.txt.startsWith('Felébredek')) g.kesz('Felébredtem');
       const tartalom = (elozo && k < 2 ? `A csevegés előzménye (csak háttérnek):\n${elozo}\n\n` : '') + kerd;

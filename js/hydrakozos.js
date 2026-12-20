@@ -34,7 +34,7 @@ export async function ker(FB, db, d, o = {}) {
   const ref = await FB.addDoc(FB.collection(db, KER), {
     uid: d.uid, nev: String(d.nev || '').slice(0, 40), q: String(d.q).slice(0, 4000),
     hist: (d.hist || []).slice(-12).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 1500) })),
-    mely: !!d.mely, tilt: (d.tilt || []).slice(0, 20).map(x => String(x).slice(0, 60)), dupla: !!d.dupla, melyB: d.melyB || {}, st: 'var', at: FB.serverTimestamp() });
+    mely: !!d.mely, tilt: (d.tilt || []).slice(0, 20).map(x => String(x).slice(0, 60)), dupla: !!d.dupla, melyB: d.melyB || {}, v: d.v === '1.2' ? '1.2' : '1.1', st: 'var', at: FB.serverTimestamp() });
   return new Promise(res => {
     let felvett = false, kesz = false, off = () => {};
     const vege = x => { if (kesz) return; kesz = true; clearTimeout(t1); clearTimeout(t2); off(); FB.deleteDoc(ref).catch(() => {}); res(x); };
@@ -51,13 +51,14 @@ export async function ker(FB, db, d, o = {}) {
 
 /* megosztó: szívverés + a várakozó kérések felvétele, egyszerre egy. gen(kérés) → { text, gond, mem }
    onAllapot({ n, fut }) – hány kérést válaszolt meg, épp dolgozik-e. Vissza: leállító függvény */
-export function adoIndit(FB, db, me, gen, onAllapot = () => {}) {
+/* ver(): melyik Hydra fut ezen a gépen ('1.1' | '1.2') – az 1.2-es gép az 1.1-es kéréseket is vállalja, fordítva nem */
+export function adoIndit(FB, db, me, gen, onAllapot = () => {}, ver = () => '1.1') {
   let all = false, fut = false, n = 0, var_ = [];
-  const sziv = on => FB.setDoc(FB.doc(db, GEP, me.uid), { nev: String(me.name || '').slice(0, 40), at: FB.serverTimestamp(), on, n }).catch(e => console.warn('hydragep', e));
+  const sziv = on => FB.setDoc(FB.doc(db, GEP, me.uid), { nev: String(me.name || '').slice(0, 40), at: FB.serverTimestamp(), on, n, v: ver() }).catch(e => console.warn('hydragep', e));
   sziv(true); const t = setInterval(() => sziv(true), SZIV_MS);
   const pump = async () => {
     if (all || fut) return;
-    const x = var_.find(r => Date.now() - r.atMs < ELAVULT_MS); if (!x) return;
+    const x = var_.find(r => Date.now() - r.atMs < ELAVULT_MS && (r.v !== '1.2' || ver() === '1.2')); if (!x) return;
     fut = true; onAllapot({ n, fut });
     let nyert = false;
     // lefoglalás: a szabály csak 'var' állapotból engedi – ha egy másik gép megelőzött, az írás elutasítva (nem a miénk)

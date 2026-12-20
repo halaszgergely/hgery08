@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612200749';
-import * as HM from '../../js/hydramem.js?v=202612200749';
-import * as Kozos from '../../js/hydrakozos.js?v=202612200749';
-import { halo } from './halo.js?v=202612200749';
+import * as Csepp from '../../js/csepp.js?v=202612200820';
+import * as HM from '../../js/hydramem.js?v=202612200820';
+import * as Kozos from '../../js/hydrakozos.js?v=202612200820';
+import { halo } from './halo.js?v=202612200820';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -103,8 +103,8 @@ function demoApi() {
   return {
     me: { uid, name: Q.has('vendeg') ? 'Vendég' : 'Teszt Elek', owner: Q.has('owner'), mod: Q.has('owner') || Q.has('mod'), beta: Q.has('beta') || Q.has('owner'), reg: !Q.has('vendeg'), vendeg: Q.has('vendeg') },
     // ?demo&gep: egy kitalált közös gép („Béla gépe”), ami 1,5 mp után válaszol
-    gepek(cb) { cb(Q.has('gep') ? [{ uid: 'bela', nev: 'Béla', n: 3 }] : []); return () => {}; },
-    kozosKer(d, o) { if (!Q.has('gep')) return Promise.resolve(null); this._kk = d; return new Promise(r => { setTimeout(() => o?.felvette?.('Béla'), 400); setTimeout(() => r({ text: 'Béla gépéről válaszolok: ' + d.q.slice(0, 60), gond: ['Emlékeket keresek…', '· 2 emlék', 'Megírtam a választ'], mem: [], host: 'Béla' }), 1500); }); },
+    gepek(cb) { cb(Q.has('gep') ? [{ uid: 'bela', nev: 'Béla', n: 3, v: Q.has('gep12') ? '1.2' : '1.1' }] : []); return () => {}; },
+    kozosKer(d, o) { if (!Q.has('gep')) return Promise.resolve(null); this._kk = d; console.info('KÖZÖS KÉRÉS v=' + d.v); return new Promise(r => { setTimeout(() => o?.felvette?.('Béla'), 400); setTimeout(() => r({ text: 'Béla gépéről válaszolok: ' + d.q.slice(0, 60), gond: ['Emlékeket keresek…', '· 2 emlék', 'Megírtam a választ'], mem: [], host: 'Béla' }), 1500); }); },
     // ?demo&beta&keres: a megosztás bekapcsolása után egy kitalált kérés érkezik (a válasz a konzolra kerül)
     adoIndit(me, gen, cb) { cb({ n: 0, fut: false }); if (Q.has('keres')) setTimeout(async () => { cb({ n: 0, fut: true }); const r = await gen({ q: 'Mi Zero kedvenc játéka?', nev: 'Anna', hist: [{ role: 'user', content: 'Mi Zero kedvenc játéka?' }], tilt: ['Ólomtél'] }); console.info('KÖZÖS VÁLASZ', JSON.stringify(r)); cb({ n: 1, fut: false }); }, 500); return () => {}; },
     betaSzinkron() {},
@@ -150,7 +150,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612200749');
+  const core = await import('../../js/core.js?v=202612200820');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -181,7 +181,7 @@ async function fireApi() {
     // közös gépek (js/hydrakozos.js)
     gepek: cb => Kozos.gepekFigyel(FB, db, cb),
     kozosKer: (d, o) => Kozos.ker(FB, db, { ...d, uid: u.uid }, o),
-    adoIndit: (me, gen, cb) => Kozos.adoIndit(FB, db, me, gen, cb),
+    adoIndit: (me, gen, cb, ver) => Kozos.adoIndit(FB, db, me, gen, cb, ver),
     betaSzinkron: () => Kozos.betaSzinkron(FB, db),
     // a Hydra emlékei (js/hydramem.js)
     memWatch: cb => HM.figyel(FB, db, cb),
@@ -287,6 +287,8 @@ async function fireApi() {
    ============================================================ */
 // 0: a vezérlőpult válaszol (Zero gépe vagy kézzel) · 1: a látogató böngészőjében fut (a kis modell)
 const MODELS = [['Neptun', 'A legokosabb modellünk összetett feladatokhoz'], ['Hydra', 'Könnyű modell, a te eszközödön fut – mindig elérhető']];
+// a Hydra két változata: 1.1 (Qwen3.5-2B) és 1.2 (Qwen3.5-4B) – a menüben külön sor (data-i 1 és 3)
+const V12_SOR = () => ['Hydra 1.2', Csepp.mobil() ? 'Okosabb (4B) – telefonon közös gépen keresztül' : 'Okosabb (4B), jobb magyar – erősebb gép kell, kb. 2,8 GB'];
 // Harmat: a Hydra régi verziója (Csepp.REGI_MODELL) – a Hydra helyett választható, a te eszközödön fut
 const REGI_SOR = ['Harmat', 'A Hydra régi verziója – kisebb, régebbi modell, érezhetően gyengébb: gyakran félreérti vagy visszamondja a kérdést'];
 const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
@@ -295,14 +297,15 @@ const CHIPS = ['💧 Mennyit locsoljak ma?', '✍️ Írj egy verset a szórófe
 let model = store.get('hgws_hydra_modell') === '1' ? 1 : 0;
 const thread = $('#thread'), scrollEl = $('#scroll'), input = $('#input'), sendBtn = $('#send');
 
-const modelNev = () => model === 1 && Csepp.regi() ? REGI_SOR[0] : MODELS[model][0];
+const modelNev = () => model === 1 ? (Csepp.regi() ? REGI_SOR[0] : 'Hydra ' + Csepp.hydraValasztott()) : MODELS[model][0];
 function drawMenu() {
-  const r = Csepp.regi(), l = [...MODELS.map((m, i) => [i, m[0], m[1], i === model && !(i === 1 && r)]), [2, REGI_SOR[0] + '<span class="regi">régi</span>', REGI_SOR[1], model === 1 && r]];
+  const r = Csepp.regi(), v = Csepp.hydraValasztott(), h = model === 1 && !r, l = [[0, MODELS[0][0], MODELS[0][1], model === 0], [1, 'Hydra 1.1', MODELS[1][1], h && v === '1.1'], [3, ...V12_SOR(), h && v === '1.2'], [2, REGI_SOR[0] + '<span class="regi">régi</span>', REGI_SOR[1], model === 1 && r]];
   $('#menu').innerHTML = l.map(([i, n, s, on]) => `<button data-i="${i}"><b>${n}${on ? '<span class="chk">✓</span>' : ''}</b><span>${s}</span></button>`).join('');
 }
 async function setModel(i) {
-  const r = i === 2; if (i === 2) i = 1;
+  const r = i === 2, v = i === 3 ? '1.2' : i === 1 ? '1.1' : null; if (i >= 2) i = 1;
   if (i === 1 && r !== Csepp.regi()) { await Csepp.regiValt(r); await kisLeall(); }
+  if (v && v !== Csepp.hydraValasztott()) { const elotte = Csepp.v12(); await Csepp.verAllit(v); if (Csepp.v12() !== elotte) await kisLeall(); gepRajz(); }
   model = i; store.set('hgws_hydra_modell', String(i)); $('#modelName').textContent = modelNev();
 }
 $('#modelName').textContent = modelNev();
@@ -689,7 +692,9 @@ function kerdezLetolt(t) {
 /* ---------- közös gépek: béta tesztelők megoszthatják a gépüket; telefonról / gyenge gépről (vagy letöltés nélkül) oda megy a kérdés.
    Csak a kész válasz jön vissza (nincs szavankénti írás) – kérésenként 4 Firestore-írás ---------- */
 let gepek = [], ado = null, adoAll = { n: 0, fut: false };
-const kozosKell = async () => gepek.some(x => x.uid !== api.me.uid) && !Csepp.regi() && !kisKesz && (Csepp.mobil() || !(await Csepp.letoltve('hydra')));
+// gépen, ha az 1.2 a választott, csak 1.2-es közös gépre megyünk (különben inkább letöltjük); telefonon az 1.1-es gép is jó
+const masGepek = () => gepek.filter(x => x.uid !== api.me.uid);
+const kozosKell = async () => masGepek().length && !Csepp.regi() && !kisKesz && (Csepp.mobil() || (!(await Csepp.letoltve('hydra')) && (!Csepp.v12() || masGepek().some(x => x.v === '1.2'))));
 async function kozosProbal(t) {
   if (!(await kozosKell())) return null;
   const g = kisGond; if (cur === t && !$('#thinking')) showThinking();
@@ -698,7 +703,9 @@ async function kozosProbal(t) {
   g.lep(`Közös gépet keresek (${gepek.filter(x => x.uid !== api.me.uid).length} online)…`);
   let r = null;
   try {
-    r = await api.kozosKer({ nev: api.me.name, q, hist, mely: HM.mely(), tilt: HM.tiltLista(), dupla: Csepp.dupla(), melyB: HM.melyBeall() },
+    const kert = Csepp.hydraValasztott(), v = kert === '1.2' && masGepek().some(x => x.v === '1.2') ? '1.2' : '1.1';
+    if (kert === '1.2' && v === '1.1') g.info('Nincs Hydra 1.2-es közös gép – az 1.1 válaszol');
+    r = await api.kozosKer({ nev: api.me.name, q, hist, mely: HM.mely(), tilt: HM.tiltLista(), dupla: Csepp.dupla(), melyB: HM.melyBeall(), v },
       { felvette: nev => { g.kesz(`${nev} gépe vállalta`); g.lep(`${nev} gépén gondolkodom…`); } });
   } catch (e) { console.warn('Hydra – közös gép:', e); }
   if (!r?.text) { g.kesz('Nem jött válasz a közös gépről – itt válaszolok'); return null; }
@@ -727,7 +734,8 @@ async function tavoliGen(req) {
 }
 function gepRajz() {
   const masok = gepek.filter(x => x.uid !== api.me.uid), b = $('#gepBtn'), c = $('#gepDb');
-  c.hidden = !masok.length; c.textContent = `🖥️ ${masok.length} közös gép`;
+  const k12 = masok.filter(x => x.v === '1.2').length;
+  c.hidden = !masok.length; c.textContent = `🖥️ ${masok.length} közös gép${k12 ? ` · ${k12}× 1.2` : ''}`;
   b.hidden = !api.me.beta; b.classList.toggle('on', !!ado);
   b.textContent = ado ? `🖥️ Megosztva${adoAll.n ? ' · ' + adoAll.n : ''}${adoAll.fut ? ' · dolgozik' : ''}` : '🖥️ Gépem megosztása';
 }
@@ -738,7 +746,7 @@ async function adoValt() {
   toast('Betöltöm a modellt a megosztáshoz…');
   try { await loadKis(); } catch (e) { console.warn(e); toast('Nem sikerült betölteni a modellt'); return; }
   adoZar = await Csepp.ebren();   // a képernyő ne aludjon el, amíg megosztasz
-  ado = api.adoIndit(api.me, tavoliGen, a => { adoAll = a; gepRajz(); });
+  ado = api.adoIndit(api.me, tavoliGen, a => { adoAll = a; gepRajz(); }, () => Csepp.v12() ? '1.2' : '1.1');
   store.set('hgws_hydra_ado', '1'); gepRajz(); toast('🖥️ A géped megosztva – amíg ez a lap nyitva van, mások kérdéseire is válaszol');
 }
 $('#gepBtn').onclick = adoValt;

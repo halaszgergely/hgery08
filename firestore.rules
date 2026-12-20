@@ -602,14 +602,14 @@ service cloud.firestore {
     }
     match /hydragep/{uid} {
       allow read: if signedIn();
-      allow create, update: if request.auth.uid == uid && betaGep() && request.resource.data.keys().hasOnly(['nev', 'at', 'on', 'n'])
+      allow create, update: if request.auth.uid == uid && betaGep() && request.resource.data.keys().hasOnly(['nev', 'at', 'on', 'n', 'v'])
         && request.resource.data.at == request.time && request.resource.data.on is bool && request.resource.data.n is int
         && request.resource.data.nev is string && request.resource.data.nev.size() <= 40;
       allow delete: if request.auth.uid == uid || perm('moderate') || hydraAdmin();
     }
     match /hydrareq/{id} {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || betaGep());
-      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid', 'nev', 'q', 'hist', 'mely', 'tilt', 'dupla', 'melyB', 'st', 'at'])
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid', 'nev', 'q', 'hist', 'mely', 'tilt', 'dupla', 'melyB', 'v', 'st', 'at'])
         && request.resource.data.uid == request.auth.uid && request.resource.data.st == 'var' && request.resource.data.at == request.time
         && request.resource.data.q is string && request.resource.data.q.size() >= 1 && request.resource.data.q.size() <= 4000
         && request.resource.data.hist is list && request.resource.data.hist.size() <= 14
