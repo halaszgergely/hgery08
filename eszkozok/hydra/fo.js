@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612201035';
-import * as HM from '../../js/hydramem.js?v=202612201035';
-import * as Kozos from '../../js/hydrakozos.js?v=202612201035';
-import { halo } from './halo.js?v=202612201035';
+import * as Csepp from '../../js/csepp.js?v=202612201050';
+import * as HM from '../../js/hydramem.js?v=202612201050';
+import * as Kozos from '../../js/hydrakozos.js?v=202612201050';
+import { halo } from './halo.js?v=202612201050';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -150,7 +150,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612201035');
+  const core = await import('../../js/core.js?v=202612201050');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -629,13 +629,14 @@ async function emlekElo(kerdes, g, w, o = {}) {
   const elo = o.elo || HM.elohiv(), K = elo === 'tema' || (elo === 'auto' && nagy) ? HM.klaszterekhez(ml, kerdes, { max: KLMAX }) : null;   // előhívás: témák vagy egyes emlékek
   if (o.mely ?? HM.mely()) {
     // Mély gondolkodás: legfeljebb 20 emlék ellenőrzése (2–3 alig használttal), a modell válogat
-    const B = { ...HM.melyBeall(), ...(o.melyB || {}) }, N = nagy ? Math.max(B.atnez, Csepp.mobil() ? 25 : 150) : B.atnez;
-    const J = K?.lista.length ? { lista: K.lista, alig: new Set() } : HM.melyJeloltek(ml, kerdes, { atnez: N }); alig = J.alig;
-    if (K?.lista.length) g.kesz(HM.klaszterUzenet(K));
+    const B = { ...HM.melyBeall(), ...(o.melyB || {}) }, N = nagy && !B.kezi ? Math.max(B.atnez, Csepp.mobil() ? 25 : 150) : B.atnez;   // kézzel beállítva: pontosan annyi
+    // témákból (klaszterekből) válogat; ha azok kevesebbet adnak, mint amennyit átnézni kell, a legjobb egyéb jelöltekkel tölti fel
+    const J0 = HM.melyJeloltek(ml, kerdes, { atnez: N }), J = K?.lista.length ? { lista: (B.kezi ? K.lista.slice(0, N) : K.lista).concat(J0.lista.filter(m => !K.lista.some(x => x.id === m.id))).slice(0, Math.max(N, B.kezi ? 0 : K.lista.length)), alig: J0.alig } : J0; alig = J.alig;
+    if (K?.lista.length) g.info(HM.klaszterUzenet(K));
     g.kesz(`Mély gondolkodás: ${J.lista.length} emlék átnézése${alig.size ? ` (${alig.size} alig használt)` : ''}`);
     g.lep('Kiválogatom, mi tartozik ide…');
     const v = J.lista.length ? await Csepp.emlekSzures(kerdes, J.lista.map(m => m.text), { m: w, zar: false, g }) : [];
-    used = HM.melyVegleg(J, v || [], { min: v === null ? Math.max(B.min, 3) : B.min, max: K?.lista.length ? KLMAX : nagy ? BOVMAX : Csepp.mobil() ? 4 : 6 });   // legalább B.min emlék (kézzel állítható)
+    used = HM.melyVegleg(J, v || [], { min: v === null ? Math.max(B.min, 3) : B.min, max: B.kezi ? Math.max(N, B.min) : K?.lista.length ? KLMAX : nagy ? BOVMAX : Csepp.mobil() ? 4 : 6 });   // legalább B.min emlék (kézzel állítható)
     g.kesz(v === null ? `Nem sikerült válogatni – a legjobb ${used.length} emlék` : used.length ? `${used.length} ide tartozót választottam` : 'Egyik sem tartozik ide');
   } else {
     used = K?.lista.length ? K.lista : HM.valaszhoz(ml, kerdes, { nev: o.nev || api.me.name, bov: nagy, max: BOVMAX });
