@@ -52,12 +52,13 @@ export function rangsor(mems, text, o = {}) {
   const q = kulcsok(text), N = mems.length || 1, df = new Map();
   for (const m of mems) for (const k of new Set(m.kw || kulcsok(m.text))) df.set(k, (df.get(k) || 0) + 1);
   const kozv = new Map(), byId = new Map(mems.map(m => [m.id, m]));
-  for (const m of mems) {
+  // ha csak gyakori szóra van találat (pl. egy név, ami az emlékek harmadában szerepel), akkor azokat is beengedjük
+  for (let laza = 0; laza < 2 && !kozv.size; laza++) for (const m of mems) {
     if (!o.mind && kiesett(m)) continue;
     const kw = new Set(m.kw || kulcsok(m.text));
     let egyezes = 0, ritka = 0;
     for (const k of q) { const s = egyezik(k, kw); if (!s) continue; const d = df.get(s) || 1; egyezes += Math.log(1 + N / d); if (N < 12 || d / N < 0.3) ritka++; }
-    if (q.length && !ritka) continue;
+    if (q.length && !ritka && !(laza && egyezes)) continue;
     let p = (q.length ? egyezes / Math.sqrt(Math.max(3, kw.size)) : 1) * suly(m);
     if (m.src === 'kert') p *= 1.1;
     if (m.ai === 'neptun') p *= 1.15;   // Neptun (a legerősebb modell) emlékei kicsit többet érnek
@@ -124,9 +125,21 @@ export function rola(mems, nev, n = 6) {
   const l = N.length >= 2 && N !== 'vendeg' ? mems.filter(m => !kiesett(m) && ezt(m)) : [];
   return (l.length ? l : mems.filter(m => !kiesett(m))).sort((a, b) => netto(b) - netto(a) || (b.uses || 0) - (a.uses || 0) || (b.atMs || 0) - (a.atMs || 0)).slice(0, n);
 }
+/* kell-e sok emlék? ha a kérdés részletes leírást kér (o.hosszu), az emlékekről / a kérdezőről szól, vagy sok erős találat van.
+   Ilyenkor a bővített keret (o.max, alap 40) – a sok emléket a válaszadó kötegekben dolgozza fel (Csepp.emlekFeldolgoz) */
+export const BOV_RE = /mindent|minden(?:r[oő]l|t)|[oö]sszes|r[eé]szletes|b[oő]vebb|mes[eé]lj|mit tudsz|foglald [oö]ssze|[oö]sszefoglal|ki (?:az|ez|volt)|mi(?:t|ről) tud|le[ií]r/i;
+export function sokKell(mems, text, o = {}) {
+  if (!kulcsok(text).length && !emlekKerdes(text)) return false;
+  if (o.hosszu || BOV_RE.test(String(text || '')) || emlekKerdes(text)) return true;
+  const r = rangsor(mems, text, o).filter(m => m.pont >= (o.min ?? 0.35));
+  return r.length > (o.n ?? 5) && r.filter(m => m.pont >= r[0].pont * 0.5).length > (o.n ?? 5);
+}
 export function valaszhoz(mems, text, o = {}) {
   // csak töltelékszavas kérdésnél (nincs kulcsszó) nincs találat – a kulcsszó nélküli rangsor csak a vezérlőpulti listához való
-  const l = kulcsok(text).length ? rangsor(mems, text, o).filter(m => m.pont >= (o.min ?? 0.35)).slice(0, o.n ?? 5) : [];
+  // bővítve (o.bov): minden elég erős találat (a legjobb negyede fölött), legfeljebb o.max
+  const r0 = kulcsok(text).length ? rangsor(mems, text, o) : [];
+  const l = o.bov ? r0.filter(m => m.pont >= Math.max(0.25, (r0[0]?.pont || 0) * 0.25)).slice(0, o.max ?? 40) : r0.filter(m => m.pont >= (o.min ?? 0.35)).slice(0, o.n ?? 5);
+  if (o.bov && emlekKerdes(text)) { const ki = new Set(l.map(m => m.id)); return [...l, ...rola(mems, o.nev || '', o.max ?? 40).filter(m => !ki.has(m.id))].slice(0, o.max ?? 40); }
   if (!emlekKerdes(text)) return l;
   const ki = new Set(l.map(m => m.id));
   return [...l, ...rola(mems, o.nev || '', o.n ?? 5).filter(m => !ki.has(m.id))].slice(0, Math.max(o.n ?? 5, 6));

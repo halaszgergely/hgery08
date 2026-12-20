@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612200132';
-import * as HM from '../../js/hydramem.js?v=202612200132';
-import { halo } from './halo.js?v=202612200132';
+import * as Csepp from '../../js/csepp.js?v=202612200142';
+import * as HM from '../../js/hydramem.js?v=202612200142';
+import { halo } from './halo.js?v=202612200142';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -133,7 +133,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612200132');
+  const core = await import('../../js/core.js?v=202612200142');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -558,24 +558,27 @@ async function kisGen(t) {
   g.lep('Emlékeket keresek…');
   const ml = await Promise.race([memek(), new Promise(r => setTimeout(() => r(mems), 4000))]).catch(() => []);
   let alig = new Set();
+  // sok emlék csak akkor, ha kell (részletes leírás, „mit tudsz róla”, vagy sok erős találat) – ilyenkor kötegekben dolgozza fel
+  const nagy = HM.sokKell(ml, kerdes, { hosszu: Csepp.hosszuKell(kerdes) }), BOVMAX = Csepp.mobil() ? 15 : 40;
   if (HM.mely()) {
     // Mély gondolkodás: legfeljebb 20 emlék ellenőrzése (2–3 alig használttal), a modell válogat
-    const B = HM.melyBeall(), J = HM.melyJeloltek(ml, kerdes, { atnez: B.atnez }); alig = J.alig;
+    const B = HM.melyBeall(), J = HM.melyJeloltek(ml, kerdes, { atnez: nagy ? Math.max(B.atnez, Csepp.mobil() ? 25 : 50) : B.atnez }); alig = J.alig;
     g.kesz(`Mély gondolkodás: ${J.lista.length} emlék átnézése (${alig.size} alig használt)`);
     g.lep('Kiválogatom, mi tartozik ide…');
     const v = J.lista.length ? await Csepp.emlekSzures(kerdes, J.lista.map(m => m.text), { m: w, zar: false }) : [];
-    kisUsed = HM.melyVegleg(J, v || [], { min: v === null ? Math.max(B.min, 3) : B.min, max: Csepp.mobil() ? 4 : 6 });   // legalább B.min emlék (kézzel állítható)
+    kisUsed = HM.melyVegleg(J, v || [], { min: v === null ? Math.max(B.min, 3) : B.min, max: nagy ? BOVMAX : Csepp.mobil() ? 4 : 6 });   // legalább B.min emlék (kézzel állítható)
     g.kesz(v === null ? `Nem sikerült válogatni – a legjobb ${kisUsed.length} emlék` : kisUsed.length ? `${kisUsed.length} ide tartozót választottam` : 'Egyik sem tartozik ide');
   } else {
-    kisUsed = HM.valaszhoz(ml, kerdes, { nev: api.me.name });
-    g.kesz(kisUsed.length ? `${kisUsed.length} ide tartozó emléket találtam` : 'Nem találtam ide tartozó emléket');
+    kisUsed = HM.valaszhoz(ml, kerdes, { nev: api.me.name, bov: nagy, max: BOVMAX });
+    g.kesz(kisUsed.length ? `${kisUsed.length} ide tartozó emléket találtam${kisUsed.length > 6 ? ' – sok kell ehhez, kötegekben dolgozom fel' : ''}` : 'Nem találtam ide tartozó emléket');
   }
-  for (const m of kisUsed) g.info((m.kozvetlen ? '' : '↳ ') + (m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text) + (alig.has(m.id) ? ' (alig használt)' : ''));
+  if (kisUsed.length > 8) g.info(`…és még ${kisUsed.length - 8} emlék`);
+  for (const m of kisUsed.slice(0, 8)) g.info((m.kozvetlen ? '' : '↳ ') + (m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text) + (alig.has(m.id) ? ' (alig használt)' : ''));
   // több emlék: előbb egységes következtetés belőlük, a válasz ebből készül
   let ossz = '';
   if (kisUsed.length >= 2) {
     g.lep('Összegzem, amit tudok…');
-    ossz = await Csepp.emlekOsszegzes(kerdes, kisUsed.map(m => m.text), { m: w, zar: false, hossz: Csepp.mobil() ? 250 : 400 });
+    ossz = await Csepp.emlekFeldolgoz(kerdes, kisUsed.map(m => m.text), { m: w, zar: false, hossz: Csepp.mobil() ? 250 : 400, g });
     g.kesz(ossz ? 'Összegeztem: „' + (ossz.length > 110 ? ossz.slice(0, 108) + '…' : ossz) + '”' : 'Nincs közös következtetés');
   }
   const szem = szemOf('csepp'), maxT = Csepp.tokenKeret(kerdes);

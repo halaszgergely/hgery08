@@ -124,7 +124,7 @@ export const tokMp = (tok, ms) => (tok / Math.max(.3, ms / 1000)).toFixed(1).rep
 let foglalt = Promise.resolve();
 export function kizar(fn) { const p = foglalt.then(fn, fn); foglalt = p.catch(() => {}); return p; }
 /* emlékek a rendszerutasításhoz (a hydramem.js rangsorából) */
-export const emlekBlokk = l => l?.length ? '\nAmit korábbi beszélgetésekből tudsz (csak akkor használd, ha ide tartozik):\n' + l.map(t => '- ' + String(t).slice(0, 600)).join('\n') : '';
+export const emlekBlokk = l => l?.length ? '\nAmit korábbi beszélgetésekből tudsz (csak akkor használd, ha ide tartozik):\n' + l.slice(0, 6).map(t => '- ' + String(t).slice(0, 600)).join('\n') : '';
 export const betoltve = (tip = 'hydra') => !!w && wTip === tip;
 /* Mély gondolkodás: a jelölt emlékek közül a modell kiválogatja, melyik segít a kérdésben (egy hívás, csak sorszámok).
    Visszaad: a kiválasztottak indexei · null, ha nem értelmezhető a válasz (akkor marad a sima rangsor) */
@@ -137,7 +137,7 @@ export async function emlekSzures(kerdes, lista, o = {}) {
     // o.zar === false: a hívó már a kizárt részben fut (különben holtpont lenne)
     const fut = async () => {
       const m = o.m || await modell(o.prog, o.tip || 'hydra');
-      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Emlékeket válogatsz egy kérdéshez. Csak sorszámokat írsz, vagy azt, hogy SEMMI.' }, { role: 'user', content: u }], max_tokens: 40, temperature: 0.1 });
+      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Emlékeket válogatsz egy kérdéshez. Csak sorszámokat írsz, vagy azt, hogy SEMMI.' }, { role: 'user', content: u }], max_tokens: 140, temperature: 0.1 });
       const t = gondolatNelkul(r?.choices?.[0]?.message?.content || '');
       if (/semmi/i.test(t)) return [];
       const l = [...new Set((t.match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= lista.length).map(n => n - 1))];
@@ -148,7 +148,41 @@ export async function emlekSzures(kerdes, lista, o = {}) {
 }
 /* emlékek összegzése: ha több emlék került elő, a modell előbb egységes következtetést ír belőlük a kérdéshez,
    és a válasz ebből készül (nem a nyers listából). '' = nincs közös, ide tartozó következtetés. o.zar === false: a hívó már a kizárt részben fut */
-export const osszBlokk = t => '\nAmit a korábbi beszélgetésekből tudsz, összegezve (csak akkor használd, ha ide tartozik): ' + String(t).slice(0, 1200);
+/* az összegzés legfeljebb ennyi karakter a rendszerutasításban (sok emléknél a jegyzetek is ide férnek, a válasz helye mellett) */
+export const osszMax = () => mobil() ? 900 : 2400;
+export const osszBlokk = t => '\nAmit a korábbi beszélgetésekből tudsz, összegezve (csak akkor használd, ha ide tartozik):\n' + String(t).slice(0, osszMax());
+/* sok emlék (több, mint 6) feldolgozása kötegekben: minden köteg a kérdéshez tartozó tényeket adja pontokba szedve
+   (név, szám, időpont marad), a jegyzetekből lesz az összegzés; ha túl hosszú, egy utolsó körben tömörít.
+   Így 30–40 emlék is belefér, a kontextus nem telik be. o.g: gondolatmenet (lépések) · o.zar === false: a hívó már a kizárt részben fut */
+export async function emlekFeldolgoz(kerdes, lista, o = {}) {
+  if (lista.length <= 6) return emlekOsszegzes(kerdes, lista, o);
+  const q = String(kerdes).replace(/@(?:Hydra|Harmat)\b/gi, '').slice(0, 500), keret = mobil() ? 2000 : 5200, egy = mobil() ? 300 : 600;
+  const kotegek = []; let k = [], n = 0;
+  for (const t of lista) { const s = String(t).replace(/\s+/g, ' ').slice(0, egy); if (k.length && n + s.length > keret) { kotegek.push(k); k = []; n = 0; } k.push(s); n += s.length; }
+  if (k.length) kotegek.push(k);
+  const hiv = async (sys, u, max_tokens) => {
+    const fut = async () => { const m = o.m || await modell(o.prog, o.tip || 'hydra'); const r = await m.createChatCompletion({ messages: [{ role: 'system', content: sys }, { role: 'user', content: u }], max_tokens, temperature: 0.2 }); return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim(); };
+    return o.zar === false ? fut() : kizar(fut);
+  };
+  const jegyz = [];
+  try {
+    for (let i = 0; i < kotegek.length; i++) {
+      o.g?.lep(`Feldolgozom az emlékeket (${i + 1}/${kotegek.length})…`);
+      const t = await hiv('Emlékekből kigyűjtöd a kérdéshez tartozó tényeket.', `Kérdés: ${q}\n\nEmlékek:\n` + kotegek[i].map(s => '- ' + s).join('\n')
+        + '\n\nÍrd ki pontokba („- ” jellel) az összes tényt, ami a kérdéshez tartozik, tömören, de minden név, szám és időpont maradjon meg. Ami nem tartozik ide, hagyd ki. Ha semmi, írd: SEMMI.', mobil() ? 220 : 380);
+      const sorok = t.split('\n').map(s => s.trim()).filter(s => s.length > 4 && !/^semmi\b/i.test(s));
+      jegyz.push(...sorok.map(s => s.startsWith('-') ? s : '- ' + s));
+      o.g?.kesz(`${i + 1}/${kotegek.length}. köteg: ${sorok.length} ide tartozó tény`);
+    }
+  } catch (e) { console.warn('Hydra – emlékfeldolgozás:', e); }
+  let ki = [...new Set(jegyz)].join('\n');
+  if (ki.length > osszMax()) {
+    o.g?.lep('Tömörítem a jegyzeteket…');
+    try { const t = await hiv('Jegyzeteket tömörítesz egy kérdéshez, információvesztés nélkül.', `Kérdés: ${q}\n\nJegyzetek:\n${ki.slice(0, mobil() ? 2400 : 6000)}\n\nVond össze az ismétlődőket, és írd ki pontokba („- ” jellel), legfeljebb ${Math.round(osszMax() / 6)} szóban. Minden név, szám és időpont maradjon meg.`, mobil() ? 320 : 900); if (t.length > 20) ki = t; } catch (e) { console.warn(e); }
+    o.g?.kesz('Jegyzetek tömörítve');
+  }
+  return ki.slice(0, osszMax());
+}
 export async function emlekOsszegzes(kerdes, lista, o = {}) {
   if (lista.length < 2) return '';
   const u = `Kérdés: ${String(kerdes).replace(/@(?:Hydra|Harmat)\b/gi, '').slice(0, 600)}\n\nAmit korábbról tudsz:\n` + lista.map(t => '- ' + String(t).replace(/\s+/g, ' ').slice(0, o.hossz || 400)).join('\n')
