@@ -90,7 +90,8 @@ const lsSzam = k => { try { return +localStorage.getItem(k) || 0; } catch (_) { 
 export const ctxFelso = () => Math.min(meretek().at(-1), lsSzam(CTX_MAX) || Infinity);
 export const ctxCel = () => { const M = meretek(); let c = Math.max(M[0], lsSzam(CTX) || 0); if (dupla()) c = Math.max(c, M[1]); return Math.min(c, ctxFelso()); };
 /* mennyi kell (token) → a legkisebb elég nagy méret, ha a gép bírja; null, ha nem lehet nagyobb */
-export function ctxKovetkezo(kell, most) { const n = meretek().find(x => x >= kell && x > most) || meretek().filter(x => x > most).at(-1); return n && n <= ctxFelso() ? n : null; }
+export function ctxKovetkezo(kell, most) {
+  if (most < meretek()[0]) return null;   // óvatos (visszalépett) szinten fut: ott a kontextus rögzített, újratöltés nem segítene const n = meretek().find(x => x >= kell && x > most) || meretek().filter(x => x > most).at(-1); return n && n <= ctxFelso() ? n : null; }
 export function ctxBeallit(n) { try { localStorage.setItem(CTX, String(n)); } catch (_) {} }
 export const profil = () => { const d = dupla(), n_ctx = ctxCel(); return mobil() ? { n_ctx, max_tokens: d ? 2000 : 1000, hist: 10 } : { n_ctx, max_tokens: d ? 4800 : 2400, hist: 14 }; };
 /* a kéréshez szükséges kontextus (rendszerutasítás + előzmény + válaszkeret) */
