@@ -1,30 +1,30 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612202201';
-import * as Tema from './tema.js?v=202612202201';
+import { lang as curLang, setLang } from './i18n.js?v=202612202256';
+import * as Tema from './tema.js?v=202612202256';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612202201';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612202201';
-import * as Admin from './admin.js?v=202612202201';
-import * as Browse from './browse.js?v=202612202201';
-import * as Notif from './notif.js?v=202612202201';
-import * as Profile from './profile.js?v=202612202201';
-import * as Party from './party.js?v=202612202201';
-import * as Premier from './premier.js?v=202612202201';
-import * as Ideas from './ideas.js?v=202612202201';
-import * as Player from './player.js?v=202612202201';
-import * as Cmdk from './cmdk.js?v=202612202201';
-import * as Stk from './stickers.js?v=202612202201';
-import * as Csepp from './csepp.js?v=202612202201';
-import * as HM from './hydramem.js?v=202612202201';
-import * as Kozos from './hydrakozos.js?v=202612202201';
-import * as Friends from './friends.js?v=202612202201';
-import * as Bo from './bo-ui.js?v=202612202201';
-import * as Tabs from './tabs.js?v=202612202201';
-import * as Eszkozok from './eszkozok.js?v=202612202201';
-import { bootOut, pageIn, I } from './fx.js?v=202612202201';
-import * as Settings from './beallitasok.js?v=202612202201';
-import * as JB from './jatek-beall.js?v=202612202201';
-import * as EB from './eszkoz-beall.js?v=202612202201';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612202256';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612202256';
+import * as Admin from './admin.js?v=202612202256';
+import * as Browse from './browse.js?v=202612202256';
+import * as Notif from './notif.js?v=202612202256';
+import * as Profile from './profile.js?v=202612202256';
+import * as Party from './party.js?v=202612202256';
+import * as Premier from './premier.js?v=202612202256';
+import * as Ideas from './ideas.js?v=202612202256';
+import * as Player from './player.js?v=202612202256';
+import * as Cmdk from './cmdk.js?v=202612202256';
+import * as Stk from './stickers.js?v=202612202256';
+import * as Csepp from './csepp.js?v=202612202256';
+import * as HM from './hydramem.js?v=202612202256';
+import * as Kozos from './hydrakozos.js?v=202612202256';
+import * as Friends from './friends.js?v=202612202256';
+import * as Bo from './bo-ui.js?v=202612202256';
+import * as Tabs from './tabs.js?v=202612202256';
+import * as Eszkozok from './eszkozok.js?v=202612202256';
+import { bootOut, pageIn, I } from './fx.js?v=202612202256';
+import * as Settings from './beallitasok.js?v=202612202256';
+import * as JB from './jatek-beall.js?v=202612202256';
+import * as EB from './eszkoz-beall.js?v=202612202256';
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
 
@@ -1049,7 +1049,7 @@ class Chat {
     const ph = this.kind === 'chan' ? `Üzenet a #${this.chan.name} csatornára` : `Üzenet ${this.conv ? (this.conv.type === 'group' ? 'a csoportnak' : '@' + convName(this.conv) + ' részére') : ''}`;
     const prevText = $('#mtext')?.value || '';
     c.innerHTML = `${this.reply ? `<div class="replybar"><i class="ic ic-reply"></i> <span>Válasz neki: <b>${esc(U(this.reply.uid).name)}</b> — ${esc((this.reply.text || '🎬').slice(0, 80))}</span><button class="ibtn" id="rx" style="width:26px;height:26px"><i class="ic ic-x"></i></button></div>` : ''}
-      <div class="melysav" id="melySav" hidden><button class="melykap" id="cMely" type="button" aria-pressed="false"><span class="kap"></span>🧠 Mély gondolkodás</button><span class="melypar" id="melyPar" hidden><label>Átnéz <input id="melyN" type="number" min="5" max="200"></label><label>Legalább <input id="melyMin" type="number" min="0" max="10"> emlék</label></span><button class="melykap" id="cDupla" type="button" aria-pressed="false"><span class="kap"></span>📏 Dupla hossz</button><button class="melykap pontkap" id="cPont" type="button">🎯 Pontosítás<b id="cPontDb"></b></button><span class="melypar pontpar" id="pontPar" hidden><label>Kihagyás <input id="pontKi" placeholder="pl. garma birodalom, …" autocomplete="off"></label><span class="elosav" id="eloSav">Előhívás <button type="button" data-e="auto">Auto</button><button type="button" data-e="tema">Témák</button><button type="button" data-e="emlek">Emlékek</button></span></span></div>
+      <div class="melysav" id="melySav" hidden><button class="melykap" id="cMely" type="button" aria-pressed="false"><span class="kap"></span>🧠 Mély gondolkodás</button><span class="melypar" id="melyPar" hidden><label>Átnéz <input id="melyN" type="number" min="5" max="200"></label><label>Legalább <input id="melyMin" type="number" min="0" max="10"> emlék</label></span><button class="melykap" id="cDupla" type="button" aria-pressed="false"><span class="kap"></span>📏 Dupla hossz</button><button class="melykap" id="cJegyez" type="button" aria-pressed="false"><span class="kap"></span>📝 Jegyezd meg</button><button class="melykap pontkap" id="cPont" type="button">🎯 Pontosítás<b id="cPontDb"></b></button><span class="melypar pontpar" id="pontPar" hidden><label>Kihagyás <input id="pontKi" placeholder="pl. garma birodalom, …" autocomplete="off"></label><span class="elosav" id="eloSav">Előhívás <button type="button" data-e="auto">Auto</button><button type="button" data-e="tema">Témák</button><button type="button" data-e="emlek">Emlékek</button></span></span></div>
       <div class="cbox"><button class="ibtn" id="cFilm" title="Film megosztása"><i class="ic ic-clapperboard"></i></button><button class="ibtn" id="cMus" title="Zene megosztása"><i class="ic ic-music"></i></button><button class="ibtn" id="cEmo" title="Emoji és matricák" aria-label="Emoji és matricák"><i class="ic ic-smile"></i></button><button class="ibtn" id="cPoll" title="Szavazás"><i class="ic ic-chart-column"></i></button>
       <textarea id="mtext" rows="1" maxlength="4000" placeholder="${esc(ph)}"></textarea><button class="ibtn send" id="cSend" title="Küldés" disabled><i class="ic ic-send-horizontal"></i></button></div>
       <div class="chint"><span>Enter: küldés · Shift+Enter: új sor · @név: megemlítés</span><span>**félkövér** *dőlt* \`kód\`</span></div>`;
@@ -1071,6 +1071,9 @@ class Chat {
     const dup = () => { const on = Csepp.dupla(); $('#cDupla').classList.toggle('on', on); $('#cDupla').setAttribute('aria-pressed', on); };
     $('#cDupla').onclick = async () => { if (Object.values(this.aiBusy || {}).some(Boolean)) return toast('Várd meg, amíg befejezi a választ'); await Csepp.duplaAllit(!Csepp.dupla()); dup(); ta.focus(); };
     dup();
+    const jegy = () => { const on = HM.jegyez(); $('#cJegyez').classList.toggle('on', on); $('#cJegyez').setAttribute('aria-pressed', on); };
+    $('#cJegyez').onclick = () => { HM.jegyezAllit(!HM.jegyez()); jegy(); ta.focus(); };
+    jegy();
     // Pontosítás: tiltólista (közös a Hydra oldallal)
     const pont = () => { const n = HM.tiltLista().length, e = HM.elohiv(); $('#cPont').classList.toggle('on', !!n || e !== 'auto'); $('#cPontDb').textContent = [n || '', { tema: 'Témák', emlek: 'Emlékek' }[e] || ''].filter(Boolean).map(x => ' ' + x).join(' ·');
       for (const x of $('#eloSav').querySelectorAll('[data-e]')) x.classList.toggle('on', x.dataset.e === e); };
@@ -1170,11 +1173,12 @@ class Chat {
   }
   async send(film = null, textIn = null, track = null) {
     const ta = $('#mtext');
-    const text = (textIn ?? ta?.value ?? '').trim();
+    let text = (textIn ?? ta?.value ?? '').trim();
     if (!text && !film && !track) return;
     // @Hydra: ha a modell még nincs letöltve ezen a gépen, előbb rákérdezünk (~1 GB); „Nem” → az üzenet nem megy el
     // ha egy AI üzenetére válaszolnak, az olyan, mintha megszólítanák (@-olnák)
     const valaszAI = textIn == null && !S.guest ? this.reply?.bot || null : null, szolit = k => HELYI[k].re.test(text) || valaszAI === k;
+    if (textIn == null && text && HM.jegyez() && szolit('hydra')) text = HM.jegyezElo(text);   // 📝 Jegyezd meg: a Hydrának szóló üzenet elé
     const le = {};   // melyik helyi AI-hoz egyezett bele a letöltésbe
     for (const [k, h] of Object.entries(HELYI)) {
       if (!szolit(k) || S.guest) continue;
