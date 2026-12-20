@@ -252,6 +252,14 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 .memlist details.tema[open]{padding-bottom:6px}.memlist details.tema .memrow{margin:0 6px 6px}
 .memlist details.tema.egyeb>summary b{color:var(--muted);font-weight:500}
 .memlist details.tema>summary .tdel{margin-left:4px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);font-size:12px;background:rgba(0,0,0,.2)}
+.bontas button.huj{margin-left:auto;color:#cfe8ff;border-color:rgba(58,167,255,.5)}
+.halmazp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px;padding:8px;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.2);font-size:12px;color:var(--muted)}
+.halmazp input{flex:1 1 140px;min-width:0;padding:6px 9px;border-radius:9px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:inherit;font:inherit;font-size:13px}
+.halmazp select{background:rgba(0,0,0,.3);color:#fff;border:1px solid var(--line);border-radius:8px;padding:3px}
+.halmazp .pill{padding:4px 11px}
+.halmazp #hTorol.bad{color:#ffb3a6;border-color:rgba(255,120,100,.5)}
+.halmazp i{font-style:normal;color:#ffb3a6}
+.memlist details.tema>summary .hedit{margin-left:4px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);font-size:12px;background:rgba(0,0,0,.2)}
 .memlist details.tema>summary .tdel.bad,#temaDel.bad{color:#ffb3a6;border-color:rgba(255,120,100,.5)}
 /* rendrakás */
 #mem .amh{flex-wrap:wrap;row-gap:8px}#mem .amh .pill{white-space:nowrap}
@@ -380,7 +388,8 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
     <div class="amh"><span class="logo"></span><b>🧠 Emlékek</b><i id="memDb" style="margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)"></i><button class="pill" id="memVendeg" hidden style="margin-left:8px;padding:4px 11px"></button><button class="pill" id="memRend" hidden style="margin-left:6px;padding:4px 11px">🧹 Rendrakás</button></div>
     <div class="memtop"><div class="seg" id="memSeg"><button data-n="lista" class="on">Lista</button><button data-n="halo">Háló</button></div>
       <input id="memQ" class="memq" placeholder="Keresés témára…" autocomplete="off"></div>
-    <div class="bontas" id="memBontas"><span>Bontás</span><button data-b="osszevont">Összevont</button><button data-b="kozepes">Közepes</button><button data-b="reszletes">Részletes</button></div>
+    <div class="bontas" id="memBontas"><span>Bontás</span><button data-b="osszevont">Összevont</button><button data-b="kozepes">Közepes</button><button data-b="reszletes">Részletes</button><button id="halmazUj" class="huj" hidden>＋ Halmaz</button></div>
+    <div id="halmazP" class="halmazp" hidden><input id="hNev" maxlength="40" placeholder="Név" autocomplete="off"><input id="hKw" placeholder="Kulcsszavak, vesszővel" autocomplete="off"><label>Prioritás <select id="hPrio"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label><button class="pill" id="hMent">Mentés</button><button class="pill" id="hMegse">Mégse</button><button class="pill" id="hTorol" hidden>Halmaz törlése</button><i id="hMsg"></i></div>
     <div id="memList" class="memlist"></div>
     <div id="memHalo" hidden><div class="bontas" id="memMod"><span>Nézet</span><button data-m="szigetek">Szigetek</button><button data-m="szabad">Szabad</button><button data-m="kor">Kör</button><button data-m="idovonal">Idővonal</button><button data-m="nepszeruseg">Népszerűség</button></div><div id="memTemak" class="memtemak"></div><button class="pill" id="temaDel" hidden style="margin:0 0 8px;padding:4px 12px"></button><canvas id="memCv" class="memcv"></canvas><div id="memInfo" class="meminfo" hidden></div></div>
     <div id="memRendP" hidden></div>
@@ -389,5 +398,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612200120"></script>
+<script type="module" src="fo.js?v=202612200131"></script>
 </body></html>
