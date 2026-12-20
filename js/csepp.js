@@ -418,11 +418,12 @@ export async function lapIr(tema, emlekek, o = {}) {
   }
   return ki.join('\n\n');
 }
-export async function emlekKivon(nev, kerdes, valasz, m = null) {
+export async function emlekKivon(nev, kerdes, valasz, m = null, o = {}) {
   if (!m && !w) return '';
   const u = `Beszélgetés:\n${nev}: ${String(kerdes).replace(/@Hydra\b/gi, '').slice(0, 600)}\nHydra: ${String(valasz).slice(0, 600)}\n\n`
     + 'Van ebben valami új, ami később is tartósan hasznos? (tény, vélemény, ízlés, terv, esemény, időpont, kapcsolat – a felhasználóról, másokról, a közösségről, a HGWS-ről vagy a játékokról) '
-    + 'Kevesebb, de értékes: legfeljebb EGY dolgot írj (a legfontosabbat), „- ” jellel kezdve, egységes formában: „Név + állítás.” Csak akkor, ha tényleg tartósan fontos – a legtöbb beszélgetésből nem kell emlék. '
+    + (o.uj ? 'Ez egy ÚJ téma, amiről még semmit nem tudsz: ha van benne bármi, ami később érdekes lehet (a felhasználó szavaiból vagy a válaszból), inkább jegyezd meg. Legfeljebb EGY dolgot írj (a legfontosabbat), „- ” jellel kezdve, egységes formában: „Név + állítás.” '
+      : 'Kevesebb, de értékes: legfeljebb EGY dolgot írj (a legfontosabbat), „- ” jellel kezdve, egységes formában: „Név + állítás.” Csak akkor, ha tényleg tartósan fontos – a legtöbb beszélgetésből nem kell emlék. ')
     + 'Alapból egy rövid mondat (5–20 szó); hosszabb csak akkor, ha maga a tény összetett (pl. több időpont vagy szabály). Ne írd le, miről beszélgettetek vagy mit kérdezett – csak magát a tényt. '
     + 'Minden fontos részlet (név, időpont, szám) maradjon benne, harmadik személyben (pl. „- Levi kedvenc játéka a Kohóvár.”). Ha nincs igazán értékes új tény (csak köszönés, kérdés, általános tudás, átmeneti dolog), írd: NINCS. '
     + 'Ha van megjegyzendő tény, de nem vagy biztos benne (nem egyértelmű, kire vagy mire vonatkozik, hiányzik egy fontos részlet, vagy lehet, hogy csak vicc / feltételezés), ne találgass: emlék helyett írd ezt: „KÉRDÉS: <egy rövid, konkrét kérdés a felhasználónak>”.';
