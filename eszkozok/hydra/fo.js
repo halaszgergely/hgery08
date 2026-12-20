@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612200852';
-import * as HM from '../../js/hydramem.js?v=202612200852';
-import * as Kozos from '../../js/hydrakozos.js?v=202612200852';
-import { halo } from './halo.js?v=202612200852';
+import * as Csepp from '../../js/csepp.js?v=202612200903';
+import * as HM from '../../js/hydramem.js?v=202612200903';
+import * as Kozos from '../../js/hydrakozos.js?v=202612200903';
+import { halo } from './halo.js?v=202612200903';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -150,7 +150,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612200852');
+  const core = await import('../../js/core.js?v=202612200903');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -288,7 +288,7 @@ async function fireApi() {
 // 0: a vezérlőpult válaszol (Zero gépe vagy kézzel) · 1: a látogató böngészőjében fut (a kis modell)
 const MODELS = [['Neptun', 'A legokosabb modellünk összetett feladatokhoz'], ['Hydra', 'Könnyű modell, a te eszközödön fut – mindig elérhető']];
 // a Hydra két változata: 1.1 (Qwen3.5-2B) és 1.2 (Qwen3.5-4B) – a menüben külön sor (data-i 1 és 3)
-const V12_SOR = () => ['Hydra 1.2', Csepp.mobil() ? 'Okosabb (4B) – telefonon közös gépen keresztül' : 'Okosabb (4B), jobb magyar – erősebb gép kell, kb. 2,8 GB'];
+const V12_SOR = () => ['Hydra 1.2', Csepp.mobil() ? 'Okosabb (4B) – telefonon közös gépen keresztül' : !Csepp.v12Gpu() ? 'Okosabb (4B) – ezen a gépen nincs hozzá videókártya, közös gépen keresztül' : Csepp.v12Lassu() ? 'Okosabb (4B) – ezen a gépen túl lassú volt; újra kiválasztva újrapróbálja' : 'Okosabb (4B), jobb magyar – erősebb gép kell, kb. 2,8 GB'];
 // Harmat: a Hydra régi verziója (Csepp.REGI_MODELL) – a Hydra helyett választható, a te eszközödön fut
 const REGI_SOR = ['Harmat', 'A Hydra régi verziója – kisebb, régebbi modell, érezhetően gyengébb: gyakran félreérti vagy visszamondja a kérdést'];
 const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
@@ -305,6 +305,7 @@ function drawMenu() {
 async function setModel(i) {
   const r = i === 2, v = i === 3 ? '1.2' : i === 1 ? '1.1' : null; if (i >= 2) i = 1;
   if (i === 1 && r !== Csepp.regi()) { await Csepp.regiValt(r); await kisLeall(); }
+  if (v === '1.2' && Csepp.v12Lassu() && Csepp.v12Gpu()) { Csepp.v12Ujra(); await kisLeall(); }
   if (v && v !== Csepp.hydraValasztott()) { const elotte = Csepp.v12(); await Csepp.verAllit(v); if (Csepp.v12() !== elotte) await kisLeall(); gepRajz(); }
   model = i; store.set('hgws_hydra_modell', String(i)); $('#modelName').textContent = modelNev();
 }
@@ -595,14 +596,14 @@ function gondBlokk(el, lista, fut) {
   const l = lista.filter(x => x.a !== 'fut'), a = lista.find(x => x.a === 'fut'), n = l.filter(x => x.a !== 'info').length;
   el.hidden = !lista.length;
   const nyit = el.open;
-  el.innerHTML = `<summary>${a ? `<span class="shimmer">${esc(a.txt)}</span>` : `🧠 Gondolkodás · ${n} lépés`}</summary><ol>${gondLi(l)}</ol>`;
+  el.innerHTML = `<summary>${a ? `<span class="shimmer">${esc(Csepp.lepSzoveg(a))}</span>` : `🧠 Gondolkodás · ${n} lépés`}</summary><ol>${gondLi(l)}</ol>`;
   el.open = nyit; el.classList.toggle('fut', !!fut);
 }
 function gondRajz() {
   const g = kisGond; if (!g || g.t !== cur) return;
   if (gondCel?.isConnected) return gondBlokk(gondCel.querySelector('.gond'), g.lista, g.fut);
   const tt = $('#thinkText'), ol = $('#thinkLep');
-  if (tt && g.aktiv) tt.textContent = g.aktiv.txt;
+  if (tt && g.aktiv) tt.textContent = Csepp.lepSzoveg(g.aktiv);
   if (ol) ol.innerHTML = gondLi(g.lista.filter(x => x.a !== 'fut').slice(-6));
 }
 const gondMent = l => l.filter(x => x.a !== 'fut').slice(0, 14).map(x => ({ txt: String(x.txt).slice(0, 140), a: x.a }));
@@ -651,7 +652,7 @@ async function kisGen(t) {
   const g = kisGond?.t === t ? kisGond : (kisGond = Object.assign(new Csepp.Gondolat(gondRajz), { t }));
   if (!kisPeldany) g.lep('Felébredek – betöltöm a modellt…');
   const w = await loadKis(), P = Csepp.profil();
-  if (g.aktiv?.txt.startsWith('Felébredek')) g.kesz('Felébredtem');
+  if (g.aktiv?.txt.startsWith('Felébredek')) { g.kesz(`Felébredtem (${Csepp.hol() || 'kész'})`); const mj = Csepp.megjegyzes(); if (mj) g.info(mj); }
   $('#wake')?.remove();
   if (cur === t && !$('#thinking')) showThinking();
   const hist = all.filter(m => m.t === t && m.local).slice(-P.hist).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text.slice(0, 3000) }));

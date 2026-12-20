@@ -9,7 +9,21 @@ export const UJ_MODELL = { repo: 'mradermacher/Qwen3.5-4B-heretic-i1-GGUF', file
 const VER = 'hgws_hydra_ver';
 /* a választott Hydra-változat ('1.1' | '1.2'); helyben csak gépen fut az 1.2 */
 export const hydraValasztott = () => { try { return localStorage.getItem(VER) === '1.2' ? '1.2' : '1.1'; } catch (_) { return '1.1'; } };
-export const v12 = () => hydraValasztott() === '1.2' && !mobil();
+/* a Hydra 1.2 csak videókártyán (WebGPU) elég gyors: ha nincs használható, vagy a betöltés processzorra esett vissza, az 1.1 fut helyette
+   (a böngésző megjegyzi; a menüben az 1.2-t újra kiválasztva újrapróbálja) */
+let gpuOk = null;
+const gpuP = (async () => { try { gpuOk = !!(await navigator.gpu?.requestAdapter?.()); } catch (_) { gpuOk = false; } return gpuOk; })();
+export const gpuVan = () => gpuP;
+const LASSU12 = 'hgws_hydra_12lassu';
+const lassu12 = () => { try { return localStorage.getItem(LASSU12) === '1'; } catch (_) { return false; } };
+export const v12 = () => hydraValasztott() === '1.2' && !mobil() && gpuOk !== false && !lassu12();
+export const v12Lassu = () => hydraValasztott() === '1.2' && !mobil() && (gpuOk === false || lassu12());
+export const v12Gpu = () => gpuOk !== false;
+export function v12Ujra() { try { localStorage.removeItem(LASSU12); } catch (_) {} }
+let holFut = '', megj = '';
+/* hol fut a betöltött modell ('videókártyán' | 'processzoron'), és az egyszeri megjegyzés (pl. hogy az 1.2 helyett az 1.1 fut) */
+export const hol = () => holFut;
+export const megjegyzes = () => { const m = megj; megj = ''; return m; };
 export async function verAllit(v) { try { localStorage.setItem(VER, v === '1.2' ? '1.2' : '1.1'); } catch (_) {} if (w && (wTip === 'hydra' || wTip === 'hydra12') && wTip !== kulcs('hydra')) { const r = w; w = null; wTip = null; try { await r.exit(); } catch (_) {} } }
 /* a betöltött példány kulcsa: a Hydra 1.1 és 1.2 külön modell */
 const kulcs = (tip = 'hydra') => tip === 'hydra' && v12() ? 'hydra12' : tip;
@@ -60,7 +74,7 @@ export async function modellTorol(name) {
 }
 export async function letoltve(tip) { return !nincs && eros() && !!(await tarban(tip)); }
 // melyik változat és mekkora a letöltés ezen a gépen (MB)
-export async function valtozat(tip) { return (await tarban(tip)) || (harmatE(tip) ? (mobil() ? REGI_MOBIL : REGI_MODELL) : v12() ? UJ_MODELL : KIS_MODELL); }
+export async function valtozat(tip) { await gpuP; return (await tarban(tip)) || (harmatE(tip) ? (mobil() ? REGI_MOBIL : REGI_MODELL) : v12() ? UJ_MODELL : KIS_MODELL); }
 /* Harmat (a régi Hydra) be/ki: a futó példány leáll, a következő válasz már a másikkal készül */
 export async function regiValt(be) { try { be ? localStorage.setItem(REGI, '1') : localStorage.removeItem(REGI); localStorage.removeItem('hgws_hydra_teszt'); } catch (_) {} const r = w; w = null; try { await r?.exit(); } catch (_) {} }
 /* telefonon: kisebb kontextus és rövidebb válasz – kevesebb memória, hamarabb kész */
@@ -100,7 +114,12 @@ const SZINT = 'hgws_hydra_szint2';   // új kulcs: a korábbi (memóriahibák mi
 const lepcsok = () => { const p = profil(); return [{ n_ctx: p.n_ctx }, { n_ctx: p.n_ctx, n_gpu_layers: 0 }, { n_ctx: 1024, n_gpu_layers: 0 }, { n_ctx: 512, n_gpu_layers: 0 }].map(l => ({ n_parallel: 1, cache_idle_slots: false, ...l })); };
 export const szint = () => szintGet();
 const szintGet = () => { let s = 0; try { s = +localStorage.getItem(SZINT) || 0; } catch (_) {} return Math.min(3, Math.max(s, mobil() ? 1 : 0)); };
-export function osszeomlott() { try { localStorage.setItem(SZINT, String(Math.min(3, szintGet() + 1))); } catch (_) {} lib = null; libSo = '?r=' + Date.now().toString(36); }
+// ha a Hydra 1.2 omlik össze, az nem a gép hibája általában (csak a 4B nem fér el): ilyenkor az 1.1-re váltunk, a többi modell szintje marad
+export function osszeomlott() {
+  if (v12()) { try { localStorage.setItem(LASSU12, '1'); } catch (_) {} megj = 'Ezen a gépen a Hydra 1.2 túl lassú lenne (nincs elég videókártya-memória) – a Hydra 1.1 válaszol'; }
+  else try { localStorage.setItem(SZINT, String(Math.min(3, szintGet() + 1))); } catch (_) {}
+  lib = null; libSo = '?r=' + Date.now().toString(36);
+}
 export async function betolt(prog, tip) {
   const { Wllama } = await libLoad(), M = await valtozat(tip);
   let hiba = null;
@@ -108,7 +127,17 @@ export async function betolt(prog, tip) {
   for (const [i, l] of L.entries()) {
     const x = new Wllama({ default: BASE + 'wasm/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
     // enable_thinking: false – a Qwen ne „gondolkodjon” percekig a rejtett <think> blokkban (a többi modellnél hatástalan)
-    try { await x.loadModelFromHF({ repo: M.repo, file: M.file }, { ...l, default_template_kwargs: { enable_thinking: false }, progressCallback: q => prog?.(q) }); return x; }
+    // a Hydra 1.2 processzoron használhatatlanul lassú: ilyenkor inkább az 1.1 töltődik be (és ezt megjegyezzük)
+    if (M === UJ_MODELL && (l.n_gpu_layers === 0 || !(await gpuP))) {
+      try { await x.exit(); } catch (_) {}
+      try { localStorage.setItem(LASSU12, '1'); } catch (_) {}
+      megj = 'Ezen a gépen a Hydra 1.2 túl lassú lenne (nincs elég videókártya-memória) – a Hydra 1.1 válaszol';
+      return betolt(prog, tip);
+    }
+    try { await x.loadModelFromHF({ repo: M.repo, file: M.file }, { ...l, default_template_kwargs: { enable_thinking: false }, progressCallback: q => prog?.(q) });
+      holFut = l.n_gpu_layers === 0 || !(await gpuP) ? 'processzoron' : 'videókártyán';
+      if (!megj && !harmatE(tip) && M !== UJ_MODELL && hydraValasztott() === '1.2' && !mobil()) megj = 'Ezen a gépen a Hydra 1.2 túl lassú lenne (nincs használható videókártya) – a Hydra 1.1 válaszol';
+      return x; }
     catch (e) { hiba = e; console.warn('Hydra – betöltés nem ment', l, e); try { await x.exit(); } catch (_) {}
       if (i < L.length - 1 && !/fetch|network|download|abort/i.test(e?.message || '')) osszeomlott(); }   // hálózati hiba nem a gép hibája
   }
@@ -123,7 +152,7 @@ async function modell(prog, tip = 'hydra') {
   if (w && wTip === K) return w;
   if (wp) { await wp.catch(() => {}); if (w && wTip === K) return w; }
   if (w) { const r = w; w = null; try { await r.exit(); } catch (_) {} }
-  return wp || (wp = betolt(prog, tip).then(x => { wTip = K; return (w = x); }).finally(() => { wp = null; }));
+  return wp || (wp = betolt(prog, tip).then(x => { wTip = kulcs(tip); return (w = x); }).finally(() => { wp = null; }));
 }
 /* 'kesz': a modell itt van (vagy már fut) · 'letoltes': ez a gép elbírja, de még ~1 GB-ot le kell tölteni · 'nem': csak a kulcsszavas válaszoló */
 export async function allapot(tip = 'hydra') {
@@ -134,11 +163,18 @@ export async function allapot(tip = 'hydra') {
 }
 /* Gondolatmenet: a Hydra lépései (emlékek keresése, gondolkodás, válaszírás, mérlegelés), hogy a felület kiírhassa.
    lep(txt): új lépés indul (az előző futó lépés kész) · kesz(txt?): a futó lépés kész (átnevezhető) · info(txt): megjegyzés az előző lépéshez */
+/* egy lépés szövege kiíráshoz: a futónál az eltelt idővel */
+export const lepSzoveg = x => x ? String(x.txt) + (x.a === 'fut' && x.ido ? ` · ${x.ido >= 60 ? Math.floor(x.ido / 60) + ' perc ' + (x.ido % 60) : x.ido} mp` : '') : '';
 export class Gondolat {
   constructor(valt) { this.lista = []; this.valt = valt; this.t0 = Date.now(); }
   get aktiv() { return this.lista.find(x => x.a === 'fut') || null; }
   get fut() { return !!this.aktiv; }
-  lep(txt) { for (const x of this.lista) if (x.a === 'fut') x.a = 'kesz'; this.lista.push({ txt, a: 'fut' }); this.valt?.(this); }
+  lep(txt) { for (const x of this.lista) if (x.a === 'fut') x.a = 'kesz'; this.lista.push({ txt, a: 'fut', t0: Date.now() }); this.valt?.(this); this.ora(); }
+  // a futó lépés mellett az eltelt idő (3 mp-től), hogy látsszon: halad, nem akadt el
+  ora() {
+    if (this.iv) return;
+    this.iv = setInterval(() => { const a = this.aktiv; if (!a) { clearInterval(this.iv); this.iv = 0; return; } const s = Math.floor((Date.now() - (a.t0 || Date.now())) / 1000); if (s >= 3 && s !== a.ido) { a.ido = s; this.valt?.(this); } }, 1000);
+  }
   kesz(txt) { const x = this.aktiv; if (x) { x.a = 'kesz'; if (txt) x.txt = txt; } this.valt?.(this); }
   info(txt) { this.lista.push({ txt, a: 'info' }); this.valt?.(this); }
   /* mentéshez (üzenet / helyi napló): rövid szövegek, „· ” = megjegyzés */
@@ -331,7 +367,7 @@ async function csetGen(hist, o) {
       const tip = o.tip || 'hydra';
       if (!(w && wTip === kulcs(tip))) g.lep('Felébredek – betöltöm a modellt…');
       const m = await kizar(() => modell(o.prog, tip));
-      if (g.aktiv?.txt.startsWith('Felébredek')) g.kesz('Felébredtem');
+      if (g.aktiv?.txt.startsWith('Felébredek')) { g.kesz(`Felébredtem (${holFut || 'kész'})`); const mj = megjegyzes(); if (mj) g.info(mj); }
       const tartalom = (elozo && k < 2 ? `A csevegés előzménye (csak háttérnek):\n${elozo}\n\n` : '') + kerd;
       g.lep(k ? 'Újragondolom – az előző válaszom nem volt jó…' : 'Gondolkodom…');
       const t0 = performance.now(); let raw = '', t1 = 0, tok = 0;
