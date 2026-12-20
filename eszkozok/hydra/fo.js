@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612201607';
-import * as HM from '../../js/hydramem.js?v=202612201607';
-import * as Kozos from '../../js/hydrakozos.js?v=202612201607';
-import { halo } from './halo.js?v=202612201607';
+import * as Csepp from '../../js/csepp.js?v=202612201613';
+import * as HM from '../../js/hydramem.js?v=202612201613';
+import * as Kozos from '../../js/hydrakozos.js?v=202612201613';
+import { halo } from './halo.js?v=202612201613';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -121,6 +121,10 @@ function demoApi() {
     memFelulir(m, text) { const x = this._mem.find(y => y.id === m.id); if (x) Object.assign(x, { elozo: x.text, text, kw: HM.kulcsok(text), atirta: uid }); this._memCb?.([...this._mem]); return Promise.resolve(true); },
     memOsszevon(cel, tobbi, text) { const x = this._mem.find(y => y.id === cel.id); if (x) Object.assign(x, { elozo: x.text, text, kw: HM.kulcsok(text), k: HM.osszevonAdat(cel, tobbi).k, atirta: uid }); this._mem = this._mem.filter(y => !tobbi.some(t => t.id === y.id)); this._memCb?.([...this._mem]); return Promise.resolve(true); },
     halmazWatch(cb) { this._h = this._h || []; this._hCb = cb; HM.halmazBeallit(this._h); cb([...this._h]); return () => {}; },
+    lapWatch(cb) { this._l = this._l || []; this._lCb = cb; cb([...this._l]); return () => {}; },
+    lapMent(d, ai) { this._l = this._l || []; const x = { ...HM.lapAdat(d), ai: ai || 'kezi' }; let id = d.id; if (id) this._l = this._l.map(l => l.id === id ? { ...l, ...x } : l); else { id = 'lap' + Date.now().toString(36); this._l.push({ id, ...x }); } this._lCb?.([...this._l]); return Promise.resolve(id); },
+    lapDel(id) { this._l = (this._l || []).filter(l => l.id !== id); this._lCb?.([...this._l]); return Promise.resolve(); },
+    lapokKerdeshez(q) { const Q = HM.kulcsok(q); return Promise.resolve((this._l || []).filter(l => (l.kw || []).some(k => Q.includes(k)))); },
     halmazMent(d) { const x = HM.halmazAdat(d); if (d.id) this._h = this._h.map(h => h.id === d.id ? { ...h, ...x } : h); else this._h = [...this._h, { id: 'h' + Date.now(), ...x }]; HM.halmazBeallit(this._h); this._hCb?.([...this._h]); return Promise.resolve(); },
     halmazDel(id) { this._h = this._h.filter(h => h.id !== id); HM.halmazBeallit(this._h); this._hCb?.([...this._h]); return Promise.resolve(); },
     sendUser(text, t, model, name) {
@@ -150,7 +154,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612201607');
+  const core = await import('../../js/core.js?v=202612201613');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -194,6 +198,11 @@ async function fireApi() {
     memFelulir: (m, text) => HM.felulir(FB, db, m, text, u.uid),
     memOsszevon: (cel, tobbi, text) => HM.osszevonAI(FB, db, cel, tobbi, text, u.uid),
     halmazWatch: cb => HM.halmazFigyel(FB, db, cb),
+    // témalapok
+    lapWatch: cb => HM.lapokFigyel(FB, db, cb),
+    lapMent: (d, ai) => HM.lapMent(FB, db, d, u.uid, ai),
+    lapDel: id => HM.lapTorol(FB, db, id),
+    lapokKerdeshez: q => HM.lapokKerdeshez(FB, db, q),
     halmazMent: d => HM.halmazMent(FB, db, d, u.uid),
     halmazDel: id => HM.halmazTorol(FB, db, id),
     admins: { [core.OWNER_UID]: 'Hgery', [ZERO_UID]: 'Zero' },
@@ -675,8 +684,12 @@ async function emlekElo(kerdes, g, w, o = {}) {
     if (ossz && tilt.length) ossz += `\n(A felhasználó kérésére ezekről ne essen szó: ${tilt.join(', ')}.)`;
     g.kesz(ossz ? 'Összegeztem: „' + (ossz.length > 110 ? ossz.slice(0, 108) + '…' : ossz) + '”' : 'Nincs közös következtetés');
   }
+  // témalapok: a közös, hiteles összefoglalók a klaszterek / emlékek MELLÉ kerülnek (nem helyettük – az emlékeket továbbra is átnézi)
+  let lapBl = '';
+  try { const L = HM.lapBlokk(await Promise.race([api.lapokKerdeshez(kerdes), new Promise(r => setTimeout(() => r([]), 4000))]), kerdes, Csepp.mobil() ? 2500 : 8000);
+    if (L.blokk && !tilt.some(x => HM.tiltottSzoveg(L.nevek.join(' '), [x]))) { lapBl = L.blokk; g.info(`Témalap: ${L.nevek.join(', ')}`); } } catch (e) { console.warn('témalap:', e); }
   const szem = szemOf('csepp');
-  const sys = (szem ? szem + ' ' + Csepp.HOSSZ_SZABALY : HYDRA_PROMPT) + ' ' + HM.tudat(ml.length) + (tilt.length ? ` A felhasználó kérésére ezekről ne beszélj: ${tilt.join(', ')}.` : '') + (ossz ? Csepp.osszBlokk(ossz) : Csepp.emlekBlokk(used.map(m => m.text)));
+  const sys = (szem ? szem + ' ' + Csepp.HOSSZ_SZABALY : HYDRA_PROMPT) + ' ' + HM.tudat(ml.length) + (tilt.length ? ` A felhasználó kérésére ezekről ne beszélj: ${tilt.join(', ')}.` : '') + lapBl + (ossz ? Csepp.osszBlokk(ossz) : Csepp.emlekBlokk(used.map(m => m.text)));
   return { used, sys };
 }
 async function kisGen(t) {
@@ -1390,6 +1403,85 @@ function duplikatumok() {
   });
 }
 $('#memDup').onclick = duplikatumok;
+/* ===================== 📚 Témalapok (moderátorok) =====================
+   Témánként (a jelenlegi bontás szerint) egy közös lap; a Neptun írja, ha a vezérlőpult fut, különben ennek a gépnek a Hydrája.
+   Minden fejezet szerkeszthető; a kézzel írt / javított fejezetet a frissítés nem írja felül. */
+let lapok = [], lapWatchOff = null, lapSel = null, lapFut = false, lapSzerk = null;
+const lapNev = l => l?.nev || '';
+function lapTemak() { return HM.temak(mems, { bontas: HM.bontas() }).filter(t => !t.egyeb && t.l.length >= 2); }
+function lapListaRajz() {
+  const T = lapTemak(), hasznalt = new Set();
+  const sorok = T.map(t => { const l = HM.lapTemahoz(lapok, t), a = HM.lapAllapot(l, t); if (l) hasznalt.add(l.id);
+    const kulcs = l ? 'l:' + l.id : 't:' + t.nev;
+    return `<button class="lapsor ${lapSel === kulcs ? 'on' : ''}" data-k="${esc(kulcs)}" data-t="${esc(t.nev)}"><b>${t.kezi ? '📌 ' : ''}${esc(l ? l.nev : t.nev)}</b><span>${t.l.length} emlék${l ? ` · ${(l.reszek || []).length} fejezet · ${HM.lapMeret(l) >= 1000 ? Math.round(HM.lapMeret(l) / 1000) + ' ezer' : HM.lapMeret(l)} karakter` : ''}</span><i class="all ${a.mit}">${a.mit === 'friss' ? 'friss' : a.mit === 'elavult' ? `elavult${a.uj ? ` · ${a.uj} új emlék` : ''}` : 'nincs lap'}</i></button>`; });
+  const arva = lapok.filter(l => !hasznalt.has(l.id)).map(l => `<button class="lapsor ${lapSel === 'l:' + l.id ? 'on' : ''}" data-k="l:${esc(l.id)}"><b>${esc(l.nev)}</b><span>${(l.reszek || []).length} fejezet · a téma már nem létezik így</span><i class="all nincs">önálló</i></button>`);
+  $('#lapLista').innerHTML = sorok.join('') + arva.join('') || '<p class="tarures">Még nincsenek témák.</p>';
+  $('#lapAll').textContent = `${lapok.length} lap · ${T.length} téma`;
+}
+function lapReszlRajz() {
+  const el = $('#lapReszl'), k = lapSel || '';
+  if (!k) { el.innerHTML = '<p class="tarures">Válassz egy témát.</p>'; return; }
+  const l = k.startsWith('l:') ? lapok.find(x => x.id === k.slice(2)) : null, t = l ? lapTemak().find(t => HM.lapTemahoz(lapok, t) === l) : lapTemak().find(t => 'l:' !== k && t.nev === k.slice(2));
+  const fej = `<div class="lapfej">${l ? `<input id="lapNevIn" value="${esc(l.nev)}" maxlength="80">` : `<b style="flex:1">${esc(t?.nev || '')}</b>`}
+    ${t ? `<button class="pill" id="lapGen">${l ? '🔄 Frissítés' : '✍️ Lap készítése'}</button>` : ''}${l ? '<button class="pill" id="lapUjF">＋ Új fejezet</button><button class="pill" id="lapDel">🗑 Lap törlése</button>' : ''}</div>
+    <div class="lapuzi" id="lapUzi">${lapFut ? 'Készül…' : t ? `${t.l.length} emlék a témában · író: ${aiActive() ? 'Neptun' : 'a gép Hydrája'}` : ''}</div>`;
+  const resz = (l?.reszek || []).map((r, i) => lapSzerk === i
+    ? `<div class="fejezet" data-i="${i}"><input id="fCim" value="${esc(r.cim)}" maxlength="120"><textarea id="fText">${esc(r.text)}</textarea><div style="display:flex;gap:6px"><button class="pill" data-f="ment">Mentés</button><button class="pill" data-f="megse">Mégse</button></div></div>`
+    : `<div class="fejezet" data-i="${i}"><h4>${esc(r.cim)}${r.kezi ? '<i>✏️ kézzel</i>' : ''}<button data-f="szerk">✏️</button><button data-f="torol">🗑</button></h4><p>${esc(r.text)}</p></div>`).join('');
+  el.innerHTML = fej + (l ? resz || '<p class="tarures">A lap üres.</p>' : '<p class="tarures">Ehhez a témához még nincs lap.</p>');
+}
+function lapRajz() { lapListaRajz(); lapReszlRajz(); }
+async function lapNyit() {
+  $('#lapok').hidden = false; await memek();
+  if (!lapWatchOff) lapWatchOff = api.lapWatch(l => { lapok = l; if (!$('#lapok').hidden && lapSzerk == null) lapRajz(); });
+  lapRajz();
+}
+$('#memLap').onclick = lapNyit;
+$('#lapBezar').onclick = () => { $('#lapok').hidden = true; lapSzerk = null; };
+$('#lapok').addEventListener('click', e => { if (e.target.id === 'lapok') { $('#lapok').hidden = true; lapSzerk = null; } });
+$('#lapLista').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; lapSel = b.dataset.k; lapSzerk = null; lapRajz(); };
+const lapAkt = () => lapSel?.startsWith('l:') ? lapok.find(x => x.id === lapSel.slice(2)) : null;
+async function lapIrj(l, reszek, extra = {}) { const id = await api.lapMent({ id: l?.id, nev: extra.nev ?? l?.nev, reszek, forras: extra.forras ?? l?.forras ?? [], hash: extra.hash ?? l?.hash ?? '', halmaz: extra.halmaz ?? l?.halmaz }, extra.ai); return id || l?.id; }
+/* lap készítése / frissítése egy témából */
+async function lapKeszit(t, l, uzi = () => {}) {
+  const kuld = aiActive() ? async (system, user) => { const r = await hid('chat', { messages: [{ role: 'user', content: user }], system }); if (!r.ok) throw new Error('Neptun: ' + (r.error || 'hiba')); return Csepp.gondolatNelkul(String(r.data?.text || '')); } : null;
+  const g = { lep: x => uzi(x), kesz: x => uzi(x) };
+  const raw = await Csepp.lapIr(l?.nev || t.nev, t.l.map(m => m.text), kuld ? { kuld, g } : { m: await loadKis(), g });
+  const forras = t.l.map(m => m.text).join('\n'), uj = HM.lapSzur(HM.fejezetek(raw), forras);
+  if (!uj.length) throw new Error('Nem sikerült fejezeteket írni');
+  return lapIrj(l, HM.lapFesul(l?.reszek, uj), { nev: l?.nev || t.nev, forras: t.l.map(m => m.id), hash: HM.lapHash(t.l), halmaz: t.kezi ? t.id : undefined, ai: kuld ? 'neptun' : 'hydra' });
+}
+$('#lapReszl').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const l = lapAkt();
+  if (b.id === 'lapGen') {
+    if (lapFut) return; const k = lapSel, t = l ? lapTemak().find(t => HM.lapTemahoz(lapok, t) === l) : lapTemak().find(t => t.nev === k.slice(2)); if (!t) return;
+    lapFut = true; b.disabled = true;
+    try { const id = await lapKeszit(t, l, x => { const u = $('#lapUzi'); if (u) u.textContent = x; }); lapSel = 'l:' + id; toast('📚 Témalap kész'); }
+    catch (err) { console.warn('témalap:', err); toast('Nem sikerült a témalap: ' + String(err?.message || err).slice(0, 80)); }
+    lapFut = false; lapRajz(); return;
+  }
+  if (!l) return;
+  if (b.id === 'lapUjF') { const reszek = [...(l.reszek || []), { cim: 'Új fejezet', text: '…', kezi: true }]; await lapIrj(l, reszek); lapSzerk = reszek.length - 1; lapRajz(); return; }
+  if (b.id === 'lapDel') { if (!b.classList.contains('bad')) { b.classList.add('bad'); b.textContent = 'Biztos?'; return; } await api.lapDel(l.id); lapSel = null; toast('Témalap törölve'); lapRajz(); return; }
+  const f = b.dataset.f, i = +b.closest('[data-i]')?.dataset.i; if (!f) return;
+  if (f === 'szerk') { lapSzerk = i; lapReszlRajz(); $('#fText')?.focus(); return; }
+  if (f === 'megse') { lapSzerk = null; lapRajz(); return; }
+  if (f === 'ment') { const reszek = (l.reszek || []).map((r, j) => j === i ? { cim: $('#fCim').value.trim() || r.cim, text: $('#fText').value.trim(), kezi: true } : r).filter(r => r.text); lapSzerk = null; await lapIrj(l, reszek); toast('Fejezet mentve'); lapRajz(); return; }
+  if (f === 'torol') { if (!b.classList.contains('bad')) { b.classList.add('bad'); b.textContent = 'Biztos?'; return; } await lapIrj(l, (l.reszek || []).filter((_, j) => j !== i)); lapRajz(); }
+});
+$('#lapReszl').addEventListener('change', async e => { if (e.target.id !== 'lapNevIn') return; const l = lapAkt(); if (!l) return; await lapIrj(l, l.reszek || [], { nev: e.target.value.trim() || l.nev }); toast('Lap átnevezve'); });
+/* vezérlőpult: 15 percenként egy hiányzó / elavult (legalább 3 új emlékes) témalap a Neptunnal */
+async function autoLapok() {
+  if (!aiActive() || lapFut) return;
+  try {
+    await memek(); if (!lapWatchOff) lapWatchOff = api.lapWatch(l => { lapok = l; });
+    await new Promise(r => setTimeout(r, 1500));
+    const t = HM.temak(mems, { bontas: 'kozepes' }).filter(t => !t.egyeb && t.l.length >= 5).find(t => { const a = HM.lapAllapot(HM.lapTemahoz(lapok, t), t); return a.mit === 'nincs' || (a.mit === 'elavult' && a.uj >= 3); });
+    if (!t) return;
+    lapFut = true; await lapKeszit(t, HM.lapTemahoz(lapok, t)); console.info('Témalap frissítve:', t.nev);
+  } catch (e) { console.warn('auto témalap:', e); } finally { lapFut = false; }
+}
 async function rendrakas() {
   if (rend?.fut || !api.me.mod) return;
   await memek();
@@ -1479,7 +1571,7 @@ $('#memVendeg').onclick = async e => {
   b.disabled = false; toast(`🧹 ${n} vendégemlék törölve`); vendegGomb();
 };
 function vendegGomb() { const n = mems.filter(m => m.vendeg).length, b = $('#memVendeg'); b.hidden = !api.me.mod || !n; if (!b.classList.contains('bad')) b.textContent = `🗑 Vendég (${n})`; }
-function memNyit() { $('#memRend').hidden = $('#memDup').hidden = !api.me.mod; $('#mem').hidden = false; memRender(); memek().then(memRender); if (memNezet === 'lista' && matchMedia('(pointer:fine)').matches) setTimeout(() => $('#memQ').focus(), 50); }
+function memNyit() { $('#memRend').hidden = $('#memDup').hidden = $('#memLap').hidden = !api.me.mod; $('#mem').hidden = false; memRender(); memek().then(memRender); if (memNezet === 'lista' && matchMedia('(pointer:fine)').matches) setTimeout(() => $('#memQ').focus(), 50); }
 $('#memBtn').onclick = memNyit; $('#memBtnM').onclick = memNyit;
 /* 🕸️ nyilvános emlékháló: bárki nézheti; nézetet és bontást válthat, a témák nevei látszanak, az emlékek szövege nem.
    Élőben: ha egy emléket használnak (nő a használata) vagy új születik, felvillan. Nincs szerkesztés, törlés, szavazás. */
@@ -1690,6 +1782,7 @@ function autoOsszevon() {
 function startAdmin() {
   view('admin'); if (adminStarted) return; adminStarted = true;
   setTimeout(autoOsszevon, 2 * 60e3); setInterval(autoOsszevon, 15 * 60e3);
+  setTimeout(autoLapok, 5 * 60e3); setInterval(autoLapok, 15 * 60e3);
   api.watchChats(onChats); api.watchAiq?.(onAiq); setOnline(true);
   // a főkapcsoló állása a közös meta/hydra-ból jön (ha a másik válaszoló átállítja, itt is átvált)
   api.watchStatus(s => {

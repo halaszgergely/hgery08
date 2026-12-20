@@ -42,6 +42,27 @@ header{display:flex;align-items:center;gap:8px;padding:10px 16px;min-height:54px
 .tarsor{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.18)}
 .tarsor>div{flex:1;min-width:0;display:flex;flex-direction:column}.tarsor span{font-size:12px;color:var(--muted)}
 .tarsor .pill.bad{color:#ffb3a6;border-color:rgba(255,120,100,.5)}
+.lapbox{width:min(1100px,100%);min-width:0}
+.lapgrid{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:12px;margin-top:10px;min-height:60vh}
+@media (max-width:760px){.lapgrid{grid-template-columns:1fr}}
+.laplista{display:flex;flex-direction:column;gap:6px;max-height:70vh;overflow:auto}
+.lapsor{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.18);cursor:pointer;text-align:left;color:inherit;font:inherit}
+.lapsor.on{border-color:rgba(58,167,255,.7);background:rgba(58,167,255,.12)}
+.lapsor b{font-size:13px}.lapsor span{font-size:11px;color:var(--muted)}
+.lapsor .all{font-style:normal;font-size:11px;padding:1px 7px;border-radius:999px;align-self:flex-start}
+.all.friss{background:rgba(80,200,120,.18);color:#9fe8b8}.all.elavult{background:rgba(255,170,80,.18);color:#ffd29a}.all.nincs{background:rgba(255,255,255,.08);color:var(--muted)}
+.lapreszl{max-height:70vh;overflow:auto;padding-right:4px;min-width:0}
+.lapfej{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.lapfej input{flex:1 1 200px;min-width:0;padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:inherit;font:inherit;font-weight:700}
+.lapfej .pill{padding:4px 11px}.lapfej .pill.bad{color:#ffb3a6;border-color:rgba(255,120,100,.5)}
+.fejezet{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:rgba(0,0,0,.14)}
+.fejezet h4{margin:0 0 6px;font-size:14px;display:flex;gap:6px;align-items:center}.fejezet h4 i{font-style:normal;font-size:11px;color:#9fd0ff}
+.fejezet h4 button{margin-left:auto;padding:1px 8px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;font-size:12px}
+.fejezet h4 button+button{margin-left:4px}.fejezet h4 button.bad{color:#ffb3a6;border-color:rgba(255,120,100,.5)}
+.fejezet p{margin:0;white-space:pre-wrap;font-size:13px;line-height:1.5;color:#dfe8f5}
+.fejezet input,.fejezet textarea{width:100%;box-sizing:border-box;padding:6px 9px;border-radius:9px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:inherit;font:inherit;font-size:13px;margin-bottom:6px}
+.fejezet textarea{min-height:160px;resize:vertical;line-height:1.5}
+.lapuzi{font-size:12px;color:var(--muted);margin:6px 0}
 .tarures{color:var(--muted);font-size:13px;margin:6px 0}
 .menu b{display:block;font-weight:600;font-size:14.5px}.menu span{font-size:12.5px;color:var(--muted)}.menu .chk{float:right;color:var(--accent)}
 .ownbar{margin-left:auto;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);color:var(--gold)}
@@ -404,7 +425,7 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 <!-- ===== a Hydra emlékei (vezérlőpult / moderátorok) ===== -->
 <div class="szem" id="mem" hidden>
   <div class="szbox" role="dialog" aria-label="A Hydra emlékei">
-    <div class="amh"><span class="logo"></span><b>🧠 Emlékek</b><i id="memDb" style="margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)"></i><button class="pill" id="memVendeg" hidden style="margin-left:8px;padding:4px 11px"></button><button class="pill" id="memRend" hidden style="margin-left:6px;padding:4px 11px">🧹 Rendrakás</button><button class="pill" id="memDup" hidden style="margin-left:6px;padding:4px 11px">🔁 Duplikátumok</button></div>
+    <div class="amh"><span class="logo"></span><b>🧠 Emlékek</b><i id="memDb" style="margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)"></i><button class="pill" id="memVendeg" hidden style="margin-left:8px;padding:4px 11px"></button><button class="pill" id="memRend" hidden style="margin-left:6px;padding:4px 11px">🧹 Rendrakás</button><button class="pill" id="memDup" hidden style="margin-left:6px;padding:4px 11px">🔁 Duplikátumok</button><button class="pill" id="memLap" hidden style="margin-left:6px;padding:4px 11px">📚 Témalapok</button></div>
     <div class="memtop"><div class="seg" id="memSeg"><button data-n="lista" class="on">Lista</button><button data-n="halo">Háló</button></div>
       <input id="memQ" class="memq" placeholder="Keresés témára…" autocomplete="off"></div>
     <div class="bontas" id="memBontas"><span>Bontás</span><button data-b="osszevont">Összevont</button><button data-b="kozepes">Közepes</button><button data-b="reszletes">Részletes</button><button id="halmazUj" class="huj" hidden>＋ Halmaz</button></div>
@@ -437,6 +458,17 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
   </div>
 </div>
 
+<!-- ===== témalapok (moderátorok) ===== -->
+<div class="szem" id="lapok" hidden>
+  <div class="szbox lapbox" role="dialog" aria-label="Témalapok">
+    <div class="amh"><span class="logo"></span><b>📚 Témalapok</b><i id="lapAll" style="margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)"></i><button class="pill" id="lapBezar" style="margin-left:8px;padding:4px 11px">✕</button></div>
+    <div class="lapgrid">
+      <div id="lapLista" class="laplista"></div>
+      <div id="lapReszl" class="lapreszl"></div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612201607"></script>
+<script type="module" src="fo.js?v=202612201613"></script>
 </body></html>
