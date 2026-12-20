@@ -1,0 +1,90 @@
+/* Közös gépek – a béta tesztelők „beadhatják” a gépük teljesítményét: a böngészőjük betölti a Hydrát, és megválaszolja
+   mások kérdéseit (telefonról, gyenge gépről). Hogy a Firestore-keretet kíméljük, nincs folyamatos (szavankénti) írás:
+   kérésenként 4 írás – a kérdés, a lefoglalás, a kész válasz, végül a kérdező törli a kérést.
+   hydragep/{uid}: jelenlét (percenként szívverés) · hydrareq/{id}: a kérés (st: var → fut → kesz | hiba) */
+const GEP = 'hydragep', KER = 'hydrareq', CFG = 'hydracfg';
+export const ONLINE_MS = 5 * 60e3, SZIV_MS = 2 * 60e3, VAR_MS = 20e3, MAX_MS = 6 * 60e3, ELAVULT_MS = 3 * 60e3;
+
+/* a béta címkék azonosítói (a szabályok ezzel ellenőrzik, ki oszthat meg) – a moderátorok kliense tartja szinkronban */
+export async function betaSzinkron(FB, db) {
+  try {
+    const s = await FB.getDocs(FB.collection(db, 'tags')), ids = s.docs.filter(d => /b[eé]ta/i.test(d.data().name || '')).map(d => d.id).sort();
+    const c = await FB.getDoc(FB.doc(db, CFG, 'beta')), volt = (c.exists() ? c.data().tags || [] : []).slice().sort();
+    if (JSON.stringify(ids) !== JSON.stringify(volt)) await FB.setDoc(FB.doc(db, CFG, 'beta'), { tags: ids });
+  } catch (e) { console.warn('hydracfg/beta', e); }
+}
+/* béta tesztelő-e (a profil címkéi közül valamelyik neve „béta”) */
+export async function betaE(FB, db, tags = []) {
+  if (!tags.length) return false;
+  try { const s = await FB.getDocs(FB.collection(db, 'tags')); return s.docs.some(d => tags.includes(d.id) && /b[eé]ta/i.test(d.data().name || '')); } catch (_) { return false; }
+}
+
+/* az online megosztó gépek (szívverés az elmúlt 3 percben) – cb([{ uid, nev, n }]) */
+export function gepekFigyel(FB, db, cb) {
+  let l = [];
+  const kuld = () => cb(l.filter(g => g.on && Date.now() - g.atMs < ONLINE_MS));
+  const off = FB.onSnapshot(FB.collection(db, GEP), s => { l = s.docs.map(d => { const x = d.data({ serverTimestamps: 'estimate' }); return { uid: d.id, ...x, atMs: x.at?.toMillis?.() || Date.now() }; }); kuld(); }, e => { console.warn('hydragep', e); cb([]); });
+  const t = setInterval(kuld, 30e3);
+  return () => { off(); clearInterval(t); };
+}
+
+/* kérdező: elküldi a kérést, és megvárja a kész választ. null, ha 20 mp alatt senki nem vállalta, vagy hiba / időtúllépés volt
+   d: { uid, nev, q, hist: [{ role, content }], mely, tilt, dupla, melyB } · o.felvette(nev): egy gép elvállalta */
+export async function ker(FB, db, d, o = {}) {
+  const ref = await FB.addDoc(FB.collection(db, KER), {
+    uid: d.uid, nev: String(d.nev || '').slice(0, 40), q: String(d.q).slice(0, 4000),
+    hist: (d.hist || []).slice(-12).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 1500) })),
+    mely: !!d.mely, tilt: (d.tilt || []).slice(0, 20).map(x => String(x).slice(0, 60)), dupla: !!d.dupla, melyB: d.melyB || {}, st: 'var', at: FB.serverTimestamp() });
+  return new Promise(res => {
+    let felvett = false, kesz = false, off = () => {};
+    const vege = x => { if (kesz) return; kesz = true; clearTimeout(t1); clearTimeout(t2); off(); FB.deleteDoc(ref).catch(() => {}); res(x); };
+    const t1 = setTimeout(() => { if (!felvett) vege(null); }, o.varMs || VAR_MS);
+    const t2 = setTimeout(() => vege(null), o.maxMs || MAX_MS);
+    off = FB.onSnapshot(ref, s => {
+      const x = s.data(); if (!x) return;
+      if (x.st === 'fut' && !felvett) { felvett = true; o.felvette?.(x.hostNev || 'egy közös gép'); }
+      if (x.st === 'kesz') vege({ text: x.answer || '', gond: x.gond || [], mem: x.mem || [], host: x.hostNev || '' });
+      if (x.st === 'hiba') vege(null);
+    }, () => vege(null));
+  });
+}
+
+/* megosztó: szívverés + a várakozó kérések felvétele, egyszerre egy. gen(kérés) → { text, gond, mem }
+   onAllapot({ n, fut }) – hány kérést válaszolt meg, épp dolgozik-e. Vissza: leállító függvény */
+export function adoIndit(FB, db, me, gen, onAllapot = () => {}) {
+  let all = false, fut = false, n = 0, var_ = [];
+  const sziv = on => FB.setDoc(FB.doc(db, GEP, me.uid), { nev: String(me.name || '').slice(0, 40), at: FB.serverTimestamp(), on, n }).catch(e => console.warn('hydragep', e));
+  sziv(true); const t = setInterval(() => sziv(true), SZIV_MS);
+  const pump = async () => {
+    if (all || fut) return;
+    const x = var_.find(r => Date.now() - r.atMs < ELAVULT_MS); if (!x) return;
+    fut = true; onAllapot({ n, fut });
+    let nyert = false;
+    // lefoglalás: a szabály csak 'var' állapotból engedi – ha egy másik gép megelőzött, az írás elutasítva (nem a miénk)
+    try { await FB.updateDoc(FB.doc(db, KER, x.id), { st: 'fut', host: me.uid, hostNev: String(me.name || '').slice(0, 40), claimAt: FB.serverTimestamp() }); nyert = true; }
+    catch (e) { if (e?.code !== 'permission-denied') console.warn('hydrareq – lefoglalás:', e); }
+    if (nyert) {
+      try {
+        const r = await gen({ id: x.id, ...x });
+        await FB.updateDoc(FB.doc(db, KER, x.id), { st: r?.text ? 'kesz' : 'hiba', answer: String(r?.text || '').slice(0, 20000), gond: (r?.gond || []).slice(0, 14).map(s => String(s).slice(0, 140)), mem: (r?.mem || []).slice(0, 8), doneAt: FB.serverTimestamp() });
+        if (r?.text) n++;
+      } catch (e) { console.warn('hydrareq – válasz:', e); try { await FB.updateDoc(FB.doc(db, KER, x.id), { st: 'hiba', doneAt: FB.serverTimestamp() }); } catch (_) {} }
+    }
+    var_ = var_.filter(r => r.id !== x.id);
+    fut = false; onAllapot({ n, fut }); if (nyert) sziv(true);
+    pump();
+  };
+  const off = FB.onSnapshot(FB.query(FB.collection(db, KER), FB.where('st', '==', 'var')), s => {
+    var_ = s.docs.map(d => { const x = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, ...x, atMs: x.at?.toMillis?.() || Date.now() }; }).sort((a, b) => a.atMs - b.atMs);
+    pump();
+  }, e => console.warn('hydrareq', e));
+  return () => { all = true; clearInterval(t); off(); sziv(false); };
+}
+/* egyszeri lekérdezés (a cset ezt használja – nem figyel folyamatosan, hogy kímélje az olvasási keretet), 60 mp-ig gyorsítótárazva */
+let gyors = { t: 0, l: [] };
+export async function gepekMost(FB, db) {
+  if (Date.now() - gyors.t < 60e3) return gyors.l;
+  try { const s = await FB.getDocs(FB.collection(db, GEP)); gyors = { t: Date.now(), l: s.docs.map(d => ({ uid: d.id, ...d.data() })).filter(g => g.on && Date.now() - (g.at?.toMillis?.() || 0) < ONLINE_MS) }; }
+  catch (e) { console.warn('hydragep', e); gyors = { t: Date.now(), l: [] }; }
+  return gyors.l;
+}
