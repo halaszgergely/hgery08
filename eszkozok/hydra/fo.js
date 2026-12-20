@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612202154';
-import * as HM from '../../js/hydramem.js?v=202612202154';
-import * as Kozos from '../../js/hydrakozos.js?v=202612202154';
-import { halo } from './halo.js?v=202612202154';
+import * as Csepp from '../../js/csepp.js?v=202612202201';
+import * as HM from '../../js/hydramem.js?v=202612202201';
+import * as Kozos from '../../js/hydrakozos.js?v=202612202201';
+import { halo } from './halo.js?v=202612202201';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -157,7 +157,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612202154');
+  const core = await import('../../js/core.js?v=202612202201');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1516,10 +1516,13 @@ async function adoLapok() {
     const arva = K.filter(k => Date.now() - (k.at || 0) > 864e5 && !temaB(k.bontas || 'kozepes').some(t => t.nev === k.nev));   // egy napja nem létező téma: kikerül a sorból
     if (arva.length) await api.lapKeresIr(K.filter(k => !arva.includes(k)));
     if (!t) {
-      if (Date.now() - adoLapUtolso < 10 * 60e3) return;
-      const jel = T.filter(t => t.l.length >= 5 && (a => a.mit === 'nincs' || (a.mit === 'elavult' && a.uj >= 3))(HM.lapAllapot(HM.lapTemahoz(L, t), t)));
+      // önfrissítés: minden lap nélküli vagy elavult (új, módosult vagy törölt emlékes) téma sorra kerül – előbb a lap nélküliek, aztán a legtöbb új emlékes;
+      // két lap között 2 perc szünet, hogy a kérdések elsőbbséget kapjanak; több közös gép a legsürgősebbek közül különbözőt választ
+      if (Date.now() - adoLapUtolso < 2 * 60e3) return;
+      const jel = T.map(t => ({ t, a: HM.lapAllapot(HM.lapTemahoz(L, t), t) })).filter(({ a }) => a.mit === 'nincs' || a.mit === 'elavult')
+        .sort((x, y) => (y.a.mit === 'nincs') - (x.a.mit === 'nincs') || (y.a.uj || 0) - (x.a.uj || 0) || y.t.l.length - x.t.l.length);
       if (!jel.length) return;
-      t = jel[parseInt(String(api.me.uid).replace(/\W/g, '').slice(-6), 36) % jel.length];
+      t = jel[parseInt(String(api.me.uid).replace(/\W/g, '').slice(-6), 36) % Math.min(jel.length, Math.max(1, masGepek().length + 1))].t;
     }
     lapFut = true; adoAll = { ...adoAll, lap: t.nev }; gepRajz();
     await lapKeszit(t, HM.lapTemahoz(L, t));
