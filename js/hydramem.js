@@ -497,6 +497,22 @@ export function osszevonAdat(a, tobbi, text) {
   return { ...(text ? { text, kw: kulcsok(text) } : {}), v, uses, k: kk };
 }
 /* érdemes-e a beszélgetésből emléket formálni (az önálló mérlegelés ritkább): van-e benne érdemi kijelentés, nem csak rövid kérdés */
+/* újdonság: a kérdés / üzenet kulcsszavai közül mennyi ismeretlen az emlékek számára (egyik emlékben sincs).
+   Új témánál (legalább 2 ismeretlen kulcsszó, és a kulcsszavak legalább fele új) nagyobb eséllyel formálódik emlék. */
+let ismertKw = { n: -1, s: null };
+const UJ_STOP = /^(ismer|tudo|tudsz|hall|lat[ao]|mond|megy|mentu|csin|szer[ae]|akar|holna|tegna|valam|minde|szeri|tenyl|nagyo|lenne|lehet|kelle|amugy|mosta|aztan|utana|elott|kerde|valas|beszel|gondo|eszer)/;
+export function ujdonsag(mems, text) {
+  if (ismertKw.n !== mems.length || !ismertKw.s) { const s = new Set(); for (const m of mems) for (const w of (m.kw || kulcsok(m.text))) s.add(w); ismertKw = { n: mems.length, s }; }
+  // csak tartalmas szavak: legalább 6 betűs, vagy nagybetűs (név); a gyakori igék, időszavak nem számítanak újnak
+  const szavak = (String(text || '').replace(/@\S+/g, ' ').match(/[\p{L}\d-]+/gu) || []).filter(w => w.length >= 6 || /^\p{Lu}/u.test(w));
+  const K = [...new Set(szavak.flatMap(w => kulcsok(w)))].filter(w => w.length >= 4 && !UJ_STOP.test(w));
+  const ujak = K.filter(w => !ismertKw.s.has(w));
+  return { arany: K.length ? ujak.length / K.length : 0, ujak };
+}
+export function ujTema(mems, text) {
+  const s = String(text || '').replace(/@\S+/g, ' ').trim(); if (s.length < 12) return false;
+  const u = ujdonsag(mems, s); return u.ujak.length >= 2 && u.arany >= 0.5;
+}
 export function erdemes(kerdes) {
   const s = String(kerdes || '').replace(/@\S+/g, ' ').trim();
   if (s.length < 25 || kulcsok(s).length < 3) return false;
