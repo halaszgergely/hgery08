@@ -598,7 +598,8 @@ service cloud.firestore {
       && me().get('tags', []).hasAny(get(/databases/$(db)/documents/hydracfg/beta).data.get('tags', []))); }
     match /hydracfg/{id} {
       allow read: if signedIn();
-      allow write: if perm('moderate') || hydraAdmin();
+      // lapkeres: a moderátorok által kért témalapok – a közös gépek (béta) veszik le, amit megírtak
+      allow write: if perm('moderate') || hydraAdmin() || (id == 'lapkeres' && betaGep());
     }
     match /hydragep/{uid} {
       allow read: if signedIn();
@@ -627,7 +628,7 @@ service cloud.firestore {
     // témalapok: témánként egy közös, fejezetekre bontott összefoglaló (a Neptun / a moderátor gépén a Hydra írja, kézzel szerkeszthető)
     match /hydralap/{id} {
       allow read: if signedIn();
-      allow create, update: if (perm('moderate') || hydraAdmin())
+      allow create, update: if (perm('moderate') || hydraAdmin() || betaGep())   // a közös gépek (béta tesztelők) is írhatnak lapot
         && request.resource.data.keys().hasOnly(['nev', 'reszek', 'forras', 'hash', 'kw', 'halmaz', 'by', 'at', 'ai', 'szerkBy', 'szerkAt'])
         && request.resource.data.nev is string && request.resource.data.nev.size() >= 1 && request.resource.data.nev.size() <= 80
         && request.resource.data.reszek is list && request.resource.data.reszek.size() <= 400
