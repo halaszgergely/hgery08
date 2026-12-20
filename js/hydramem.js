@@ -396,6 +396,10 @@ function autoTemak(mems, o = {}) {
   const tulaj = new Map(mems.map(m => [m.id, new Set((String(m.text).match(/\p{Lu}[\p{L}\d-]{2,}/gu) || []).map(w => ekezet(w).slice(0, 5)).filter(w => !STOP.has(w) && !/^(az|egy|ez|ha|van|nincs)$/.test(w)))]));
   const tm = new Map(); for (const [id, t] of tulaj) for (const w of t) (tm.get(w) || tm.set(w, []).get(w)).push(id);
   for (const l of tm.values()) if (l.length <= 12) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) add(l[i], l[j], (el.get(l[i]).get(l[j]) || 0) + 0.3);
+  // tehetetlenség (csak a felületen: Emlékek lista / Háló): akik az előző rajzon egy témában voltak, egy kicsit összetartanak –
+  // így egy új emlék nem rendezi át az egész felosztást (a válaszadás ezt nem használja, ott mindenkinek ugyanaz marad)
+  if (o.elozo?.size) { const g = new Map(); for (const m of mems) { const t = o.elozo.get(m.id); if (t) (g.get(t) || g.set(t, []).get(t)).push(m.id); }
+    for (const l of g.values()) if (l.length <= 400) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) add(l[i], l[j], (el.get(l[i]).get(l[j]) || 0) + (o.ragad ?? 0.35)); }
   const byIdM = new Map(mems.map(m => [m.id, m]));
   let c = kozossegek(mems.map(m => m.id), el, B.gamma);
   // túl nagy csoport: még egyszer, nagyobb felbontással
@@ -812,4 +816,13 @@ export function ellentValasz(out) {
   const s = String(out || '').trim().replace(/^[„"*\s]+/, '');
   const m = s.match(/^igen\b[\s:.,–-]*(.*)$/is); if (!m) return null;
   return (m[1] || '').split('\n')[0].replace(/[”"*]+$/, '').trim().slice(0, 240) || 'Ellentmondanak egymásnak';
+}
+/* gyors javítás eltérő számnál / évszámnál: ha a két emlékben pontosan egy-egy szám tér el, az egyik a másikéra írható át */
+export function szamElteres(a, b) {
+  const sa = szamok(a), sb = szamok(b), x = [...sa].filter(v => !sb.has(v)), y = [...sb].filter(v => !sa.has(v));
+  return x.length === 1 && y.length === 1 ? { a: x[0], b: y[0] } : null;
+}
+export function szamCsere(text, regi, uj) {
+  const re = new RegExp('(?<![\\d.,])' + regi.replace(/\./g, '[.,]') + '(?![\\d]|[.,]\\d)', 'g');
+  return String(text).replace(re, uj);
 }

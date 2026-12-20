@@ -1,4 +1,4 @@
-import { Pass } from './Pass.js?v=202612201843';
+import { Pass } from './Pass.js?v=202612201901';
 
 class MaskPass extends Pass {
 

@@ -2,12 +2,12 @@
    Erőtér-elrendezés: az emlékek taszítják egymást, a kötések rugóként húznak (az erősebb kötés rövidebb és erősebb rugó).
    Csomópont: méret = használat + like-ok, szín = szavazatok (zöld: kedvelt, piros: leszavazott, kék: semleges).
    Keresésnél a felgyúlt emlékek világítanak, a kötéseiken impulzusok futnak (ahogy a válaszadás terjedő aktivációja). */
-import { pontok, kiesett } from '../../js/hydramem.js?v=202612201843';
+import { pontok, kiesett } from '../../js/hydramem.js?v=202612201901';
 
 export function halo(cv, o = {}) {
   const ctx = cv.getContext('2d');
   let W = 0, H = 0, dpr = 1, nodes = [], byId = new Map(), edges = [], akt = new Map(), sel = null, hover = null;
-  let cam = { x: 0, y: 0, z: 1 }, alpha = 1, raf = 0, fut = false, impulzus = [], utolsoTuz = 0, kezi = false;
+  let vanUj = false, cam = { x: 0, y: 0, z: 1 }, alpha = 1, raf = 0, fut = false, impulzus = [], utolsoTuz = 0, kezi = false;
   const meret = () => {
     const r = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1);
     W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -16,29 +16,47 @@ export function halo(cv, o = {}) {
 
   /* témák: minden téma saját színt és saját „szigetet” (horgonypontot) kap; a horgonyok körben, az Egyéb középen */
   const SZINEK = [[95, 190, 255], [255, 170, 80], [120, 225, 140], [220, 120, 255], [255, 110, 140], [80, 220, 210], [240, 220, 90], [160, 150, 255], [255, 140, 200], [150, 210, 90]];
-  let temak = [], temaOf = new Map(), fokusz = null;
+  let temak = [], temaOf = new Map(), fokusz = null, szigetHely = new Map();   // szigetHely: téma neve → előző helye (frissítéskor a szigetek a helyükön maradnak)
   function adat(mems, adj, T = []) {
     const regi = byId; byId = new Map(); nodes = [];
     const fo = T.filter(t => !t.egyeb);
     // a szigetek helye: a téma méretével arányos kör (√n), nagytól kicsi felé spirálban lerakva úgy, hogy ne fedjék egymást
     const sugar = t => 34 + 21 * Math.sqrt(t.l.length), hely = new Map(), lerakott = [];
-    for (const t of [...T].sort((a, b) => b.l.length - a.l.length)) {
-      const r = sugar(t); let x = 0, y = 0;
+    // a már meglévő szigetek a régi helyükről indulnak (ha ott még elférnek, ott is maradnak) – egy új emlék nem rendezi át a hálót
+    // ha a téma neve megváltozott, a tagjai alapján ismeri fel (legalább a fele közös)
+    const elozo = new Map(), foglalt = new Set();
+    for (const t of T) { const h = szigetHely.get(t.nev); if (h) { elozo.set(t, h); foglalt.add(h); } }
+    for (const t of T) if (!elozo.has(t)) {
+      let jo = null, jp = 0; for (const h of szigetHely.values()) { if (foglalt.has(h)) continue; let k = 0; for (const m of t.l) if (h.ids.has(m.id)) k++; const p = k / Math.max(1, Math.min(t.l.length, h.ids.size)); if (p > jp) { jp = p; jo = h; } }
+      if (jo && jp >= .5) { elozo.set(t, jo); foglalt.add(jo); }
+    }
+    const sor = [...T].sort((a, b) => (elozo.has(b) - elozo.has(a)) || b.l.length - a.l.length);
+    for (const t of sor) {
+      const r = sugar(t), el = elozo.get(t) || { x: 0, y: 0 }; let x = el.x, y = el.y;
       for (let i = 0; i < 4000; i++) {
-        const a = i * 2.39996, d = i ? 14 * Math.sqrt(i) : 0; x = Math.cos(a) * d; y = Math.sin(a) * d * .8;
+        const a = i * 2.39996, d = i ? (elozo.has(t) ? 6 : 14) * Math.sqrt(i) : 0; x = el.x + Math.cos(a) * d; y = el.y + Math.sin(a) * d * .8;
         if (lerakott.every(p => Math.hypot(p.x - x, p.y - y) >= p.r + r + 26)) break;
       }
       lerakott.push({ x, y, r }); hely.set(t, { x, y, r });
     }
+    szigetHely = new Map(T.map(t => [t.nev, { x: hely.get(t).x, y: hely.get(t).y, ids: new Set(t.l.map(m => m.id)) }]));
     temak = T.map(t => {
       const j = fo.indexOf(t), sz = t.egyeb ? [140, 160, 185] : SZINEK[j % SZINEK.length], sz2 = j >= SZINEK.length ? sz.map(c => Math.round(c * (j >= 2 * SZINEK.length ? .6 : .75))) : sz, h = hely.get(t);
       return { nev: t.nev, egyeb: !!t.egyeb, rgb: sz2, ax: h.x, ay: h.y, ar: h.r, n: t.l.length, ids: t.l.map(m => m.id) };
     });
     temaOf = new Map(); for (const t of temak) for (const id of t.ids) temaOf.set(id, t);
     if (fokusz && !temak.some(t => t.nev === fokusz)) fokusz = null;
+    // új emlék: a legerősebb, már kirajzolt szomszédja mellől indul (különben a szigete közepéről), és csak ő (meg a közvetlen környezete) mozog
+    const elso = !regi.size;
     for (const m of mems) {
       const p = regi.get(m.id), { fel, le } = pontok(m), tt = temaOf.get(m.id);
-      const n = p || { id: m.id, x: (tt?.ax || 0) + (Math.random() - .5) * 60, y: (tt?.ay || 0) + (Math.random() - .5) * 60, vx: 0, vy: 0 };
+      let n = p;
+      if (!n) {
+        const sz = Object.entries(m.k || {}).sort((a, b) => b[1] - a[1]).map(([id]) => regi.get(id)).find(Boolean);
+        const bx = sz ? sz.x : (tt?.ax || 0), by = sz ? sz.y : (tt?.ay || 0), sp = sz ? 24 : 60;
+        n = { id: m.id, x: bx + (Math.random() - .5) * sp, y: by + (Math.random() - .5) * sp, vx: 0, vy: 0 };
+        if (!elso) n.uj = 160;
+      } else if (!elso && n.t?.nev !== tt?.nev) n.uj = 160;   // más szigetre került: átvándorol
       n.m = m; n.fel = fel; n.le = le; n.ki = kiesett(m); n.t = tt;
       n.r = 4 + Math.min(10, Math.sqrt((m.uses || 0) + fel * 2) * 1.6);
       byId.set(m.id, n); nodes.push(n);
@@ -49,7 +67,7 @@ export function halo(cv, o = {}) {
     const leg = new Map(); for (const e of edges) for (const [x, y] of [[e.a, e], [e.b, e]]) (leg.get(x) || leg.set(x, []).get(x)).push(y);
     for (const l of leg.values()) { l.sort((p, q) => q.w - p.w); l.slice(0, 3).forEach(e => { e.vaz = true; }); }
     if (sel && !byId.has(sel)) sel = null;
-    alpha = Math.max(alpha, regi.size ? .4 : 1); indit();
+    alpha = elso ? 1 : Math.max(alpha, .05); vanUj = nodes.some(n => n.uj > 0); indit();   // frissítéskor nincs „felrázás” – csak az új / áthelyezett emlékek mozognak
     celok();
     return temak.map(t => ({ nev: t.nev, n: t.n, szin: `rgb(${t.rgb.join(',')})`, egyeb: t.egyeb }));
   }
@@ -87,7 +105,8 @@ export function halo(cv, o = {}) {
       for (let j = i + 1; j < n; j++) {
         const b = nodes[j]; let dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
         if (d2 > 90000) continue; if (d2 < 1) { dx = Math.random() - .5; dy = Math.random() - .5; d2 = 1; }
-        const f = k * k / d2 * alpha * (kotott() ? .08 : .6); a.vx += dx * f / 10; a.vy += dy * f / 10; b.vx -= dx * f / 10; b.vy -= dy * f / 10;
+        const al = a.uj > 0 || b.uj > 0 ? Math.max(alpha, .35) : alpha;
+        const f = k * k / d2 * al * (kotott() ? .08 : .6); a.vx += dx * f / 10; a.vy += dy * f / 10; b.vx -= dx * f / 10; b.vy -= dy * f / 10;
         // ütközés: két emlék nem fedheti egymást
         const min = a.r + b.r + (kotott() ? 2 : 7), d = Math.sqrt(d2);
         if (d < min) { const p = (min - d) / d * .5; a.x += dx * p; a.y += dy * p; b.x -= dx * p; b.y -= dy * p; }
@@ -96,7 +115,8 @@ export function halo(cv, o = {}) {
       if (mod === 'szabad') { a.vx -= a.x * .012 * alpha; a.vy -= a.y * .012 * alpha; continue; }
       // húzás a téma szigetéhez (horgony) – így a témák jól elkülönülnek; az Egyéb lazábban, középen
       const ax = a.t?.ax || 0, ay = a.t?.ay || 0, hz = a.t && !a.t.egyeb ? .03 : .02;
-      a.vx -= (a.x - ax) * hz * Math.max(alpha, .25); a.vy -= (a.y - ay) * hz * Math.max(alpha, .25);
+      const ah = a.uj > 0 ? .6 : Math.max(alpha, .25);
+      a.vx -= (a.x - ax) * hz * ah; a.vy -= (a.y - ay) * hz * ah;
       // a szigetén kívülre került emléket erősebben visszahúzza (a szigetek nem folynak egymásba)
       const ki = Math.hypot(a.x - ax, a.y - ay) - (a.t?.ar || 60); if (ki > 0) { a.vx -= (a.x - ax) * .02 * ki / 40; a.vy -= (a.y - ay) * .02 * ki / 40; }
     }
@@ -104,10 +124,19 @@ export function halo(cv, o = {}) {
       if (kotott()) break;
       if (!e.vaz || (mod !== 'szabad' && e.a.t !== e.b.t)) continue;   // csak a váz húz; szigeteknél a témák közötti kötés nem húzza össze a szigeteket
       const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, d = Math.hypot(dx, dy) || 1, cel = 95 - 35 * e.w;
-      const f = (d - cel) / d * (mod === 'szabad' ? .03 : .04) * (.3 + e.w) * alpha;
+      const f = (d - cel) / d * (mod === 'szabad' ? .03 : .04) * (.3 + e.w) * (e.a.uj > 0 || e.b.uj > 0 ? Math.max(alpha, .5) : alpha);
       e.a.vx += dx * f; e.a.vy += dy * f; e.b.vx -= dx * f; e.b.vy -= dy * f;
     }
-    for (const a of nodes) { if (a === fogott) { a.vx = a.vy = 0; continue; } a.vx *= .82; a.vy *= .82; a.x += a.vx; a.y += a.vy; }
+    // frissítés utáni csendes szakasz: csak az új / áthelyezett emlékek és a közvetlen (≈110 px-es) környezetük mozdulhat
+    const U = alpha <= .06 ? nodes.filter(n => n.uj > 0) : [], csend = U.length > 0;
+    let ujak = 0;
+    for (const a of nodes) {
+      if (a === fogott) { a.vx = a.vy = 0; continue; }
+      if (a.uj > 0) { a.uj--; ujak++; }
+      else if (csend && !U.some(u => Math.abs(u.x - a.x) < 110 && Math.abs(u.y - a.y) < 110)) { a.vx = a.vy = 0; continue; }
+      a.vx *= .82; a.vy *= .82; a.x += a.vx; a.y += a.vy;
+    }
+    vanUj = ujak > 0;
     alpha = Math.max(.02, alpha * .985);
   }
   const vil = n => akt.get(n.id) || 0;
@@ -204,7 +233,7 @@ export function halo(cv, o = {}) {
   }
   function loop() {
     raf = 0; if (!fut) return;
-    if (alpha > .021 || fogott) lep();
+    if (alpha > .021 || fogott || vanUj) lep();
     const t = performance.now();
     if (t - utolsoTuz > (akt.size ? 700 : 1600) && edges.length) {
       utolsoTuz = t;
