@@ -1,29 +1,29 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612200213';
-import * as Tema from './tema.js?v=202612200213';
+import { lang as curLang, setLang } from './i18n.js?v=202612200604';
+import * as Tema from './tema.js?v=202612200604';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612200213';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612200213';
-import * as Admin from './admin.js?v=202612200213';
-import * as Browse from './browse.js?v=202612200213';
-import * as Notif from './notif.js?v=202612200213';
-import * as Profile from './profile.js?v=202612200213';
-import * as Party from './party.js?v=202612200213';
-import * as Premier from './premier.js?v=202612200213';
-import * as Ideas from './ideas.js?v=202612200213';
-import * as Player from './player.js?v=202612200213';
-import * as Cmdk from './cmdk.js?v=202612200213';
-import * as Stk from './stickers.js?v=202612200213';
-import * as Csepp from './csepp.js?v=202612200213';
-import * as HM from './hydramem.js?v=202612200213';
-import * as Friends from './friends.js?v=202612200213';
-import * as Bo from './bo-ui.js?v=202612200213';
-import * as Tabs from './tabs.js?v=202612200213';
-import * as Eszkozok from './eszkozok.js?v=202612200213';
-import { bootOut, pageIn, I } from './fx.js?v=202612200213';
-import * as Settings from './beallitasok.js?v=202612200213';
-import * as JB from './jatek-beall.js?v=202612200213';
-import * as EB from './eszkoz-beall.js?v=202612200213';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612200604';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612200604';
+import * as Admin from './admin.js?v=202612200604';
+import * as Browse from './browse.js?v=202612200604';
+import * as Notif from './notif.js?v=202612200604';
+import * as Profile from './profile.js?v=202612200604';
+import * as Party from './party.js?v=202612200604';
+import * as Premier from './premier.js?v=202612200604';
+import * as Ideas from './ideas.js?v=202612200604';
+import * as Player from './player.js?v=202612200604';
+import * as Cmdk from './cmdk.js?v=202612200604';
+import * as Stk from './stickers.js?v=202612200604';
+import * as Csepp from './csepp.js?v=202612200604';
+import * as HM from './hydramem.js?v=202612200604';
+import * as Friends from './friends.js?v=202612200604';
+import * as Bo from './bo-ui.js?v=202612200604';
+import * as Tabs from './tabs.js?v=202612200604';
+import * as Eszkozok from './eszkozok.js?v=202612200604';
+import { bootOut, pageIn, I } from './fx.js?v=202612200604';
+import * as Settings from './beallitasok.js?v=202612200604';
+import * as JB from './jatek-beall.js?v=202612200604';
+import * as EB from './eszkoz-beall.js?v=202612200604';
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
 
@@ -1046,7 +1046,7 @@ class Chat {
     const ph = this.kind === 'chan' ? `Üzenet a #${this.chan.name} csatornára` : `Üzenet ${this.conv ? (this.conv.type === 'group' ? 'a csoportnak' : '@' + convName(this.conv) + ' részére') : ''}`;
     const prevText = $('#mtext')?.value || '';
     c.innerHTML = `${this.reply ? `<div class="replybar"><i class="ic ic-reply"></i> <span>Válasz neki: <b>${esc(U(this.reply.uid).name)}</b> — ${esc((this.reply.text || '🎬').slice(0, 80))}</span><button class="ibtn" id="rx" style="width:26px;height:26px"><i class="ic ic-x"></i></button></div>` : ''}
-      <div class="melysav" id="melySav" hidden><button class="melykap" id="cMely" type="button" aria-pressed="false"><span class="kap"></span>🧠 Mély gondolkodás</button><span class="melypar" id="melyPar" hidden><label>Átnéz <input id="melyN" type="number" min="5" max="200"></label><label>Legalább <input id="melyMin" type="number" min="0" max="10"> emlék</label></span></div>
+      <div class="melysav" id="melySav" hidden><button class="melykap" id="cMely" type="button" aria-pressed="false"><span class="kap"></span>🧠 Mély gondolkodás</button><span class="melypar" id="melyPar" hidden><label>Átnéz <input id="melyN" type="number" min="5" max="200"></label><label>Legalább <input id="melyMin" type="number" min="0" max="10"> emlék</label></span><button class="melykap pontkap" id="cPont" type="button">🎯 Pontosítás<b id="cPontDb"></b></button><span class="melypar pontpar" id="pontPar" hidden><label>Kihagyás <input id="pontKi" placeholder="pl. garma birodalom, …" autocomplete="off"></label></span></div>
       <div class="cbox"><button class="ibtn" id="cFilm" title="Film megosztása"><i class="ic ic-clapperboard"></i></button><button class="ibtn" id="cMus" title="Zene megosztása"><i class="ic ic-music"></i></button><button class="ibtn" id="cEmo" title="Emoji és matricák" aria-label="Emoji és matricák"><i class="ic ic-smile"></i></button><button class="ibtn" id="cPoll" title="Szavazás"><i class="ic ic-chart-column"></i></button>
       <textarea id="mtext" rows="1" maxlength="4000" placeholder="${esc(ph)}"></textarea><button class="ibtn send" id="cSend" title="Küldés" disabled><i class="ic ic-send-horizontal"></i></button></div>
       <div class="chint"><span>Enter: küldés · Shift+Enter: új sor · @név: megemlítés</span><span>**félkövér** *dőlt* \`kód\`</span></div>`;
@@ -1064,6 +1064,12 @@ class Chat {
     $('#cMely').onclick = () => { try { localStorage.setItem(HM.MELY, HM.mely() ? '0' : '1'); } catch (_) {} mely(); ta.focus(); };
     $('#melyN').onchange = e => { HM.melyBeallit(HM.MELY_N, e.target.value); mely(); };
     $('#melyMin').onchange = e => { HM.melyBeallit(HM.MELY_MIN, e.target.value); mely(); };
+    // Pontosítás: tiltólista (közös a Hydra oldallal)
+    const pont = () => { const n = HM.tiltLista().length; $('#cPont').classList.toggle('on', !!n); $('#cPontDb').textContent = n ? ' ' + n : ''; };
+    $('#cPont').onclick = () => { const p = $('#pontPar'); p.hidden = !p.hidden; if (!p.hidden) { $('#pontKi').value = HM.tiltLista().join(', '); $('#pontKi').focus(); } pont(); };
+    $('#pontKi').oninput = e => { HM.tiltBeallit(e.target.value); pont(); };
+    $('#pontKi').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#pontPar').hidden = true; ta.focus(); } };
+    pont();
     mely();
     ta.oninput = () => { fit(); this.mentionPop(ta); mely(); };
     ta.onkeydown = e => {
@@ -1257,25 +1263,33 @@ class Chat {
       let lp = -1;
       const prog = ({ loaded, total }) => { if (!total) return; const p = Math.floor(loaded / total * 20); if (p === lp) return; lp = p; const a = g.aktiv; if (a?.txt.startsWith('Felébredek')) { a.txt = `Felébredek – letöltés: ${Math.round(loaded / 1048576)} / ${Math.round(total / 1048576)} MB`; this.gondRajz(); } };
       let used = [], ossz = '';
+      const tilt = HM.tiltLista();
       if (!depth) {
         g.lep('Emlékeket keresek…');
-        const mems = await Promise.race([this.memLista(), new Promise(r => setTimeout(() => r(S.hydraMem || []), 4000))]).catch(() => []);
+        const memMind = await Promise.race([this.memLista(), new Promise(r => setTimeout(() => r(S.hydraMem || []), 4000))]).catch(() => []);
+        // pontosítás: a tiltólistás kulcsszavakat tartalmazó emlékek kimaradnak
+        const mems = HM.tiltSzur(memMind, tilt);
+        if (memMind.length > mems.length) g.info(`Kihagyva ${memMind.length - mems.length} emlék (${tilt.join(', ')})`);
         let alig = new Set();
         const st = HM.mely() ? await Csepp.allapot(H.tip) : '';
-        // sok emlék csak akkor, ha kell (részletes leírás, „mit tudsz róla”, vagy sok erős találat) – ilyenkor kötegekben dolgozza fel
+        // sok emlék csak akkor, ha kell (összefoglaló, részletes leírás, „mit tudsz róla”, vagy sok erős találat) – ilyenkor a témákat
+        // (klasztereket) veszi elő egészben, a hozzájuk kötődőkkel együtt, és kötegekben dolgozza fel
         const nagy = HM.sokKell(mems, text, { hol: cid, hosszu: Csepp.hosszuKell(text) }), BOVMAX = Csepp.mobil() ? 15 : 100;
+        const K = nagy ? HM.klaszterekhez(mems, text, { hol: cid, max: Csepp.mobil() ? 25 : 150 }) : null;
         if (st === 'kesz' || (st === 'letoltes' && letolthet)) {
           // Mély gondolkodás: legfeljebb 20 emlék ellenőrzése (2–3 alig használttal), a modell válogat
-          const B = HM.melyBeall(), J = HM.melyJeloltek(mems, text, { hol: cid, atnez: nagy ? Math.max(B.atnez, Csepp.mobil() ? 25 : 150) : B.atnez }); alig = J.alig;
-          g.kesz(`Mély gondolkodás: ${J.lista.length} emlék átnézése (${alig.size} alig használt)`);
+          const B = HM.melyBeall(), N = nagy ? Math.max(B.atnez, Csepp.mobil() ? 25 : 150) : B.atnez;
+          const J = K?.lista.length ? { lista: K.lista.slice(0, N), alig: new Set() } : HM.melyJeloltek(mems, text, { hol: cid, atnez: N }); alig = J.alig;
+          if (K?.lista.length) g.kesz(HM.klaszterUzenet(K));
+          g.kesz(`Mély gondolkodás: ${J.lista.length} emlék átnézése${alig.size ? ` (${alig.size} alig használt)` : ''}`);
           if (!Csepp.betoltve(H.tip)) g.lep('Felébredek – betöltöm a modellt…');
           g.lep('Kiválogatom, mi tartozik ide…');
           const v = J.lista.length ? await Csepp.emlekSzures(text, J.lista.map(m => m.text), { tip: H.tip, prog, g }) : [];
           used = HM.melyVegleg(J, v || [], { min: v === null ? Math.max(B.min, 3) : B.min, max: nagy ? BOVMAX : Csepp.mobil() ? 4 : 6 });   // legalább B.min emlék (kézzel állítható)
           g.kesz(v === null ? `Nem sikerült válogatni – a legjobb ${used.length} emlék` : used.length ? `${used.length} ide tartozót választottam` : 'Egyik sem tartozik ide');
         } else {
-          used = HM.valaszhoz(mems, text, { hol: cid, nev: S.me.name, bov: nagy, max: BOVMAX });
-          g.kesz(used.length ? `${used.length} ide tartozó emléket találtam${used.length > 6 ? ' – sok kell ehhez, kötegekben dolgozom fel' : ''}` : 'Nem találtam ide tartozó emléket');
+          used = K?.lista.length ? K.lista.slice(0, BOVMAX) : HM.valaszhoz(mems, text, { hol: cid, nev: S.me.name, bov: nagy, max: BOVMAX });
+          g.kesz(K?.lista.length ? HM.klaszterUzenet(K) + (K.lista.length > BOVMAX ? ` – ebből a legjobb ${BOVMAX}` : '') : used.length ? `${used.length} ide tartozó emléket találtam${used.length > 6 ? ' – sok kell ehhez, kötegekben dolgozom fel' : ''}` : 'Nem találtam ide tartozó emléket');
         }
         if (used.length > 8) g.info(`…és még ${used.length - 8} emlék`);
         for (const m of used.slice(0, 8)) g.info((m.kozvetlen ? '' : '↳ ') + (m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text) + (alig.has(m.id) ? ' (alig használt)' : ''));
@@ -1284,7 +1298,8 @@ class Chat {
         if (st2 === 'kesz' || (st2 === 'letoltes' && letolthet)) {
           if (!Csepp.betoltve(H.tip)) g.lep('Felébredek – betöltöm a modellt…');
           g.lep('Összegzem, amit tudok…');
-          ossz = await Csepp.emlekFeldolgoz(text, used.map(m => m.text), { tip: H.tip, prog, hossz: Csepp.mobil() ? 250 : 400, g });
+          ossz = await Csepp.emlekFeldolgoz(text, used.map(m => m.text), { tip: H.tip, prog, hossz: Csepp.mobil() ? 250 : 400, g, tilt, tiltFn: s => HM.tiltottSzoveg(s, tilt) });
+          if (ossz && tilt.length) ossz += `\n(A felhasználó kérésére ezekről ne essen szó: ${tilt.join(', ')}.)`;
           g.kesz(ossz ? 'Összegeztem: „' + (ossz.length > 110 ? ossz.slice(0, 108) + '…' : ossz) + '”' : 'Nincs közös következtetés');
         }
       }

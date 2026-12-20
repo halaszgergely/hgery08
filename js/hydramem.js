@@ -235,6 +235,57 @@ function kozossegek(ids, el, gamma) {
   }
   return c;
 }
+/* Pontosítás – tiltólista: kulcsszavak / kifejezések vesszővel; az ezeket tartalmazó emlékek kimaradnak, és a válasz sem tér ki rájuk.
+   Egy kifejezés akkor talál, ha minden szava (szótöve) szerepel az emlékben. A böngésző megjegyzi, a Hydra oldal és a cset közös. */
+export const TILT = 'hgws_hydra_tilt';
+export const tiltLista = () => { try { return String(localStorage.getItem(TILT) || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean).slice(0, 20); } catch (_) { return []; } };
+export const tiltBeallit = v => { try { localStorage.setItem(TILT, String(v || '').slice(0, 400)); } catch (_) {} };
+const tiltTovek = l => l.map(f => kulcsok(f)).filter(t => t.length);
+export function tiltottSzoveg(text, l = tiltLista()) {
+  const T = tiltTovek(l); if (!T.length) return false;
+  const kw = new Set(kulcsok(text)); return T.some(t => t.every(k => egyezik(k, kw)));
+}
+export function tiltSzur(mems, l = tiltLista()) {
+  const T = tiltTovek(l); if (!T.length) return mems;
+  return mems.filter(m => { const kw = new Set(m.kw?.length ? m.kw : kulcsok(m.text)); const kw2 = new Set(kulcsok(m.text)); return !T.some(t => t.every(k => egyezik(k, kw) || egyezik(k, kw2))); });
+}
+
+/* Klaszteres előhívás (összefoglalókhoz): nem egyenként keresi az emlékeket, hanem kiválasztja azokat a témákat (klasztereket),
+   amelyekben a kérdés kulcsszavai (vagy rokon alakjaik) előfordulnak, ezek MINDEN emlékét veszi, és mellé a hozzájuk legerősebben
+   kötődő néhány emléket (o.extra, alap 8). Visszaad: { lista, temak: [{ nev, n, talalat }], extra } */
+export const klaszterUzenet = K => K.temak.length ? `${K.temak.length} témát vettem elő: ${K.temak.slice(0, 5).map(t => `${t.nev} (${t.n})`).join(', ')}${K.temak.length > 5 ? ', …' : ''}${K.extra ? ` + ${K.extra} hozzájuk kötődő emlék` : ''}` : `${K.lista.length} ide tartozó emléket találtam`;
+export function klaszterekhez(mems, text, o = {}) {
+  // itt a gyakori szavak is számítanak (a „háború” lehet az emlékek fele is) – csak a szinte mindenhol szereplők nem; ritkább szó többet ér
+  const max = o.max ?? 100, Q = kulcsok(text), N = mems.length || 1, kw = new Map(mems.map(m => [m.id, new Set(m.kw?.length ? m.kw : kulcsok(m.text))]));
+  const df = new Map(Q.map(q => [q, mems.filter(m => egyezik(q, kw.get(m.id))).length]));
+  const Qj = Q.filter(q => df.get(q) && df.get(q) <= N * 0.8), pont = new Map();
+  for (const m of mems) { let p = 0; for (const q of Qj) if (egyezik(q, kw.get(m.id))) p += Math.log(1 + N / df.get(q)); if (p > 0) pont.set(m.id, p * suly(m)); }
+  if (!pont.size) return { lista: [], temak: [], extra: 0 };
+  const top = Math.max(...pont.values()); for (const [id, p] of pont) pont.set(id, p / top);
+  const T = temak(mems, { bontas: o.bontas || 'kozepes' }), jo = [], kulon = [];
+  for (const t of T) {
+    const tal = t.l.filter(m => (pont.get(m.id) || 0) >= 0.2); if (!tal.length) continue;
+    const ossz = tal.reduce((s, m) => s + pont.get(m.id), 0);
+    if (!t.egyeb && (tal.length >= 2 || tal.length / t.l.length >= 0.3)) jo.push({ t, tal: tal.length, ossz }); else kulon.push(...tal);
+  }
+  jo.sort((a, b) => b.ossz - a.ossz);
+  const ki = [], van = new Set(), tem = [];
+  const tesz = m => { if (!van.has(m.id) && ki.length < max) { van.add(m.id); ki.push(m); } };
+  for (const j of jo) {
+    if (ki.length >= max) break;
+    const l = [...j.t.l].sort((a, b) => (pont.get(b.id) || 0) - (pont.get(a.id) || 0)); const e = ki.length;
+    l.forEach(tesz); tem.push({ nev: j.t.nev, n: ki.length - e, talalat: j.tal });
+  }
+  kulon.sort((a, b) => pont.get(b.id) - pont.get(a.id)).forEach(tesz);
+  // a kiválasztott emlékekhez legerősebben kötődő további emlékek (a hálóból)
+  const byId = new Map(mems.map(m => [m.id, m])), kot = new Map();
+  for (const m of ki) for (const [id, w] of Object.entries(m.k || {})) if (!van.has(id) && byId.has(id)) kot.set(id, (kot.get(id) || 0) + w);
+  for (const m of mems) if (!van.has(m.id)) for (const [id, w] of Object.entries(m.k || {})) if (van.has(id)) kot.set(m.id, (kot.get(m.id) || 0) + w);
+  const extra = [...kot].filter(([, w]) => w >= 0.3).sort((a, b) => b[1] - a[1]).slice(0, Math.max(0, Math.min(o.extra ?? 8, max - ki.length)));
+  for (const [id] of extra) tesz(byId.get(id));
+  return { lista: ki.map(m => ({ ...m, kozvetlen: (pont.get(m.id) || 0) >= 0.2 })), temak: tem, extra: extra.length };
+}
+
 /* kézi halmazok (moderátorok): { id, nev, kw: [kulcsszó / kifejezés], prio: 1..5 }
    Egy emlék abba a kézi halmazba kerül, amelyiknél a talált kulcsszavak száma × a prioritás súlya a legnagyobb,
    ha ez eléri az 1-et (1–2-es prioritásnál két találat kell, 3-tól egy is elég). A többit az automatikus bontás rendezi. */
