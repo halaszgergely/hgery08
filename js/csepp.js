@@ -16,7 +16,7 @@ const gpuP = (async () => { try { gpuOk = !!(await navigator.gpu?.requestAdapter
 export const gpuVan = () => gpuP;
 const LASSU12 = 'hgws_hydra_12lassu';
 const lassu12 = () => { try { return localStorage.getItem(LASSU12) === '1'; } catch (_) { return false; } };
-export const v12 = () => hydraValasztott() === '1.2' && !mobil() && gpuOk !== false && !lassu12();
+export const v12 = () => hydraValasztott() === '1.2' && !mobil() && (eszkoz() === 'cpu' || (gpuOk !== false && !lassu12()));
 export const v12Lassu = () => hydraValasztott() === '1.2' && !mobil() && (gpuOk === false || lassu12());
 export const v12Gpu = () => gpuOk !== false;
 export function v12Ujra() { try { localStorage.removeItem(LASSU12); } catch (_) {} }
@@ -112,6 +112,10 @@ const SZINT = 'hgws_hydra_szint2';   // új kulcs: a korábbi (memóriahibák mi
 // n_parallel: 1 – egyetlen beszélgetőhely. Alapból 4 van, közös memóriával: a régi kérdések bent ragadnak a többi helyen,
 // és pár üzenet után betelik a kontextus (a modell ilyenkor üres választ ad)
 const lepcsok = () => { const p = profil(); return [{ n_ctx: p.n_ctx }, { n_ctx: p.n_ctx, n_gpu_layers: 0 }, { n_ctx: 1024, n_gpu_layers: 0 }, { n_ctx: 512, n_gpu_layers: 0 }].map(l => ({ n_parallel: 1, cache_idle_slots: false, ...l })); };
+/* futtatás helye (a felhasználó választja, a böngésző megjegyzi): 'auto' (videókártya, ha megy, különben processzor) · 'gpu' (csak videókártya) · 'cpu' (csak processzor) */
+export const ESZKOZ = 'hgws_hydra_eszkoz';
+export const eszkoz = () => { try { const v = localStorage.getItem(ESZKOZ); return v === 'gpu' || v === 'cpu' ? v : 'auto'; } catch (_) { return 'auto'; } };
+export async function eszkozAllit(v) { try { localStorage.setItem(ESZKOZ, v === 'gpu' || v === 'cpu' ? v : 'auto'); } catch (_) {} const r = w; w = null; wTip = null; try { await r?.exit(); } catch (_) {} }
 export const szint = () => szintGet();
 const szintGet = () => { let s = 0; try { s = +localStorage.getItem(SZINT) || 0; } catch (_) {} return Math.min(3, Math.max(s, mobil() ? 1 : 0)); };
 // ha a Hydra 1.2 omlik össze, az nem a gép hibája általában (csak a 4B nem fér el): ilyenkor az 1.1-re váltunk, a többi modell szintje marad
@@ -123,12 +127,15 @@ export function osszeomlott() {
 export async function betolt(prog, tip) {
   const { Wllama } = await libLoad(), M = await valtozat(tip);
   let hiba = null;
-  const L = lepcsok().slice(szintGet());
+  // a választott futtatási hely: csak videókártya → csak az első lépcső; csak processzor → a videókártyás lépcső kimarad
+  const e = eszkoz();
+  if (e === 'gpu' && !(await gpuP)) throw new Error('Ezen a böngészőn / gépen nincs használható videókártya (WebGPU) – válts Auto vagy Processzor módra');
+  const L = e === 'gpu' ? lepcsok().slice(0, 1) : e === 'cpu' ? lepcsok().slice(Math.max(1, szintGet())) : lepcsok().slice(szintGet());
   for (const [i, l] of L.entries()) {
     const x = new Wllama({ default: BASE + 'wasm/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
     // enable_thinking: false – a Qwen ne „gondolkodjon” percekig a rejtett <think> blokkban (a többi modellnél hatástalan)
     // a Hydra 1.2 processzoron használhatatlanul lassú: ilyenkor inkább az 1.1 töltődik be (és ezt megjegyezzük)
-    if (M === UJ_MODELL && (l.n_gpu_layers === 0 || !(await gpuP))) {
+    if (M === UJ_MODELL && e !== 'cpu' && (l.n_gpu_layers === 0 || !(await gpuP))) {
       try { await x.exit(); } catch (_) {}
       try { localStorage.setItem(LASSU12, '1'); } catch (_) {}
       megj = 'Ezen a gépen a Hydra 1.2 túl lassú lenne (nincs elég videókártya-memória) – a Hydra 1.1 válaszol';
@@ -141,6 +148,7 @@ export async function betolt(prog, tip) {
     catch (e) { hiba = e; console.warn('Hydra – betöltés nem ment', l, e); try { await x.exit(); } catch (_) {}
       if (i < L.length - 1 && !/fetch|network|download|abort/i.test(e?.message || '')) osszeomlott(); }   // hálózati hiba nem a gép hibája
   }
+  if (e === 'gpu') throw new Error('A videókártyán nem indult el a modell (kevés a memória?) – válts Auto vagy Processzor módra');
   throw hiba;
 }
 /* a képernyő ne aludjon el letöltés / válasz közben (telefonon a háttérbe tett lap leáll) */
