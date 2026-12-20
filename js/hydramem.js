@@ -83,7 +83,7 @@ export function rangsor(mems, text, o = {}) {
     }
   }
   const out = [...akt].map(([id, p]) => ({ ...byId.get(id), pont: p, kozvetlen: kozv.has(id) }));
-  out.sort((a, b) => b.pont - a.pont || (b.atMs || 0) - (a.atMs || 0));
+  out.sort((a, b) => b.pont - a.pont || (b.atMs || 0) - (a.atMs || 0) || (a.id < b.id ? -1 : 1));   // holtversenynél is mindenkinél ugyanaz a sorrend
   return out;
 }
 /* Mély gondolkodás: legfeljebb 20 jelölt – a kérdéshez legjobban illők, plusz kifejezetten 2–3 alig / soha nem használt emlék
@@ -96,6 +96,8 @@ export const MELY_N = 'hgws_hydra_mely_n', MELY_MIN = 'hgws_hydra_mely_min';
 // kezi: a felhasználó maga állította be az „Átnéz” számot – ilyenkor pontosan ennyit néz át (nincs automatikus emelés sok emléknél)
 export const melyBeall = () => { let kezi = false; try { kezi = localStorage.getItem(MELY_N) != null; } catch (_) {} return { atnez: szam(MELY_N, 20, 5, 200), min: szam(MELY_MIN, 0, 0, 10), kezi }; };
 export function melyBeallit(k, v) { try { localStorage.setItem(k, String(v)); } catch (_) {} }
+// egyszerű, determinisztikus hasítás (FNV-1a) – a „véletlen” választások mindenkinél ugyanúgy történjenek
+const hasit = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 export function melyJeloltek(mems, text, o = {}) {
   const N = o.atnez || 20, aligN = Math.min(5, Math.max(2, Math.round(N * 0.12)));
   const r = rangsor(mems, text, o).filter(m => m.pont >= 0.1);
@@ -103,7 +105,8 @@ export function melyJeloltek(mems, text, o = {}) {
   const ritka = m => (m.uses || 0) <= 1 && !kiesett(m) && !bent.has(m.id);
   const alig = r.filter(ritka).slice(0, aligN);
   if (alig.length < aligN) {
-    const tobbi = mems.filter(m => ritka(m) && !alig.some(a => a.id === m.id)).sort(() => Math.random() - 0.5);
+    // nem sorsolás: a kérdésből és az emlék azonosítójából számolt „keverés” – ugyanarra a kérdésre mindenkinél ugyanazok
+    const tobbi = mems.filter(m => ritka(m) && !alig.some(a => a.id === m.id)).sort((a, b) => hasit(text + a.id) - hasit(text + b.id));
     alig.push(...tobbi.slice(0, aligN - alig.length));
   }
   // ha kevés illik a kérdéshez, a maradék helyet a legjobb (nem ritka) emlékek töltik ki – így tényleg N-et néz át
@@ -319,15 +322,15 @@ export function klaszterekhez(mems, text, o = {}) {
     const ossz = tal.reduce((s, m) => s + pont.get(m.id), 0);
     if (!t.egyeb && (tal.length >= 2 || tal.length / t.l.length >= 0.3)) jo.push({ t, tal: tal.length, ossz }); else kulon.push(...tal);
   }
-  jo.sort((a, b) => b.ossz - a.ossz);
+  jo.sort((a, b) => b.ossz - a.ossz || (a.t.nev < b.t.nev ? -1 : 1));
   const ki = [], van = new Set(), tem = [];
   const tesz = m => { if (!van.has(m.id) && ki.length < max) { van.add(m.id); ki.push(m); } };
   for (const j of jo) {
     if (ki.length >= max) break;
-    const l = [...j.t.l].sort((a, b) => (pont.get(b.id) || 0) - (pont.get(a.id) || 0)); const e = ki.length;
+    const l = [...j.t.l].sort((a, b) => (pont.get(b.id) || 0) - (pont.get(a.id) || 0) || (a.id < b.id ? -1 : 1)); const e = ki.length;
     l.forEach(tesz); tem.push({ nev: j.t.nev, n: ki.length - e, talalat: j.tal });
   }
-  kulon.sort((a, b) => pont.get(b.id) - pont.get(a.id)).forEach(tesz);
+  kulon.sort((a, b) => pont.get(b.id) - pont.get(a.id) || (a.id < b.id ? -1 : 1)).forEach(tesz);
   // a kiválasztott emlékekhez legerősebben kötődő további emlékek (a hálóból)
   const byId = new Map(mems.map(m => [m.id, m])), kot = new Map();
   for (const m of ki) for (const [id, w] of Object.entries(m.k || {})) if (!van.has(id) && byId.has(id)) kot.set(id, (kot.get(id) || 0) + w);

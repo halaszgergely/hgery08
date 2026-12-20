@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612201434';
-import * as HM from '../../js/hydramem.js?v=202612201434';
-import * as Kozos from '../../js/hydrakozos.js?v=202612201434';
-import { halo } from './halo.js?v=202612201434';
+import * as Csepp from '../../js/csepp.js?v=202612201606';
+import * as HM from '../../js/hydramem.js?v=202612201606';
+import * as Kozos from '../../js/hydrakozos.js?v=202612201606';
+import { halo } from './halo.js?v=202612201606';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -150,7 +150,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612201434');
+  const core = await import('../../js/core.js?v=202612201606');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -705,7 +705,8 @@ async function kisGen(t) {
   const darab = piece => { tok++; text += piece; if (!t0 && Csepp.gondolatNelkul(text).trim()) { t0 = performance.now(); g.kesz(`Gondolkodtam (${Csepp.mp(t0 - tg)})`); g.lep('Írom a választ…'); } if (t0 && !raf) raf = requestAnimationFrame(paint); };
   // a válaszadás hibája nem a modell betöltéséé: ilyenkor a modell marad, csak rövidebb előzménnyel próbáljuk újra
   try {
-    const it = await w.createChatCompletion({ messages, max_tokens: maxT, temperature: 0.6, top_p: 0.9,
+    // emlékekből válaszolva sorsolás nélkül (temperature 0): ugyanarra a kérdésre mindenkinek ugyanaz; csevegésnél élőbb
+    const it = await w.createChatCompletion({ messages, max_tokens: maxT, temperature: kisUsed.length ? 0 : 0.6, top_p: 0.9,
       frequency_penalty: 0.5, presence_penalty: 0.3, stream: true, abortSignal: kisAC?.signal });   // a büntetések az önismétlés ellen kellenek
     for await (const ch of it) { if (kisStop) break; const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
   } catch (e) {
@@ -783,7 +784,7 @@ async function tavoliGen(req) {
     w = await memBovit(w, sys, (req.hist || []).slice(-12), maxT0, g);
     const messages = await Csepp.illeszt(w, sys, (req.hist || []).slice(-12), maxT0), maxT = messages.maxTok || maxT0;
     g.lep('Gondolkodom…');
-    const kerd = async (msgs, x = {}) => Csepp.gondolatNelkul((await w.createChatCompletion({ messages: msgs, max_tokens: maxT, temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, ...x }))?.choices?.[0]?.message?.content || '').trim();
+    const kerd = async (msgs, x = {}) => Csepp.gondolatNelkul((await w.createChatCompletion({ messages: msgs, max_tokens: maxT, temperature: used.length ? 0 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, ...x }))?.choices?.[0]?.message?.content || '').trim();
     let text = '';
     try { text = await kerd(messages); } catch (e) { console.warn('közös gép – válasz:', e); }
     if (!text) text = await kerd([messages[0], ...messages.slice(-1)], { temperature: 0.8, frequency_penalty: 0, presence_penalty: 0 });

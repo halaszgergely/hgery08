@@ -268,7 +268,7 @@ export async function emlekSzures(kerdes, lista, o = {}) {
     // o.zar === false: a hívó már a kizárt részben fut (különben holtpont lenne)
     const fut = async () => {
       const m = o.m || await modell(o.prog, o.tip || 'hydra');
-      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Emlékeket válogatsz egy kérdéshez. Csak sorszámokat írsz, vagy azt, hogy SEMMI.' }, { role: 'user', content: u }], max_tokens: 140, temperature: 0.1 });
+      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Emlékeket válogatsz egy kérdéshez. Csak sorszámokat írsz, vagy azt, hogy SEMMI.' }, { role: 'user', content: u }], max_tokens: 140, temperature: 0 });
       const t = gondolatNelkul(r?.choices?.[0]?.message?.content || '');
       if (/semmi/i.test(t)) return [];
       const l = [...new Set((t.match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= lista.length).map(n => n - 1))];
@@ -293,7 +293,7 @@ export async function emlekFeldolgoz(kerdes, lista, o = {}) {
   for (const t of lista) { const s = String(t).replace(/\s+/g, ' ').slice(0, egy); if (k.length && n + s.length > keret) { kotegek.push(k); k = []; n = 0; } k.push(s); n += s.length; }
   if (k.length) kotegek.push(k);
   const hiv = async (sys, u, max_tokens) => {
-    const fut = async () => { const m = o.m || await modell(o.prog, o.tip || 'hydra'); const r = await m.createChatCompletion({ messages: [{ role: 'system', content: sys }, { role: 'user', content: u }], max_tokens, temperature: 0.2 }); return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim(); };
+    const fut = async () => { const m = o.m || await modell(o.prog, o.tip || 'hydra'); const r = await m.createChatCompletion({ messages: [{ role: 'system', content: sys }, { role: 'user', content: u }], max_tokens, temperature: 0 }); return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim(); };
     return o.zar === false ? fut() : kizar(fut);
   };
   const jegyz = [];
@@ -336,7 +336,7 @@ export async function emlekOsszegzes(kerdes, lista, o = {}) {
   try {
     const fut = async () => {
       const m = o.m || await modell(o.prog, o.tip || 'hydra');
-      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Emlékekből egységes következtetést vonsz le egy kérdéshez.' }, { role: 'user', content: u }], max_tokens: 200, temperature: 0.3 });
+      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Emlékekből egységes következtetést vonsz le egy kérdéshez.' }, { role: 'user', content: u }], max_tokens: 200, temperature: 0 });
       const t = gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim();
       return /^semmi\b/i.test(t) || t.length < 10 ? '' : t;
     };
@@ -352,7 +352,7 @@ export async function emlekFrissit(regi, uj, m = null) {
     const out = await kizar(async () => { const mm = m || w; if (!mm) return '';
       const r = await mm.createChatCompletion({ messages: [{ role: 'system', content: 'Emlékeket frissítesz. Csak a frissített emlék szövegét írod, semmi mást.' },
         { role: 'user', content: `Régi emlék: „${String(regi).slice(0, 1500)}”\nÚj információ: „${String(uj).slice(0, 800)}”\n\nÍrd meg a frissített emléket egy tömör szövegben: az új információ felülírja, ami ellentmond neki; ami a régiből továbbra is igaz, maradjon meg. Minden név, szám és időpont maradjon meg.` }],
-        max_tokens: 400, temperature: 0.2 }); return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim(); });
+        max_tokens: 400, temperature: 0 }); return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim(); });
     return out;
   } catch (e) { console.warn('Hydra – emlékfrissítés:', e); return ''; }
 }
@@ -365,7 +365,7 @@ export async function emlekDont(uj, regiek, o = {}) {
     + 'FELÜLÍR és ÖSSZEVON esetén a második sorba írd a végső emléket egy tömör szövegben: összevonásnál minden név, szám és időpont maradjon meg mindegyikből.';
   try {
     const fut = async () => { const mm = o.m || await modell(o.prog, o.tip || 'hydra');
-      const r = await mm.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi AI emlékezetét tartod rendben. Szigorúan a megadott formában válaszolsz.' }, { role: 'user', content: u }], max_tokens: 420, temperature: 0.1 });
+      const r = await mm.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi AI emlékezetét tartod rendben. Szigorúan a megadott formában válaszolsz.' }, { role: 'user', content: u }], max_tokens: 420, temperature: 0 });
       return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim(); };
     const out = o.zar === false ? await fut() : await kizar(fut);
     const [elso, ...tobbi] = out.split('\n').map(s => s.trim()).filter(Boolean), szoveg = tobbi.join(' ').replace(/^[-*•\s]+/, '').trim();
@@ -387,7 +387,7 @@ export async function emlekekSzovegbol(szoveg, o = {}) {
       o.g?.lep(darabok.length > 1 ? `Átnézem a szöveget (${i + 1}/${darabok.length})…` : 'Átnézem a szöveget…');
       const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Emlékeket készítesz egy közösségi AI számára egy szövegből. Csak azt írod le, ami a szövegben ténylegesen benne van – semmit nem találsz ki, nem egészítesz ki.' },
         { role: 'user', content: `Szöveg${o.nev ? ` (${o.nev} írta)` : ''}:\n${darabok[i]}\n\nGyűjtsd ki a fontos történéseket és tényeket. Mindegyik külön sorba, „- ” jellel, egy-egy tömör, önmagában is érthető mondatban (ki, mi, mikor, hol – a nevek és számok pontosan úgy, ahogy a szövegben). Legfeljebb ${max - ki.length} pont. Mellékes részleteket hagyd ki.` }],
-        max_tokens: mobil() ? 400 : 700, temperature: 0.2 });
+        max_tokens: mobil() ? 400 : 700, temperature: 0 });
       const t = gondolatNelkul(r?.choices?.[0]?.message?.content || '');
       ki.push(...t.split('\n').map(x => x.trim()).filter(x => /^[-*•]\s*/.test(x)).map(x => x.replace(/^[-*•]\s*/, '').trim()).filter(x => x.length >= 12));
       o.g?.kesz(`${ki.length} fontos dolgot találtam`);
@@ -406,7 +406,7 @@ export async function emlekKivon(nev, kerdes, valasz, m = null) {
   try {
     return await kizar(async () => {
       const mm = m || w; if (!mm) return '';
-      const r = await mm.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi oldal AI-jának emlékezetét kezeled: kevés, de pontos és tartósan hasznos tényt jegyzel meg, egységes formában.' }, { role: 'user', content: u }], max_tokens: 160, temperature: 0.3, top_p: 0.9 });
+      const r = await mm.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi oldal AI-jának emlékezetét kezeled: kevés, de pontos és tartósan hasznos tényt jegyzel meg, egységes formában.' }, { role: 'user', content: u }], max_tokens: 160, temperature: 0, top_p: 0.9 });
       return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim();
     });
   } catch (e) { console.warn('Hydra emlékformálás:', e); return ''; }
@@ -458,7 +458,7 @@ async function csetGen(hist, o) {
       await kizar(async () => {
         if (w !== m) throw new Error('modellcsere közben – újra');
         const B = await szukit(m, sys, tartalom, tokenKeret(kerdes.text));   // mindig férjen bele a kontextusba
-        const it = await m.createChatCompletion({ messages: [{ role: 'system', content: B.system }, { role: 'user', content: B.user }], max_tokens: B.maxTok, temperature: k ? 0.85 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
+        const it = await m.createChatCompletion({ messages: [{ role: 'system', content: B.system }, { role: 'user', content: B.user }], max_tokens: B.maxTok, temperature: k ? 0.85 : (o.emlekek?.length || o.osszegzes ? 0 : 0.6), /* emlékekből: sorsolás nélkül (mindenkinek ugyanaz) */ top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
         for await (const ch of it) {
           if (o.megall?.()) break;   // ⏹ megállítva
           const p = ch?.choices?.[0]?.delta?.content; if (!p) continue;
