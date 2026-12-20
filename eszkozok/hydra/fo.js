@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612200611';
-import * as HM from '../../js/hydramem.js?v=202612200611';
-import { halo } from './halo.js?v=202612200611';
+import * as Csepp from '../../js/csepp.js?v=202612200617';
+import * as HM from '../../js/hydramem.js?v=202612200617';
+import { halo } from './halo.js?v=202612200617';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -141,7 +141,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612200611');
+  const core = await import('../../js/core.js?v=202612200617');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1102,15 +1102,31 @@ function memInfo(id) {
 let rend = null;
 const netto = m => { const { fel, le } = HM.pontok(m); return fel - le; };
 const jobb = (a, b) => netto(a) - netto(b) || (a.uses || 0) - (b.uses || 0) || (a.src === 'kert') - (b.src === 'kert') || (b.text.length - a.text.length);
-function hasonlo(a, b) { const x = new Set(a.kw || HM.kulcsok(a.text)), y = new Set(b.kw || HM.kulcsok(b.text)); let k = 0; for (const s of x) if (y.has(s)) k++; return k / Math.max(1, x.size + y.size - k) >= 0.8; }   // szinte szó szerinti ismétlés (a csak hasonlókat a modell fűzi össze)
+const hasonlosag = (a, b) => { const x = new Set(a.kw || HM.kulcsok(a.text)), y = new Set(b.kw || HM.kulcsok(b.text)); let k = 0; for (const s of x) if (y.has(s)) k++; return k / Math.max(1, x.size + y.size - k); };
+function hasonlo(a, b) { return hasonlosag(a, b) >= 0.8; }   // szinte szó szerinti ismétlés (a csak hasonlókat a modell fűzi össze)
 function rendRajz() {
   const el = $('#memRendP'); if (!rend) { el.hidden = true; $('#memList').hidden = memNezet !== 'lista'; return; }
   el.hidden = false; $('#memList').hidden = true; $('#memHalo').hidden = true;
   const j = rend.javaslat, ic = { torol: '🗑', atir: '✏️', osszevon: '🔗', osszefuz: '🧩' };
-  el.innerHTML = `<div class="rendfej"><b>🧹 Rendrakás</b><span class="${rend.fut ? 'shimmer' : ''}">${esc(rend.allapot)}</span></div>`
+  el.innerHTML = `<div class="rendfej"><b>${rend.cim || '🧹 Rendrakás'}</b><span class="${rend.fut ? 'shimmer' : ''}">${esc(rend.allapot)}</span></div>`
     + (j.length ? `<div class="rendlista">${j.map((x, i) => `<label class="rendsor"><input type="checkbox" data-j="${i}"${x.ok ? ' checked' : ''}${rend.fut ? ' disabled' : ''}><span class="ri">${ic[x.tip]}</span><div><p>${esc(x.regi)}</p>${x.uj ? `<p class="uj">→ ${esc(x.uj)}</p>` : ''}<span>${esc(x.ind)}</span></div></label>`).join('')}</div>` : '')
     + `<div class="szgomb">${rend.fut ? '<button class="pill" id="rendStop">Leállítás</button>' : `<button class="pill" id="rendMegse">${rend.kesz ? 'Bezárás' : 'Mégse'}</button>${j.length && !rend.kesz ? `<button class="pill" id="rendOk" style="border-color:var(--accent)">Alkalmaz (${j.filter(x => x.ok).length})</button>` : ''}`}</div>`;
 }
+/* 🔁 csak a duplikátumok: modell nélkül, gyorsan. Szinte szó szerinti egyezés (≥80% közös kulcsszó) bepipálva,
+   nagyon hasonló (60–80%) csak javaslatként, kipipálatlanul. A gyengébb a jobbikba olvad: szavazatok, használat, kötések megmaradnak. */
+function duplikatumok() {
+  if (rend?.fut || !api.me.mod) return;
+  memek().then(() => {
+    rend = { fut: false, kesz: false, allapot: '', javaslat: [], cim: '🔁 Duplikátumok' };
+    const J = rend.javaslat, ki = new Set(), l = [...mems].sort((a, b) => jobb(b, a));
+    for (let i = 0; i < l.length; i++) { if (ki.has(l[i].id)) continue;
+      for (let k = i + 1; k < l.length; k++) { if (ki.has(l[k].id)) continue; const h = hasonlosag(l[i], l[k]);
+        if (h >= 0.6) { J.push({ tip: 'osszevon', id: l[k].id, cel: l[i].id, regi: l[k].text, ind: `${h >= 0.8 ? 'Ugyanaz' : `Nagyon hasonló (${Math.round(h * 100)}%)`}, mint: „${l[i].text.slice(0, 70)}”`, ok: h >= 0.8 }); ki.add(l[k].id); } } }
+    const n = J.filter(j => j.ok).length;
+    rend.allapot = J.length ? `${J.length} duplikátum${J.length > n ? ` (${n} biztos, ${J.length - n} ellenőrizendő)` : ''}` : 'Nincs duplikátum'; rendRajz();
+  });
+}
+$('#memDup').onclick = duplikatumok;
 async function rendrakas() {
   if (rend?.fut || !api.me.mod) return;
   await memek();
@@ -1200,7 +1216,7 @@ $('#memVendeg').onclick = async e => {
   b.disabled = false; toast(`🧹 ${n} vendégemlék törölve`); vendegGomb();
 };
 function vendegGomb() { const n = mems.filter(m => m.vendeg).length, b = $('#memVendeg'); b.hidden = !api.me.mod || !n; if (!b.classList.contains('bad')) b.textContent = `🗑 Vendég (${n})`; }
-function memNyit() { $('#memRend').hidden = !api.me.mod; $('#mem').hidden = false; memRender(); memek().then(memRender); if (memNezet === 'lista' && matchMedia('(pointer:fine)').matches) setTimeout(() => $('#memQ').focus(), 50); }
+function memNyit() { $('#memRend').hidden = $('#memDup').hidden = !api.me.mod; $('#mem').hidden = false; memRender(); memek().then(memRender); if (memNezet === 'lista' && matchMedia('(pointer:fine)').matches) setTimeout(() => $('#memQ').focus(), 50); }
 $('#memBtn').onclick = memNyit; $('#memBtnM').onclick = memNyit;
 /* 🕸️ nyilvános emlékháló: bárki nézheti; nézetet és bontást válthat, a témák nevei látszanak, az emlékek szövege nem.
    Élőben: ha egy emléket használnak (nő a használata) vagy új születik, felvillan. Nincs szerkesztés, törlés, szavazás. */
