@@ -130,6 +130,17 @@ export const betoltve = (tip = 'hydra') => !!w && wTip === tip;
    Visszaad: a kiválasztottak indexei · null, ha nem értelmezhető a válasz (akkor marad a sima rangsor) */
 export async function emlekSzures(kerdes, lista, o = {}) {
   if (!lista.length) return [];
+  // sok jelölt: kötegekben válogat (egy kötegben gépen 40, telefonon 20), a sorszámok összefésülve
+  const KOT = mobil() ? 20 : 40;
+  if (lista.length > KOT) {
+    const ki = []; let rossz = 0;
+    for (let i = 0; i < lista.length; i += KOT) {
+      o.g?.lep(`Válogatok (${i / KOT + 1}/${Math.ceil(lista.length / KOT)})…`);
+      const r = await emlekSzures(kerdes, lista.slice(i, i + KOT), { ...o, g: null });
+      if (r === null) rossz++; else ki.push(...r.map(j => j + i));
+    }
+    return rossz * KOT >= lista.length ? null : ki;
+  }
   const egy = Math.max(60, Math.min(160, Math.floor((mobil() ? 3000 : 7000) / lista.length)));   // sok jelöltnél rövidebb részletek, hogy beleférjen a kontextusba
   const u = `Kérdés: ${String(kerdes).replace(/@(?:Hydra|Harmat)\b/gi, '').slice(0, 600)}\n\nEmlékek:\n` + lista.map((t, i) => `${i + 1}. ${String(t).replace(/\s+/g, ' ').slice(0, egy)}`).join('\n')
     + '\n\nMelyik emlék segít a kérdés megválaszolásában? Írd le a sorszámukat vesszővel elválasztva (pl. 2, 5), vagy ha egyik sem: SEMMI.';
@@ -156,7 +167,7 @@ export const osszBlokk = t => '\nAmit a korábbi beszélgetésekből tudsz, öss
    Így 30–40 emlék is belefér, a kontextus nem telik be. o.g: gondolatmenet (lépések) · o.zar === false: a hívó már a kizárt részben fut */
 export async function emlekFeldolgoz(kerdes, lista, o = {}) {
   if (lista.length <= 6) return emlekOsszegzes(kerdes, lista, o);
-  const q = String(kerdes).replace(/@(?:Hydra|Harmat)\b/gi, '').slice(0, 500), keret = mobil() ? 2000 : 5200, egy = mobil() ? 300 : 600;
+  const q = String(kerdes).replace(/@(?:Hydra|Harmat)\b/gi, '').slice(0, 500), keret = mobil() ? 2000 : 5200, egy = mobil() ? 300 : lista.length > 40 ? 400 : 600;
   const kotegek = []; let k = [], n = 0;
   for (const t of lista) { const s = String(t).replace(/\s+/g, ' ').slice(0, egy); if (k.length && n + s.length > keret) { kotegek.push(k); k = []; n = 0; } k.push(s); n += s.length; }
   if (k.length) kotegek.push(k);
