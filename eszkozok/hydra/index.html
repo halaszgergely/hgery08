@@ -292,7 +292,12 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 .halmazp i{font-style:normal;color:#ffb3a6}
 .memlist details.tema>summary .hedit{margin-left:4px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);font-size:12px;background:rgba(0,0,0,.2)}
 .memlist details.tema>summary .tdel.bad,#temaDel.bad{color:#ffb3a6;border-color:rgba(255,120,100,.5)}
-/* rendrakás */
+/* javaslatpanel (duplikátumok, ellentmondások) */
+.ellker{display:flex;gap:8px;margin:0 0 10px}.ellker input{flex:1;min-width:0;height:34px;padding:0 11px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:inherit;font:inherit;font-size:14px}
+.ellpar{padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.18);display:flex;flex-direction:column;gap:5px}
+.ellpar p{margin:0;font-size:13.5px;overflow-wrap:anywhere}.ellpar p b{color:var(--accent);margin-right:4px}.ellpar>span{font-size:12.5px;color:#f0c27a}
+.ellpar textarea{width:100%;box-sizing:border-box;resize:vertical;border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:inherit;font:inherit;font-size:13.5px;padding:7px 9px}
+.ellgomb{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.ellgomb .pill{padding:4px 10px;font-size:12.5px}
 #mem .amh{flex-wrap:wrap;row-gap:8px}#mem .amh .pill{white-space:nowrap}
 .memrow b.vendeg{font-weight:600;font-size:10.5px;padding:0 6px;border-radius:999px;border:1px solid rgba(255,190,90,.45);color:#ffc773;margin-right:2px}
 #memVendeg.bad{color:#ffb3a6;border-color:rgba(255,120,100,.5)}
@@ -425,7 +430,7 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 <!-- ===== a Hydra emlékei (vezérlőpult / moderátorok) ===== -->
 <div class="szem" id="mem" hidden>
   <div class="szbox" role="dialog" aria-label="A Hydra emlékei">
-    <div class="amh"><span class="logo"></span><b>🧠 Emlékek</b><i id="memDb" style="margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)"></i><button class="pill" id="memVendeg" hidden style="margin-left:8px;padding:4px 11px"></button><button class="pill" id="memRend" hidden style="margin-left:6px;padding:4px 11px">🧹 Rendrakás</button><button class="pill" id="memDup" hidden style="margin-left:6px;padding:4px 11px">🔁 Duplikátumok</button><button class="pill" id="memLap" hidden style="margin-left:6px;padding:4px 11px">📚 Témalapok</button></div>
+    <div class="amh"><span class="logo"></span><b>🧠 Emlékek</b><i id="memDb" style="margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)"></i><button class="pill" id="memVendeg" hidden style="margin-left:8px;padding:4px 11px"></button><button class="pill" id="memRend" hidden style="margin-left:6px;padding:4px 11px">⚖️ Ellentmondások</button><button class="pill" id="memDup" hidden style="margin-left:6px;padding:4px 11px">🔁 Duplikátumok</button><button class="pill" id="memLap" hidden style="margin-left:6px;padding:4px 11px">📚 Témalapok</button></div>
     <div class="memtop"><div class="seg" id="memSeg"><button data-n="lista" class="on">Lista</button><button data-n="halo">Háló</button></div>
       <input id="memQ" class="memq" placeholder="Keresés témára…" autocomplete="off"></div>
     <div class="bontas" id="memBontas"><span>Bontás</span><button data-b="osszevont">Összevont</button><button data-b="kozepes">Közepes</button><button data-b="reszletes">Részletes</button><button id="halmazUj" class="huj" hidden>＋ Halmaz</button></div>
@@ -470,5 +475,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612201840"></script>
+<script type="module" src="fo.js?v=202612201843"></script>
 </body></html>

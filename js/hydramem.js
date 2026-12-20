@@ -168,7 +168,7 @@ export function kezdoKotesek(mems, text, hasznaltIds = []) {
   const a = new Set(kulcsok(text)), k = {};
   for (const m of mems) {
     const b = new Set(m.kw || kulcsok(m.text)); let x = 0; for (const s of a) if (b.has(s)) x++;
-    const j = x / Math.max(1, a.size + b.size - x); if (j >= 0.2) k[m.id] = +(0.15 + 0.5 * j).toFixed(3);
+    const j = x / Math.max(1, a.size + b.size - x); if (j >= 0.25) k[m.id] = +(0.15 + 0.5 * j).toFixed(3);
   }
   for (const id of hasznaltIds) k[id] = Math.max(k[id] || 0, 0.3);
   return Object.fromEntries(Object.entries(k).sort((x, y) => y[1] - x[1]).slice(0, kotMax(mems.length)));
@@ -179,6 +179,10 @@ export function kezdoKotesek(mems, text, hasznaltIds = []) {
    erosit(ids, d): a válasz Like / Dislike-ja – a kötések ±d
    Feltöltéskor a módosított emlék minden kötése kicsit halványul (×0,98), a nagyon gyengék (< 0,05) elszakadnak. */
 const KOTEG_MS = 5 * 60e3;
+/* szálkötési szabály (szigorított): egy kötés csak 0,1-től marad meg; a most erősített, még gyengébb kötés egy feltöltésnyi
+   türelmi időt kap – ha addig nem erősödik meg újra (újabb közös használat / Like), a következő feltöltéskor elszakad.
+   Új emléknél csak a legalább 25%-ban közös kulcsszavú emlékekhez jön kezdő kötés. */
+export const KOT_MIN = 0.1;
 const sor = { uses: new Map(), k: new Map() };
 let iro = null, lista = () => [], idozito = 0;
 export function beallit(ir, mems) {
@@ -212,7 +216,8 @@ export async function urit() {
       const k = {};
       for (const [o, w] of Object.entries(m.k || {})) if (mems.has(o)) k[o] = w * 0.98;
       for (const [o, d] of kk.get(id) || []) if (mems.has(o)) k[o] = Math.max(0, Math.min(1, (k[o] || 0) + d));
-      const uj = Object.fromEntries(Object.entries(k).filter(([, w]) => w >= 0.05).sort((a, b) => b[1] - a[1]).slice(0, kotMax(mems.size, m)).map(([o, w]) => [o, +w.toFixed(3)]));
+      const friss = kk.get(id) || new Map();
+      const uj = Object.fromEntries(Object.entries(k).filter(([o, w]) => w >= KOT_MIN || (friss.get(o) > 0 && w >= 0.05)).sort((a, b) => b[1] - a[1]).slice(0, kotMax(mems.size, m)).map(([o, w]) => [o, +w.toFixed(3)]));
       try { await iro(id, { k: uj, uses: Math.min(50, uses.get(id) || 0) }); m.k = uj; }
       catch (e) { console.warn('hydramem feltöltés', id, e); }
     }
@@ -773,4 +778,38 @@ export function lapBlokk(lapok, kerdes, keret = 6000) {
     if (maradt < 300) break;
   }
   return { blokk: blokk ? '\nA közösség közös témalapjai (ezek a hiteles, ellenőrzött összefoglalók – ezekre támaszkodj elsősorban):' + blokk : '', fedett, nevek };
+}
+
+/* ---------- ⚖️ ellentmondás-keresés ----------
+   Jelöltpárok modell nélkül: közös kulcsszavak (de nem duplikátum), és erősítő jelek – eltérő számok / évszámok,
+   az egyikben tagadás, a másikban nem. A párokat utána a Hydra egyenként ítéli meg (ellentPrompt / ellentValasz). */
+export const NEM_ELLENT = 'hgws_hydra_nemellent';
+const TAGAD_RE = /(^|[^\p{L}])(nem|soha|nincs|nincsenek|sem|semmi|sosem|egyik\s+sem)(?![\p{L}])/iu;
+const szamok = t => new Set((String(t).match(/\d+(?:[.,]\d+)?/g) || []).map(x => x.replace(',', '.')));
+export const parKulcs = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+export function ellentJeloltek(mems, o = {}) {
+  const n = o.n ?? 60, ki = o.ki || new Set(), F = kulcsok(o.fokusz || '');
+  const l = mems.filter(m => !m.olvadt && m.text), kw = new Map(l.map(m => [m.id, new Set(m.kw || kulcsok(m.text))]));
+  const fok = m => !F.length || F.some(f => kw.get(m.id).has(f) || ekezet(m.text).includes(ekezet(f)));
+  const df = new Map(); for (const s of kw.values()) for (const w of s) df.set(w, (df.get(w) || 0) + 1);
+  const idx = new Map(); for (const m of l) for (const w of kw.get(m.id)) if (df.get(w) <= Math.max(8, l.length * 0.15)) (idx.get(w) || idx.set(w, []).get(w)).push(m);
+  const byId = new Map(l.map(m => [m.id, m])), latott = new Set(), ki2 = [];
+  for (const lista of idx.values()) for (let i = 0; i < lista.length; i++) for (let j = i + 1; j < lista.length; j++) {
+    const a = lista[i], b = lista[j], pk = parKulcs(a.id, b.id); if (latott.has(pk) || ki.has(pk)) continue; latott.add(pk);
+    if (F.length && !(fok(a) && fok(b))) continue;
+    const x = kw.get(a.id), y = kw.get(b.id); let k = 0; for (const w of x) if (y.has(w)) k++;
+    const jac = k / Math.max(1, x.size + y.size - k); if (k < 2) continue;
+    const sa = szamok(a.text), sb = szamok(b.text);
+    const szam = sa.size && sb.size && ([...sa].some(v => !sb.has(v)) || [...sb].some(v => !sa.has(v))) ? 0.5 : 0;
+    const tag = TAGAD_RE.test(a.text) !== TAGAD_RE.test(b.text) ? 0.35 : 0;
+    if (jac >= 0.8 && !szam && !tag) continue;   // ez duplikátum, nem ellentmondás
+    ki2.push({ a: byId.get(a.id), b: byId.get(b.id), p: jac + szam + tag + Math.min(0.2, ((a.k || {})[b.id] || 0) * 0.2) });
+  }
+  return ki2.sort((p, q) => q.p - p.p || (parKulcs(p.a.id, p.b.id) < parKulcs(q.a.id, q.b.id) ? -1 : 1)).slice(0, n);
+}
+export const ellentPrompt = (a, b) => `Két állítás egy közös emlékezetből:\nA: „${String(a).slice(0, 1500)}”\nB: „${String(b).slice(0, 1500)}”\n\nEllentmond egymásnak a kettő – vagyis nem lehet egyszerre mindkettő igaz (pl. más szám, más név, más időpont ugyanarra, vagy az egyik tagadja, amit a másik állít)? Ha csak mást mondanak, vagy kiegészítik egymást, az NEM ellentmondás.\nVálasz pontosan így: „IGEN: <egy rövid mondat, miben mondanak ellent>” vagy „NEM”.`;
+export function ellentValasz(out) {
+  const s = String(out || '').trim().replace(/^[„"*\s]+/, '');
+  const m = s.match(/^igen\b[\s:.,–-]*(.*)$/is); if (!m) return null;
+  return (m[1] || '').split('\n')[0].replace(/[”"*]+$/, '').trim().slice(0, 240) || 'Ellentmondanak egymásnak';
 }
