@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612201840';
-import * as HM from '../../js/hydramem.js?v=202612201840';
-import * as Kozos from '../../js/hydrakozos.js?v=202612201840';
-import { halo } from './halo.js?v=202612201840';
+import * as Csepp from '../../js/csepp.js?v=202612201843';
+import * as HM from '../../js/hydramem.js?v=202612201843';
+import * as Kozos from '../../js/hydrakozos.js?v=202612201843';
+import { halo } from './halo.js?v=202612201843';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -157,7 +157,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612201840');
+  const core = await import('../../js/core.js?v=202612201843');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1378,9 +1378,7 @@ function memInfo(id) {
   el.hidden = false;
   el.innerHTML = memSor(m) + (nb.length ? `<div class="memnb">${nb.map(([o, w]) => { const x = mems.find(y => y.id === o); return x ? `<button data-nb="${esc(o)}"><i style="opacity:${(.35 + .65 * w).toFixed(2)}">●</i>${esc(x.text.length > 46 ? x.text.slice(0, 44) + '…' : x.text)}</button>` : ''; }).join('')}</div>` : '');
 }
-/* 🧹 Rendrakás (moderátorok, adminok): a Hydra átnézi az emlékeit – a leszavazottak és az ismétlődők kiesnek (az ismétlődő
-   összevonódik a jobbikba: szavazatok, használat, kötések megmaradnak), a többinél a modell dönt: MARAD / átírja rövidebbre / TÖRÖLD.
-   Semmi nem történik, amíg az „Alkalmaz” nincs megnyomva – addig csak javaslatlista (kipipálható). */
+/* javaslatlista-panel (🔁 Duplikátumok, ⚖️ Ellentmondások): semmi nem történik, amíg a moderátor jóvá nem hagyja */
 let rend = null;
 const netto = m => { const { fel, le } = HM.pontok(m); return fel - le; };
 const jobb = (a, b) => netto(a) - netto(b) || (a.uses || 0) - (b.uses || 0) || (a.src === 'kert') - (b.src === 'kert') || (b.text.length - a.text.length);
@@ -1389,6 +1387,7 @@ function hasonlo(a, b) { return hasonlosag(a, b) >= 0.8; }   // szinte szó szer
 function rendRajz() {
   const el = $('#memRendP'); if (!rend) { el.hidden = true; $('#memList').hidden = memNezet !== 'lista'; return; }
   el.hidden = false; $('#memList').hidden = true; $('#memHalo').hidden = true;
+  if (rend.ell) return ellentRajz(el);
   const j = rend.javaslat, ic = { torol: '🗑', atir: '✏️', osszevon: '🔗', osszefuz: '🧩' };
   el.innerHTML = `<div class="rendfej"><b>${rend.cim || '🧹 Rendrakás'}</b><span class="${rend.fut ? 'shimmer' : ''}">${esc(rend.allapot)}</span></div>`
     + (j.length ? `<div class="rendlista">${j.map((x, i) => `<label class="rendsor"><input type="checkbox" data-j="${i}"${x.ok ? ' checked' : ''}${rend.fut ? ' disabled' : ''}><span class="ri">${ic[x.tip]}</span><div><p>${esc(x.regi)}</p>${x.uj ? `<p class="uj">→ ${esc(x.uj)}</p>` : ''}<span>${esc(x.ind)}</span></div></label>`).join('')}</div>` : '')
@@ -1511,52 +1510,61 @@ async function adoLapok() {
   finally { lapFut = false; if (adoAll.lap) { adoAll = { ...adoAll, lap: '' }; gepRajz(); } }
 }
 /* a Neptun NEM dolgozhat a témalapokon: azokat csak a gépek Hydrája írja (a közös gépek magától, a moderátor gépe kérésre) */
-async function rendrakas() {
+/* ⚖️ Ellentmondások (moderátorok): a Hydra az emlékpárokat nézi át, amelyek ugyanarról szólnak, de ütközhetnek.
+   Semmi nem változik magától – páronként: „A marad” / „B marad” (a másik törlődik), ✏️ javítás, vagy „Nem ellentmondás” (többé nem hozza fel). */
+const nemEllent = () => { try { return new Set(JSON.parse(localStorage.getItem(HM.NEM_ELLENT) || '[]')); } catch (_) { return new Set(); } };
+const nemEllentAd = pk => { const s = nemEllent(); s.add(pk); try { localStorage.setItem(HM.NEM_ELLENT, JSON.stringify([...s].slice(-3000))); } catch (_) {} };
+function ellentNyit() {
   if (rend?.fut || !api.me.mod) return;
-  await memek();
-  rend = { fut: true, kesz: false, allapot: 'Átnézem az emlékeket…', javaslat: [] }; rendRajz();
-  const J = rend.javaslat, kiesik = new Set();
-  // 1. leszavazottak
-  for (const m of mems) if (HM.kiesett(m)) { J.push({ tip: 'torol', id: m.id, regi: m.text, ind: 'Leszavazták', ok: true }); kiesik.add(m.id); }
-  // 2. szinte szó szerinti ismétlődők: a gyengébb a jobbikba olvad (információ nem vész el)
-  const l = mems.filter(m => !kiesik.has(m.id)).sort((a, b) => jobb(b, a));
-  for (let i = 0; i < l.length; i++) { if (kiesik.has(l[i].id)) continue;
-    for (let k = i + 1; k < l.length; k++) if (!kiesik.has(l[k].id) && hasonlo(l[i], l[k])) { J.push({ tip: 'osszevon', id: l[k].id, cel: l[i].id, regi: l[k].text, ind: 'Ugyanaz, mint: „' + l[i].text.slice(0, 70) + '”', ok: true }); kiesik.add(l[k].id); } }
-  rendRajz();
-  // 3. a Hydra dönt a többiről
-  const marad = l.filter(m => !kiesik.has(m.id)).slice(0, 200);
-  let w;
-  try { rend.allapot = 'Felébredek – betöltöm a modellt…'; rendRajz(); w = await loadKis(); }
-  catch (e) { console.warn(e); rend.allapot = 'Nem sikerült betölteni a modellt – csak a gépies javaslatok'; marad.length = 0; }
-  // 2b. hasonló emlékek összefűzése egybe – semmi nem vész el (a modell kimenetét ellenőrizzük), és csak ha együtt sem túl hosszúak
-  if (w) {
-    const cs = HM.osszevonJeloltek(l.filter(m => !kiesik.has(m.id)), { n: 40 });
-    for (const [i, c] of cs.entries()) {
-      if (!rend?.fut) return;
-      rend.allapot = `Összefűzés: ${i + 1} / ${cs.length}`; rendRajz();
-      try {
-        const out = await Csepp.kizar(async () => Csepp.gondolatNelkul((await w.createChatCompletion({ messages: [{ role: 'user', content: HM.osszefuzPrompt(c.map(m => m.text)) }], max_tokens: 200, temperature: 0.2 }))?.choices?.[0]?.message?.content || ''));
-        const uj = HM.osszefuzEllenoriz(c.map(m => m.text), out);
-        if (uj) { J.push({ tip: 'osszefuz', id: c[0].id, tobbi: c.slice(1).map(m => m.id), regi: c.map(m => m.text).join('  ＋  '), uj, ind: `${c.length} hasonló emlék egybe – minden részlet megmarad`, ok: true }); c.forEach(m => kiesik.add(m.id)); }
-      } catch (e) { console.warn('Rendrakás – összefűzés:', e); }
-    }
-  }
-  for (const [i, m] of marad.entries()) {
+  rend = { ell: true, fut: false, kesz: false, allapot: '', javaslat: [], parok: [], cim: '⚖️ Ellentmondások', fokusz: rend?.fokusz || '' }; rendRajz();
+}
+async function ellentKeres() {
+  if (rend?.fut) return; await memek();
+  const fokusz = ($('#ellFok')?.value || '').trim();
+  Object.assign(rend, { fut: true, parok: [], fokusz, szerk: null, allapot: 'Keresem az ütköző emlékpárokat…' }); rendRajz();
+  const J = HM.ellentJeloltek(mems, { n: Csepp.mobil() ? 25 : 80, fokusz, ki: nemEllent() });
+  if (!J.length) { rend.fut = false; rend.allapot = fokusz ? `„${fokusz}” témában nincs gyanús emlékpár` : 'Nincs gyanús emlékpár'; return rendRajz(); }
+  let w; try { rend.allapot = 'Felébredek – betöltöm a modellt…'; rendRajz(); w = await loadKis(); }
+  catch (e) { console.warn(e); rend.fut = false; rend.allapot = 'Nem sikerült betölteni a modellt'; return rendRajz(); }
+  for (const [i, p] of J.entries()) {
     if (!rend?.fut) return;
-    if (kiesik.has(m.id)) continue;
-    rend.allapot = `Átnézem: ${i + 1} / ${marad.length}`; rendRajz();
+    rend.allapot = `Átnézem: ${i + 1} / ${J.length} pár · ${rend.parok.length} ellentmondás`; rendRajz();
     try {
       const out = await Csepp.kizar(async () => Csepp.gondolatNelkul((await w.createChatCompletion({ messages: [
-        { role: 'system', content: 'Egy közösségi oldal AI-jának emlékeit tartod rendben. Szigorúan a megadott formában válaszolsz.' },
-        { role: 'user', content: `Emlék: „${m.text}”\n\nDöntsd el:\n- Ha hibás, értelmetlen, csak egy kérdés vagy köszönés, vagy nincs benne semmi hasznos tény: írd: TÖRÖLD\n- Ha jó, de lehetne rövidebb vagy érthetőbb: írd át röviden és tömören, de minden fontos részletet megtartva (nevek, időpontok, számok; legfeljebb 300 szó), és csak az új szöveget írd.\n- Ha már jó így: írd: MARAD` }],
-        max_tokens: 420, temperature: 0.2 }))?.choices?.[0]?.message?.content || '').trim());
-      if (/^t[öo]r[öo]ld/i.test(out)) J.push({ tip: 'torol', id: m.id, regi: m.text, ind: 'A Hydra szerint hibás vagy fölösleges', ok: true });
-      else if (!/^marad/i.test(out)) { const uj = HM.emlekMondat(out);
-        if (uj && Csepp.normal(uj) !== Csepp.normal(m.text) && uj.length < m.text.length + 10) J.push({ tip: 'atir', id: m.id, regi: m.text, uj, ind: 'Rövidebben / érthetőbben', ok: true }); }
-    } catch (e) { console.warn('Rendrakás:', e); }
-    if (i % 3 === 2) rendRajz();
+        { role: 'system', content: 'Egy közösségi oldal AI-jának emlékeit ellenőrzöd. Szigorúan a megadott formában válaszolsz.' },
+        { role: 'user', content: HM.ellentPrompt(p.a.text, p.b.text) }], max_tokens: 120, temperature: 0 }))?.choices?.[0]?.message?.content || ''));
+      const ok = HM.ellentValasz(out); if (ok) rend.parok.push({ a: p.a, b: p.b, ok });
+    } catch (e) { console.warn('Ellentmondás:', e); }
   }
-  rend.fut = false; rend.allapot = J.length ? `${J.length} javaslat` : 'Minden rendben, nincs teendő'; rendRajz();
+  rend.fut = false; rend.allapot = rend.parok.length ? `${rend.parok.length} ellentmondás ${J.length} gyanús párból` : `${J.length} gyanús párt néztem át – nincs ellentmondás`; rendRajz();
+}
+function ellentRajz(el) {
+  const P = rend.parok, sz = rend.szerk;
+  el.innerHTML = `<div class="rendfej"><b>${rend.cim}</b><span class="${rend.fut ? 'shimmer' : ''}">${esc(rend.allapot)}</span></div>`
+    + `<div class="ellker"><input id="ellFok" placeholder="Téma (üresen: minden)" value="${esc(rend.fokusz || '')}"${rend.fut ? ' disabled' : ''}><button class="pill" id="ellInd"${rend.fut ? ' disabled' : ''}>Keresés</button></div>`
+    + (P.length ? `<div class="rendlista">${P.map((p, i) => sz === i
+      ? `<div class="ellpar"><textarea id="ellA" rows="3">${esc(p.a.text)}</textarea><textarea id="ellB" rows="3">${esc(p.b.text)}</textarea><div class="ellgomb"><button class="pill" data-e="megse" data-i="${i}">Mégse</button><button class="pill" data-e="ment" data-i="${i}" style="border-color:var(--accent)">Mentés</button></div></div>`
+      : `<div class="ellpar"><p><b>A</b> ${esc(p.a.text)}</p><p><b>B</b> ${esc(p.b.text)}</p><span>⚖️ ${esc(p.ok)}</span>
+        <div class="ellgomb"><button class="pill" data-e="a" data-i="${i}">A marad</button><button class="pill" data-e="b" data-i="${i}">B marad</button><button class="pill" data-e="szerk" data-i="${i}">✏️ Javítás</button><button class="pill" data-e="nem" data-i="${i}">Nem ellentmondás</button></div></div>`).join('')}</div>` : '')
+    + `<div class="szgomb">${rend.fut ? '<button class="pill" id="rendStop">Leállítás</button>' : '<button class="pill" id="rendMegse">Bezárás</button>'}</div>`;
+}
+async function ellentGomb(b) {
+  const i = +b.dataset.i, p = rend.parok[i]; if (!p) return;
+  const el = () => { rend.parok.splice(i, 1); rend.szerk = null; rendRajz(); };
+  try {
+    if (b.dataset.e === 'a' || b.dataset.e === 'b') { b.disabled = true; const t = b.dataset.e === 'a' ? p.b : p.a; await api.memDel(t.id); rend.parok = rend.parok.filter(x => x.a.id !== t.id && x.b.id !== t.id); rend.szerk = null; rendRajz(); toast('🗑 Törölve'); }
+    else if (b.dataset.e === 'nem') { nemEllentAd(HM.parKulcs(p.a.id, p.b.id)); el(); }
+    else if (b.dataset.e === 'szerk') { rend.szerk = i; rendRajz(); }
+    else if (b.dataset.e === 'megse') { rend.szerk = null; rendRajz(); }
+    else if (b.dataset.e === 'ment') {
+      const ta = $('#ellA').value.trim(), tb = $('#ellB').value.trim(); b.disabled = true;
+      for (const [m, t] of [[p.a, ta], [p.b, tb]]) {
+        if (!t) await api.memDel(m.id);
+        else if (t !== m.text) await api.memFrissit(m.id, { text: t, kw: HM.kulcsok(t) });
+      }
+      nemEllentAd(HM.parKulcs(p.a.id, p.b.id)); el(); toast('✏️ Mentve');
+    }
+  } catch (e) { console.warn(e); b.disabled = false; toast('Nem sikerült'); }
 }
 async function rendAlkalmaz() {
   const J = rend.javaslat.filter(x => x.ok); rend.fut = true; let n = 0, hiba = 0;
@@ -1586,12 +1594,15 @@ async function rendAlkalmaz() {
   rend.allapot = hiba ? `Kész – ${J.length - hiba} végrehajtva, ${hiba} nem sikerült` : `Kész – ${J.length} változtatás végrehajtva`; rendRajz();
 }
 $('#memRendP').onclick = e => {
+  if (e.target.id === 'ellInd') return ellentKeres();
+  const eb = e.target.closest('button[data-e]'); if (eb) return ellentGomb(eb);
   const cb = e.target.closest('input[data-j]'); if (cb) { rend.javaslat[+cb.dataset.j].ok = cb.checked; const b = $('#rendOk'); if (b) b.textContent = `Alkalmaz (${rend.javaslat.filter(x => x.ok).length})`; return; }
   if (e.target.id === 'rendStop') { rend.fut = false; rend.allapot = `Leállítva – ${rend.javaslat.length} javaslat`; rendRajz(); }
   else if (e.target.id === 'rendMegse') { rend = null; rendRajz(); memRender(); }
   else if (e.target.id === 'rendOk') rendAlkalmaz();
 };
-$('#memRend').onclick = rendrakas;
+$('#memRend').onclick = ellentNyit;
+$('#memRendP').onkeydown = e => { if (e.key === 'Enter' && e.target.id === 'ellFok') ellentKeres(); };
 /* a vendégek emlékei egyben törölhetők (moderátorok) – kétlépcsős, felugró ablak nélkül */
 $('#memVendeg').onclick = async e => {
   const b = e.currentTarget, l = mems.filter(m => m.vendeg); if (!l.length) return;
