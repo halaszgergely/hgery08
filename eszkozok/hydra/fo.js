@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612201901';
-import * as HM from '../../js/hydramem.js?v=202612201901';
-import * as Kozos from '../../js/hydrakozos.js?v=202612201901';
-import { halo } from './halo.js?v=202612201901';
+import * as Csepp from '../../js/csepp.js?v=202612202010';
+import * as HM from '../../js/hydramem.js?v=202612202010';
+import * as Kozos from '../../js/hydrakozos.js?v=202612202010';
+import { halo } from './halo.js?v=202612202010';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -157,7 +157,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612201901');
+  const core = await import('../../js/core.js?v=202612202010');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1440,8 +1440,8 @@ function lapReszlRajz() {
   if (!k) { el.innerHTML = '<p class="tarures">Válassz egy témát.</p>'; return; }
   const l = k.startsWith('l:') ? lapok.find(x => x.id === k.slice(2)) : null, t = l ? lapTemak().find(t => HM.lapTemahoz(lapok, t) === l) : lapTemak().find(t => 'l:' !== k && t.nev === k.slice(2));
   const fej = `<div class="lapfej">${l ? `<input id="lapNevIn" value="${esc(l.nev)}" maxlength="80">` : `<b style="flex:1">${esc(t?.nev || '')}</b>`}
-    ${t ? `<button class="pill" id="lapGen">${l ? '🔄 Frissítés' : '✍️ Lap készítése'}</button>` : ''}${t && masGepek().length ? `<button class="pill" id="lapKozos">${lapKeresek.some(x => x.nev === t.nev) ? '🖥️ Közös gépre bízva' : '🖥️ Közös gépre bízom'}</button>` : ''}${l ? '<button class="pill" id="lapUjF">＋ Új fejezet</button><button class="pill" id="lapDel">🗑 Lap törlése</button>' : ''}</div>
-    <div class="lapuzi" id="lapUzi">${lapFut ? 'Készül…' : t ? `${t.l.length} emlék a témában · író: a gép Hydrája` : ''}</div>`;
+    ${t ? `<button class="pill" id="lapGen">${lapKeresek.some(x => x.nev === t.nev) ? '⏳ Sorban – visszavonás' : l ? '🔄 Frissítés' : '✍️ Lap készítése'}</button>` : ''}${l ? '<button class="pill" id="lapUjF">＋ Új fejezet</button><button class="pill" id="lapDel">🗑 Lap törlése</button>' : ''}</div>
+    <div class="lapuzi" id="lapUzi">${lapFut ? 'Készül…' : t ? `${t.l.length} emlék a témában · író: közös gép · ${(n => n ? n + ' online' : 'most egy sincs online, sorban vár')(masGepek().length)}${lapKeresek.length ? ` · ${lapKeresek.length} lap a sorban` : ''}` : ''}</div>`;
   const resz = (l?.reszek || []).map((r, i) => lapSzerk === i
     ? `<div class="fejezet" data-i="${i}"><input id="fCim" value="${esc(r.cim)}" maxlength="120"><textarea id="fText">${esc(r.text)}</textarea><div style="display:flex;gap:6px"><button class="pill" data-f="ment">Mentés</button><button class="pill" data-f="megse">Mégse</button></div></div>`
     : `<div class="fejezet" data-i="${i}"><h4>${esc(r.cim)}${r.kezi ? '<i>✏️ kézzel</i>' : ''}<button data-f="szerk">✏️</button><button data-f="torol">🗑</button></h4><p>${esc(r.text)}</p></div>`).join('');
@@ -1472,17 +1472,10 @@ async function lapKeszit(t, l, uzi = () => {}) {
 $('#lapReszl').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   const l = lapAkt();
-  if (b.id === 'lapGen') {
-    if (lapFut) return; const k = lapSel, t = l ? lapTemak().find(t => HM.lapTemahoz(lapok, t) === l) : lapTemak().find(t => t.nev === k.slice(2)); if (!t) return;
-    lapFut = true; b.disabled = true;
-    try { const id = await lapKeszit(t, l, x => { const u = $('#lapUzi'); if (u) u.textContent = x; }); lapSel = 'l:' + id; toast('📚 Témalap kész'); }
-    catch (err) { console.warn('témalap:', err); toast('Nem sikerült a témalap: ' + String(err?.message || err).slice(0, 80)); }
-    lapFut = false; lapRajz(); return;
-  }
-  if (b.id === 'lapKozos') {
+  if (b.id === 'lapGen') {   // a témalapot mindig a közös gépek (megosztott AI) írják: itt csak sorba kerül
     const k = lapSel, t = l ? lapTemak().find(t => HM.lapTemahoz(lapok, t) === l) : lapTemak().find(t => t.nev === k.slice(2)); if (!t) return;
-    const uj = lapKeresek.some(x => x.nev === t.nev) ? lapKeresek.filter(x => x.nev !== t.nev) : [...lapKeresek, { nev: t.nev, at: Date.now() }];
-    try { await api.lapKeresIr(uj); toast(uj.length > lapKeresek.length ? '🖥️ Egy közös gép megírja, amint szabad' : 'Visszavonva'); } catch (err) { console.warn(err); toast('Nem sikerült'); }
+    const uj = lapKeresek.some(x => x.nev === t.nev) ? lapKeresek.filter(x => x.nev !== t.nev) : [...lapKeresek, { nev: t.nev, bontas: HM.bontas(), at: Date.now() }];
+    try { await api.lapKeresIr(uj); toast(uj.length > lapKeresek.length ? (masGepek().length ? '🖥️ Egy közös gép megírja, amint szabad' : '🖥️ Sorban vár – amint egy közös gép online lesz, megírja') : 'Visszavonva'); } catch (err) { console.warn(err); toast('Nem sikerült'); }
     return;
   }
   if (!l) return;
@@ -1504,7 +1497,11 @@ async function adoLapok() {
     await memek();
     const [L, K] = await Promise.all([api.lapokMind(), new Promise(r => { let off = () => {}; off = api.lapKeresWatch(x => { r(x); setTimeout(() => off?.(), 0); }); })]);
     const T = HM.temak(mems, { bontas: 'kozepes' }).filter(t => !t.egyeb && t.l.length >= 2);
-    let t = K.map(k => T.find(t => t.nev === k.nev)).find(Boolean), kert = !!t;
+    const tb = new Map(); const temaB = b => tb.get(b) || tb.set(b, b === 'kozepes' ? T : HM.temak(mems, { bontas: b }).filter(t => !t.egyeb && t.l.length >= 2)).get(b);
+    let t = null, kert = false;
+    for (const k of K) { t = temaB(k.bontas || 'kozepes').find(t => t.nev === k.nev); if (t) { kert = true; break; } }
+    const arva = K.filter(k => Date.now() - (k.at || 0) > 864e5 && !temaB(k.bontas || 'kozepes').some(t => t.nev === k.nev));   // egy napja nem létező téma: kikerül a sorból
+    if (arva.length) await api.lapKeresIr(K.filter(k => !arva.includes(k)));
     if (!t) {
       if (Date.now() - adoLapUtolso < 10 * 60e3) return;
       const jel = T.filter(t => t.l.length >= 5 && (a => a.mit === 'nincs' || (a.mit === 'elavult' && a.uj >= 3))(HM.lapAllapot(HM.lapTemahoz(L, t), t)));
