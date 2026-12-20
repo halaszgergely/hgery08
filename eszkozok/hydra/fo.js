@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612200822';
-import * as HM from '../../js/hydramem.js?v=202612200822';
-import * as Kozos from '../../js/hydrakozos.js?v=202612200822';
-import { halo } from './halo.js?v=202612200822';
+import * as Csepp from '../../js/csepp.js?v=202612200852';
+import * as HM from '../../js/hydramem.js?v=202612200852';
+import * as Kozos from '../../js/hydrakozos.js?v=202612200852';
+import { halo } from './halo.js?v=202612200852';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -150,7 +150,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612200822');
+  const core = await import('../../js/core.js?v=202612200852');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -300,7 +300,7 @@ const thread = $('#thread'), scrollEl = $('#scroll'), input = $('#input'), sendB
 const modelNev = () => model === 1 ? (Csepp.regi() ? REGI_SOR[0] : 'Hydra ' + Csepp.hydraValasztott()) : MODELS[model][0];
 function drawMenu() {
   const r = Csepp.regi(), v = Csepp.hydraValasztott(), h = model === 1 && !r, l = [[0, MODELS[0][0], MODELS[0][1], model === 0], [1, 'Hydra 1.1', MODELS[1][1], h && v === '1.1'], [3, ...V12_SOR(), h && v === '1.2'], [2, REGI_SOR[0] + '<span class="regi">régi</span>', REGI_SOR[1], model === 1 && r]];
-  $('#menu').innerHTML = l.map(([i, n, s, on]) => `<button data-i="${i}"><b>${n}${on ? '<span class="chk">✓</span>' : ''}</b><span>${s}</span></button>`).join('');
+  $('#menu').innerHTML = l.map(([i, n, s, on]) => `<button data-i="${i}"><b>${n}${on ? '<span class="chk">✓</span>' : ''}</b><span>${s}</span></button>`).join('') + '<button data-tar class="tarbtn"><b>📦 Letöltött modellek</b></button>';
 }
 async function setModel(i) {
   const r = i === 2, v = i === 3 ? '1.2' : i === 1 ? '1.1' : null; if (i >= 2) i = 1;
@@ -310,8 +310,29 @@ async function setModel(i) {
 }
 $('#modelName').textContent = modelNev();
 $('#modelBtn').onclick = e => { e.stopPropagation(); drawMenu(); $('#menu').classList.toggle('open'); };
-$('#menu').onclick = e => { const b = e.target.closest('button'); if (!b) return; setModel(+b.dataset.i); $('#menu').classList.remove('open'); input.focus(); };
+$('#menu').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-tar')) { $('#menu').classList.remove('open'); return tarNyit(); } setModel(+b.dataset.i); $('#menu').classList.remove('open'); input.focus(); };
 document.addEventListener('click', () => $('#menu').classList.remove('open'));
+/* 📦 letöltött modellek: méret, kézi törlés (kétlépcsős, felugró ablak nélkül) */
+const mb = b => b >= 1e9 ? (b / 1e9).toFixed(2).replace('.', ',') + ' GB' : Math.round(b / 1e6) + ' MB';
+async function tarRajz() {
+  const el = $('#tarList'); el.innerHTML = '<p class="tarures">Betöltöm…</p>';
+  let l = []; try { l = await Csepp.letoltottek(); } catch (e) { console.warn(e); el.innerHTML = '<p class="tarures">Most nem érem el a böngésző tárát.</p>'; return; }
+  let est = null; try { est = await navigator.storage?.estimate?.(); } catch (_) {}
+  $('#tarOssz').textContent = (l.length ? mb(l.reduce((s, x) => s + x.size, 0)) : '') + (est?.quota ? ` · szabad hely: ${mb(Math.max(0, est.quota - est.usage))}` : '');
+  el.innerHTML = l.length ? l.map(x => `<div class="tarsor"><div><b>${esc(x.nev)}</b><span>${esc(x.modell)}${x.modell ? ' · ' : ''}${mb(x.size)}${x.kesz ? '' : ' · félbemaradt letöltés'}</span></div><button class="pill" data-del="${esc(x.name)}">🗑 Törlés</button></div>`).join('')
+    : '<p class="tarures">Nincs letöltött modell.</p>';
+}
+function tarNyit() { $('#tar').hidden = false; tarRajz(); }
+$('#tarBezar').onclick = () => { $('#tar').hidden = true; };
+$('#tar').addEventListener('click', e => { if (e.target.id === 'tar') $('#tar').hidden = true; });
+$('#tarList').onclick = async e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  if (busyLocal) return toast('Várd meg, amíg befejezi a választ');
+  if (!b.classList.contains('bad')) { b.classList.add('bad'); b.textContent = 'Biztos?'; return; }
+  b.disabled = true; b.textContent = 'Törlöm…';
+  try { await kisLeall(); await Csepp.modellTorol(b.dataset.del); toast('Modell törölve'); } catch (e) { console.warn(e); toast('Nem sikerült törölni'); }
+  tarRajz();
+};
 $('#fileBtn').onclick = () => toast('A fájlfeltöltés a Hydra Pro csomag része ✨');
 /* Mély gondolkodás kapcsoló (a böngésző megjegyzi – a közösségi csetben is ez érvényes) */
 const melyRajz = () => {

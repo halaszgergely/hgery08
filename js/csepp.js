@@ -47,6 +47,17 @@ async function tarban(tip) {
     return ok(KIS_MODELL.file) ? KIS_MODELL : null;
   } catch (_) { return null; }
 }
+/* ---------- letöltött modellek (a böngésző tárában, OPFS) – listázás és kézi törlés ---------- */
+const ISMERT = () => [[KIS_MODELL, 'Hydra 1.1'], [UJ_MODELL, 'Hydra 1.2'], [REGI_MODELL, 'Harmat'], [REGI_MOBIL, 'Harmat (telefonos)']];
+export async function letoltottek() {
+  const { CacheManager } = await libLoad(), l = await new CacheManager().list();
+  return l.map(e => { const m = ISMERT().find(([x]) => e.name.endsWith(x.file)); return { name: e.name, size: e.size || 0, nev: m ? m[1] : e.name.replace(/^.*?([^/_]+\.gguf)$/, '$1'), modell: m ? m[0].nev : '', kesz: !e.metadata?.originalSize || e.size === e.metadata.originalSize }; });
+}
+/* a futó példányt leállítja (ha ugyanazt használná), majd törli a fájlt */
+export async function modellTorol(name) {
+  const r = w; w = null; wTip = null; try { await r?.exit(); } catch (_) {}
+  const { CacheManager } = await libLoad(); await new CacheManager().delete(name);
+}
 export async function letoltve(tip) { return !nincs && eros() && !!(await tarban(tip)); }
 // melyik változat és mekkora a letöltés ezen a gépen (MB)
 export async function valtozat(tip) { return (await tarban(tip)) || (harmatE(tip) ? (mobil() ? REGI_MOBIL : REGI_MODELL) : v12() ? UJ_MODELL : KIS_MODELL); }
