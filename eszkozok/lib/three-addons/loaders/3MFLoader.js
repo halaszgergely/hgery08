@@ -19,7 +19,7 @@ import {
 	TextureLoader,
 	SRGBColorSpace
 } from 'three';
-import * as fflate from '../libs/fflate.module.js?v=202612201247';
+import * as fflate from '../libs/fflate.module.js?v=202612201249';
 
 const COLOR_SPACE_3MF = SRGBColorSpace;
 
