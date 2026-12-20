@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612200142';
-import * as HM from '../../js/hydramem.js?v=202612200142';
-import { halo } from './halo.js?v=202612200142';
+import * as Csepp from '../../js/csepp.js?v=202612200207';
+import * as HM from '../../js/hydramem.js?v=202612200207';
+import { halo } from './halo.js?v=202612200207';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -79,6 +79,14 @@ function demoEmlekek() {
     k: HM.kezdoKotesek(l, text), v: Object.fromEntries([...Array(fel)].map((_, k) => ['f' + k, 1]).concat([...Array(le)].map((_, k) => ['l' + k, -1]))) }));
   // néhány „tanult” kötés (együtt használt emlékek)
   for (const [a, b, w] of [[2, 4, .6], [2, 5, .5], [4, 5, .4], [2, 17, .5], [0, 16, .3], [10, 11, .7], [12, 13, .6], [12, 19, .5], [20, 22, .5], [14, 16, .6], [8, 1, .5], [9, 23, .4]]) l[a].k[l[b].id] = w;
+  // ?demo&mem&sok: nagy háló (kb. 250 emlék) a megjelenítés próbájához
+  if (Q.has('sok')) {
+    const al = ['Herés', 'Herés', 'Herés', 'Herés', 'SLandoL', 'Balázs', 'Turbó', 'Sasa', 'Garma', 'Chief', 'Nugella', 'Germi', 'Hitler', 'Zero'], te = ['Warframe', 'háború', 'Umbra', 'Swift', 'corpus', 'droidok', 'Kohóvár', 'Orokin', 'Void', 'irodalom', 'történelem', 'HGWS'];
+    let r = 7; const rnd = n => (r = (r * 1103515245 + 12345) % 2147483648) % n;
+    for (let i = 0; i < 230; i++) { const text = `${al[rnd(al.length)]} szerint a ${te[rnd(te.length)]} és a ${te[rnd(te.length)]} ${['jó', 'rossz', 'fontos'][rnd(3)]} (${i}).`;
+      l.push({ id: 's' + i, text, kw: HM.kulcsok(text), nev: 'Teszt', src: 'auto', hol: 'hydra', atMs: Date.now() - i * 36e5, uses: rnd(12), k: {}, v: rnd(3) ? {} : { f: 1 } }); }
+    for (let i = 0; i < 900; i++) { const a = l[25 + rnd(230)], b = l[rnd(l.length)]; if (a !== b) a.k[b.id] = .2 + rnd(7) * .1; }
+  }
   return l;
 }
 function demoApi() {
@@ -133,7 +141,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612200142');
+  const core = await import('../../js/core.js?v=202612200207');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
