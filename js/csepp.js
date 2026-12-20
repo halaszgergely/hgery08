@@ -404,7 +404,7 @@ export async function lapIr(tema, emlekek, o = {}) {
   for (const t of emlekek) { const s = String(t).replace(/\s+/g, ' ').slice(0, 1200); if (k.length && n + s.length > 2800) { kotegek.push(k); k = []; n = 0; } k.push(s); n += s.length; }
   if (k.length) kotegek.push(k);
   const cimek = new Set(), ki = [];
-  const kuld = o.kuld || (async (system, user) => { const fut = async () => { const m = o.m || await modell(o.prog, 'hydra'); const r = await m.createChatCompletion({ messages: [{ role: 'system', content: system }, { role: 'user', content: user }], max_tokens: mobil() ? 700 : 1400, temperature: 0 }); return gondolatNelkul(r?.choices?.[0]?.message?.content || ''); }; return o.zar === false ? fut() : kizar(fut); });
+  const kuld = o.kuld || (async (system, user) => { const fut = async () => { const m = o.m || await modell(o.prog, 'hydra'); const r = await m.createChatCompletion({ messages: [{ role: 'system', content: system }, { role: 'user', content: user }], max_tokens: mobil() ? 700 : 1400, temperature: 0, frequency_penalty: 0.6, presence_penalty: 0.3 }); return gondolatNelkul(r?.choices?.[0]?.message?.content || ''); }; return o.zar === false ? fut() : kizar(fut); });
   for (let i = 0; i < kotegek.length; i++) {
     if (o.megall?.()) break;
     o.g?.lep(`Írom a témalapot (${i + 1}/${kotegek.length})…`);

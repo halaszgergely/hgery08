@@ -732,8 +732,39 @@ export function fejezetek(raw) {
   return ki.filter(r => r.text);
 }
 /* a kitalált részletek kiszűrése: a fejezet minden mondatának nevei / számai szerepeljenek a forrás-emlékekben */
+/* ismétlés-hurok szűrő (a kis modell néha „beragad”: ugyanazt a fordulatot / felsorolást ismétli a végtelenségig):
+   (1) egymás után ismétlődő 2–25 szavas szakasz → csak egyszer marad, (2) a felsorolásban az ismétlődő elem kiesik,
+   túl hosszú felsorolás 20 elemnél elvágva, (3) ugyanaz a mondat másodszor már nem kerül be. A „## Cím” sorok maradnak. */
+export function ismetlesVag(text) {
+  const norm = s => ekezet(String(s)).replace(/[^\p{L}\d]+/gu, ' ').trim();
+  const egySor = sor => {
+    let w = sor.split(/(\s+)/), valt = true, kor = 0;
+    while (valt && kor++ < 50) {
+      valt = false; const t = w.filter((_, i) => i % 2 === 0), tn = t.map(norm);
+      kint: for (let L = 2; L <= 25; L++) for (let i = 0; i + 2 * L <= t.length; i++) {
+        let ok = true; for (let j = 0; j < L; j++) if (tn[i + j] !== tn[i + L + j] || !tn[i + j]) { ok = false; break; }
+        if (!ok) continue;
+        let e = i + L; while (e + L <= t.length && tn.slice(e, e + L).join(' ') === tn.slice(i, i + L).join(' ')) e += L;   // a teljes ismétlődő futam
+        w.splice(2 * (i + L), 2 * (e - i - L)); valt = true; break kint;
+      }
+    }
+    sor = w.join('');
+    if ((sor.match(/,/g) || []).length >= 4) {   // felsorolás: ismétlődő elemek ki, legfeljebb 20 elem
+      const el = sor.split(/,\s*/), lat = new Set(), ki = [];
+      for (const x of el) { const k = norm(x); if (k && lat.has(k)) continue; lat.add(k); ki.push(x); }
+      sor = (ki.length > 20 ? ki.slice(0, 20).join(', ') + '…' : ki.join(', '));
+    }
+    return sor;
+  };
+  const latott = new Set();
+  return String(text || '').split('\n').map(sor => {
+    if (/^\s*#{1,4}\s/.test(sor)) return sor;
+    return egySor(sor).split(/(?<=[.!?])\s+/).filter(m => { const k = norm(m); if (k.length < 12) return true; if (latott.has(k)) return false; latott.add(k); return true; }).join(' ');
+  }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+const lapTisztit = l => ({ ...l, reszek: (l.reszek || []).map(r => r.kezi ? r : { ...r, text: ismetlesVag(r.text) }) });
 export function lapSzur(reszek, forras) {
-  return reszek.map(r => ({ ...r, text: r.text.split(/(?<=[.!?])\s+|\n+/).filter(s => s.trim() && forrasban(s, forras)).join(' ').trim() })).filter(r => r.text);
+  return reszek.map(r => ({ ...r, text: ismetlesVag(r.text).split(/(?<=[.!?])\s+|\n+/).filter(s => s.trim() && forrasban(s, forras)).join(' ').trim() })).filter(r => r.text);
 }
 /* új / frissített fejezetek összefésülése a régiekkel: a kézzel írt (kezi) fejezetek maradnak, a többit az új váltja */
 export function lapFesul(regi = [], uj = []) {
@@ -747,7 +778,7 @@ export function lapAdat(d) {
   const lap = { nev: String(d.nev || 'Téma').slice(0, 80), reszek: vagott, forras: (d.forras || []).slice(0, 1000), hash: String(d.hash || ''), ...(d.halmaz ? { halmaz: d.halmaz } : {}) };
   return { ...lap, kw: lapKw(lap) };
 }
-export function lapokFigyel(FB, db, cb) { return FB.onSnapshot(FB.collection(db, LCOLL), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => { console.warn('hydralap', e); cb([]); }); }
+export function lapokFigyel(FB, db, cb) { return FB.onSnapshot(FB.collection(db, LCOLL), s => cb(s.docs.map(d => lapTisztit({ id: d.id, ...d.data() }))), e => { console.warn('hydralap', e); cb([]); }); }
 export const lapMent = (FB, db, d, uid, ai) => d.id
   ? FB.updateDoc(FB.doc(db, LCOLL, d.id), { ...lapAdat(d), szerkBy: uid, szerkAt: FB.serverTimestamp(), ...(ai ? { ai } : {}) })
   : FB.addDoc(FB.collection(db, LCOLL), { ...lapAdat(d), by: uid, at: FB.serverTimestamp(), ai: ai || 'kezi' }).then(r => r.id);
@@ -759,7 +790,7 @@ export async function lapokKerdeshez(FB, db, kerdes) {
   const q = kulcsok(kerdes).slice(0, 30); if (!q.length) return [];
   const k = q.slice().sort().join(','), g = lapGyors.get(k); if (g && Date.now() - g.t < 120e3) return g.l;
   let l = [];
-  try { const s = await FB.getDocs(FB.query(FB.collection(db, LCOLL), FB.where('kw', 'array-contains-any', q))); l = s.docs.map(d => ({ id: d.id, ...d.data() })); }
+  try { const s = await FB.getDocs(FB.query(FB.collection(db, LCOLL), FB.where('kw', 'array-contains-any', q))); l = s.docs.map(d => lapTisztit({ id: d.id, ...d.data() })); }
   catch (e) { console.warn('hydralap – lekérés:', e); }
   lapGyors.set(k, { t: Date.now(), l }); return l;
 }
