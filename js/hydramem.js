@@ -888,3 +888,10 @@ export function visszakerdes(t) {
 export function fuggoBeallit(kulcs, o) { FUGGO.set(kulcs, { ...o, at: Date.now() }); }
 export function fuggoVan(kulcs) { const f = FUGGO.get(kulcs); if (f && Date.now() - f.at > FUGGO_MS) FUGGO.delete(kulcs); return FUGGO.has(kulcs); }
 export function fuggoVesz(kulcs) { if (!fuggoVan(kulcs)) return null; const f = FUGGO.get(kulcs); FUGGO.delete(kulcs); return f; }
+
+/* 📝 Jegyezd meg kapcsoló (Hydra oldal + közösségi cset, közös beállítás): bekapcsolva minden elküldött üzenet elé
+   „Ezt jegyezd meg: ” kerül (ha nem eleve ilyen kérés) */
+export const JEGYEZ = 'hgws_hydra_jegyez', JEGYEZ_ELO = 'Ezt jegyezd meg: ';
+export const jegyez = () => { try { return localStorage.getItem(JEGYEZ) === '1'; } catch (_) { return false; } };
+export const jegyezAllit = on => { try { localStorage.setItem(JEGYEZ, on ? '1' : '0'); } catch (_) {} };
+export const jegyezElo = t => !t || KERT_RE.test(t) ? t : JEGYEZ_ELO + t;

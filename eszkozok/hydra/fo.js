@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612202201';
-import * as HM from '../../js/hydramem.js?v=202612202201';
-import * as Kozos from '../../js/hydrakozos.js?v=202612202201';
-import { halo } from './halo.js?v=202612202201';
+import * as Csepp from '../../js/csepp.js?v=202612202256';
+import * as HM from '../../js/hydramem.js?v=202612202256';
+import * as Kozos from '../../js/hydrakozos.js?v=202612202256';
+import { halo } from './halo.js?v=202612202256';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -157,7 +157,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612202201');
+  const core = await import('../../js/core.js?v=202612202256');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -371,6 +371,9 @@ $('#melyN').onchange = e => { HM.melyBeallit(HM.MELY_N, e.target.value); melyRaj
 $('#melyMin').onchange = e => { HM.melyBeallit(HM.MELY_MIN, e.target.value); melyRajz(); };
 $('#melyBtn').onclick = () => { store.set(HM.MELY, HM.mely() ? '0' : '1'); melyRajz(); };
 /* 📏 Dupla hossz: kétszeres válaszkeret (nagyobb kontextus → a modell a következő válasznál újratöltődik) */
+const jegyezRajz = () => { const b = $('#jegyezBtn'), on = HM.jegyez(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
+$('#jegyezBtn').onclick = () => { HM.jegyezAllit(!HM.jegyez()); jegyezRajz(); input.focus(); };
+jegyezRajz();
 const duplaRajz = () => { const b = $('#duplaBtn'), on = Csepp.dupla(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
 $('#duplaBtn').onclick = async () => { if (busyLocal) return toast('Várd meg, amíg befejezi a választ'); await Csepp.duplaAllit(!Csepp.dupla()); await kisLeall(); duplaRajz(); toast(Csepp.dupla() ? '📏 Dupla hosszú válaszok' : 'Normál válaszhossz'); };
 duplaRajz();
@@ -555,7 +558,8 @@ sendBtn.onclick = send;
 $('#stopBtn').onclick = () => { if (!busyLocal) return; kisStop = true; try { kisAC?.abort(); } catch (_) {} kisGond?.lep?.('Megállítom…'); };
 let sending = false;
 async function send() {
-  const text = input.value.trim(); if (!text || sending) return;
+  let text = input.value.trim(); if (!text || sending) return;
+  if (HM.jegyez()) text = HM.jegyezElo(text);   // 📝 Jegyezd meg
   if (busyLocal) { toast('Egy pillanat – a Hydra még az előző kérdésen dolgozik.'); return; }
   if (model === 1) { sendLocal(text); return; }
   sending = true; input.value = ''; autosize();
