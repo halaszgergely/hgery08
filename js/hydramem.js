@@ -665,3 +665,98 @@ export function halmazFigyel(FB, db, cb) {
 }
 export const halmazMent = (FB, db, d, uid) => d.id ? FB.updateDoc(FB.doc(db, HCOLL, d.id), halmazAdat(d)) : FB.addDoc(FB.collection(db, HCOLL), { ...halmazAdat(d), by: uid, at: FB.serverTimestamp() });
 export const halmazTorol = (FB, db, id) => FB.deleteDoc(FB.doc(db, HCOLL, id));
+
+/* ===================== Témalapok =====================
+   Minden témáról (klaszterről / kézi halmazról) egy közös, fejezetekre bontott összefoglaló lap (hydralap). Mindenki Hydrája
+   ugyanazt olvassa, ezért ugyanarra a kérdésre ugyanazt a tudást kapja. A lapot a Neptun (vagy a moderátor gépén a Hydra) írja
+   a téma emlékeiből; bármelyik fejezete utólag kézzel szerkeszthető (a kézzel írt fejezetet a frissítés nem írja felül).
+   Méret: egy lap legfeljebb ~1 MB (a Firestore-dokumentum korlátja), legfeljebb 400 fejezet. */
+const LCOLL = 'hydralap';
+export const LAP_MAX = 900000;
+/* a lap kulcsszavai (szótövek, gyakoriság szerint) – ezekkel keresi meg a kérdéshez tartozó lapot (array-contains-any) */
+export function lapKw(lap) {
+  const db = new Map();
+  for (const r of lap.reszek || []) for (const w of ekezet((r.cim || '') + ' ' + (r.text || '')).split(/[^a-z0-9]+/)) {
+    if (w.length < 3 || STOP.has(w) || /^\d{1,2}$/.test(w)) continue; const s = w.slice(0, 5); db.set(s, (db.get(s) || 0) + 1);
+  }
+  for (const w of kulcsok(lap.nev || '')) db.set(w, (db.get(w) || 0) + 50);
+  return [...db].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 200).map(x => x[0]);
+}
+/* a lap forrásának „ujjlenyomata”: ha a téma emlékei változnak, a lap elavult */
+export const lapHash = l => String(hasit(l.map(m => m.id + ':' + String(m.text).length).sort().join('|')));
+/* melyik laphoz tartozik egy téma (a forrás-emlékek átfedése alapján; a kézi halmaznál az azonosító dönt) */
+export function lapTemahoz(lapok, t) {
+  if (t.kezi && t.id) { const x = lapok.find(l => l.halmaz === t.id); if (x) return x; }
+  const ids = new Set(t.l.map(m => m.id)); let best = null, bj = 0;
+  for (const l of lapok) { const f = l.forras || []; let k = 0; for (const id of f) if (ids.has(id)) k++; const j = k / Math.max(1, f.length + ids.size - k); if (j > bj) { bj = j; best = l; } }
+  return bj >= 0.35 ? best : null;
+}
+export function lapAllapot(lap, t) {
+  if (!lap) return { mit: 'nincs' };
+  const f = new Set(lap.forras || []), uj = t.l.filter(m => !f.has(m.id)).length;
+  return lap.hash === lapHash(t.l) ? { mit: 'friss' } : { mit: 'elavult', uj };
+}
+/* fejezetek: „## Cím” sorokkal tagolt szövegből [{ cim, text }]; azonos című fejezetek összefűzve */
+export function fejezetek(raw) {
+  const ki = [], idx = new Map(); let cur = null;
+  for (const sor of String(raw || '').split('\n')) {
+    const m = sor.match(/^\s*#{1,4}\s*(.+?)\s*#*\s*$/);
+    if (m) { const c = m[1].replace(/[*_]/g, '').trim().slice(0, 120), k = ekezet(c); cur = idx.get(k); if (!cur) { cur = { cim: c, text: '' }; idx.set(k, cur); ki.push(cur); } continue; }
+    if (!sor.trim()) { if (cur && cur.text && !cur.text.endsWith('\n\n')) cur.text += '\n\n'; continue; }
+    if (!cur) { cur = { cim: 'Áttekintés', text: '' }; idx.set(ekezet(cur.cim), cur); ki.push(cur); }
+    cur.text += (cur.text && !cur.text.endsWith('\n') ? '\n' : '') + sor.trim();
+  }
+  for (const r of ki) r.text = r.text.trim();
+  return ki.filter(r => r.text);
+}
+/* a kitalált részletek kiszűrése: a fejezet minden mondatának nevei / számai szerepeljenek a forrás-emlékekben */
+export function lapSzur(reszek, forras) {
+  return reszek.map(r => ({ ...r, text: r.text.split(/(?<=[.!?])\s+|\n+/).filter(s => s.trim() && forrasban(s, forras)).join(' ').trim() })).filter(r => r.text);
+}
+/* új / frissített fejezetek összefésülése a régiekkel: a kézzel írt (kezi) fejezetek maradnak, a többit az új váltja */
+export function lapFesul(regi = [], uj = []) {
+  const kezi = regi.filter(r => r.kezi), kk = new Set(kezi.map(r => ekezet(r.cim)));
+  return [...kezi, ...uj.filter(r => !kk.has(ekezet(r.cim)))].slice(0, 400);
+}
+export const lapMeret = l => (l.reszek || []).reduce((s, r) => s + (r.cim || '').length + (r.text || '').length, 0);
+export function lapAdat(d) {
+  const reszek = (d.reszek || []).slice(0, 400).map(r => ({ cim: String(r.cim || '').slice(0, 120), text: String(r.text || ''), ...(r.kezi ? { kezi: true } : {}) }));
+  let n = 0; const vagott = []; for (const r of reszek) { if (n + r.text.length > LAP_MAX) break; n += r.text.length; vagott.push(r); }
+  const lap = { nev: String(d.nev || 'Téma').slice(0, 80), reszek: vagott, forras: (d.forras || []).slice(0, 1000), hash: String(d.hash || ''), ...(d.halmaz ? { halmaz: d.halmaz } : {}) };
+  return { ...lap, kw: lapKw(lap) };
+}
+export function lapokFigyel(FB, db, cb) { return FB.onSnapshot(FB.collection(db, LCOLL), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => { console.warn('hydralap', e); cb([]); }); }
+export const lapMent = (FB, db, d, uid, ai) => d.id
+  ? FB.updateDoc(FB.doc(db, LCOLL, d.id), { ...lapAdat(d), szerkBy: uid, szerkAt: FB.serverTimestamp(), ...(ai ? { ai } : {}) })
+  : FB.addDoc(FB.collection(db, LCOLL), { ...lapAdat(d), by: uid, at: FB.serverTimestamp(), ai: ai || 'kezi' }).then(r => r.id);
+export const lapTorol = (FB, db, id) => FB.deleteDoc(FB.doc(db, LCOLL, id));
+
+/* a kérdéshez tartozó lapok lekérése (csak a találók töltődnek le: array-contains-any a kérdés szótöveire) – 2 percig gyorsítótárazva */
+const lapGyors = new Map();
+export async function lapokKerdeshez(FB, db, kerdes) {
+  const q = kulcsok(kerdes).slice(0, 30); if (!q.length) return [];
+  const k = q.slice().sort().join(','), g = lapGyors.get(k); if (g && Date.now() - g.t < 120e3) return g.l;
+  let l = [];
+  try { const s = await FB.getDocs(FB.query(FB.collection(db, LCOLL), FB.where('kw', 'array-contains-any', q))); l = s.docs.map(d => ({ id: d.id, ...d.data() })); }
+  catch (e) { console.warn('hydralap – lekérés:', e); }
+  lapGyors.set(k, { t: Date.now(), l }); return l;
+}
+/* a válaszhoz: a legjobban illő lapok fejezetei (összefoglaló kérdésnél a teljes lap sorrendben), a megadott karakterkeretig.
+   Vissza: { blokk, fedett: Set(emlékazonosítók, amiket a lapok már tartalmaznak), nevek } */
+export function lapBlokk(lapok, kerdes, keret = 6000) {
+  const Q = kulcsok(kerdes); if (!Q.length || !lapok.length) return { blokk: '', fedett: new Set(), nevek: [] };
+  const pont = l => { const kw = new Set(l.kw || []); let p = 0; for (const q of Q) if (kw.has(q)) p++; for (const q of kulcsok(l.nev || '')) if (Q.includes(q)) p += 2; return p; };
+  const jo = lapok.map(l => ({ l, p: pont(l) })).filter(x => x.p >= 1).sort((a, b) => b.p - a.p || (a.l.id < b.l.id ? -1 : 1)).slice(0, 3);
+  if (!jo.length) return { blokk: '', fedett: new Set(), nevek: [] };
+  const mind = osszefoglaloE(kerdes); let blokk = '', maradt = keret; const fedett = new Set(), nevek = [];
+  for (const { l } of jo) {
+    const rp = r => { const kw = new Set(kulcsok(r.cim + ' ' + r.text)); return Q.filter(q => kw.has(q)).length; };
+    const reszek = mind ? l.reszek || [] : (l.reszek || []).map((r, i) => ({ r, i, p: rp(r) })).filter(x => x.p > 0).sort((a, b) => b.p - a.p || a.i - b.i).map(x => x.r);
+    const lista = reszek.length ? reszek : (l.reszek || []).slice(0, 2);
+    let resz = `\n[Témalap: ${l.nev}]\n`;
+    for (const r of lista) { const s = `## ${r.cim}\n${r.text}\n`; if (resz.length + s.length > maradt) { if (resz.length < 200) resz += s.slice(0, maradt - resz.length); break; } resz += s; }
+    if (resz.length > 30) { blokk += resz; maradt -= resz.length; nevek.push(l.nev); for (const id of l.forras || []) fedett.add(id); }
+    if (maradt < 300) break;
+  }
+  return { blokk: blokk ? '\nA közösség közös témalapjai (ezek a hiteles, ellenőrzött összefoglalók – ezekre támaszkodj elsősorban):' + blokk : '', fedett, nevek };
+}

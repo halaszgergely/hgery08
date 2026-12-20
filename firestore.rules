@@ -624,6 +624,17 @@ service cloud.firestore {
       allow delete: if signedIn() && (resource.data.uid == request.auth.uid || perm('moderate') || hydraAdmin());
     }
     // kézi emlékhalmazok: a moderátorok hozzák létre (név, kulcsszavak, prioritás 1–5); az emlékeket a kliens sorolja be
+    // témalapok: témánként egy közös, fejezetekre bontott összefoglaló (a Neptun / a moderátor gépén a Hydra írja, kézzel szerkeszthető)
+    match /hydralap/{id} {
+      allow read: if signedIn();
+      allow create, update: if (perm('moderate') || hydraAdmin())
+        && request.resource.data.keys().hasOnly(['nev', 'reszek', 'forras', 'hash', 'kw', 'halmaz', 'by', 'at', 'ai', 'szerkBy', 'szerkAt'])
+        && request.resource.data.nev is string && request.resource.data.nev.size() >= 1 && request.resource.data.nev.size() <= 80
+        && request.resource.data.reszek is list && request.resource.data.reszek.size() <= 400
+        && request.resource.data.forras is list && request.resource.data.forras.size() <= 1000
+        && request.resource.data.kw is list && request.resource.data.kw.size() <= 200;
+      allow delete: if perm('moderate') || hydraAdmin();
+    }
     match /hydrahalmaz/{id} {
       allow read: if signedIn();
       allow create, update: if (perm('moderate') || hydraAdmin())
