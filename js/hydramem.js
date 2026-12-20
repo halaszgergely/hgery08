@@ -93,7 +93,8 @@ export const mely = () => { try { return localStorage.getItem(MELY) === '1'; } c
 /* paraméterek (kézzel állítható): hány emléket nézzen át (5–50, alap 20), és legalább hányat használjon fel (0–10, alap 0) */
 const szam = (k, d, a, f) => { try { const v = parseInt(localStorage.getItem(k), 10); return Number.isFinite(v) ? Math.max(a, Math.min(f, v)) : d; } catch (_) { return d; } };
 export const MELY_N = 'hgws_hydra_mely_n', MELY_MIN = 'hgws_hydra_mely_min';
-export const melyBeall = () => ({ atnez: szam(MELY_N, 20, 5, 200), min: szam(MELY_MIN, 0, 0, 10) });
+// kezi: a felhasználó maga állította be az „Átnéz” számot – ilyenkor pontosan ennyit néz át (nincs automatikus emelés sok emléknél)
+export const melyBeall = () => { let kezi = false; try { kezi = localStorage.getItem(MELY_N) != null; } catch (_) {} return { atnez: szam(MELY_N, 20, 5, 200), min: szam(MELY_MIN, 0, 0, 10), kezi }; };
 export function melyBeallit(k, v) { try { localStorage.setItem(k, String(v)); } catch (_) {} }
 export function melyJeloltek(mems, text, o = {}) {
   const N = o.atnez || 20, aligN = Math.min(5, Math.max(2, Math.round(N * 0.12)));
