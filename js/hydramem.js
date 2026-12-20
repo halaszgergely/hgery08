@@ -241,6 +241,52 @@ export const TILT = 'hgws_hydra_tilt';
 export const tiltLista = () => { try { return String(localStorage.getItem(TILT) || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean).slice(0, 20); } catch (_) { return []; } };
 export const tiltBeallit = v => { try { localStorage.setItem(TILT, String(v || '').slice(0, 400)); } catch (_) {} };
 const tiltTovek = l => l.map(f => kulcsok(f)).filter(t => t.length);
+/* automatikus kalibrálás: „ne beszélj X-ről”, „ne említsd X-et”, „kerüld X-et”, „hagyd ki X-et” → X a tiltólistára;
+   „beszélhetsz újra X-ről”, „már említheted X-et”, „vedd le X-et a tiltásról” → le róla. Vissza: { add, del, marad } (marad: a kérés nélküli rész) */
+const TILT_IGE = '(?:besz[eé]lj(?:[uü]nk)?|[ií]rj|eml[ií]tsd?|hozd fel|haszn[aá]ld|haszn[aá]lj|t[eé]rj ki|foglalkozz|mes[eé]lj)';
+const TILT_RE = new RegExp(`\\bne\\s+${TILT_IGE}\\s+(?:t[oö]bbet\\s+|t[oö]bb[eé]\\s+|m[aá]r\\s+|soha\\s+)?(?:semmit\\s+)?(?:se\\s+)?([^.!?\\n;]+)|\\b(?:ker[uü]ld|hagyd ki|hagyd b[eé]k[eé]n|mell[oő]zd)\\s+(?:ezent[uú]l\\s+|mostant[oó]l\\s+)?([^.!?\\n;]+)`, 'gi');
+const OLD_RE = /\b(?:(?:m[aá]r\s+|[uú]jra\s+|megint\s+|nyugodtan\s+)*(?:besz[eé]lhetsz|eml[ií]theted|haszn[aá]lhatod|[ií]rhatsz)\s+(?:[uú]jra\s+|megint\s+|nyugodtan\s+)*|vedd le (?:a tilt[aá]sr[oó]l\s+)?|ne ker[uü]ld\s+(?:m[aá]r\s+)?)([^.!?\n;]+)/gi;
+const NEM_TEMA = /^(?:h[uü]lyes[eé]g|butas[aá]g|cs[uú]ny[aá]n|[ií]gy|[uú]gy|ennyit|ennyi|sokat|keveset|angolul|magyarul|hosszan|r[oö]viden|ilyet|ilyen|ilyeneket|ezt|azt|err[oő]l|arr[oő]l|r[oó]la|r[oó]lam|semmit|semmir[oő]l|feleslegesen|mell[eé])$/i;
+const tetel = s => {
+  s = String(s);
+  const idez = [...s.matchAll(/["„“«']([^"”“»']{2,40})["”“»']/g)].map(m => m[1].trim());   // idézőjeles szó: pontosan az
+  if (idez.length) return idez;
+  return s.replace(/\s+(?:t[oö]bbet|t[oö]bb[eé]|m[aá]r|soha|semmilyen form[aá]ban|ezent[uú]l|mostant[oó]l|k[eé]rlek|l[eé]gyszi|pls)(?=\s|$).*$/i, '')
+    .split(/\s*,\s*|\s+(?:és|meg|vagy|se|sem|illetve)\s+/i)
+    .map(x => x.replace(/^(?:a|az|se|sem)\s+/i, '').replace(/["„”'«»]/g, '').trim())
+    .map(x => x.replace(/(?<=\S{3})-?(?:r[oó]l|r[oő]l)$/i, '').replace(/(?<=\S{3})át$/i, 'a').replace(/(?<=\S{3})ét$/i, 'e').replace(/(?<=\S{3})-?(?:ot|[oö]t|et|at|t)$/i, ''))
+    .filter(x => x.length >= 3 && x.split(/\s+/).length <= 4 && !NEM_TEMA.test(x) && !/^(?:hogy|azt|ezt)\b/i.test(x));
+};
+export function tiltKeres(text) {
+  const s = String(text || '').replace(/@(?:Hydra|Harmat|Neptun)\b/gi, ' '), add = [], del = [];
+  let marad = s;
+  // a tiltó tagmondat a vessző + és/de/meg-nél, vagy egy újabb felszólításnál („…, és mesélj…”) véget ér – a többi kérdés marad
+  const vag = c => { const i = c.search(/\s*,\s*(?:[eé]s|de|meg)\s+|\s+(?:[eé]s|de)\s+(?=\S+j\b)/i); return i >= 0 ? c.slice(0, i) : c; };
+  for (const m of s.matchAll(TILT_RE)) { const c = m[1] || m[2] || '', v = vag(c), l = tetel(v); if (l.length) { add.push(...l); marad = marad.replace(m[0].slice(0, m[0].length - c.length + v.length), ' '); } }
+  for (const m of s.matchAll(OLD_RE)) { const l = tetel(m[1] || ''); if (l.length) { del.push(...l); marad = marad.replace(m[0], ' '); } }
+  marad = marad.replace(/\b(?:k[eé]rlek|l[eé]gyszi|l[eé]gyszives|pls|please)\b/gi, ' ').replace(/^[\s,–!.-]*(?:[eé]s|meg|de)?\s*/i, '').replace(/\s+/g, ' ').trim();
+  // marad-e érdemi kérdés a kérés mellett (akkor arra válaszolni is kell)
+  const erdemi = /\?/.test(marad) || marad.split(/\s+/).filter(w => w.length > 2).length >= 2;
+  return { add: [...new Set(add)].slice(0, 10), del: [...new Set(del)].slice(0, 10), marad: erdemi ? marad : '' };
+}
+/* a kalibrálás válasza (modell nélkül) */
+export function tiltValaszSzoveg(v, k) {
+  const q = l => l.map(x => `„${x}”`).join(', ');
+  const r = [];
+  if (v.fel.length) r.push(`Rendben, mostantól kerülöm: ${q(v.fel)} 🎯`);
+  if (v.le.length) r.push(`Rendben, újra beszélhetek róla: ${q(v.le)} 🙂`);
+  if (!r.length) r.push(k.add.length ? `Ezt eddig is kerültem: ${q(k.add)}.` : `Ez nem volt a kerülendők között: ${q(k.del)}.`);
+  return r.join('\n');
+}
+/* alkalmazza a tiltólistán (a meglévőkkel összevetve: ugyanaz a szótő nem kerül fel kétszer). Vissza: { fel, le } – ami tényleg változott */
+export function tiltKalibral(k) {
+  let l = tiltLista(); const fel = [], le = [];
+  const ugyanaz = (a, b) => { const x = kulcsok(a), y = kulcsok(b); return x.length && x.length === y.length && x.every((t, i) => egyezik(t, new Set([y[i]])) || egyezik(y[i], new Set([t]))); };
+  for (const d of k.del || []) { const elotte = l.length; l = l.filter(x => !ugyanaz(x, d) && !tiltottSzoveg(x, [d])); if (l.length < elotte) le.push(d); }
+  for (const a of k.add || []) if (!l.some(x => ugyanaz(x, a))) { l.push(a); fel.push(a); }
+  if (fel.length || le.length) tiltBeallit(l.slice(-20).join(', '));
+  return { fel, le };
+}
 export function tiltottSzoveg(text, l = tiltLista()) {
   const T = tiltTovek(l); if (!T.length) return false;
   const kw = new Set(kulcsok(text)); return T.some(t => t.every(k => egyezik(k, kw)));
