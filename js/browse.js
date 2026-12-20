@@ -1,17 +1,17 @@
 // HGWS – Netflix-stílusú filmes felület: kezdőlap, filmtár, saját lista, keresés, részletek, lejátszó
-import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612201114';
-import { stageHtml, confirmBox, modal } from './ui.js?v=202612201114';
-import * as Player from './player.js?v=202612201114';
-import * as Party from './party.js?v=202612201114';
-import * as Premier from './premier.js?v=202612201114';
-import * as VP from './vplayer.js?v=202612201114';
-import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612201114';
-import * as Promo from './promo.js?v=202612201114';
-import * as ArcL from './arcade-lista.js?v=202612201114';
-import { JATEKOK } from './arcade-manifest.js?v=202612201114';
-import * as JB from './jatek-beall.js?v=202612201114';
-import * as Tabs from './tabs.js?v=202612201114';
-import { unlistedHtml as eszkozUnl } from './eszkozok.js?v=202612201114';
+import { FB, db, $, $$, esc, ROLES, avatar, toDate, timeLabel, huDate, isOnline, toast, errText, notify, audit, OWNER_UID, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, bigNum, lbEnc, lbDec } from './core.js?v=202612201115';
+import { stageHtml, confirmBox, modal } from './ui.js?v=202612201115';
+import * as Player from './player.js?v=202612201115';
+import * as Party from './party.js?v=202612201115';
+import * as Premier from './premier.js?v=202612201115';
+import * as VP from './vplayer.js?v=202612201115';
+import { bgOf, applyTint, ambilight, I } from './fx.js?v=202612201115';
+import * as Promo from './promo.js?v=202612201115';
+import * as ArcL from './arcade-lista.js?v=202612201115';
+import { JATEKOK } from './arcade-manifest.js?v=202612201115';
+import * as JB from './jatek-beall.js?v=202612201115';
+import * as Tabs from './tabs.js?v=202612201115';
+import { unlistedHtml as eszkozUnl } from './eszkozok.js?v=202612201115';
 
 let C = null;
 export function init(ctx) { C = ctx; Promo.setup({ videos: () => C.S.videos, open: id => detail(id) }); }
