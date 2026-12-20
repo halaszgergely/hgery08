@@ -2,7 +2,7 @@
    Erőtér-elrendezés: az emlékek taszítják egymást, a kötések rugóként húznak (az erősebb kötés rövidebb és erősebb rugó).
    Csomópont: méret = használat + like-ok, szín = szavazatok (zöld: kedvelt, piros: leszavazott, kék: semleges).
    Keresésnél a felgyúlt emlékek világítanak, a kötéseiken impulzusok futnak (ahogy a válaszadás terjedő aktivációja). */
-import { pontok, kiesett } from '../../js/hydramem.js?v=202612200605';
+import { pontok, kiesett } from '../../js/hydramem.js?v=202612200611';
 
 export function halo(cv, o = {}) {
   const ctx = cv.getContext('2d');
@@ -186,6 +186,7 @@ export function halo(cv, o = {}) {
     const cimke = new Set([sel && byId.get(sel), hover, ...[...akt].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([id]) => byId.get(id)),
       ...(fokusz && !sel ? nodes.filter(n => n.t?.nev === fokusz).slice(0, 10) : [])].filter(Boolean));   // kiemelt témánál az összes emlék szövege
     ctx.font = `${12 / cam.z}px system-ui,sans-serif`; ctx.textBaseline = 'middle';
+    if (o.szovegNelkul) cimke.clear();   // nyilvános nézet: az emlékek szövege sosem látszik
     for (const n of cimke) {
       const x = n.x + n.r + 6 / cam.z, hely = (W - (W / 2 + cam.x + x * cam.z) - 8) / cam.z;   // ami a vászon jobb széléig kifér
       let s = n.m.text.length > 42 ? n.m.text.slice(0, 40) + '…' : n.m.text;
@@ -270,5 +271,13 @@ export function halo(cv, o = {}) {
   }
   /* téma kiemelése (a jelmagyarázatból): a nézet rá közelít, a többi elhalványul; ugyanarra újra = vissza */
   function temara(nev) { fokusz = fokusz === nev ? null : nev; sel = null; o.onValaszt?.(null); kezi = false; indit(); return fokusz; }
-  return { adat, aktival, valaszt, indit, stop, temara, modValt, get mod() { return mod; }, kozepre() { kezi = false; }, get sel() { return sel; }, get fokusz() { return fokusz; } };
+  /* felvillantás: a most használt / most született emlékek pár másodpercre világítanak, és impulzust küldenek a szomszédaiknak */
+  let vt = 0;
+  function villant(ids, ms = 6000) {
+    const l = ids.filter(id => byId.has(id)); if (!l.length) return;
+    const m = new Map(akt); for (const id of l) m.set(id, 1); akt = m; kezi = kezi || false;
+    for (const id of l.slice(0, 12)) tuzel(byId.get(id), 4);
+    indit(); clearTimeout(vt); vt = setTimeout(() => { akt = new Map(); indit(); }, ms);
+  }
+  return { adat, aktival, villant, valaszt, indit, stop, temara, modValt, get mod() { return mod; }, kozepre() { kezi = false; }, get sel() { return sel; }, get fokusz() { return fokusz; } };
 }
