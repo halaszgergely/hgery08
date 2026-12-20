@@ -1,23 +1,23 @@
 /* HGWS Légi Öntözés – főprogram: betöltés, renderelés, játékhurok, kamerák, töltés, küldetések, feloldások. */
 import * as THREE from 'three';
-import { GEPEK, GEP, REPTER, REPTEREK, KULDETESEK, FORGO, ZERO_HELY, GAME, W_MAX, H_MAX } from './config.js?v=202612200749';
-import * as GEO from './geo.js?v=202612200749';
-import { createTerrain } from './terep.js?v=202612200749';
-import { createWorld } from './vilag.js?v=202612200749';
-import { createOSM } from './osm.js?v=202612200749';
-import { createRocket } from './titok.js?v=202612200749';
-import { buildModel, animate, betoltValodi } from './modellek.js?v=202612200749';
-import { createBody, placeOn, step } from './fizika.js?v=202612200749';
-import { createSpray } from './permet.js?v=202612200749';
-import { createMission } from './kuldetes.js?v=202612200749';
-import { createAudio } from './hang.js?v=202612200749';
-import { createControls } from './iranyitas.js?v=202612200749';
-import { createHud, setMapImage, drawMap } from './hud.js?v=202612200749';
-import * as HUDM from './hud.js?v=202612200749';
-import { createUI } from './ui.js?v=202612200749';
-import * as RL from './ranglista.js?v=202612200749';
-import { createPost } from './utofeldolgozas.js?v=202612200749';
-import { createApronLife } from './eloter.js?v=202612200749';
+import { GEPEK, GEP, REPTER, REPTEREK, KULDETESEK, FORGO, ZERO_HELY, GAME, W_MAX, H_MAX } from './config.js?v=202612200822';
+import * as GEO from './geo.js?v=202612200822';
+import { createTerrain } from './terep.js?v=202612200822';
+import { createWorld } from './vilag.js?v=202612200822';
+import { createOSM } from './osm.js?v=202612200822';
+import { createRocket } from './titok.js?v=202612200822';
+import { buildModel, animate, betoltValodi } from './modellek.js?v=202612200822';
+import { createBody, placeOn, step } from './fizika.js?v=202612200822';
+import { createSpray } from './permet.js?v=202612200822';
+import { createMission } from './kuldetes.js?v=202612200822';
+import { createAudio } from './hang.js?v=202612200822';
+import { createControls } from './iranyitas.js?v=202612200822';
+import { createHud, setMapImage, drawMap } from './hud.js?v=202612200822';
+import * as HUDM from './hud.js?v=202612200822';
+import { createUI } from './ui.js?v=202612200822';
+import * as RL from './ranglista.js?v=202612200822';
+import { createPost } from './utofeldolgozas.js?v=202612200822';
+import { createApronLife } from './eloter.js?v=202612200822';
 let eloter = null;   // parkoló gépek és járművek a repülőtereken
 
 const $ = s => document.querySelector(s);
