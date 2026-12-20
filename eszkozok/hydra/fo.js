@@ -15,9 +15,9 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612200120';
-import * as HM from '../../js/hydramem.js?v=202612200120';
-import { halo } from './halo.js?v=202612200120';
+import * as Csepp from '../../js/csepp.js?v=202612200132';
+import * as HM from '../../js/hydramem.js?v=202612200132';
+import { halo } from './halo.js?v=202612200132';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -103,6 +103,9 @@ function demoApi() {
     memIr(id, d) { const m = this._mem.find(x => x.id === id); if (m) { m.k = d.k; m.uses = (m.uses || 0) + (d.uses || 0); this._memCb?.([...this._mem]); } return Promise.resolve(); },
     memDel(id) { this._mem = this._mem.filter(x => x.id !== id); this._memCb?.([...this._mem]); return Promise.resolve(); },
     memFrissit(id, d) { const m = this._mem.find(x => x.id === id); if (m) Object.assign(m, d); this._memCb?.([...this._mem]); return Promise.resolve(); },
+    halmazWatch(cb) { this._h = this._h || []; this._hCb = cb; HM.halmazBeallit(this._h); cb([...this._h]); return () => {}; },
+    halmazMent(d) { const x = HM.halmazAdat(d); if (d.id) this._h = this._h.map(h => h.id === d.id ? { ...h, ...x } : h); else this._h = [...this._h, { id: 'h' + Date.now(), ...x }]; HM.halmazBeallit(this._h); this._hCb?.([...this._h]); return Promise.resolve(); },
+    halmazDel(id) { this._h = this._h.filter(h => h.id !== id); HM.halmazBeallit(this._h); this._hCb?.([...this._h]); return Promise.resolve(); },
     sendUser(text, t, model, name) {
       const c = chats[uid]; c.msgs.push({ id: 'm' + (++n), role: 'user', text, at: Date.now(), t });
       c.doc = { lastAt: Date.now(), lastText: text.slice(0, 160), unread: true, model, name, t }; fire();
@@ -130,7 +133,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612200120');
+  const core = await import('../../js/core.js?v=202612200132');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -164,6 +167,9 @@ async function fireApi() {
     memIr: HM.fbIro(FB, db),
     memDel: id => HM.torol(FB, db, id),
     memFrissit: (id, d) => FB.updateDoc(FB.doc(db, 'hydramem', id), d),
+    halmazWatch: cb => HM.halmazFigyel(FB, db, cb),
+    halmazMent: d => HM.halmazMent(FB, db, d, u.uid),
+    halmazDel: id => HM.halmazTorol(FB, db, id),
     admins: { [core.OWNER_UID]: 'Hgery', [ZERO_UID]: 'Zero' },
     async sendUser(text, t, model, name, csendben) {
       // szólunk a tulajnak, ha ez egy új „olvasatlan sorozat” eleje, vagy ha az előző üzenet óta eltelt 3 perc
@@ -519,7 +525,7 @@ async function kisValasz(t) {
 }
 /* a Hydra emlékei: az első használatkor töltődnek be, utána élőben frissülnek */
 let mems = [], memVar = null;
-const memek = () => memVar || (memVar = new Promise(res => { HM.beallit((id, d) => api.memIr(id, d), () => mems); try { api.memWatch(l => { mems = l || mems; res(mems); if (!$('#mem').hidden) memRender(); }); } catch (_) { res(mems); } }));
+const memek = () => memVar || (memVar = new Promise(res => { HM.beallit((id, d) => api.memIr(id, d), () => mems); try { api.halmazWatch?.(() => { if (!$('#mem').hidden) memRender(); }); } catch (_) {} try { api.memWatch(l => { mems = l || mems; res(mems); if (!$('#mem').hidden) memRender(); }); } catch (_) { res(mems); } }));
 let kisUsed = [];
 /* gondolatmenet: amíg nincs válasz, a „gondolkodik” jelzőben lépésenként; utána a válasz fölött összecsukva (és a helyi naplóba mentve) */
 let kisGond = null, gondCel = null;
@@ -1029,7 +1035,7 @@ function memRender() {
   vendegGomb();
   if (rend) return rendRajz();   // rendrakás közben a javaslatlista látszik
   const bo = HM.bontas(); for (const b of $('#memBontas').children) b.classList?.toggle('on', b.dataset?.b === bo);
-  $('#memBontas').hidden = !!$('#memQ').value.trim() || !mems.length;
+  $('#memBontas').hidden = !!$('#memQ').value.trim() || (!mems.length && !api.me.mod); $('#halmazUj').hidden = !api.me.mod;
   for (const b of document.querySelectorAll('#memSeg button')) b.classList.toggle('on', b.dataset.n === memNezet);
   $('#memList').hidden = memNezet !== 'lista'; $('#memHalo').hidden = memNezet !== 'halo';
   if (memNezet === 'halo') return haloRender();
@@ -1040,7 +1046,7 @@ function memRender() {
   if (q) { const l = HM.rangsor(mems, q, { mind: true }); $('#memList').innerHTML = l.length ? l.slice(0, 300).map(memSor).join('') : '<div class="amnote">Nincs találat.</div>'; return; }
   const T = HM.temak(mems), srt = l => [...l].sort((a, b) => netto(b) - netto(a) || (b.atMs || 0) - (a.atMs || 0));
   if (!temaNyit) temaNyit = new Set(T.slice(0, 3).map(t => t.nev));
-  $('#memList').innerHTML = T.map(t => `<details class="tema${t.egyeb ? ' egyeb' : ''}" data-t="${esc(t.nev)}"${temaNyit.has(t.nev) ? ' open' : ''}><summary><b>${esc(t.nev)}</b><span>${t.l.length}</span>${api.me.mod ? `<button class="tdel" data-tdel="${esc(t.nev)}" title="Az egész téma törlése">🗑</button>` : ''}</summary>${srt(t.l).map(memSor).join('')}</details>`).join('');
+  $('#memList').innerHTML = T.map(t => `<details class="tema${t.egyeb ? ' egyeb' : ''}" data-t="${esc(t.nev)}"${temaNyit.has(t.nev) ? ' open' : ''}><summary><b>${t.kezi ? '📌 ' : ''}${esc(t.nev)}</b><span>${t.l.length}</span>${api.me.mod && t.kezi ? `<button class="hedit" data-hedit="${esc(t.id)}">✏️</button>` : ''}${api.me.mod ? `<button class="tdel" data-tdel="${esc(t.nev)}" title="Az egész téma törlése">🗑</button>` : ''}</summary>${srt(t.l).map(memSor).join('')}</details>`).join('');
 }
 let temaNyit = null;
 $('#memList').addEventListener('toggle', e => { const d = e.target.closest?.('details.tema'); if (!d || !temaNyit) return; d.open ? temaNyit.add(d.dataset.t) : temaNyit.delete(d.dataset.t); }, true);
@@ -1052,7 +1058,7 @@ function haloRender() {
   for (const b of $('#memMod').children) b.classList?.toggle('on', b.dataset?.m === H.mod);
   temaGomb();
   // jelmagyarázat: a témák színes címkéi – koppintásra arra a témára közelít
-  $('#memTemak').innerHTML = T.map(t => `<button data-tema="${esc(t.nev)}" class="${H.fokusz === t.nev ? 'on' : ''}" style="--c:${t.szin}"><i></i>${esc(t.nev)} <span>${t.n}</span></button>`).join('');
+  $('#memTemak').innerHTML = T.map(t => `<button data-tema="${esc(t.nev)}" class="${H.fokusz === t.nev ? 'on' : ''}" style="--c:${t.szin}"><i></i>${t.kezi ? '📌 ' : ''}${esc(t.nev)} <span>${t.n}</span></button>`).join('');
   if (q) { const r = HM.rangsor(mems, q, { mind: true, adj }).slice(0, 30), max = r[0]?.pont || 1; H.aktival(new Map(r.map(m => [m.id, Math.max(.15, Math.min(1, m.pont / max))]))); }
   else H.aktival(null);
   H.indit(); memInfo(H.sel);
@@ -1188,6 +1194,29 @@ async function temaTorol(nev, b) {
 }
 function temaGomb() { const b = $('#temaDel'), f = H?.fokusz; b.hidden = !api.me.mod || !f; if (f && !b.classList.contains('bad')) b.textContent = `🗑 „${f}” téma törlése (${temaIds(f).length})`; }
 $('#temaDel').onclick = e => temaTorol(H?.fokusz, e.currentTarget);
+/* kézi halmaz (moderátor): név, kulcsszavak, prioritás – a beillő emlékek automatikusan bekerülnek */
+let hSzerk = null;
+function halmazNyit(id) {
+  const h = id ? HM.halmazok().find(x => x.id === id) : null; hSzerk = h?.id || null;
+  $('#hNev').value = h?.nev || ''; $('#hKw').value = (h?.kw || []).join(', '); $('#hPrio').value = String(h?.prio || 3);
+  $('#hTorol').hidden = !h; $('#hTorol').classList.remove('bad'); $('#hTorol').textContent = 'Halmaz törlése'; $('#hMsg').textContent = '';
+  $('#halmazP').hidden = false; $('#hNev').focus();
+}
+$('#halmazUj').onclick = () => $('#halmazP').hidden || hSzerk ? halmazNyit(null) : ($('#halmazP').hidden = true);
+$('#hMegse').onclick = () => { $('#halmazP').hidden = true; hSzerk = null; };
+$('#hMent').onclick = async () => {
+  const nev = $('#hNev').value.trim(), kw = $('#hKw').value.split(/[,;\n]/).map(x => x.trim()).filter(Boolean);
+  if (!nev) return ($('#hMsg').textContent = 'Adj nevet.'); if (!kw.length) return ($('#hMsg').textContent = 'Adj meg kulcsszót.');
+  $('#hMent').disabled = true;
+  try { await api.halmazMent({ id: hSzerk, nev, kw, prio: +$('#hPrio').value }); $('#halmazP').hidden = true; hSzerk = null; temaNyit?.add(nev); memRender(); toast('📌 Halmaz mentve'); }
+  catch (e) { console.warn(e); $('#hMsg').textContent = 'Nem sikerült menteni.'; } finally { $('#hMent').disabled = false; }
+};
+$('#hTorol').onclick = async () => {
+  const b = $('#hTorol'); if (!hSzerk) return;
+  if (!b.classList.contains('bad')) { b.classList.add('bad'); b.textContent = 'Biztos? (az emlékek maradnak)'; return; }
+  try { await api.halmazDel(hSzerk); $('#halmazP').hidden = true; hSzerk = null; memRender(); toast('Halmaz törölve'); } catch (e) { console.warn(e); $('#hMsg').textContent = 'Nem sikerült törölni.'; }
+};
+$('#memList').addEventListener('click', e => { const h = e.target.closest('[data-hedit]'); if (!h) return; e.preventDefault(); e.stopPropagation(); halmazNyit(h.dataset.hedit); }, true);
 $('#memList').addEventListener('click', e => { const b = e.target.closest('[data-tdel]'); if (!b) return; e.preventDefault(); e.stopPropagation(); temaTorol(b.dataset.tdel, b); }, true);
 $('#mem').onclick = async e => {
   if (e.target.id === 'mem' || e.target.id === 'memBezar') { $('#mem').hidden = true; H?.stop(); return; }

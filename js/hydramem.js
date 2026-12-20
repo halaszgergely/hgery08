@@ -196,7 +196,9 @@ const egyezes = (a, b) => { const x = new Set(a.kw || kulcsok(a.text)), y = new 
 /* bontás: mennyire bontsa több, kisebb témára (Összevont / Közepes / Részletes) – a böngésző megjegyzi */
 export const BONTAS = 'hgws_hydra_bontas';
 // gamma: felbontás · cap: ennél nagyobb csoportot még egyszer bont · min: ennél kisebb csoport beolvad · K: legfeljebb ennyi téma · alany: az azonos alanyú csoportok egy blokkba
-const BONTASOK = { osszevont: { gamma: 1, cap: 999, min: 8, K: 8, alany: true, ab: 0.45 }, kozepes: { gamma: 1, cap: 60, min: 4, K: 14, alany: true, ab: 0.45 }, reszletes: { gamma: 1.6, cap: 18, min: 3, K: 30, alany: false, ab: 0.1 } };
+// minden témában legalább 5 emlék (HALMAZ_MIN); ami ennél kisebb, a hozzá legjobban kötődő témába olvad
+export const HALMAZ_MIN = 5;
+const BONTASOK = { osszevont: { gamma: 1, cap: 999, min: HALMAZ_MIN, K: 12, alany: true, ab: 0.45 }, kozepes: { gamma: 1.4, cap: 30, min: HALMAZ_MIN, K: 30, alany: false, ab: 0.3 }, reszletes: { gamma: 2, cap: 14, min: HALMAZ_MIN, K: 60, alany: false, ab: 0.1 } };
 export const bontas = () => { try { return BONTASOK[localStorage.getItem(BONTAS)] ? localStorage.getItem(BONTAS) : 'kozepes'; } catch (_) { return 'kozepes'; } };
 /* közösségkeresés (Louvain helyi lépései, γ felbontással): az emlékek oda kerülnek, ahová erősebben kötődnek, mint átlagosan –
    nem láncol össze mindent egy nagy halmazzá. A túl nagyra nőtt csoportot nagyobb γ-val még egyszer szétbontja. */
@@ -219,7 +221,33 @@ function kozossegek(ids, el, gamma) {
   }
   return c;
 }
+/* kézi halmazok (moderátorok): { id, nev, kw: [kulcsszó / kifejezés], prio: 1..5 }
+   Egy emlék abba a kézi halmazba kerül, amelyiknél a talált kulcsszavak száma × a prioritás súlya a legnagyobb,
+   ha ez eléri az 1-et (1–2-es prioritásnál két találat kell, 3-tól egy is elég). A többit az automatikus bontás rendezi. */
+let HALMAZOK = [];
+export const halmazBeallit = l => { HALMAZOK = Array.isArray(l) ? l : []; };
+export const halmazok = () => HALMAZOK;
+export const PRIO_SULY = { 1: 0.6, 2: 0.8, 3: 1, 4: 1.3, 5: 1.7 };
+export function halmazPont(m, h) {
+  const kw = new Set(m.kw?.length ? m.kw : kulcsok(m.text)); let db = 0;
+  for (const f of h.kw || []) { const t = kulcsok(f); if (t.length && t.every(k => egyezik(k, kw))) db++; }
+  return db * (PRIO_SULY[h.prio] || 1);
+}
 export function temak(mems, o = {}) {
+  const H = (o.halmazok || HALMAZOK).filter(h => h?.nev && h.kw?.length);
+  if (!H.length) return autoTemak(mems, o);
+  const kezi = new Map(H.map(h => [h.id || h.nev, []])), rest = [];
+  for (const m of mems) {
+    let bh = null, bp = 0; for (const h of H) { const p = halmazPont(m, h); if (p > bp || (p === bp && p && (h.prio || 3) > (bh.prio || 3))) { bp = p; bh = h; } }
+    if (bh && bp >= 1) kezi.get(bh.id || bh.nev).push(m); else rest.push(m);
+  }
+  const fogl = new Set(H.map(h => ekezet(h.nev)));
+  const auto = autoTemak(rest, o).map(t => !t.egyeb && fogl.has(ekezet(t.nev)) ? { ...t, nev: t.nev + ' (auto)' } : t);
+  const ki = H.map(h => ({ nev: h.nev, l: kezi.get(h.id || h.nev), kezi: true, id: h.id, prio: h.prio || 3, kw: h.kw })).filter(t => t.l.length || o.uresIs);
+  ki.sort((a, b) => b.prio - a.prio || b.l.length - a.l.length);
+  return [...ki, ...auto];
+}
+function autoTemak(mems, o = {}) {
   const B = BONTASOK[o.bontas || bontas()] || BONTASOK.kozepes, adj = szomszedsag(mems), el = new Map(mems.map(m => [m.id, new Map()]));
   const add = (a, b, w) => { if (a === b || w <= 0) return; const x = el.get(a), y = el.get(b); if (!x || !y) return; const v = Math.max(x.get(b) || 0, w); x.set(b, v); y.set(a, v); };
   for (const [a, l] of adj) for (const [b, w] of l) if (w >= 0.2) add(a, b, w);
@@ -253,7 +281,11 @@ export function temak(mems, o = {}) {
     }
   }
   const kotes = (s, t) => { let w = 0; for (const id of s) for (const [j, x] of el.get(id) || []) if (t.has(j)) w += x; return w; };
-  const legjobb = k => { let bk = null, bw = 0; for (const [k2, t] of cs) { if (k2 === k) continue; const w = kotes(cs.get(k), t); if (w > bw) { bw = w; bk = k2; } } return bk; };
+  // a legjobban kötődő másik csoport (a mérettel normálva); ami így túlnőne a plafonon, csak végső esetben
+  const legjobb = k => { let bk = null, bw = 0, tk = null, tw = 0; const n = cs.get(k).size;
+    for (const [k2, t] of cs) { if (k2 === k) continue; const w = kotes(cs.get(k), t) / Math.sqrt(t.size); if (!(w > 0)) continue;
+      if (t.size + n <= B.cap * 1.5) { if (w > bw) { bw = w; bk = k2; } } else if (w > tw) { tw = w; tk = k2; } }
+    return bk || tk; };
   for (let kor = 0; kor < 6; kor++) {
     const kicsik = [...cs].filter(([, s]) => s.size < B.min).sort((a, b) => a[1].size - b[1].size); if (!kicsik.length) break;
     for (const [k] of kicsik) { if (!cs.has(k) || cs.get(k).size >= B.min) continue; const t = legjobb(k); if (t) egyesit(t, k); else { for (const id of cs.get(k)) egyebIds.add(id); cs.delete(k); } }
@@ -281,6 +313,7 @@ export function temak(mems, o = {}) {
   // azonos nevű témák: egy második jellemző szóval („Levi · pizza”)
   const szam = new Map(); for (const t of out) szam.set(ekezet(t.nev), (szam.get(ekezet(t.nev)) || 0) + 1);
   for (const t of out) { if (szam.get(ekezet(t.nev)) > 1 && t.masod) t.nev = t.nev + ' · ' + t.masod.toLowerCase(); t.nev = t.nev.charAt(0).toUpperCase() + t.nev.slice(1); delete t.masod; }
+  const lat = new Map(); for (const t of out) { const e = ekezet(t.nev), n = (lat.get(e) || 0) + 1; lat.set(e, n); if (n > 1) t.nev += ' ' + n; }
   out.sort((a, b) => b.l.length - a.l.length);
   if (egyeb.length) out.push({ nev: 'Egyéb', l: egyeb, egyeb: true });
   return out;
@@ -436,3 +469,11 @@ export function szavaz(FB, db, id, uid, v) {
 /* a kötegelt feltöltés Firebase-írója: kötések + használat */
 export const fbIro = (FB, db) => (id, d) => FB.updateDoc(FB.doc(db, COLL, id), { k: d.k, ...(d.uses ? { uses: FB.increment(d.uses), lastAt: FB.serverTimestamp() } : {}) });
 export const torol = (FB, db, id) => FB.deleteDoc(FB.doc(db, COLL, id));
+/* kézi halmazok (hydrahalmaz): bárki olvassa, moderátor írja */
+const HCOLL = 'hydrahalmaz';
+export const halmazAdat = d => ({ nev: String(d.nev || '').trim().slice(0, 40), kw: [...new Set((d.kw || []).map(x => String(x).trim().slice(0, 40)).filter(Boolean))].slice(0, 30), prio: Math.max(1, Math.min(5, Math.round(+d.prio || 3))) });
+export function halmazFigyel(FB, db, cb) {
+  return FB.onSnapshot(FB.collection(db, HCOLL), s => { const l = s.docs.map(d => ({ id: d.id, ...d.data() })); halmazBeallit(l); cb(l); }, e => { console.warn('hydrahalmaz', e); cb(null); });
+}
+export const halmazMent = (FB, db, d, uid) => d.id ? FB.updateDoc(FB.doc(db, HCOLL, d.id), halmazAdat(d)) : FB.addDoc(FB.collection(db, HCOLL), { ...halmazAdat(d), by: uid, at: FB.serverTimestamp() });
+export const halmazTorol = (FB, db, id) => FB.deleteDoc(FB.doc(db, HCOLL, id));

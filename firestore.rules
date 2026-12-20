@@ -583,6 +583,16 @@ service cloud.firestore {
         && request.resource.data.get('v', {}) is map && request.resource.data.get('uses', 0) is int;
       allow delete: if perm('moderate') || hydraAdmin();
     }
+    // kézi emlékhalmazok: a moderátorok hozzák létre (név, kulcsszavak, prioritás 1–5); az emlékeket a kliens sorolja be
+    match /hydrahalmaz/{id} {
+      allow read: if signedIn();
+      allow create, update: if (perm('moderate') || hydraAdmin())
+        && request.resource.data.keys().hasOnly(['nev', 'kw', 'prio', 'by', 'at'])
+        && request.resource.data.nev is string && request.resource.data.nev.size() >= 1 && request.resource.data.nev.size() <= 40
+        && request.resource.data.kw is list && request.resource.data.kw.size() >= 1 && request.resource.data.kw.size() <= 30
+        && request.resource.data.prio is int && request.resource.data.prio >= 1 && request.resource.data.prio <= 5;
+      allow delete: if perm('moderate') || hydraAdmin();
+    }
     // a válaszolók jelenléte – a látogatók ebből látják, „ébren van-e” a Hydra
     // ai: megy-e az automata válasz (Zero gépén futó modell) – nélküle a látogató „Csatlakozási hibát” lát a Hydra 8 Ultránál
     // mod: a vezérlőpult AI menüjének főkapcsolója – 'ember': mi válaszolunk (a látogató vár, nincs csatlakozási hiba),
