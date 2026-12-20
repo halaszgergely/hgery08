@@ -1,30 +1,30 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612201334';
-import * as Tema from './tema.js?v=202612201334';
+import { lang as curLang, setLang } from './i18n.js?v=202612201434';
+import * as Tema from './tema.js?v=202612201434';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612201334';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612201334';
-import * as Admin from './admin.js?v=202612201334';
-import * as Browse from './browse.js?v=202612201334';
-import * as Notif from './notif.js?v=202612201334';
-import * as Profile from './profile.js?v=202612201334';
-import * as Party from './party.js?v=202612201334';
-import * as Premier from './premier.js?v=202612201334';
-import * as Ideas from './ideas.js?v=202612201334';
-import * as Player from './player.js?v=202612201334';
-import * as Cmdk from './cmdk.js?v=202612201334';
-import * as Stk from './stickers.js?v=202612201334';
-import * as Csepp from './csepp.js?v=202612201334';
-import * as HM from './hydramem.js?v=202612201334';
-import * as Kozos from './hydrakozos.js?v=202612201334';
-import * as Friends from './friends.js?v=202612201334';
-import * as Bo from './bo-ui.js?v=202612201334';
-import * as Tabs from './tabs.js?v=202612201334';
-import * as Eszkozok from './eszkozok.js?v=202612201334';
-import { bootOut, pageIn, I } from './fx.js?v=202612201334';
-import * as Settings from './beallitasok.js?v=202612201334';
-import * as JB from './jatek-beall.js?v=202612201334';
-import * as EB from './eszkoz-beall.js?v=202612201334';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612201434';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612201434';
+import * as Admin from './admin.js?v=202612201434';
+import * as Browse from './browse.js?v=202612201434';
+import * as Notif from './notif.js?v=202612201434';
+import * as Profile from './profile.js?v=202612201434';
+import * as Party from './party.js?v=202612201434';
+import * as Premier from './premier.js?v=202612201434';
+import * as Ideas from './ideas.js?v=202612201434';
+import * as Player from './player.js?v=202612201434';
+import * as Cmdk from './cmdk.js?v=202612201434';
+import * as Stk from './stickers.js?v=202612201434';
+import * as Csepp from './csepp.js?v=202612201434';
+import * as HM from './hydramem.js?v=202612201434';
+import * as Kozos from './hydrakozos.js?v=202612201434';
+import * as Friends from './friends.js?v=202612201434';
+import * as Bo from './bo-ui.js?v=202612201434';
+import * as Tabs from './tabs.js?v=202612201434';
+import * as Eszkozok from './eszkozok.js?v=202612201434';
+import { bootOut, pageIn, I } from './fx.js?v=202612201434';
+import * as Settings from './beallitasok.js?v=202612201434';
+import * as JB from './jatek-beall.js?v=202612201434';
+import * as EB from './eszkoz-beall.js?v=202612201434';
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
 
@@ -1358,10 +1358,11 @@ class Chat {
       const tilt = HM.tiltLista();
       // közös gép (béta tesztelők gépe): ha itt nincs betöltve a Hydra, és telefon vagy nincs letöltve – oda megy a kérdés, csak a kész válasz jön vissza
       let tav = null;
-      if (ki === 'hydra' && !Csepp.betoltve('hydra') && (Csepp.mobil() || await Csepp.allapot('hydra') !== 'kesz')) {
+      const kozosElony = Csepp.eszkoz() === 'kozos';   // a Futtatásnál „Közös gép” – ha van online, mindig oda
+      if (ki === 'hydra' && (kozosElony || (!Csepp.betoltve('hydra') && (Csepp.mobil() || await Csepp.allapot('hydra') !== 'kesz')))) {
         const gl = (await Kozos.gepekMost(FB, db)).filter(x => x.uid !== uid()), kert = Csepp.hydraValasztott(), van12 = gl.some(x => x.v === '1.2');
         // gépen, ha az 1.2 a választott, csak 1.2-es közös gépre megy (különben itt fut); telefonon az 1.1-es gép is jó
-        if (gl.length && (Csepp.mobil() || !Csepp.v12() || van12)) {
+        if (gl.length && (kozosElony || Csepp.mobil() || !Csepp.v12() || van12)) {
           const v = kert === '1.2' && van12 ? '1.2' : '1.1';
           if (kert === '1.2' && v === '1.1') g.info('Nincs Hydra 1.2-es közös gép – az 1.1 válaszol');
           g.lep(`Közös gépet keresek (${gl.length} online)…`);
