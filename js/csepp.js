@@ -240,6 +240,7 @@ export async function emlekFeldolgoz(kerdes, lista, o = {}) {
   const jegyz = [];
   try {
     for (let i = 0; i < kotegek.length; i++) {
+      if (o.megall?.()) { o.g?.kesz('Megállítva'); break; }
       o.g?.lep(`Feldolgozom az emlékeket (${i + 1}/${kotegek.length})…`);
       const t = await hiv('Emlékekből kigyűjtöd a kérdéshez tartozó tényeket.', `Kérdés: ${q}\n\nEmlékek:\n` + kotegek[i].map(s => '- ' + s).join('\n')
         + '\n\nÍrd ki pontokba („- ” jellel) az összes tényt, ami a kérdéshez tartozik, tömören, de minden név, szám és időpont maradjon meg. Ami nem tartozik ide, hagyd ki.' + (o.tilt?.length ? ` Hagyj ki mindent, ami ezekről szól: ${o.tilt.join(', ')}.` : '') + ' Ha semmi, írd: SEMMI.', mobil() ? 220 : 380);
@@ -251,7 +252,7 @@ export async function emlekFeldolgoz(kerdes, lista, o = {}) {
   let ki = [...new Set(jegyz)].join('\n');
   // tömörítés körökben: a jegyzeteket darabokra bontja, mindegyiket sűríti, amíg az egész be nem fér (sok témánál több kör is lehet)
   const DARAB = mobil() ? 2400 : 6000;
-  for (let kor = 1; ki.length > osszMax() && kor <= 4; kor++) {
+  for (let kor = 1; ki.length > osszMax() && kor <= 4 && !o.megall?.(); kor++) {
     const darabok = []; let d = '';
     for (const s of ki.split('\n')) { if (d && d.length + s.length > DARAB) { darabok.push(d); d = ''; } d += (d ? '\n' : '') + s; }
     if (d) darabok.push(d);
@@ -375,11 +376,13 @@ async function csetGen(hist, o) {
         if (w !== m) throw new Error('modellcsere közben – újra');
         const it = await m.createChatCompletion({ messages: [{ role: 'system', content: sys }, { role: 'user', content: tartalom }], max_tokens: tokenKeret(kerdes.text), temperature: k ? 0.85 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
         for await (const ch of it) {
+          if (o.megall?.()) break;   // ⏹ megállítva
           const p = ch?.choices?.[0]?.delta?.content; if (!p) continue;
           if (!t1) { t1 = performance.now(); g.kesz(`${k ? 'Újragondoltam' : 'Gondolkodtam'} (${mp(t1 - t0)})`); g.lep('Írom a választ…'); }
           raw += p; tok++;
         }
       });
+      if (o.megall?.()) { g.kesz('Megállítva'); const t = tisztitValasz(gondolatNelkul(raw), nevek); return t ? (t + '\n\n⏹ *megállítva*').slice(0, 20000) : ''; }
       if (t1) g.kesz(`Megírtam a választ (${tokMp(tok, performance.now() - t1)})`); else g.kesz('Nem jött válasz');
       const t = tisztitValasz(gondolatNelkul(raw), nevek);
       if (t && !ismetles(t)) return t.slice(0, 9000);

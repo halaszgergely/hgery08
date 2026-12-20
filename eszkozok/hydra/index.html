@@ -81,11 +81,13 @@ textarea{width:100%;border:0;outline:0;resize:none;background:none;color:var(--t
 .melypar{display:inline-flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);margin-left:8px;white-space:nowrap}
 .melypar input{width:44px;margin-left:4px;padding:2px 4px;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.3);color:inherit;font-size:12px;text-align:center}.tool.mely{margin-left:6px;display:inline-flex;align-items:center;gap:6px;padding-left:6px}
 .tool.pont{margin-left:6px}.tool.pont.on{color:#ffe2b8;border-color:rgba(255,170,80,.7);background:rgba(255,170,80,.12)}.tool.pont b{margin-left:5px;color:#ffc070}
+.elosav{display:inline-flex;align-items:center;gap:4px;margin-left:10px}.elosav button{padding:2px 9px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}.elosav button.on{color:#fff;border-color:rgba(58,167,255,.7);background:rgba(58,167,255,.18)}
 .pontpar input{width:210px;max-width:52vw;text-align:left;padding:3px 8px}
 .tool.mely .kap{width:24px;height:14px;border-radius:999px;background:rgba(255,255,255,.14);position:relative;transition:background .2s;flex:none}
 .tool.mely .kap::after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#cfd8e3;transition:transform .2s}
 .tool.mely.on .kap{background:var(--accent)}.tool.mely.on .kap::after{transform:translateX(10px);background:#fff}.tool.mely.on{color:#dff3ff;border-color:var(--accent);background:rgba(58,167,255,.16);box-shadow:0 0 12px rgba(58,167,255,.25)}
 .tool:hover{background:var(--hover)}
+.stopbtn{width:36px;height:36px;border-radius:10px;background:#c0392b;display:grid;place-items:center;border:0;cursor:pointer;box-shadow:0 4px 16px rgba(192,57,43,.4)}.stopbtn[hidden]{display:none}#send[hidden]{display:none}
 #send{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;transition:opacity .2s}
 #send:disabled{opacity:.3;cursor:default}
 .foot{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 0}
@@ -347,11 +349,11 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
       <div class="status" id="status" hidden><span class="dot"></span><span>A Hydra most alacsony víznyomáson üzemel – a válasz kicsit tovább tarthat.</span></div>
       <div class="composer">
         <textarea id="input" rows="1" placeholder="Írj a Hydrának…" maxlength="4000"></textarea>
-        <div class="crow"><button class="tool" id="fileBtn">＋ Fájl</button><button class="tool mely" id="melyBtn" aria-pressed="false"><span class="kap"></span>🧠 Mély gondolkodás</button><span class="melypar" id="melyPar" hidden><label>Átnéz <input id="melyN" type="number" min="5" max="200"></label><label>Legalább <input id="melyMin" type="number" min="0" max="10"></label></span><button class="tool mely dupla" id="duplaBtn" aria-pressed="false"><span class="kap"></span>📏 Dupla hossz</button><button class="tool pont" id="pontBtn" aria-pressed="false">🎯 Pontosítás<b id="pontDb"></b></button><span class="melypar pontpar" id="pontPar" hidden><label>Kihagyás <input id="pontKi" placeholder="pl. garma birodalom, …" autocomplete="off"></label></span>
+        <div class="crow"><button class="tool" id="fileBtn">＋ Fájl</button><button class="tool mely" id="melyBtn" aria-pressed="false"><span class="kap"></span>🧠 Mély gondolkodás</button><span class="melypar" id="melyPar" hidden><label>Átnéz <input id="melyN" type="number" min="5" max="200"></label><label>Legalább <input id="melyMin" type="number" min="0" max="10"></label></span><button class="tool mely dupla" id="duplaBtn" aria-pressed="false"><span class="kap"></span>📏 Dupla hossz</button><button class="tool pont" id="pontBtn" aria-pressed="false">🎯 Pontosítás<b id="pontDb"></b></button><span class="melypar pontpar" id="pontPar" hidden><label>Kihagyás <input id="pontKi" placeholder="pl. garma birodalom, …" autocomplete="off"></label><span class="elosav" id="eloSav">Előhívás <button type="button" data-e="auto">Auto</button><button type="button" data-e="tema">Témák</button><button type="button" data-e="emlek">Emlékek</button></span></span>
           <div class="model"><button id="modelBtn" aria-label="Modell választása"><span id="modelName"></span>
             <svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 7.5l3-3 3 3" stroke="currentColor" fill="none" stroke-width="1.5"/></svg></button>
             <div class="menu" id="menu"></div></div>
-          <button id="send" disabled aria-label="Küldés"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+          <button id="stopBtn" class="stopbtn" hidden aria-label="Megállítás" title="Megállítás"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="2" y="2" width="10" height="10" rx="2" fill="#fff"/></svg></button><button id="send" disabled aria-label="Küldés"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       </div>
       <div class="foot">A Hydra tévedhet. A fontos információkat érdemes ellenőrizni.</div>
     </div>
@@ -435,5 +437,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612200916"></script>
+<script type="module" src="fo.js?v=202612201035"></script>
 </body></html>
