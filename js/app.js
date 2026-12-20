@@ -1,30 +1,30 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612200903';
-import * as Tema from './tema.js?v=202612200903';
+import { lang as curLang, setLang } from './i18n.js?v=202612200916';
+import * as Tema from './tema.js?v=202612200916';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612200903';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612200903';
-import * as Admin from './admin.js?v=202612200903';
-import * as Browse from './browse.js?v=202612200903';
-import * as Notif from './notif.js?v=202612200903';
-import * as Profile from './profile.js?v=202612200903';
-import * as Party from './party.js?v=202612200903';
-import * as Premier from './premier.js?v=202612200903';
-import * as Ideas from './ideas.js?v=202612200903';
-import * as Player from './player.js?v=202612200903';
-import * as Cmdk from './cmdk.js?v=202612200903';
-import * as Stk from './stickers.js?v=202612200903';
-import * as Csepp from './csepp.js?v=202612200903';
-import * as HM from './hydramem.js?v=202612200903';
-import * as Kozos from './hydrakozos.js?v=202612200903';
-import * as Friends from './friends.js?v=202612200903';
-import * as Bo from './bo-ui.js?v=202612200903';
-import * as Tabs from './tabs.js?v=202612200903';
-import * as Eszkozok from './eszkozok.js?v=202612200903';
-import { bootOut, pageIn, I } from './fx.js?v=202612200903';
-import * as Settings from './beallitasok.js?v=202612200903';
-import * as JB from './jatek-beall.js?v=202612200903';
-import * as EB from './eszkoz-beall.js?v=202612200903';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612200916';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612200916';
+import * as Admin from './admin.js?v=202612200916';
+import * as Browse from './browse.js?v=202612200916';
+import * as Notif from './notif.js?v=202612200916';
+import * as Profile from './profile.js?v=202612200916';
+import * as Party from './party.js?v=202612200916';
+import * as Premier from './premier.js?v=202612200916';
+import * as Ideas from './ideas.js?v=202612200916';
+import * as Player from './player.js?v=202612200916';
+import * as Cmdk from './cmdk.js?v=202612200916';
+import * as Stk from './stickers.js?v=202612200916';
+import * as Csepp from './csepp.js?v=202612200916';
+import * as HM from './hydramem.js?v=202612200916';
+import * as Kozos from './hydrakozos.js?v=202612200916';
+import * as Friends from './friends.js?v=202612200916';
+import * as Bo from './bo-ui.js?v=202612200916';
+import * as Tabs from './tabs.js?v=202612200916';
+import * as Eszkozok from './eszkozok.js?v=202612200916';
+import { bootOut, pageIn, I } from './fx.js?v=202612200916';
+import * as Settings from './beallitasok.js?v=202612200916';
+import * as JB from './jatek-beall.js?v=202612200916';
+import * as EB from './eszkoz-beall.js?v=202612200916';
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
 
@@ -1265,6 +1265,19 @@ class Chat {
         await postTo(kind, cid, { uid: uid(), text: 'Én már nem tudok emlékeket menteni – ezt kérd a Hydrától! 🌿', bot: ki, replyTo: { id: qid, uid: uid(), text: text.slice(0, 140) }, gond: g.ment(), createdAt: FB.serverTimestamp() }, conv);
         this.gondVege(ki); return;
       }
+      // „ne beszélj X-ről” → X a kerülendők közé (a kérdező böngészőjében, a Pontosítással közös); ha más kérdés nincs, csak nyugtázza
+      if (!depth) {
+        const tk = HM.tiltKeres(text);
+        if (tk.add.length || tk.del.length) {
+          const v = HM.tiltKalibral(tk), uz = HM.tiltValaszSzoveg(v, tk);
+          if (!tk.marad) {
+            g.lep('Beállítom, mit kerüljek…'); g.kesz(`Kerülendők: ${HM.tiltLista().join(', ') || '–'}`);
+            await postTo(kind, cid, { uid: uid(), text: uz, bot: ki, replyTo: { id: qid, uid: uid(), text: text.slice(0, 140) }, gond: g.ment(), createdAt: FB.serverTimestamp() }, conv);
+            this.gondVege(ki); return;
+          }
+          g.info(uz.replace(/\n/g, ' '));
+        }
+      }
       // „frissítsd az emlékem: …” – csak a saját maga által megadott emléket (a Harmat nem módosíthat)
       if (!depth && HM.frissitKert(text)) {
         const tart = HM.frissitTartalom(text); let out, memId = null;
@@ -1368,7 +1381,7 @@ class Chat {
       const tars = ki === 'harmat' ? ' A közösségben ott van az utódod, @Hydra (az okosabb, újabb verziód) és @Neptun is: néha megszólíthatod őket.'
         : ' A közösségben ott van az elődöd, @Harmat (a régi, butább Hydra) és @Neptun is: néha megszólíthatod őket.';
       const szem = String(S.hydraSzem?.csepp || '').trim();
-      const system = (ki === 'harmat' ? HARMAT_PROMPT : szem ? szem + ' ' + Csepp.HOSSZ_SZABALY : Csepp.HYDRA_PROMPT) + tars + ' ' + HM.tudat((S.hydraMem || []).length);
+      const system = (ki === 'harmat' ? HARMAT_PROMPT : szem ? szem + ' ' + Csepp.HOSSZ_SZABALY : Csepp.HYDRA_PROMPT) + tars + ' ' + HM.tudat((S.hydraMem || []).length) + (tilt.length ? ` A felhasználó kérésére ezekről ne beszélj: ${tilt.join(', ')}.` : '');
       const out = (tav ? tav.text : await Csepp.csetValasz(hist, { tip: H.tip, letolthet, prog, gond: g, system, nev: A.name, emlekek: used.map(m => m.text), osszegzes: ossz })).slice(0, 20000);
       if (!out) { this.gondVege(ki, 0); }
       if (!out) { this.aiBusy[ki] = false; if (depth) return; if (await confirmBox(`${A.name} most nem tudott válaszolni.`, 'Újraküldés', false, 'Mégse')) return await this.hydra(qid, text, letolthet, depth, ki, kerdo); return; }
