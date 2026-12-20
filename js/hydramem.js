@@ -501,13 +501,68 @@ export function emlekMondat(t) {
 
 /* ---------- Firebase ---------- */
 const COLL = 'hydramem';
+// a máshová beolvadt (olvadt) emlékek nem látszanak és nem használódnak; a moderátorok a duplikátumkeresővel törölhetik őket
+let OLVADT = [];
+export const olvadtak = () => OLVADT;
 export function figyel(FB, db, cb) {
   return FB.onSnapshot(FB.query(FB.collection(db, COLL), FB.orderBy('at', 'desc'), FB.limit(1000)),
-    s => cb(s.docs.map(d => { const x = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, ...x, atMs: x.at?.toMillis?.() || Date.now() }; })),
+    s => { const l = s.docs.map(d => { const x = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, ...x, atMs: x.at?.toMillis?.() || Date.now() }; }); OLVADT = l.filter(m => m.olvadt); cb(l.filter(m => !m.olvadt)); },
     e => { console.warn('hydramem', e); cb(null); });
 }
 const adat = (FB, d, text) => ({ text, kw: kulcsok(text), by: d.by, nev: String(d.nev || '').slice(0, 40), src: d.src === 'kert' ? 'kert' : 'auto',
   hol: String(d.hol || '').slice(0, 60), ...(d.msg ? { msg: String(d.msg).slice(0, 60) } : {}), ...(d.ai === 'neptun' ? { ai: 'neptun' } : {}), k: d.k || {}, at: FB.serverTimestamp(), v: {}, uses: 0 });
+/* ---------- emlékek frissítése ----------
+   Kérésre: a felhasználó a SAJÁT maga által megadott emlékét frissíttetheti („frissítsd az emlékem: …”).
+   Mély gondolkodásban a Hydra maga is felülírhat egy elavult emléket, vagy összevonhat rokon emlékeket (információvesztés nélkül).
+   A régi szöveg az „elozo” mezőbe kerül (visszaállítható), a beolvadt emlék „olvadt: célId” jelet kap. */
+const FRISSIT_RE = /(friss[ií]tsd|[ií]rd [aá]t|m[oó]dos[ií]tsd|jav[ií]tsd|cser[eé]ld|v[aá]ltoztasd|[aá]ll[ií]tsd [aá]t|[uú]j[ií]tsd|[ií]rd fel[uü]l)\b[^.!?\n]{0,40}eml[eé]k\w*|eml[eé]k\w*\b[^.!?\n]{0,30}\b(friss[ií]t|[aá]t[ií]r|m[oó]dos[ií]t|jav[ií]t|fel[uü]l[ií]r)/i;
+export const frissitKert = t => FRISSIT_RE.test(String(t || ''));
+export function frissitTartalom(t) {
+  let s = String(t || '').replace(/@(?:Hydra|Harmat|Neptun)\b/gi, ' ').trim();
+  const i = s.search(/[:：]/);
+  if (i >= 0 && s.slice(i + 1).trim().length >= 3) s = s.slice(i + 1);
+  else s = s.replace(FRISSIT_RE, ' ').replace(/\b(k[eé]rlek|l[eé]gyszi|pls)\b/gi, ' ');
+  return s.replace(/\s+/g, ' ').replace(/^[\s,–—-]+/, '').replace(/^((az?|hogy|erre|arra|r[oó]la)\s+)+/i, '').replace(/^["„“']+|["”“'\s]+$/g, '').trim().slice(0, 1200);
+}
+/* a felhasználó saját emlékei közül a tartalomhoz leginkább illő (közvetlen kulcsszó-egyezés) */
+export function sajatEmlek(mems, uid, tartalom) {
+  const own = mems.filter(m => m.by === uid); if (!own.length || !kulcsok(tartalom).length) return null;
+  const r = rangsor(own, tartalom, { mind: true }).filter(m => m.kozvetlen !== false);
+  return r[0] && r[0].pont >= 0.2 ? own.find(m => m.id === r[0].id) : null;
+}
+/* rokon emlékek (közös kulcsszavak aránya) – a Hydra ezek közül dönthet felülírásról / összevonásról */
+export function hasonlok(mems, text, n = 3, min = 0.25) {
+  const a = new Set(kulcsok(text)); if (!a.size) return [];
+  return mems.map(m => { const b = new Set(m.kw?.length ? m.kw : kulcsok(m.text)); let k = 0; for (const s of a) if (egyezik(s, b)) k++; return { m, h: k / Math.max(1, a.size + b.size - k) }; })
+    .filter(x => x.h >= min).sort((x, y) => y.h - x.h).slice(0, n).map(x => x.m);
+}
+export async function felulir(FB, db, m, uj, uid) {
+  const text = szoKorlat(uj).slice(0, 2400); if (text.length < 8) return false;
+  await FB.updateDoc(FB.doc(db, COLL, m.id), { text, kw: kulcsok(text), elozo: String(m.text).slice(0, 2400), atirta: uid, atirtaAt: FB.serverTimestamp() });
+  return true;
+}
+export async function osszevonAI(FB, db, cel, tobbi, uj, uid) {
+  const text = szoKorlat(uj).slice(0, 2400); if (text.length < 8) return false;
+  const { k } = osszevonAdat(cel, tobbi), b = FB.writeBatch(db);
+  b.update(FB.doc(db, COLL, cel.id), { text, kw: kulcsok(text), k, elozo: String(cel.text).slice(0, 2400), atirta: uid, atirtaAt: FB.serverTimestamp() });
+  for (const t of tobbi) b.update(FB.doc(db, COLL, t.id), { olvadt: cel.id, atirta: uid, atirtaAt: FB.serverTimestamp() });
+  await b.commit(); return true;
+}
+/* új emlék mentése, mély gondolkodásban mérlegelve: ha van rokon meglévő, a Hydra dönt (új / felülír / összevon).
+   Összevonás csak ha semmi nem vész el (osszefuzEllenoriz), felülírásnál az új emlék nevei / számai kötelezők.
+   o: { mems, text, dont(uj, regiTextek) → {mit, idx, text}, add(text) → id, felulir(m, text), osszevon(cel, tobbi, text) } */
+export async function mentDontve(o) {
+  const rokon = o.dont ? hasonlok(o.mems, o.text, 3) : [];
+  if (rokon.length) {
+    const d = await o.dont(o.text, rokon.map(m => m.text));
+    if (d.mit === 'felulir') { const m = rokon[d.idx[0]], t = osszefuzEllenoriz([o.text], d.text) || o.text; if (m && await o.felulir(m, t)) return { mit: 'felulir', id: m.id, text: t, regi: m.text }; }
+    if (d.mit === 'osszevon') { const l = d.idx.map(i => rokon[i]).filter(Boolean), t = osszefuzEllenoriz([...l.map(m => m.text), o.text], d.text);
+      if (l.length && t) { const cel = [...l].sort((a, b) => (b.uses || 0) - (a.uses || 0))[0]; if (await o.osszevon(cel, l.filter(m => m !== cel), t)) return { mit: 'osszevon', id: cel.id, text: t, n: l.length }; } }
+  }
+  return { mit: 'uj', id: await o.add(o.text), text: o.text };
+}
+/* az egyszerre (egy válaszból) született emlékek eleve összekötve: kötés +0,5 (a következő kötegelt feltöltéssel megy fel) */
+export function egyutt(ids) { ids = ids.filter(Boolean); for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) kot(ids[i], ids[j], 0.5); }
 export async function ment(FB, db, d) {
   const text = szoKorlat(d.text).slice(0, 2400);
   if (text.length < 8) return null;
