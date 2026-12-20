@@ -26,9 +26,21 @@ const suly = m => { const { fel, le } = pontok(m); return 0.4 + 1.2 * (fel + 1) 
 export const kiesett = m => { const { fel, le } = pontok(m); return le - fel >= 3; };
 
 /* ---------- emlékháló ----------
-   Minden emlék egy csomópont; k: { másikId: súly 0..1 } a legerősebb kötései (legfeljebb KOT_MAX = 60).
+   Minden emlék egy csomópont; k: { másikId: súly 0..1 } a legerősebb kötései (legfeljebb kotMax(...)).
    A háló szimmetrikus: két emlék kötése a két irány közül az erősebb. */
-export const KOT_MAX = 60;   // egy emlék legfeljebb ennyi kötést tart (a firestore.rules is ennyit enged)
+/* dinamikus kötéskeret – az emlékek számával nő (gyökösen, hogy a háló ne sűrűsödjön be és a letöltés se nőjön túl):
+     alap = 60 · √(emlékszám / 250), 60 és 400 között  →  250 emlék: 60 · 500: 85 · 1000: 120 · 2000: 170 · 5000: 268 · 11 000+: 400
+   csomópontok (hubok) többet kapnak: ha betelt a kerete és a leggyengébb kötése is erős (≥ 0,25) → ×1,5; ha sokat használják (≥ 20) → ×1,25
+   felső határ KOT_FELSO = 600 (a firestore.rules is ennyit enged) */
+export const KOT_MAX = 60, KOT_FELSO = 600;
+export function kotAlap(n) { return Math.max(KOT_MAX, Math.min(400, Math.round(KOT_MAX * Math.sqrt(Math.max(0, n) / 250)))); }
+export function kotMax(n, m) {
+  let x = kotAlap(n); if (!m) return x;
+  const w = Object.values(m.k || {});
+  if (w.length >= x && Math.min(...w) >= 0.25) x *= 1.5;
+  if ((m.uses || 0) >= 20) x *= 1.25;
+  return Math.min(KOT_FELSO, Math.round(x));
+}
 export function szomszedsag(mems) {
   const ids = new Set(mems.map(m => m.id)), adj = new Map(mems.map(m => [m.id, new Map()]));
   for (const m of mems) for (const [o, w] of Object.entries(m.k || {})) {
@@ -159,7 +171,7 @@ export function kezdoKotesek(mems, text, hasznaltIds = []) {
     const j = x / Math.max(1, a.size + b.size - x); if (j >= 0.2) k[m.id] = +(0.15 + 0.5 * j).toFixed(3);
   }
   for (const id of hasznaltIds) k[id] = Math.max(k[id] || 0, 0.3);
-  return Object.fromEntries(Object.entries(k).sort((x, y) => y[1] - x[1]).slice(0, KOT_MAX));
+  return Object.fromEntries(Object.entries(k).sort((x, y) => y[1] - x[1]).slice(0, kotMax(mems.length)));
 }
 
 /* ---------- tanulás (Hebb: ami együtt tüzel, összeköt) – kötegelve, 5 percenként megy fel ----------
@@ -200,7 +212,7 @@ export async function urit() {
       const k = {};
       for (const [o, w] of Object.entries(m.k || {})) if (mems.has(o)) k[o] = w * 0.98;
       for (const [o, d] of kk.get(id) || []) if (mems.has(o)) k[o] = Math.max(0, Math.min(1, (k[o] || 0) + d));
-      const uj = Object.fromEntries(Object.entries(k).filter(([, w]) => w >= 0.05).sort((a, b) => b[1] - a[1]).slice(0, KOT_MAX).map(([o, w]) => [o, +w.toFixed(3)]));
+      const uj = Object.fromEntries(Object.entries(k).filter(([, w]) => w >= 0.05).sort((a, b) => b[1] - a[1]).slice(0, kotMax(mems.size, m)).map(([o, w]) => [o, +w.toFixed(3)]));
       try { await iro(id, { k: uj, uses: Math.min(50, uses.get(id) || 0) }); m.k = uj; }
       catch (e) { console.warn('hydramem feltöltés', id, e); }
     }
@@ -472,7 +484,7 @@ export function osszevonAdat(a, tobbi, text) {
   const k = { ...(a.k || {}) }, v = { ...(a.v || {}) }; let uses = a.uses || 0;
   for (const b of tobbi) { for (const [o, w] of Object.entries(b.k || {})) k[o] = Math.max(k[o] || 0, w); Object.assign(v, { ...(b.v || {}), ...v }); uses += b.uses || 0; }
   for (const x of [a, ...tobbi]) delete k[x.id];
-  const kk = Object.fromEntries(Object.entries(k).sort((p, q) => q[1] - p[1]).slice(0, KOT_MAX));
+  const kk = Object.fromEntries(Object.entries(k).sort((p, q) => q[1] - p[1]).slice(0, kotMax(lista().length, { ...a, k, uses })));
   return { ...(text ? { text, kw: kulcsok(text) } : {}), v, uses, k: kk };
 }
 /* érdemes-e a beszélgetésből emléket formálni (az önálló mérlegelés ritkább): van-e benne érdemi kijelentés, nem csak rövid kérdés */
@@ -693,6 +705,7 @@ export function lapTemahoz(lapok, t) {
 }
 export function lapAllapot(lap, t) {
   if (!lap) return { mit: 'nincs' };
+  if (lap.ai === 'neptun') return { mit: 'elavult', uj: t.l.length, neptun: true };   // a Neptun nem írhat lapot: újraírandó
   const f = new Set(lap.forras || []), uj = t.l.filter(m => !f.has(m.id)).length;
   return lap.hash === lapHash(t.l) ? { mit: 'friss' } : { mit: 'elavult', uj };
 }
@@ -744,6 +757,7 @@ export async function lapokKerdeshez(FB, db, kerdes) {
 /* a válaszhoz: a legjobban illő lapok fejezetei (összefoglaló kérdésnél a teljes lap sorrendben), a megadott karakterkeretig.
    Vissza: { blokk, fedett: Set(emlékazonosítók, amiket a lapok már tartalmaznak), nevek } */
 export function lapBlokk(lapok, kerdes, keret = 6000) {
+  lapok = lapok.filter(l => l.ai !== 'neptun');   // a Neptun írta (régi) lapokat nem használjuk
   const Q = kulcsok(kerdes); if (!Q.length || !lapok.length) return { blokk: '', fedett: new Set(), nevek: [] };
   const pont = l => { const kw = new Set(l.kw || []); let p = 0; for (const q of Q) if (kw.has(q)) p++; for (const q of kulcsok(l.nev || '')) if (Q.includes(q)) p += 2; return p; };
   const jo = lapok.map(l => ({ l, p: pont(l) })).filter(x => x.p >= 1).sort((a, b) => b.p - a.p || (a.l.id < b.l.id ? -1 : 1)).slice(0, 3);

@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612201633';
-import * as HM from '../../js/hydramem.js?v=202612201633';
-import * as Kozos from '../../js/hydrakozos.js?v=202612201633';
-import { halo } from './halo.js?v=202612201633';
+import * as Csepp from '../../js/csepp.js?v=202612201840';
+import * as HM from '../../js/hydramem.js?v=202612201840';
+import * as Kozos from '../../js/hydrakozos.js?v=202612201840';
+import { halo } from './halo.js?v=202612201840';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -157,7 +157,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612201633');
+  const core = await import('../../js/core.js?v=202612201840');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1432,7 +1432,7 @@ function lapReszlRajz() {
   const l = k.startsWith('l:') ? lapok.find(x => x.id === k.slice(2)) : null, t = l ? lapTemak().find(t => HM.lapTemahoz(lapok, t) === l) : lapTemak().find(t => 'l:' !== k && t.nev === k.slice(2));
   const fej = `<div class="lapfej">${l ? `<input id="lapNevIn" value="${esc(l.nev)}" maxlength="80">` : `<b style="flex:1">${esc(t?.nev || '')}</b>`}
     ${t ? `<button class="pill" id="lapGen">${l ? '🔄 Frissítés' : '✍️ Lap készítése'}</button>` : ''}${t && masGepek().length ? `<button class="pill" id="lapKozos">${lapKeresek.some(x => x.nev === t.nev) ? '🖥️ Közös gépre bízva' : '🖥️ Közös gépre bízom'}</button>` : ''}${l ? '<button class="pill" id="lapUjF">＋ Új fejezet</button><button class="pill" id="lapDel">🗑 Lap törlése</button>' : ''}</div>
-    <div class="lapuzi" id="lapUzi">${lapFut ? 'Készül…' : t ? `${t.l.length} emlék a témában · író: ${aiActive() ? 'Neptun' : 'a gép Hydrája'}` : ''}</div>`;
+    <div class="lapuzi" id="lapUzi">${lapFut ? 'Készül…' : t ? `${t.l.length} emlék a témában · író: a gép Hydrája` : ''}</div>`;
   const resz = (l?.reszek || []).map((r, i) => lapSzerk === i
     ? `<div class="fejezet" data-i="${i}"><input id="fCim" value="${esc(r.cim)}" maxlength="120"><textarea id="fText">${esc(r.text)}</textarea><div style="display:flex;gap:6px"><button class="pill" data-f="ment">Mentés</button><button class="pill" data-f="megse">Mégse</button></div></div>`
     : `<div class="fejezet" data-i="${i}"><h4>${esc(r.cim)}${r.kezi ? '<i>✏️ kézzel</i>' : ''}<button data-f="szerk">✏️</button><button data-f="torol">🗑</button></h4><p>${esc(r.text)}</p></div>`).join('');
@@ -1454,12 +1454,11 @@ const lapAkt = () => lapSel?.startsWith('l:') ? lapok.find(x => x.id === lapSel.
 async function lapIrj(l, reszek, extra = {}) { const id = await api.lapMent({ id: l?.id, nev: extra.nev ?? l?.nev, reszek, forras: extra.forras ?? l?.forras ?? [], hash: extra.hash ?? l?.hash ?? '', halmaz: extra.halmaz ?? l?.halmaz }, extra.ai); return id || l?.id; }
 /* lap készítése / frissítése egy témából */
 async function lapKeszit(t, l, uzi = () => {}) {
-  const kuld = aiActive() ? async (system, user) => { const r = await hid('chat', { messages: [{ role: 'user', content: user }], system }); if (!r.ok) throw new Error('Neptun: ' + (r.error || 'hiba')); return Csepp.gondolatNelkul(String(r.data?.text || '')); } : null;
   const g = { lep: x => uzi(x), kesz: x => uzi(x) };
-  const raw = await Csepp.lapIr(l?.nev || t.nev, t.l.map(m => m.text), kuld ? { kuld, g } : { m: await loadKis(), g });
+  const raw = await Csepp.lapIr(l?.nev || t.nev, t.l.map(m => m.text), { m: await loadKis(), g });   // a Neptun nem írhat témalapot – mindig a gép saját Hydrája
   const forras = t.l.map(m => m.text).join('\n'), uj = HM.lapSzur(HM.fejezetek(raw), forras);
   if (!uj.length) throw new Error('Nem sikerült fejezeteket írni');
-  return lapIrj(l, HM.lapFesul(l?.reszek, uj), { nev: l?.nev || t.nev, forras: t.l.map(m => m.id), hash: HM.lapHash(t.l), halmaz: t.kezi ? t.id : undefined, ai: kuld ? 'neptun' : 'hydra' });
+  return lapIrj(l, HM.lapFesul(l?.reszek, uj), { nev: l?.nev || t.nev, forras: t.l.map(m => m.id), hash: HM.lapHash(t.l), halmaz: t.kezi ? t.id : undefined, ai: 'hydra' });
 }
 $('#lapReszl').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -1511,17 +1510,7 @@ async function adoLapok() {
   } catch (e) { console.warn('közös gép – témalap:', e); }
   finally { lapFut = false; if (adoAll.lap) { adoAll = { ...adoAll, lap: '' }; gepRajz(); } }
 }
-/* vezérlőpult: 15 percenként egy hiányzó / elavult (legalább 3 új emlékes) témalap a Neptunnal */
-async function autoLapok() {
-  if (!aiActive() || lapFut) return;
-  try {
-    await memek(); if (!lapWatchOff) lapWatchOff = api.lapWatch(l => { lapok = l; });
-    await new Promise(r => setTimeout(r, 1500));
-    const t = HM.temak(mems, { bontas: 'kozepes' }).filter(t => !t.egyeb && t.l.length >= 5).find(t => { const a = HM.lapAllapot(HM.lapTemahoz(lapok, t), t); return a.mit === 'nincs' || (a.mit === 'elavult' && a.uj >= 3); });
-    if (!t) return;
-    lapFut = true; await lapKeszit(t, HM.lapTemahoz(lapok, t)); console.info('Témalap frissítve:', t.nev);
-  } catch (e) { console.warn('auto témalap:', e); } finally { lapFut = false; }
-}
+/* a Neptun NEM dolgozhat a témalapokon: azokat csak a gépek Hydrája írja (a közös gépek magától, a moderátor gépe kérésre) */
 async function rendrakas() {
   if (rend?.fut || !api.me.mod) return;
   await memek();
@@ -1581,7 +1570,8 @@ async function rendAlkalmaz() {
         if (a && b) {   // a jobbik örökli a szavazatokat, a használatot és a kötéseket
           const k = { ...(b.k || {}) }; for (const [o, ww] of Object.entries(a.k || {})) k[o] = Math.max(k[o] || 0, ww);
           delete k[a.id]; delete k[b.id];
-          const kk = Object.fromEntries(Object.entries(k).sort((p, q) => q[1] - p[1]).slice(0, HM.KOT_MAX));
+          const kk = Object.fromEntries(Object.entries(k).sort((p, q) => q[1] - p[1])
+            .slice(0, HM.kotMax(mems.length, { ...a, k, uses: (a.uses || 0) + (b.uses || 0) })));
           await api.memFrissit(a.id, { v: { ...(b.v || {}), ...(a.v || {}) }, uses: (a.uses || 0) + (b.uses || 0), k: kk });
         }
         await api.memDel(x.id);
@@ -1822,7 +1812,6 @@ function autoOsszevon() {
 function startAdmin() {
   view('admin'); if (adminStarted) return; adminStarted = true;
   setTimeout(autoOsszevon, 2 * 60e3); setInterval(autoOsszevon, 15 * 60e3);
-  setTimeout(autoLapok, 5 * 60e3); setInterval(autoLapok, 15 * 60e3);
   api.watchChats(onChats); api.watchAiq?.(onAiq); setOnline(true);
   // a főkapcsoló állása a közös meta/hydra-ból jön (ha a másik válaszoló átállítja, itt is átvált)
   api.watchStatus(s => {
