@@ -1,30 +1,30 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612200852';
-import * as Tema from './tema.js?v=202612200852';
+import { lang as curLang, setLang } from './i18n.js?v=202612200901';
+import * as Tema from './tema.js?v=202612200901';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612200852';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612200852';
-import * as Admin from './admin.js?v=202612200852';
-import * as Browse from './browse.js?v=202612200852';
-import * as Notif from './notif.js?v=202612200852';
-import * as Profile from './profile.js?v=202612200852';
-import * as Party from './party.js?v=202612200852';
-import * as Premier from './premier.js?v=202612200852';
-import * as Ideas from './ideas.js?v=202612200852';
-import * as Player from './player.js?v=202612200852';
-import * as Cmdk from './cmdk.js?v=202612200852';
-import * as Stk from './stickers.js?v=202612200852';
-import * as Csepp from './csepp.js?v=202612200852';
-import * as HM from './hydramem.js?v=202612200852';
-import * as Kozos from './hydrakozos.js?v=202612200852';
-import * as Friends from './friends.js?v=202612200852';
-import * as Bo from './bo-ui.js?v=202612200852';
-import * as Tabs from './tabs.js?v=202612200852';
-import * as Eszkozok from './eszkozok.js?v=202612200852';
-import { bootOut, pageIn, I } from './fx.js?v=202612200852';
-import * as Settings from './beallitasok.js?v=202612200852';
-import * as JB from './jatek-beall.js?v=202612200852';
-import * as EB from './eszkoz-beall.js?v=202612200852';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612200901';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612200901';
+import * as Admin from './admin.js?v=202612200901';
+import * as Browse from './browse.js?v=202612200901';
+import * as Notif from './notif.js?v=202612200901';
+import * as Profile from './profile.js?v=202612200901';
+import * as Party from './party.js?v=202612200901';
+import * as Premier from './premier.js?v=202612200901';
+import * as Ideas from './ideas.js?v=202612200901';
+import * as Player from './player.js?v=202612200901';
+import * as Cmdk from './cmdk.js?v=202612200901';
+import * as Stk from './stickers.js?v=202612200901';
+import * as Csepp from './csepp.js?v=202612200901';
+import * as HM from './hydramem.js?v=202612200901';
+import * as Kozos from './hydrakozos.js?v=202612200901';
+import * as Friends from './friends.js?v=202612200901';
+import * as Bo from './bo-ui.js?v=202612200901';
+import * as Tabs from './tabs.js?v=202612200901';
+import * as Eszkozok from './eszkozok.js?v=202612200901';
+import { bootOut, pageIn, I } from './fx.js?v=202612200901';
+import * as Settings from './beallitasok.js?v=202612200901';
+import * as JB from './jatek-beall.js?v=202612200901';
+import * as EB from './eszkoz-beall.js?v=202612200901';
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
 
@@ -1392,7 +1392,7 @@ class Chat {
     const l = Object.entries(this.gondok || {}).filter(([, g]) => g);
     el.hidden = !l.length;
     el.innerHTML = l.map(([k, g]) => { const a = AIS.find(x => x.id === k) || HYDRA, cur = g.aktiv || g.lista[g.lista.length - 1];
-      return `<div class="hyg"><div class="hyh"><span class="hyd${g.fut ? ' fut' : ''}" style="--rc:${a.color}"></span><b style="color:${a.color}">${a.name}</b><span class="${g.fut ? 'shim' : ''}">${esc(cur?.txt || '')}</span></div>`
+      return `<div class="hyg"><div class="hyh"><span class="hyd${g.fut ? ' fut' : ''}" style="--rc:${a.color}"></span><b style="color:${a.color}">${a.name}</b><span class="${g.fut ? 'shim' : ''}">${esc(Csepp.lepSzoveg(cur))}</span></div>`
         + `<ol>${g.lista.filter(x => x !== cur).slice(-7).map(x => `<li class="${x.a}">${esc(x.txt)}</li>`).join('')}</ol></div>`; }).join('');
   }
   gondVege(k, var_ = 5000) { setTimeout(() => { if (var_ && this.gondok?.[k]?.fut) return; this.gondok = { ...this.gondok, [k]: null }; this.gondRajz(); }, var_); }
