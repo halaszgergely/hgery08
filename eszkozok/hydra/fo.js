@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612200916';
-import * as HM from '../../js/hydramem.js?v=202612200916';
-import * as Kozos from '../../js/hydrakozos.js?v=202612200916';
-import { halo } from './halo.js?v=202612200916';
+import * as Csepp from '../../js/csepp.js?v=202612201033';
+import * as HM from '../../js/hydramem.js?v=202612201033';
+import * as Kozos from '../../js/hydrakozos.js?v=202612201033';
+import { halo } from './halo.js?v=202612201033';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -104,7 +104,7 @@ function demoApi() {
     me: { uid, name: Q.has('vendeg') ? 'Vendég' : 'Teszt Elek', owner: Q.has('owner'), mod: Q.has('owner') || Q.has('mod'), beta: Q.has('beta') || Q.has('owner'), reg: !Q.has('vendeg'), vendeg: Q.has('vendeg') },
     // ?demo&gep: egy kitalált közös gép („Béla gépe”), ami 1,5 mp után válaszol
     gepek(cb) { cb(Q.has('gep') ? [{ uid: 'bela', nev: 'Béla', n: 3, v: Q.has('gep12') ? '1.2' : '1.1' }] : []); return () => {}; },
-    kozosKer(d, o) { if (!Q.has('gep')) return Promise.resolve(null); this._kk = d; console.info('KÖZÖS KÉRÉS v=' + d.v); return new Promise(r => { setTimeout(() => o?.felvette?.('Béla'), 400); setTimeout(() => r({ text: 'Béla gépéről válaszolok: ' + d.q.slice(0, 60), gond: ['Emlékeket keresek…', '· 2 emlék', 'Megírtam a választ'], mem: [], host: 'Béla' }), 1500); }); },
+    kozosKer(d, o) { if (!Q.has('gep')) return Promise.resolve(null); this._kk = d; console.info('KÖZÖS KÉRÉS v=' + d.v); return new Promise(r => { o?.jel?.addEventListener('abort', () => r({ megallitva: true, text: '', gond: [], mem: [] })); setTimeout(() => o?.felvette?.('Béla'), 400); setTimeout(() => r({ text: 'Béla gépéről válaszolok: ' + d.q.slice(0, 60), gond: ['Emlékeket keresek…', '· 2 emlék', 'Megírtam a választ'], mem: [], host: 'Béla' }), 1500); }); },
     // ?demo&beta&keres: a megosztás bekapcsolása után egy kitalált kérés érkezik (a válasz a konzolra kerül)
     adoIndit(me, gen, cb) { cb({ n: 0, fut: false }); if (Q.has('keres')) setTimeout(async () => { cb({ n: 0, fut: true }); const r = await gen({ q: 'Mi Zero kedvenc játéka?', nev: 'Anna', hist: [{ role: 'user', content: 'Mi Zero kedvenc játéka?' }], tilt: ['Ólomtél'] }); console.info('KÖZÖS VÁLASZ', JSON.stringify(r)); cb({ n: 1, fut: false }); }, 500); return () => {}; },
     betaSzinkron() {},
@@ -150,7 +150,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612200916');
+  const core = await import('../../js/core.js?v=202612201033');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -348,7 +348,10 @@ const duplaRajz = () => { const b = $('#duplaBtn'), on = Csepp.dupla(); b.classL
 $('#duplaBtn').onclick = async () => { if (busyLocal) return toast('Várd meg, amíg befejezi a választ'); await Csepp.duplaAllit(!Csepp.dupla()); await kisLeall(); duplaRajz(); toast(Csepp.dupla() ? '📏 Dupla hosszú válaszok' : 'Normál válaszhossz'); };
 duplaRajz();
 /* Pontosítás: tiltólista – az ezeket tartalmazó emlékek kimaradnak, és a válasz sem tér ki rájuk (közös a csettel) */
-const pontRajz = () => { const n = HM.tiltLista().length, b = $('#pontBtn'); b.classList.toggle('on', !!n); b.setAttribute('aria-pressed', !$('#pontPar').hidden); $('#pontDb').textContent = n ? n : ''; };
+const ELO_NEV = { tema: 'Témák', emlek: 'Emlékek' };
+const pontRajz = () => { const n = HM.tiltLista().length, e = HM.elohiv(), b = $('#pontBtn'); b.classList.toggle('on', !!n || e !== 'auto'); b.setAttribute('aria-pressed', !$('#pontPar').hidden); $('#pontDb').textContent = [n || '', ELO_NEV[e] || ''].filter(Boolean).join(' · ');
+  for (const x of $('#eloSav').querySelectorAll('[data-e]')) x.classList.toggle('on', x.dataset.e === e); };
+$('#eloSav').onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; HM.elohivAllit(b.dataset.e); pontRajz(); };
 $('#pontBtn').onclick = () => { const p = $('#pontPar'); p.hidden = !p.hidden; if (!p.hidden) { $('#pontKi').value = HM.tiltLista().join(', '); $('#pontKi').focus(); } pontRajz(); };
 $('#pontKi').oninput = e => { HM.tiltBeallit(e.target.value); pontRajz(); };
 $('#pontKi').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#pontPar').hidden = true; pontRajz(); input.focus(); } };
@@ -445,6 +448,9 @@ function drawThreads() {
 $('#threads').onclick = e => { const b = e.target.closest('.hist'); if (b) openThread(+b.dataset.t); };
 /* mi látszik az utolsó (megválaszolatlan) kérdés alatt: gondolkodás, vagy csatlakozási hiba */
 let st = null, deadId = null, busyLocal = false;
+/* ⏹ megállítás: a futó válasz leáll (ami addig megíródott, megmarad), az emlékfeldolgozás a következő kötegnél megáll */
+let kisStop = false, kisAC = null;
+const foglalt = b => { busyLocal = b; if (b) { kisStop = false; kisAC = new AbortController(); } $('#stopBtn').hidden = !b; sendBtn.hidden = b; };
 const aiLive = () => !!(st && st.ai && Date.now() - ms(st.aiAt || st.at) < 150e3);
 // az AI menü főkapcsolója: 'ember' = mi válaszolunk kézzel (ilyenkor nincs csatlakozási hiba, a látogató türelmesen vár)
 const emberMod = () => st?.mod === 'ember';
@@ -519,6 +525,7 @@ function autosize() { input.style.height = 'auto'; input.style.height = Math.min
 input.addEventListener('input', autosize);
 input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
 sendBtn.onclick = send;
+$('#stopBtn').onclick = () => { if (!busyLocal) return; kisStop = true; try { kisAC?.abort(); } catch (_) {} kisGond?.lep?.('Megállítom…'); };
 let sending = false;
 async function send() {
   const text = input.value.trim(); if (!text || sending) return;
@@ -619,7 +626,7 @@ async function emlekElo(kerdes, g, w, o = {}) {
   // sok emlék csak akkor, ha kell (részletes leírás, összefoglaló, „mit tudsz róla”, vagy sok erős találat) – ilyenkor a témákat
   // (klasztereket) veszi elő egészben, a hozzájuk kötődőkkel együtt, és kötegekben dolgozza fel
   const nagy = HM.sokKell(ml, kerdes, { hosszu: Csepp.hosszuKell(kerdes) }), BOVMAX = Csepp.mobil() ? 15 : 100, KLMAX = Csepp.mobil() ? 40 : 400;   // klaszteres (témánkénti) gyűjtésnél nagyobb keret
-  const K = nagy ? HM.klaszterekhez(ml, kerdes, { max: KLMAX }) : null;
+  const elo = o.elo || HM.elohiv(), K = elo === 'tema' || (elo === 'auto' && nagy) ? HM.klaszterekhez(ml, kerdes, { max: KLMAX }) : null;   // előhívás: témák vagy egyes emlékek
   if (o.mely ?? HM.mely()) {
     // Mély gondolkodás: legfeljebb 20 emlék ellenőrzése (2–3 alig használttal), a modell válogat
     const B = { ...HM.melyBeall(), ...(o.melyB || {}) }, N = nagy ? Math.max(B.atnez, Csepp.mobil() ? 25 : 150) : B.atnez;
@@ -640,7 +647,7 @@ async function emlekElo(kerdes, g, w, o = {}) {
   let ossz = '';
   if (used.length >= 2) {
     g.lep('Összegzem, amit tudok…');
-    ossz = await Csepp.emlekFeldolgoz(kerdes, used.map(m => m.text), { m: w, zar: false, hossz: Csepp.mobil() ? 250 : 400, g, tilt, tiltFn: s => HM.tiltottSzoveg(s, tilt) });
+    ossz = await Csepp.emlekFeldolgoz(kerdes, used.map(m => m.text), { m: w, zar: false, hossz: Csepp.mobil() ? 250 : 400, g, tilt, tiltFn: s => HM.tiltottSzoveg(s, tilt), megall: o.megall || (() => kisStop) });
     if (ossz && tilt.length) ossz += `\n(A felhasználó kérésére ezekről ne essen szó: ${tilt.join(', ')}.)`;
     g.kesz(ossz ? 'Összegeztem: „' + (ossz.length > 110 ? ossz.slice(0, 108) + '…' : ossz) + '”' : 'Nincs közös következtetés');
   }
@@ -674,23 +681,25 @@ async function kisGen(t) {
   // a válaszadás hibája nem a modell betöltéséé: ilyenkor a modell marad, csak rövidebb előzménnyel próbáljuk újra
   try {
     const it = await w.createChatCompletion({ messages, max_tokens: maxT, temperature: 0.6, top_p: 0.9,
-      frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });   // a büntetések az önismétlés ellen kellenek
-    for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
+      frequency_penalty: 0.5, presence_penalty: 0.3, stream: true, abortSignal: kisAC?.signal });   // a büntetések az önismétlés ellen kellenek
+    for await (const ch of it) { if (kisStop) break; const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
   } catch (e) {
     if (raf) cancelAnimationFrame(raf); raf = 0;
+    if (kisStop) { g.kesz('Megállítva'); return { text: (Csepp.gondolatNelkul(text).trim() + '\n\n⏹ *megállítva*').trim(), d }; }
     if (Csepp.gondolatNelkul(text).trim()) { g.kesz('Megírtam a választ (megszakadt)'); return { text: Csepp.gondolatNelkul(text).trim(), d }; }
     if (/crash/i.test(e?.message || '')) { g.kesz('Összeomlott a modell'); throw e; }   // összeomlott példánnyal nincs értelme újra próbálni
     console.warn('Hydra – válasz rövidebb előzménnyel:', e);
     g.kesz('Elakadtam'); g.lep('Újra nekifutok rövidebb előzménnyel…');
-    const it = await w.createChatCompletion({ messages: [messages[0], ...messages.slice(-1)], max_tokens: maxT, temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
-    for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
+    const it = await w.createChatCompletion({ messages: [messages[0], ...messages.slice(-1)], max_tokens: maxT, temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true, abortSignal: kisAC?.signal });
+    for await (const ch of it) { if (kisStop) break; const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
   }
+  if (kisStop) { if (raf) cancelAnimationFrame(raf); g.kesz('Megállítva'); return { text: (Csepp.gondolatNelkul(text).trim() + '\n\n⏹ *megállítva*').trim(), d }; }
   // üres válasz (a modell rögtön befejezte): még egyszer, csak a legutolsó kérdéssel és büntetések nélkül
   if (!Csepp.gondolatNelkul(text).trim()) {
     console.warn('Hydra – üres válasz, újra csak az utolsó kérdéssel');
     g.kesz('Üres lett a válaszom'); g.lep('Újragondolom csak a kérdéssel…');
-    const it = await w.createChatCompletion({ messages: [messages[0], ...messages.slice(-1)], max_tokens: maxT, temperature: 0.8, top_p: 0.95, stream: true });
-    for await (const ch of it) { const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
+    const it = await w.createChatCompletion({ messages: [messages[0], ...messages.slice(-1)], max_tokens: maxT, temperature: 0.8, top_p: 0.95, stream: true, abortSignal: kisAC?.signal });
+    for await (const ch of it) { if (kisStop) break; const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
     if (!Csepp.gondolatNelkul(text).trim()) { let n = 0; try { n = w.getLoadedContextInfo()?.n_ctx || 0; } catch (_) {} kisUtolsoHiba = `üres válasz (szint ${Csepp.szint()}, kontextus ${n})`; }
   }
   if (raf) cancelAnimationFrame(raf);
@@ -728,9 +737,10 @@ async function kozosProbal(t) {
   try {
     const kert = Csepp.hydraValasztott(), v = kert === '1.2' && masGepek().some(x => x.v === '1.2') ? '1.2' : '1.1';
     if (kert === '1.2' && v === '1.1') g.info('Nincs Hydra 1.2-es közös gép – az 1.1 válaszol');
-    r = await api.kozosKer({ nev: api.me.name, q, hist, mely: HM.mely(), tilt: HM.tiltLista(), dupla: Csepp.dupla(), melyB: HM.melyBeall(), v },
-      { felvette: nev => { g.kesz(`${nev} gépe vállalta`); g.lep(`${nev} gépén gondolkodom…`); } });
+    r = await api.kozosKer({ nev: api.me.name, q, hist, mely: HM.mely(), tilt: HM.tiltLista(), dupla: Csepp.dupla(), melyB: { ...HM.melyBeall(), elo: HM.elohiv() }, v },
+      { felvette: nev => { g.kesz(`${nev} gépe vállalta`); g.lep(`${nev} gépén gondolkodom…`); }, jel: kisAC?.signal });
   } catch (e) { console.warn('Hydra – közös gép:', e); }
+  if (kisStop) { g.kesz('Megállítva'); return { out: '', d: null }; }
   if (!r?.text) { g.kesz('Nem jött válasz a közös gépről – itt válaszolok'); return null; }
   g.kesz(`Megjött a válasz${r.host ? ` (${r.host} gépéről)` : ''}`);
   for (const s of r.gond.slice(0, 10)) g.info(String(s).replace(/^· /, ''));
@@ -743,7 +753,7 @@ async function tavoliGen(req) {
   const w = await loadKis();
   return Csepp.kizar(async () => {
     const g = new Csepp.Gondolat(null), kerdes = String(req.q || '');
-    const { used, sys } = await emlekElo(kerdes, g, w, { mely: !!req.mely, tilt: req.tilt || [], melyB: req.melyB || {}, nev: req.nev });
+    const { used, sys } = await emlekElo(kerdes, g, w, { mely: !!req.mely, tilt: req.tilt || [], melyB: req.melyB || {}, nev: req.nev, elo: req.melyB?.elo });
     const alap = Csepp.hosszuKell(kerdes) ? 2400 : 750, maxT = Math.min(Csepp.profil().max_tokens, alap * (req.dupla ? 2 : 1));
     const messages = await Csepp.illeszt(w, sys, (req.hist || []).slice(-12), maxT);
     g.lep('Gondolkodom…');
@@ -776,8 +786,8 @@ $('#gepBtn').onclick = adoValt;
 addEventListener('pagehide', () => { if (ado) ado(); });
 async function kisProbal(t) {
   let out = '', d = null; kisUtolsoHiba = ''; kisGond = Object.assign(new Csepp.Gondolat(gondRajz), { t }); gondCel = null;
-  const tav = await kozosProbal(t); if (tav) return tav;
-  for (let k = 0; k < 3 && !out; k++) {
+  const tav = await kozosProbal(t); if (tav) return tav; if (kisStop) return { out: '', d: null };
+  for (let k = 0; k < 3 && !out && !kisStop; k++) {
     try { ({ text: out, d } = await kisValasz(t)); }
     catch (e) { console.warn('Hydra Csepp:', e); kisUtolsoHiba = String(e?.message || e || '').slice(0, 90);
       const crash = /crash/i.test(kisUtolsoHiba);
@@ -810,7 +820,7 @@ async function kisVege(t, out, d, valasz = true) {
   if (!valasz) return;
   const usedIds = kisUsed.map(m => m.id); HM.hasznalt(usedIds); kisUsed = [];
   const q = [...all].reverse().find(m => m.t === t && m.local && m.role === 'user')?.text || '';
-  if (!Csepp.regi() && (api.me.reg || (api.me.vendeg && HM.kertEmlek(q))) && (HM.kertEmlek(q) || HM.erdemes(q))) emlekFormal(a, q, usedIds, g);   // önálló mérlegelés csak érdemi üzenetnél   // a Harmat (régi modell) nem alkot emléket   // vendégnél csak kérésre (a keret miatt)
+  if (!/⏹ \*megállítva\*$/.test(out) && !Csepp.regi() && (api.me.reg || (api.me.vendeg && HM.kertEmlek(q))) && (HM.kertEmlek(q) || HM.erdemes(q))) emlekFormal(a, q, usedIds, g);   // önálló mérlegelés csak érdemi üzenetnél   // a Harmat (régi modell) nem alkot emléket   // vendégnél csak kérésre (a keret miatt)
 }
 /* a válasz után: ha kérték („jegyezd meg…”), elmenti; különben a Hydra maga mérlegeli, van-e megjegyzendő tény */
 async function emlekFormal(a, q, usedIds = [], g = null) {
@@ -920,15 +930,15 @@ Régi: „${regi}”
   }
 }
 async function kisUjra(t) {
-  if (busyLocal) return; busyLocal = true;
+  if (busyLocal) return; foglalt(true);
   try {
     const q = [...all].reverse().find(m => m.t === t && m.local && m.role === 'user')?.text || '';
     if (HM.frissitKert(q)) return await frissitValasz(t, q);
-    if (HM.kertCsak(q, elozoKerdes(t, q))) return await kertValasz(t, q); const { out, d } = await kisProbal(t); if (out) await kisVege(t, out, d); else showKisHiba(t); }
-  finally { busyLocal = false; }
+    if (HM.kertCsak(q, elozoKerdes(t, q))) return await kertValasz(t, q); const { out, d } = await kisProbal(t); if (out) await kisVege(t, out, d); else if (kisStop) await kisVege(t, '⏹ *megállítva*', d, false); else showKisHiba(t); }
+  finally { foglalt(false); }
 }
 async function sendLocal(text) {
-  busyLocal = true; input.value = ''; autosize();
+  foglalt(true); input.value = ''; autosize();
   const t = cur;
   const u = { id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), role: 'user', text, at: Date.now(), t, local: true };
   helyi.push(u); all.push(u); saveHelyi();
@@ -943,8 +953,8 @@ async function sendLocal(text) {
       await kisVege(t, 'Rendben, most nem töltöm le. Letöltés nélkül nem tudok válaszolni – ha meggondolod, kérdezz újra.', null, false); return;
     }
     const { out, d } = await kisProbal(t);
-    if (out) await kisVege(t, out, d); else showKisHiba(t);
-  } finally { busyLocal = false; }
+    if (out) await kisVege(t, out, d); else if (kisStop) await kisVege(t, '⏹ *megállítva*', d, false); else showKisHiba(t);
+  } finally { foglalt(false); }
 }
 
 /* ============================================================

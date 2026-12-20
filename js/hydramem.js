@@ -237,6 +237,10 @@ function kozossegek(ids, el, gamma) {
 }
 /* Pontosítás – tiltólista: kulcsszavak / kifejezések vesszővel; az ezeket tartalmazó emlékek kimaradnak, és a válasz sem tér ki rájuk.
    Egy kifejezés akkor talál, ha minden szava (szótöve) szerepel az emlékben. A böngésző megjegyzi, a Hydra oldal és a cset közös. */
+/* előhívás módja: 'auto' (összefoglalónál / sok emlékes kérdésnél témák, egyébként egyes emlékek) · 'tema' (mindig témák / klaszterek) · 'emlek' (mindig csak egyes emlékek) */
+export const ELOHIV = 'hgws_hydra_elohiv';
+export const elohiv = () => { try { const v = localStorage.getItem(ELOHIV); return v === 'tema' || v === 'emlek' ? v : 'auto'; } catch (_) { return 'auto'; } };
+export const elohivAllit = v => { try { localStorage.setItem(ELOHIV, v === 'tema' || v === 'emlek' ? v : 'auto'); } catch (_) {} };
 export const TILT = 'hgws_hydra_tilt';
 export const tiltLista = () => { try { return String(localStorage.getItem(TILT) || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean).slice(0, 20); } catch (_) { return []; } };
 export const tiltBeallit = v => { try { localStorage.setItem(TILT, String(v || '').slice(0, 400)); } catch (_) {} };

@@ -40,6 +40,7 @@ export async function ker(FB, db, d, o = {}) {
     const vege = x => { if (kesz) return; kesz = true; clearTimeout(t1); clearTimeout(t2); off(); FB.deleteDoc(ref).catch(() => {}); res(x); };
     const t1 = setTimeout(() => { if (!felvett) vege(null); }, o.varMs || VAR_MS);
     const t2 = setTimeout(() => vege(null), o.maxMs || MAX_MS);
+    o.jel?.addEventListener?.('abort', () => vege({ megallitva: true, text: '', gond: [], mem: [] }));   // ⏹ a kérdező megállította
     off = FB.onSnapshot(ref, s => {
       const x = s.data(); if (!x) return;
       if (x.st === 'fut' && !felvett) { felvett = true; o.felvette?.(x.hostNev || 'egy közös gép'); }
