@@ -37,6 +37,12 @@ header{display:flex;align-items:center;gap:8px;padding:10px 16px;min-height:54px
 .menu.open{display:block}
 .menu button{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:9px}
 .menu button:hover{background:var(--hover)}
+.menu .tarbtn{border-top:1px solid var(--line);border-radius:0 0 9px 9px;margin-top:4px;font-size:13px}
+.tarlist{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.tarsor{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.18)}
+.tarsor>div{flex:1;min-width:0;display:flex;flex-direction:column}.tarsor span{font-size:12px;color:var(--muted)}
+.tarsor .pill.bad{color:#ffb3a6;border-color:rgba(255,120,100,.5)}
+.tarures{color:var(--muted);font-size:13px;margin:6px 0}
 .menu b{display:block;font-weight:600;font-size:14.5px}.menu span{font-size:12.5px;color:var(--muted)}.menu .chk{float:right;color:var(--accent)}
 .ownbar{margin-left:auto;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);color:var(--gold)}
 #scroll{flex:1;overflow-y:auto}
@@ -419,6 +425,15 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
   </div>
 </div>
 
+<!-- ===== letöltött modellek ===== -->
+<div class="szem" id="tar" hidden>
+  <div class="szbox" role="dialog" aria-label="Letöltött modellek">
+    <div class="amh"><span class="logo"></span><b>📦 Letöltött modellek</b><i id="tarOssz" style="margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)"></i></div>
+    <div id="tarList" class="tarlist"></div>
+    <div class="szgomb"><button class="pill" id="tarBezar">Bezárás</button></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612200822"></script>
+<script type="module" src="fo.js?v=202612200851"></script>
 </body></html>
