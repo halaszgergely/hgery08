@@ -180,8 +180,8 @@ export async function emlekFeldolgoz(kerdes, lista, o = {}) {
     for (let i = 0; i < kotegek.length; i++) {
       o.g?.lep(`Feldolgozom az emlékeket (${i + 1}/${kotegek.length})…`);
       const t = await hiv('Emlékekből kigyűjtöd a kérdéshez tartozó tényeket.', `Kérdés: ${q}\n\nEmlékek:\n` + kotegek[i].map(s => '- ' + s).join('\n')
-        + '\n\nÍrd ki pontokba („- ” jellel) az összes tényt, ami a kérdéshez tartozik, tömören, de minden név, szám és időpont maradjon meg. Ami nem tartozik ide, hagyd ki. Ha semmi, írd: SEMMI.', mobil() ? 220 : 380);
-      const sorok = t.split('\n').map(s => s.trim()).filter(s => s.length > 4 && !/^semmi\b/i.test(s));
+        + '\n\nÍrd ki pontokba („- ” jellel) az összes tényt, ami a kérdéshez tartozik, tömören, de minden név, szám és időpont maradjon meg. Ami nem tartozik ide, hagyd ki.' + (o.tilt?.length ? ` Hagyj ki mindent, ami ezekről szól: ${o.tilt.join(', ')}.` : '') + ' Ha semmi, írd: SEMMI.', mobil() ? 220 : 380);
+      const sorok = t.split('\n').map(s => s.trim()).filter(s => s.length > 4 && !/^semmi\b/i.test(s) && !o.tiltFn?.(s));
       jegyz.push(...sorok.map(s => s.startsWith('-') ? s : '- ' + s));
       o.g?.kesz(`${i + 1}/${kotegek.length}. köteg: ${sorok.length} ide tartozó tény`);
     }
@@ -189,7 +189,7 @@ export async function emlekFeldolgoz(kerdes, lista, o = {}) {
   let ki = [...new Set(jegyz)].join('\n');
   if (ki.length > osszMax()) {
     o.g?.lep('Tömörítem a jegyzeteket…');
-    try { const t = await hiv('Jegyzeteket tömörítesz egy kérdéshez, információvesztés nélkül.', `Kérdés: ${q}\n\nJegyzetek:\n${ki.slice(0, mobil() ? 2400 : 6000)}\n\nVond össze az ismétlődőket, és írd ki pontokba („- ” jellel), legfeljebb ${Math.round(osszMax() / 6)} szóban. Minden név, szám és időpont maradjon meg.`, mobil() ? 320 : 900); if (t.length > 20) ki = t; } catch (e) { console.warn(e); }
+    try { const t = await hiv('Jegyzeteket tömörítesz egy kérdéshez, információvesztés nélkül.', `Kérdés: ${q}\n\nJegyzetek:\n${ki.slice(0, mobil() ? 2400 : 6000)}\n\nVond össze az ismétlődőket, és írd ki pontokba („- ” jellel), legfeljebb ${Math.round(osszMax() / 6)} szóban. Minden név, szám és időpont maradjon meg.`, mobil() ? 320 : 900); if (t.length > 20) ki = o.tiltFn ? t.split('\n').filter(s => !o.tiltFn(s)).join('\n') : t; } catch (e) { console.warn(e); }
     o.g?.kesz('Jegyzetek tömörítve');
   }
   return ki.slice(0, osszMax());

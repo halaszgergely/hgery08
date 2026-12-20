@@ -642,4 +642,6 @@ body{background:var(--bg)}
 .melykap.on .kap{background:#3aa7ff}.melykap.on .kap::after{transform:translateX(11px);background:#fff}
 .melysav{flex-wrap:wrap;gap:.4rem;align-items:center}
 .melypar{display:inline-flex;gap:.6rem;align-items:center;font-size:.78rem;color:var(--muted)}
+.melykap.pontkap{padding:.28rem .7rem}.melykap.pontkap.on{color:#ffe2b8;border-color:rgba(255,170,80,.7);box-shadow:none}.melykap.pontkap b{color:#ffc070}
+.melypar.pontpar input{width:13rem;max-width:60vw;text-align:left!important}
 .melypar input{width:3.2rem;margin-left:.25rem;padding:.15rem .3rem;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.3);color:inherit;font-size:.8rem;text-align:center}
