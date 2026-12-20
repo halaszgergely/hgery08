@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612201115';
-import * as HM from '../../js/hydramem.js?v=202612201115';
-import * as Kozos from '../../js/hydrakozos.js?v=202612201115';
-import { halo } from './halo.js?v=202612201115';
+import * as Csepp from '../../js/csepp.js?v=202612201249';
+import * as HM from '../../js/hydramem.js?v=202612201249';
+import * as Kozos from '../../js/hydrakozos.js?v=202612201249';
+import { halo } from './halo.js?v=202612201249';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -150,7 +150,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612201115');
+  const core = await import('../../js/core.js?v=202612201249');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -328,7 +328,7 @@ function eszkozRajz() {
   $('#eszkozMost').textContent = kisPeldany && Csepp.hol() ? `most ${Csepp.hol()} fut` : '';
 }
 $('#eszkozSav').onclick = async e => {
-  const b = e.target.closest('[data-e]'); if (!b || b.dataset.e === Csepp.eszkoz()) return;
+  const b = e.target.closest('[data-e]'); if (!b) return;   // a már kiválasztottra kattintva is: újraindul a legjobb beállítással (a korábbi visszalépések törlődnek)
   if (busyLocal) return toast('Várd meg, amíg befejezi a választ');
   await kisLeall(); await Csepp.eszkozAllit(b.dataset.e); eszkozRajz();
   toast({ auto: 'Futtatás: automatikus', gpu: 'Futtatás: csak videókártyán', cpu: 'Futtatás: csak processzoron' }[b.dataset.e] + ' – a következő válasznál töltődik be');
@@ -677,8 +677,8 @@ async function kisGen(t) {
   const kerdes = [...all].reverse().find(m => m.t === t && m.local && m.role === 'user')?.text || '';
   if (kisTiltMegj) { g.info(kisTiltMegj.replace(/\n/g, ' ')); kisTiltMegj = ''; }
   const { used, sys } = await emlekElo(kerdes, g, w); kisUsed = used;
-  const maxT = Csepp.tokenKeret(kerdes);
-  const messages = await Csepp.illeszt(w, sys, hist, maxT);
+  const maxT0 = Csepp.tokenKeret(kerdes);
+  const messages = await Csepp.illeszt(w, sys, hist, maxT0), maxT = messages.maxTok || maxT0;   // a kontextusba igazítva
   let text = '', d = null, raf = 0, tok = 0, t0 = 0;
   g.lep('Gondolkodom…'); const tg = performance.now();
   const paint = () => {
@@ -765,8 +765,8 @@ async function tavoliGen(req) {
   return Csepp.kizar(async () => {
     const g = new Csepp.Gondolat(null), kerdes = String(req.q || '');
     const { used, sys } = await emlekElo(kerdes, g, w, { mely: !!req.mely, tilt: req.tilt || [], melyB: req.melyB || {}, nev: req.nev, elo: req.melyB?.elo });
-    const alap = Csepp.hosszuKell(kerdes) ? 2400 : 750, maxT = Math.min(Csepp.profil().max_tokens, alap * (req.dupla ? 2 : 1));
-    const messages = await Csepp.illeszt(w, sys, (req.hist || []).slice(-12), maxT);
+    const alap = Csepp.hosszuKell(kerdes) ? 2400 : 750, maxT0 = Math.min(Csepp.profil().max_tokens, alap * (req.dupla ? 2 : 1));
+    const messages = await Csepp.illeszt(w, sys, (req.hist || []).slice(-12), maxT0), maxT = messages.maxTok || maxT0;
     g.lep('Gondolkodom…');
     const kerd = async (msgs, x = {}) => Csepp.gondolatNelkul((await w.createChatCompletion({ messages: msgs, max_tokens: maxT, temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, ...x }))?.choices?.[0]?.message?.content || '').trim();
     let text = '';

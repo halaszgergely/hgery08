@@ -89,10 +89,28 @@ export const hosszuKell = t => HOSSZU_RE.test(String(t || ''));
 export const tokenKeret = t => hosszuKell(t) ? profil().max_tokens : (mobil() ? 420 : 750) * (dupla() ? 2 : 1);
 /* az előzményekből annyit küldünk, amennyi a kontextusba belefér (rendszerutasítás + előzmények + a válasz helye) –
    így hosszú beszélgetésnél sem telik be; a legutolsó üzenet mindig megy */
+/* a kérés mindig beférjen a modell kontextusába: a válaszkeret legfeljebb a kontextus fele, és ha a rendszerutasítás
+   (személyiség + emlékek) túl hosszú, a végéről (az emlékblokkból) vág. A kiigazított válaszkeret: visszatérési tömb .maxTok */
+async function kontextus(m) { let ctx = 2048; try { ctx = m.getLoadedContextInfo()?.n_ctx || ctx; } catch (_) {} return ctx; }
+const tokSzam = m => async s => { try { return (await m.tokenize(s)).length + 8; } catch (_) { return Math.ceil(s.length / 2.5) + 8; } };
+async function rendszerVag(m, system, kellUtana, maxTok) {
+  const ctx = await kontextus(m), db = tokSzam(m);
+  maxTok = Math.max(64, Math.min(maxTok, Math.floor(ctx * 0.5)));
+  const sysMax = ctx - maxTok - 48 - kellUtana; let n = await db(system);
+  for (let k = 0; k < 3 && n > sysMax; k++) { system = system.slice(0, Math.max(160, Math.floor(system.length * sysMax / n) - 40)); n = await db(system); }
+  return { system, maxTok, sysTok: n, ctx };
+}
+export async function szukit(m, system, user, maxTok) {
+  const ctx = await kontextus(m), db = tokSzam(m);
+  let u = String(user); const uMax = Math.floor(ctx * 0.3); if (await db(u) > uMax) u = u.slice(-Math.floor(uMax * 2.2));
+  const r = await rendszerVag(m, system, await db(u), maxTok);
+  return { system: r.system, user: u, maxTok: r.maxTok };
+}
 export async function illeszt(m, system, hist, maxTok) {
-  let ctx = 2048; try { ctx = m.getLoadedContextInfo()?.n_ctx || ctx; } catch (_) {}
-  const db = async s => { try { return (await m.tokenize(s)).length + 8; } catch (_) { return Math.ceil(s.length / 2.5) + 8; } };
-  let keret = ctx - maxTok - 48 - await db(system);
+  const db = tokSzam(m);
+  const utolso = hist.length ? Math.min(await db(hist[hist.length - 1].content), Math.floor((await kontextus(m)) * 0.25)) : 0;
+  const r = await rendszerVag(m, system, utolso, maxTok); system = r.system; maxTok = r.maxTok;
+  let keret = r.ctx - maxTok - 48 - r.sysTok;
   const ki = [];
   for (let i = hist.length - 1; i >= 0; i--) {
     let h = hist[i], n = await db(h.content);
@@ -102,7 +120,7 @@ export async function illeszt(m, system, hist, maxTok) {
     }
     ki.unshift(h); keret -= n;
   }
-  return [{ role: 'system', content: system }, ...ki];
+  const out = [{ role: 'system', content: system }, ...ki]; out.maxTok = maxTok; return out;
 }
 /* betöltés lépcsőzetesen: először alapból (WebGPU, ha van), ha az nem megy, csak processzoron, végül kisebb kontextussal.
    A letöltött fájl a böngésző tárában marad, így az újabb próbák már nem töltenek le semmit. */
@@ -111,17 +129,25 @@ export async function illeszt(m, system, hist, maxTok) {
 const SZINT = 'hgws_hydra_szint2';   // új kulcs: a korábbi (memóriahibák miatti) visszalépések nem ragadnak meg
 // n_parallel: 1 – egyetlen beszélgetőhely. Alapból 4 van, közös memóriával: a régi kérdések bent ragadnak a többi helyen,
 // és pár üzenet után betelik a kontextus (a modell ilyenkor üres választ ad)
-const lepcsok = () => { const p = profil(); return [{ n_ctx: p.n_ctx }, { n_ctx: p.n_ctx, n_gpu_layers: 0 }, { n_ctx: 1024, n_gpu_layers: 0 }, { n_ctx: 512, n_gpu_layers: 0 }].map(l => ({ n_parallel: 1, cache_idle_slots: false, ...l })); };
+const lepcsok = () => { const p = profil(), alap = mobil() ? 2048 : 4096; return [{ n_ctx: p.n_ctx }, { n_ctx: alap }, { n_ctx: alap, n_gpu_layers: 0 }, { n_ctx: 1024, n_gpu_layers: 0 }, { n_ctx: 512, n_gpu_layers: 0 }].filter((l, i) => i !== 1 || p.n_ctx > alap).map(l => ({ n_parallel: 1, cache_idle_slots: false, ...l })); };
 /* futtatás helye (a felhasználó választja, a böngésző megjegyzi): 'auto' (videókártya, ha megy, különben processzor) · 'gpu' (csak videókártya) · 'cpu' (csak processzor) */
 export const ESZKOZ = 'hgws_hydra_eszkoz';
 export const eszkoz = () => { try { const v = localStorage.getItem(ESZKOZ); return v === 'gpu' || v === 'cpu' ? v : 'auto'; } catch (_) { return 'auto'; } };
-export async function eszkozAllit(v) { try { localStorage.setItem(ESZKOZ, v === 'gpu' || v === 'cpu' ? v : 'auto'); } catch (_) {} const r = w; w = null; wTip = null; try { await r?.exit(); } catch (_) {} }
+export async function eszkozAllit(v) { try { localStorage.setItem(ESZKOZ, v === 'gpu' || v === 'cpu' ? v : 'auto'); } catch (_) {} szintNullaz(); const r = w; w = null; wTip = null; try { await r?.exit(); } catch (_) {} }
 export const szint = () => szintGet();
-const szintGet = () => { let s = 0; try { s = +localStorage.getItem(SZINT) || 0; } catch (_) {} return Math.min(3, Math.max(s, mobil() ? 1 : 0)); };
+// a visszalépés nem örök: 6 óránként egy szinttel bátrabban próbálkozik újra (pl. egy régi összeomlás miatt ne ragadjon 512-es kontextuson)
+const SZINT_T = 'hgws_hydra_szint_t';
+const minSzint = () => mobil() ? (lepcsok().length > 4 ? 2 : 1) : 0;
+const szintGet = () => {
+  let s = 0, t = 0; try { s = +localStorage.getItem(SZINT) || 0; t = +localStorage.getItem(SZINT_T) || 0; } catch (_) {}
+  if (s > minSzint() && t && Date.now() - t > 6 * 3600e3) { s--; try { localStorage.setItem(SZINT, String(s)); localStorage.setItem(SZINT_T, String(Date.now())); } catch (_) {} }
+  return Math.min(lepcsok().length - 1, Math.max(s, minSzint()));
+};
+export function szintNullaz() { try { localStorage.removeItem(SZINT); localStorage.removeItem(SZINT_T); } catch (_) {} }
 // ha a Hydra 1.2 omlik össze, az nem a gép hibája általában (csak a 4B nem fér el): ilyenkor az 1.1-re váltunk, a többi modell szintje marad
 export function osszeomlott() {
   if (v12()) { try { localStorage.setItem(LASSU12, '1'); } catch (_) {} megj = 'Ezen a gépen a Hydra 1.2 túl lassú lenne (nincs elég videókártya-memória) – a Hydra 1.1 válaszol'; }
-  else try { localStorage.setItem(SZINT, String(Math.min(3, szintGet() + 1))); } catch (_) {}
+  else try { localStorage.setItem(SZINT, String(Math.min(lepcsok().length - 1, szintGet() + 1))); localStorage.setItem(SZINT_T, String(Date.now())); } catch (_) {}
   lib = null; libSo = '?r=' + Date.now().toString(36);
 }
 export async function betolt(prog, tip) {
@@ -130,7 +156,8 @@ export async function betolt(prog, tip) {
   // a választott futtatási hely: csak videókártya → csak az első lépcső; csak processzor → a videókártyás lépcső kimarad
   const e = eszkoz();
   if (e === 'gpu' && !(await gpuP)) throw new Error('Ezen a böngészőn / gépen nincs használható videókártya (WebGPU) – válts Auto vagy Processzor módra');
-  const L = e === 'gpu' ? lepcsok().slice(0, 1) : e === 'cpu' ? lepcsok().slice(Math.max(1, szintGet())) : lepcsok().slice(szintGet());
+  const LL = lepcsok(), elsoCpu = LL.findIndex(l => l.n_gpu_layers === 0);
+  const L = e === 'gpu' ? LL.filter(l => l.n_gpu_layers !== 0) : e === 'cpu' ? LL.slice(Math.max(elsoCpu, szintGet())) : LL.slice(szintGet());
   for (const [i, l] of L.entries()) {
     const x = new Wllama({ default: BASE + 'wasm/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
     // enable_thinking: false – a Qwen ne „gondolkodjon” percekig a rejtett <think> blokkban (a többi modellnél hatástalan)
@@ -237,7 +264,8 @@ export const osszBlokk = t => '\nAmit a korábbi beszélgetésekből tudsz, öss
    Így 30–40 emlék is belefér, a kontextus nem telik be. o.g: gondolatmenet (lépések) · o.zar === false: a hívó már a kizárt részben fut */
 export async function emlekFeldolgoz(kerdes, lista, o = {}) {
   if (lista.length <= 6) return emlekOsszegzes(kerdes, lista, o);
-  const q = String(kerdes).replace(/@(?:Hydra|Harmat)\b/gi, '').slice(0, 500), keret = mobil() ? 2000 : 5200, egy = mobil() ? 300 : lista.length > 40 ? 400 : 600;
+  const cx = (o.m || w) ? await kontextus(o.m || w) : 4096;   // kis kontextusnál (pl. visszalépés után) kisebb kötegek
+  const q = String(kerdes).replace(/@(?:Hydra|Harmat)\b/gi, '').slice(0, 500), keret = Math.min(mobil() ? 2000 : 5200, Math.floor(cx * 1.1)), egy = mobil() ? 300 : lista.length > 40 ? 400 : 600;
   const kotegek = []; let k = [], n = 0;
   for (const t of lista) { const s = String(t).replace(/\s+/g, ' ').slice(0, egy); if (k.length && n + s.length > keret) { kotegek.push(k); k = []; n = 0; } k.push(s); n += s.length; }
   if (k.length) kotegek.push(k);
@@ -403,7 +431,8 @@ async function csetGen(hist, o) {
       const t0 = performance.now(); let raw = '', t1 = 0, tok = 0;
       await kizar(async () => {
         if (w !== m) throw new Error('modellcsere közben – újra');
-        const it = await m.createChatCompletion({ messages: [{ role: 'system', content: sys }, { role: 'user', content: tartalom }], max_tokens: tokenKeret(kerdes.text), temperature: k ? 0.85 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
+        const B = await szukit(m, sys, tartalom, tokenKeret(kerdes.text));   // mindig férjen bele a kontextusba
+        const it = await m.createChatCompletion({ messages: [{ role: 'system', content: B.system }, { role: 'user', content: B.user }], max_tokens: B.maxTok, temperature: k ? 0.85 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
         for await (const ch of it) {
           if (o.megall?.()) break;   // ⏹ megállítva
           const p = ch?.choices?.[0]?.delta?.content; if (!p) continue;
