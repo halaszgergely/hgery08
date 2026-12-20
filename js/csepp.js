@@ -324,6 +324,27 @@ export async function emlekDont(uj, regiek, o = {}) {
   } catch (e) { console.warn('Hydra – emlékdöntés:', e); }
   return { mit: 'uj', idx: [], text: uj };
 }
+/* „ezekből alkoss emlékeket”: a szövegből a fontos történések / tények, mindegyik külön emlék (legfeljebb o.max, alap 8).
+   Hosszú szövegnél darabokban. Vissza: emlékszövegek (a hívó szűri a forrásban nem szereplő nevekre / számokra) */
+export async function emlekekSzovegbol(szoveg, o = {}) {
+  const s = String(szoveg || '').trim(); if (s.length < 20) return [];
+  const DB = mobil() ? 2500 : 5000, darabok = [];
+  for (let i = 0; i < s.length && darabok.length < 6; i += DB) darabok.push(s.slice(i, i + DB));
+  const ki = [], max = o.max || 8;
+  const fut = async () => { const m = o.m || await modell(o.prog, o.tip || 'hydra');
+    for (let i = 0; i < darabok.length && ki.length < max; i++) {
+      o.g?.lep(darabok.length > 1 ? `Átnézem a szöveget (${i + 1}/${darabok.length})…` : 'Átnézem a szöveget…');
+      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Emlékeket készítesz egy közösségi AI számára egy szövegből. Csak azt írod le, ami a szövegben ténylegesen benne van – semmit nem találsz ki, nem egészítesz ki.' },
+        { role: 'user', content: `Szöveg${o.nev ? ` (${o.nev} írta)` : ''}:\n${darabok[i]}\n\nGyűjtsd ki a fontos történéseket és tényeket. Mindegyik külön sorba, „- ” jellel, egy-egy tömör, önmagában is érthető mondatban (ki, mi, mikor, hol – a nevek és számok pontosan úgy, ahogy a szövegben). Legfeljebb ${max - ki.length} pont. Mellékes részleteket hagyd ki.` }],
+        max_tokens: mobil() ? 400 : 700, temperature: 0.2 });
+      const t = gondolatNelkul(r?.choices?.[0]?.message?.content || '');
+      ki.push(...t.split('\n').map(x => x.trim()).filter(x => /^[-*•]\s*/.test(x)).map(x => x.replace(/^[-*•]\s*/, '').trim()).filter(x => x.length >= 12));
+      o.g?.kesz(`${ki.length} fontos dolgot találtam`);
+    }
+    return ki.slice(0, max);
+  };
+  try { return o.zar === false ? await fut() : await kizar(fut); } catch (e) { console.warn('Hydra – emlékek szövegből:', e); return []; }
+}
 export async function emlekKivon(nev, kerdes, valasz, m = null) {
   if (!m && !w) return '';
   const u = `Beszélgetés:\n${nev}: ${String(kerdes).replace(/@Hydra\b/gi, '').slice(0, 600)}\nHydra: ${String(valasz).slice(0, 600)}\n\n`
