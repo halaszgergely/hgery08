@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612201334';
-import * as HM from '../../js/hydramem.js?v=202612201334';
-import * as Kozos from '../../js/hydrakozos.js?v=202612201334';
-import { halo } from './halo.js?v=202612201334';
+import * as Csepp from '../../js/csepp.js?v=202612201433';
+import * as HM from '../../js/hydramem.js?v=202612201433';
+import * as Kozos from '../../js/hydrakozos.js?v=202612201433';
+import { halo } from './halo.js?v=202612201433';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -150,7 +150,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612201334');
+  const core = await import('../../js/core.js?v=202612201433');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -325,13 +325,14 @@ async function tarRajz() {
 }
 function eszkozRajz() {
   const e = Csepp.eszkoz(); for (const b of $('#eszkozSav').querySelectorAll('[data-e]')) b.classList.toggle('on', b.dataset.e === e);
-  $('#eszkozMost').textContent = kisPeldany && Csepp.hol() ? `most ${Csepp.hol()} fut` : '';
+  const kg = masGepek().length;
+  $('#eszkozMost').textContent = e === 'kozos' ? (kg ? `${kg} közös gép online` : 'most nincs online közös gép – helyben fut') : kisPeldany && Csepp.hol() ? `most ${Csepp.hol()} fut` : '';
 }
 $('#eszkozSav').onclick = async e => {
   const b = e.target.closest('[data-e]'); if (!b) return;   // a már kiválasztottra kattintva is: újraindul a legjobb beállítással (a korábbi visszalépések törlődnek)
   if (busyLocal) return toast('Várd meg, amíg befejezi a választ');
   await kisLeall(); await Csepp.eszkozAllit(b.dataset.e); eszkozRajz();
-  toast({ auto: 'Futtatás: automatikus', gpu: 'Futtatás: csak videókártyán', cpu: 'Futtatás: csak processzoron' }[b.dataset.e] + ' – a következő válasznál töltődik be');
+  toast({ auto: 'Futtatás: automatikus', gpu: 'Futtatás: csak videókártyán', cpu: 'Futtatás: csak processzoron', kozos: 'Futtatás: közös gépen, ha van' }[b.dataset.e] + (b.dataset.e === 'kozos' ? '' : ' – a következő válasznál töltődik be'));
 };
 function tarNyit() { $('#tar').hidden = false; eszkozRajz(); tarRajz(); }
 $('#tarBezar').onclick = () => { $('#tar').hidden = true; };
@@ -750,7 +751,7 @@ function kerdezLetolt(t) {
 let gepek = [], ado = null, adoAll = { n: 0, fut: false };
 // gépen, ha az 1.2 a választott, csak 1.2-es közös gépre megyünk (különben inkább letöltjük); telefonon az 1.1-es gép is jó
 const masGepek = () => gepek.filter(x => x.uid !== api.me.uid);
-const kozosKell = async () => masGepek().length && !Csepp.regi() && !kisKesz && (Csepp.mobil() || (!(await Csepp.letoltve('hydra')) && (!Csepp.v12() || masGepek().some(x => x.v === '1.2'))));
+const kozosKell = async () => Csepp.eszkoz() === 'kozos' ? masGepek().length > 0 && !Csepp.regi() : masGepek().length && !Csepp.regi() && !kisKesz && (Csepp.mobil() || (!(await Csepp.letoltve('hydra')) && (!Csepp.v12() || masGepek().some(x => x.v === '1.2'))));
 async function kozosProbal(t) {
   if (!(await kozosKell())) return null;
   const g = kisGond; if (cur === t && !$('#thinking')) showThinking();

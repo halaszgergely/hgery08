@@ -152,8 +152,9 @@ const SZINT = 'hgws_hydra_szint2';   // új kulcs: a korábbi (memóriahibák mi
 const lepcsok = () => { const p = profil(), alap = meretek()[0]; return [{ n_ctx: p.n_ctx }, { n_ctx: alap }, { n_ctx: alap, n_gpu_layers: 0 }, { n_ctx: 1024, n_gpu_layers: 0 }, { n_ctx: 512, n_gpu_layers: 0 }].filter((l, i) => i !== 1 || p.n_ctx > alap).map(l => ({ n_parallel: 1, cache_idle_slots: false, ...l })); };
 /* futtatás helye (a felhasználó választja, a böngésző megjegyzi): 'auto' (videókártya, ha megy, különben processzor) · 'gpu' (csak videókártya) · 'cpu' (csak processzor) */
 export const ESZKOZ = 'hgws_hydra_eszkoz';
-export const eszkoz = () => { try { const v = localStorage.getItem(ESZKOZ); return v === 'gpu' || v === 'cpu' ? v : 'auto'; } catch (_) { return 'auto'; } };
-export async function eszkozAllit(v) { try { localStorage.setItem(ESZKOZ, v === 'gpu' || v === 'cpu' ? v : 'auto'); } catch (_) {} szintNullaz(); const r = w; w = null; wTip = null; try { await r?.exit(); } catch (_) {} }
+// 'kozos': ha van online közös gép, mindig oda megy a kérdés (helyben ilyenkor úgy fut, mint az Auto)
+export const eszkoz = () => { try { const v = localStorage.getItem(ESZKOZ); return v === 'gpu' || v === 'cpu' || v === 'kozos' ? v : 'auto'; } catch (_) { return 'auto'; } };
+export async function eszkozAllit(v) { try { localStorage.setItem(ESZKOZ, v === 'gpu' || v === 'cpu' || v === 'kozos' ? v : 'auto'); } catch (_) {} szintNullaz(); const r = w; w = null; wTip = null; try { await r?.exit(); } catch (_) {} }
 export const szint = () => szintGet();
 // a visszalépés nem örök: 6 óránként egy szinttel bátrabban próbálkozik újra (pl. egy régi összeomlás miatt ne ragadjon 512-es kontextuson)
 const SZINT_T = 'hgws_hydra_szint_t';
