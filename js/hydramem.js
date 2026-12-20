@@ -707,9 +707,11 @@ export const halmazTorol = (FB, db, id) => FB.deleteDoc(FB.doc(db, HCOLL, id));
    Minden témáról (klaszterről / kézi halmazról) egy közös, fejezetekre bontott összefoglaló lap (hydralap). Mindenki Hydrája
    ugyanazt olvassa, ezért ugyanarra a kérdésre ugyanazt a tudást kapja. A lapot a Neptun (vagy a moderátor gépén a Hydra) írja
    a téma emlékeiből; bármelyik fejezete utólag kézzel szerkeszthető (a kézzel írt fejezetet a frissítés nem írja felül).
-   Méret: egy lap legfeljebb ~1 MB (a Firestore-dokumentum korlátja), legfeljebb 400 fejezet. */
+   Méret: nincs felső határ. Egy Firestore-dokumentumba legfeljebb ~900 KB / 400 fejezet fér, ezért a nagy lap darabokra oszlik:
+   a fődokumentum (nev, kw, forras…) után a többi fejezet a „<id>~1”, „<id>~2”… túlcsorduló dokumentumokba kerül (szulo, resz, reszek). */
 const LCOLL = 'hydralap';
-export const LAP_MAX = 900000;
+export const LAP_MAX = 900000, LAP_DB = 400;   // egy dokumentum keretei (bájt, fejezet)
+const bajt = s => new TextEncoder().encode(s).length;
 /* a lap kulcsszavai (szótövek, gyakoriság szerint) – ezekkel keresi meg a kérdéshez tartozó lapot (array-contains-any) */
 export function lapKw(lap) {
   const db = new Map();
@@ -785,20 +787,51 @@ export function lapSzur(reszek, forras) {
 /* új / frissített fejezetek összefésülése a régiekkel: a kézzel írt (kezi) fejezetek maradnak, a többit az új váltja */
 export function lapFesul(regi = [], uj = []) {
   const kezi = regi.filter(r => r.kezi), kk = new Set(kezi.map(r => ekezet(r.cim)));
-  return [...kezi, ...uj.filter(r => !kk.has(ekezet(r.cim)))].slice(0, 400);
+  return [...kezi, ...uj.filter(r => !kk.has(ekezet(r.cim)))];
 }
 export const lapMeret = l => (l.reszek || []).reduce((s, r) => s + (r.cim || '').length + (r.text || '').length, 0);
 export function lapAdat(d) {
-  const reszek = (d.reszek || []).slice(0, 400).map(r => ({ cim: String(r.cim || '').slice(0, 120), text: String(r.text || ''), ...(r.kezi ? { kezi: true } : {}) }));
-  let n = 0; const vagott = []; for (const r of reszek) { if (n + r.text.length > LAP_MAX) break; n += r.text.length; vagott.push(r); }
-  const lap = { nev: String(d.nev || 'Téma').slice(0, 80), reszek: vagott, forras: (d.forras || []).slice(0, 1000), hash: String(d.hash || ''), ...(d.halmaz ? { halmaz: d.halmaz } : {}) };
+  const reszek = (d.reszek || []).map(r => ({ cim: String(r.cim || '').slice(0, 120), text: String(r.text || ''), ...(r.kezi ? { kezi: true } : {}) }));
+  const lap = { nev: String(d.nev || 'Téma').slice(0, 80), reszek, forras: (d.forras || []).slice(0, 1000), hash: String(d.hash || ''), ...(d.halmaz ? { halmaz: d.halmaz } : {}) };
   return { ...lap, kw: lapKw(lap) };
 }
-export function lapokFigyel(FB, db, cb) { return FB.onSnapshot(FB.collection(db, LCOLL), s => cb(s.docs.map(d => lapTisztit({ id: d.id, ...d.data() }))), e => { console.warn('hydralap', e); cb([]); }); }
-export const lapMent = (FB, db, d, uid, ai) => d.id
-  ? FB.updateDoc(FB.doc(db, LCOLL, d.id), { ...lapAdat(d), szerkBy: uid, szerkAt: FB.serverTimestamp(), ...(ai ? { ai } : {}) })
-  : FB.addDoc(FB.collection(db, LCOLL), { ...lapAdat(d), by: uid, at: FB.serverTimestamp(), ai: ai || 'kezi' }).then(r => r.id);
-export const lapTorol = (FB, db, id) => FB.deleteDoc(FB.doc(db, LCOLL, id));
+/* a fejezetek dokumentumnyi darabokra (≤ ~900 KB, ≤ 400 fejezet); egy túl hosszú fejezet is több darabra törik (azonos címmel – betöltéskor újra egy) */
+export function lapDarabol(reszek, elso = 0) {
+  const ki = [[]]; let n = elso;
+  const tesz = r => { const b = bajt(r.cim) + bajt(r.text) + 40, cur = ki[ki.length - 1]; if (cur.length && (n + b > LAP_MAX || cur.length >= LAP_DB)) { ki.push([]); n = 0; } ki[ki.length - 1].push(r); n += b; };
+  for (const r of reszek) {
+    if (bajt(r.text) <= LAP_MAX - 4000) { tesz(r); continue; }
+    let t = r.text; while (t) { let v = Math.min(t.length, 280000); if (v < t.length) { const p = t.lastIndexOf('. ', v); if (p > v * 0.5) v = p + 1; } tesz({ ...r, text: t.slice(0, v).trim(), tores: t.length > v || undefined }); t = t.slice(v); }
+  }
+  return ki.map(l => l.map(r => { const x = { ...r }; if (!x.tores) delete x.tores; return x; }));
+}
+/* fő- és túlcsorduló dokumentumokból egész lapok (a darabokra tört fejezetek újra egyben) */
+export function lapOsszerak(docs) {
+  const fo = docs.filter(d => !d.szulo), tobb = new Map();
+  for (const d of docs) if (d.szulo) (tobb.get(d.szulo) || tobb.set(d.szulo, []).get(d.szulo)).push(d);
+  return fo.map(l => {
+    const r = [...(l.reszek || []), ...(tobb.get(l.id) || []).filter(x => x.resz <= (l.tobb || 0)).sort((a, b) => a.resz - b.resz).flatMap(x => x.reszek || [])];
+    const egy = []; for (const x of r) { const p = egy[egy.length - 1]; if (p?.tores && p.cim === x.cim) { p.text += ' ' + x.text; p.tores = x.tores; } else egy.push({ ...x }); }
+    return lapTisztit({ ...l, reszek: egy.map(x => { delete x.tores; return x; }) });
+  });
+}
+export function lapokFigyel(FB, db, cb) { return FB.onSnapshot(FB.collection(db, LCOLL), s => cb(lapOsszerak(s.docs.map(d => ({ id: d.id, ...d.data() })))), e => { console.warn('hydralap', e); cb([]); }); }
+export async function lapMent(FB, db, d, uid, ai) {
+  const a = lapAdat(d), fej = { ...a, reszek: [] }, D = lapDarabol(a.reszek, bajt(JSON.stringify(fej)));
+  const fo = { ...a, reszek: D[0], tobb: D.length - 1 };
+  let id = d.id, regi = 0;
+  if (id) { try { regi = (await FB.getDoc(FB.doc(db, LCOLL, id))).data()?.tobb || 0; } catch (_) {} await FB.updateDoc(FB.doc(db, LCOLL, id), { ...fo, szerkBy: uid, szerkAt: FB.serverTimestamp(), ...(ai ? { ai } : {}) }); }
+  else id = (await FB.addDoc(FB.collection(db, LCOLL), { ...fo, by: uid, at: FB.serverTimestamp(), ai: ai || 'kezi' })).id;
+  for (let i = 1; i < D.length; i++) await FB.setDoc(FB.doc(db, LCOLL, `${id}~${i}`), { szulo: id, resz: i, reszek: D[i], by: uid, at: FB.serverTimestamp() });
+  for (let i = D.length; i <= regi; i++) await FB.deleteDoc(FB.doc(db, LCOLL, `${id}~${i}`)).catch(() => {});
+  return id;
+}
+export async function lapTorol(FB, db, id) {
+  let n = 0; try { n = (await FB.getDoc(FB.doc(db, LCOLL, id))).data()?.tobb || 0; } catch (_) {}
+  for (let i = 1; i <= n; i++) await FB.deleteDoc(FB.doc(db, LCOLL, `${id}~${i}`)).catch(() => {});
+  await FB.deleteDoc(FB.doc(db, LCOLL, id));
+}
+export async function lapokMind(FB, db) { return lapOsszerak((await FB.getDocs(FB.collection(db, LCOLL))).docs.map(d => ({ id: d.id, ...d.data() }))); }
 
 /* a kérdéshez tartozó lapok lekérése (csak a találók töltődnek le: array-contains-any a kérdés szótöveire) – 2 percig gyorsítótárazva */
 const lapGyors = new Map();
@@ -806,7 +839,11 @@ export async function lapokKerdeshez(FB, db, kerdes) {
   const q = kulcsok(kerdes).slice(0, 30); if (!q.length) return [];
   const k = q.slice().sort().join(','), g = lapGyors.get(k); if (g && Date.now() - g.t < 120e3) return g.l;
   let l = [];
-  try { const s = await FB.getDocs(FB.query(FB.collection(db, LCOLL), FB.where('kw', 'array-contains-any', q))); l = s.docs.map(d => lapTisztit({ id: d.id, ...d.data() })); }
+  try {
+    const s = await FB.getDocs(FB.query(FB.collection(db, LCOLL), FB.where('kw', 'array-contains-any', q))); const docs = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    for (const f of docs.filter(d => d.tobb > 0)) for (let i = 1; i <= f.tobb; i++) { const x = await FB.getDoc(FB.doc(db, LCOLL, `${f.id}~${i}`)); if (x.exists()) docs.push({ id: x.id, ...x.data() }); }
+    l = lapOsszerak(docs);
+  }
   catch (e) { console.warn('hydralap – lekérés:', e); }
   lapGyors.set(k, { t: Date.now(), l }); return l;
 }

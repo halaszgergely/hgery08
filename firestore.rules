@@ -628,14 +628,21 @@ service cloud.firestore {
     // témalapok: témánként egy közös, fejezetekre bontott összefoglaló (csak a gépek Hydrája írja – a Neptun nem; kézzel szerkeszthető)
     match /hydralap/{id} {
       allow read: if signedIn();
+      // túlcsorduló darab („<id>~n”): a nagy lap további fejezetei (a lapnak nincs méretkorlátja)
+      allow create, update: if (perm('moderate') || hydraAdmin() || betaGep())
+        && request.resource.data.keys().hasOnly(['szulo', 'resz', 'reszek', 'by', 'at'])
+        && request.resource.data.szulo is string && id == request.resource.data.szulo + '~' + string(request.resource.data.resz)
+        && request.resource.data.resz is int && request.resource.data.resz >= 1
+        && request.resource.data.reszek is list && request.resource.data.reszek.size() <= 400;
       allow create, update: if (perm('moderate') || hydraAdmin() || betaGep())   // a közös gépek (béta tesztelők) is írhatnak lapot
-        && request.resource.data.keys().hasOnly(['nev', 'reszek', 'forras', 'hash', 'kw', 'halmaz', 'by', 'at', 'ai', 'szerkBy', 'szerkAt'])
+        && request.resource.data.keys().hasOnly(['nev', 'reszek', 'forras', 'hash', 'kw', 'halmaz', 'by', 'at', 'ai', 'szerkBy', 'szerkAt', 'tobb'])
+        && request.resource.data.get('tobb', 0) is int
         && request.resource.data.nev is string && request.resource.data.nev.size() >= 1 && request.resource.data.nev.size() <= 80
         && request.resource.data.reszek is list && request.resource.data.reszek.size() <= 400
         && request.resource.data.forras is list && request.resource.data.forras.size() <= 1000
         && request.resource.data.kw is list && request.resource.data.kw.size() <= 200
         && request.resource.data.get('ai', '') != 'neptun';   // a Neptun nem írhat témalapot
-      allow delete: if perm('moderate') || hydraAdmin();
+      allow delete: if perm('moderate') || hydraAdmin() || (betaGep() && id.matches('.+~[0-9]+'));   // a közös gép a fölöslegessé vált darabot törölheti
     }
     match /hydrahalmaz/{id} {
       allow read: if signedIn();
