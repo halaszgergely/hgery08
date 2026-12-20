@@ -26,8 +26,9 @@ const suly = m => { const { fel, le } = pontok(m); return 0.4 + 1.2 * (fel + 1) 
 export const kiesett = m => { const { fel, le } = pontok(m); return le - fel >= 3; };
 
 /* ---------- emlékháló ----------
-   Minden emlék egy csomópont; k: { másikId: súly 0..1 } a legerősebb kötései (legfeljebb 30).
+   Minden emlék egy csomópont; k: { másikId: súly 0..1 } a legerősebb kötései (legfeljebb KOT_MAX = 60).
    A háló szimmetrikus: két emlék kötése a két irány közül az erősebb. */
+export const KOT_MAX = 60;   // egy emlék legfeljebb ennyi kötést tart (a firestore.rules is ennyit enged)
 export function szomszedsag(mems) {
   const ids = new Set(mems.map(m => m.id)), adj = new Map(mems.map(m => [m.id, new Map()]));
   for (const m of mems) for (const [o, w] of Object.entries(m.k || {})) {
@@ -154,7 +155,7 @@ export function kezdoKotesek(mems, text, hasznaltIds = []) {
     const j = x / Math.max(1, a.size + b.size - x); if (j >= 0.2) k[m.id] = +(0.15 + 0.5 * j).toFixed(3);
   }
   for (const id of hasznaltIds) k[id] = Math.max(k[id] || 0, 0.3);
-  return Object.fromEntries(Object.entries(k).sort((x, y) => y[1] - x[1]).slice(0, 30));
+  return Object.fromEntries(Object.entries(k).sort((x, y) => y[1] - x[1]).slice(0, KOT_MAX));
 }
 
 /* ---------- tanulás (Hebb: ami együtt tüzel, összeköt) – kötegelve, 5 percenként megy fel ----------
@@ -195,7 +196,7 @@ export async function urit() {
       const k = {};
       for (const [o, w] of Object.entries(m.k || {})) if (mems.has(o)) k[o] = w * 0.98;
       for (const [o, d] of kk.get(id) || []) if (mems.has(o)) k[o] = Math.max(0, Math.min(1, (k[o] || 0) + d));
-      const uj = Object.fromEntries(Object.entries(k).filter(([, w]) => w >= 0.05).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([o, w]) => [o, +w.toFixed(3)]));
+      const uj = Object.fromEntries(Object.entries(k).filter(([, w]) => w >= 0.05).sort((a, b) => b[1] - a[1]).slice(0, KOT_MAX).map(([o, w]) => [o, +w.toFixed(3)]));
       try { await iro(id, { k: uj, uses: Math.min(50, uses.get(id) || 0) }); m.k = uj; }
       catch (e) { console.warn('hydramem feltöltés', id, e); }
     }
@@ -366,7 +367,7 @@ export function osszevonAdat(a, tobbi, text) {
   const k = { ...(a.k || {}) }, v = { ...(a.v || {}) }; let uses = a.uses || 0;
   for (const b of tobbi) { for (const [o, w] of Object.entries(b.k || {})) k[o] = Math.max(k[o] || 0, w); Object.assign(v, { ...(b.v || {}), ...v }); uses += b.uses || 0; }
   for (const x of [a, ...tobbi]) delete k[x.id];
-  const kk = Object.fromEntries(Object.entries(k).sort((p, q) => q[1] - p[1]).slice(0, 30));
+  const kk = Object.fromEntries(Object.entries(k).sort((p, q) => q[1] - p[1]).slice(0, KOT_MAX));
   return { ...(text ? { text, kw: kulcsok(text) } : {}), v, uses, k: kk };
 }
 /* érdemes-e a beszélgetésből emléket formálni (az önálló mérlegelés ritkább): van-e benne érdemi kijelentés, nem csak rövid kérdés */
@@ -400,6 +401,7 @@ export function kertEmlek(text, elozo = '') {
 /* rövidítés: csak az első mondat; ha az is hosszú, az utolsó tagmondat-határig (vessző, gondolatjel, „és”) – különben szóhatárig */
 /* egy emlék legfeljebb MAX_SZO szó: a fölösleget mondathatáron (ha lehet), különben szóhatáron vágja */
 export const MAX_SZO = 300;
+
 export function szoKorlat(s, n = MAX_SZO) {
   s = String(s || '').replace(/\s+/g, ' ').trim();
   const sz = s.split(' '); if (sz.length <= n) return s;

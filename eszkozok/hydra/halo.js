@@ -2,7 +2,7 @@
    Erőtér-elrendezés: az emlékek taszítják egymást, a kötések rugóként húznak (az erősebb kötés rövidebb és erősebb rugó).
    Csomópont: méret = használat + like-ok, szín = szavazatok (zöld: kedvelt, piros: leszavazott, kék: semleges).
    Keresésnél a felgyúlt emlékek világítanak, a kötéseiken impulzusok futnak (ahogy a válaszadás terjedő aktivációja). */
-import { pontok, kiesett } from '../../js/hydramem.js?v=202612200208';
+import { pontok, kiesett } from '../../js/hydramem.js?v=202612200210';
 
 export function halo(cv, o = {}) {
   const ctx = cv.getContext('2d');
@@ -157,7 +157,7 @@ export function halo(cv, o = {}) {
     for (const e of edges) {
       const ae = Math.min(vil(e.a), vil(e.b)), kiv = sel && (e.a.id === sel || e.b.id === sel);
       // a gyenge kötések rejtve (csak a kiválasztott emléké látszik mind); a témák közöttiek halványabbak
-      if (!kiv && !ae && (e.w < .25 || (!e.vaz && !fokusz) || (mod === 'szigetek' && e.a.t !== e.b.t))) continue;   // szigeteknél a témák közötti kötés csak kijelölésre
+      if (!kiv && !ae && e.w < .25) continue;
       if (halk && !kiv && !(fokusz && e.a.t?.nev === fokusz && e.b.t?.nev === fokusz)) { if (!ae) continue; }
       ctx.strokeStyle = ae > 0 || kiv ? `rgba(120,230,255,${.25 + .6 * e.w})` : e.a.t !== e.b.t ? `rgba(150,160,190,${.05 + .15 * e.w})` : `rgba(${(e.a.t?.rgb || [110, 170, 230]).join(',')},${(vanAkt ? .05 : .12) + .4 * e.w * (vanAkt ? .4 : 1)})`;
       ctx.lineWidth = (.6 + 2.4 * e.w) / Math.sqrt(cam.z);
