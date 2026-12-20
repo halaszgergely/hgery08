@@ -1,5 +1,5 @@
 /* HGWS Hódvölgy – izometrikus rajz. A mezők hátulról előre (x+y szerint) rajzolódnak: talajoszlop, gát, növény, víz, épület. */
-import { W, H, N, EP, NOV, felszin, emeles, csempek, xy } from './sim.js?v=202612201110';
+import { W, H, N, EP, NOV, felszin, emeles, csempek, xy } from './sim.js?v=202612201114';
 
 export const CAM = { ox: 0, oy: 0, z: 1 };
 const TW = 48, TH = 24, HS = 13;

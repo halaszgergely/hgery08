@@ -599,6 +599,19 @@ export async function osszevonAI(FB, db, cel, tobbi, uj, uid) {
   for (const t of tobbi) b.update(FB.doc(db, COLL, t.id), { olvadt: cel.id, atirta: uid, atirtaAt: FB.serverTimestamp() });
   await b.commit(); return true;
 }
+/* „ezekből alkoss emlékeket” – az előző üzenet fontos történéseiből több emlék (kérésre, a modell gyűjti ki) */
+const ALKOSS_RE = /(?:alkoss|csin[aá]lj|k[eé]sz[ií]ts|form[aá]lj|gy[uű]jts|vegy[eé]l fel)\s[^.!?\n]{0,40}eml[eé]k(?:ek|e)(?:et|t)?(?![a-zá-ű])|eml[eé]keket\s+(?:alkoss|csin[aá]lj|k[eé]sz[ií]ts|form[aá]lj)|jegyezd meg ezeket|ezekb[oő]l[^.!?\n]{0,20}eml[eé]k/i;
+export const alkossKert = t => ALKOSS_RE.test(String(t || '')) && String(t).length < 300;
+/* összefoglaló / áttekintő kérés: az ilyen válaszokból NEM lesz automatikus emlék (a modell tévedései ne kerüljenek az emlékek közé) */
+const OSSZEF_RE = /foglald [oö]ssze|[oö]sszefoglal|[oö]sszegez|[oö]sszes[ií]ts|mes[eé]lj (?:el )?mindent|mit tudsz|mi t[oö]rt[eé]nt|mes[eé]ld el|[ií]rd le r[eé]szletesen|sztorit/i;
+export const osszefoglaloE = t => OSSZEF_RE.test(String(t || ''));
+/* a kigyűjtött emlék csak olyan nevet / számot tartalmazhat, ami a forrásban is szerepel (a kitalált részletek kiszűrésére) */
+export function forrasban(mem, forras) {
+  // a mondatkezdő nagybetűs szó is számít (pl. egy név az elején), kivéve a gyakori mondatkezdőket
+  const f = ekezet(forras), szavak = String(mem).split(/\s+/), KEZDO = /^(?:az?|egy|ez|ezt|ezek|ott|majd|amikor|aki|ami|amit|nem|igen|mert|hogy|így|ezért|akkor|később|aztán|végül|közben|mindig|sosem|soha|szerinte|szerint|ő|ők|minden|sok|néhány|több|kezdetben|eleinte|régen|most|ma|tegnap|holnap)$/i;
+  const jelek = [...String(mem).matchAll(/\d+(?:[.,]\d+)?/g)].map(m => m[0]).concat(szavak.map(w => w.replace(/[^\wÀ-ž-]/g, '')).filter(w => /^[A-ZÁÉÍÓÖŐÚÜŰ][\wÀ-ž-]{2,}/.test(w) && !KEZDO.test(w)));
+  return jelek.every(j => f.includes(ekezet(j).slice(0, Math.max(3, Math.min(5, j.length - 1)))));
+}
 /* új emlék mentése, mély gondolkodásban mérlegelve: ha van rokon meglévő, a Hydra dönt (új / felülír / összevon).
    Összevonás csak ha semmi nem vész el (osszefuzEllenoriz), felülírásnál az új emlék nevei / számai kötelezők.
    o: { mems, text, dont(uj, regiTextek) → {mit, idx, text}, add(text) → id, felulir(m, text), osszevon(cel, tobbi, text) } */
