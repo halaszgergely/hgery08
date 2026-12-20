@@ -826,3 +826,18 @@ export function szamCsere(text, regi, uj) {
   const re = new RegExp('(?<![\\d.,])' + regi.replace(/\./g, '[.,]') + '(?![\\d]|[.,]\\d)', 'g');
   return String(text).replace(re, uj);
 }
+
+/* ---------- visszakérdezés bizonytalan emléknél ----------
+   Ha a modell nem biztos egy megjegyzendő tényben, „KÉRDÉS: …”-t ír; a kérdés a válasz alá kerül, és a felhasználó következő
+   üzenete (30 percen belül, ugyanabban a szálban / csatornában) a tisztázás: abból születik (vagy nem) az emlék. */
+export const FUGGO_MS = 30 * 60e3;
+const FUGGO = new Map();
+export function visszakerdes(t) {
+  const m = String(t || '').match(/k[eé]rd[eé]s\s*:\s*(.+)/i); if (!m) return null;
+  let k = m[1].split('\n')[0].replace(/^["„'“*]+|["”'“*]+$/g, '').trim();
+  if (k.length < 8) return null; if (k.length > 220) k = k.slice(0, 218).replace(/\s+\S*$/, '') + '…';
+  return /[?…]$/.test(k) ? k : k + '?';
+}
+export function fuggoBeallit(kulcs, o) { FUGGO.set(kulcs, { ...o, at: Date.now() }); }
+export function fuggoVan(kulcs) { const f = FUGGO.get(kulcs); if (f && Date.now() - f.at > FUGGO_MS) FUGGO.delete(kulcs); return FUGGO.has(kulcs); }
+export function fuggoVesz(kulcs) { if (!fuggoVan(kulcs)) return null; const f = FUGGO.get(kulcs); FUGGO.delete(kulcs); return f; }

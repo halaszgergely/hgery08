@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612202010';
-import * as HM from '../../js/hydramem.js?v=202612202010';
-import * as Kozos from '../../js/hydrakozos.js?v=202612202010';
-import { halo } from './halo.js?v=202612202010';
+import * as Csepp from '../../js/csepp.js?v=202612202116';
+import * as HM from '../../js/hydramem.js?v=202612202116';
+import * as Kozos from '../../js/hydrakozos.js?v=202612202116';
+import { halo } from './halo.js?v=202612202116';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -157,7 +157,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612202010');
+  const core = await import('../../js/core.js?v=202612202116');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -870,16 +870,28 @@ async function kisVege(t, out, d, valasz = true) {
   const usedIds = kisUsed.map(m => m.id); HM.hasznalt(usedIds); kisUsed = [];
   const q = [...all].reverse().find(m => m.t === t && m.local && m.role === 'user')?.text || '';
   // összefoglalóból / áttekintésből nem lesz automatikus emlék (a modell tévedései ne kerüljenek be); kérésre („jegyezd meg”) igen
-  if (!/⏹ \*megállítva\*$/.test(out) && !(HM.osszefoglaloE(q) && !HM.kertEmlek(q)) && !Csepp.regi() && (api.me.reg || (api.me.vendeg && HM.kertEmlek(q))) && (HM.kertEmlek(q) || HM.erdemes(q))) emlekFormal(a, q, usedIds, g);   // önálló mérlegelés csak érdemi üzenetnél   // a Harmat (régi modell) nem alkot emléket   // vendégnél csak kérésre (a keret miatt)
+  if (!/⏹ \*megállítva\*$/.test(out) && !(HM.osszefoglaloE(q) && !HM.kertEmlek(q)) && !Csepp.regi() && (api.me.reg || (api.me.vendeg && HM.kertEmlek(q))) && (HM.kertEmlek(q) || HM.erdemes(q) || HM.fuggoVan('h:' + a.t))) emlekFormal(a, q, usedIds, g);   // önálló mérlegelés csak érdemi üzenetnél   // a Harmat (régi modell) nem alkot emléket   // vendégnél csak kérésre (a keret miatt)
 }
 /* a válasz után: ha kérték („jegyezd meg…”), elmenti; különben a Hydra maga mérlegeli, van-e megjegyzendő tény */
 async function emlekFormal(a, q, usedIds = [], g = null) {
   const vege = txt => { g?.kesz(txt); if (g) { a.gond = gondMent(g.lista); saveHelyi(); } };
   try {
-    const l = await memek(), kert = HM.kertEmlek(q);
-    g?.lep(kert ? 'Megjegyzem, amit kértél…' : 'Mérlegelem, mit érdemes megjegyezni…');
-    const lista = kert ? [`${api.me.name}: „${kert}”`] : HM.emlekMondatok(await Csepp.emlekKivon(api.me.name, q, a.text, kisPeldany));
-    if (!lista.length) return vege('Nem találtam megjegyezni valót');
+    const l = await memek(), kert = HM.kertEmlek(q), f = kert ? null : HM.fuggoVesz('h:' + a.t);
+    g?.lep(kert ? 'Megjegyzem, amit kértél…' : f ? 'Beépítem a válaszodat…' : 'Mérlegelem, mit érdemes megjegyezni…');
+    let lista;
+    if (kert) lista = [`${api.me.name}: „${kert}”`];
+    else if (f) lista = HM.emlekMondatok(await Csepp.emlekTisztaz(api.me.name, f.kerdes, f.valasz, f.aiKerdes, q, kisPeldany), 1);
+    else {
+      const nyers = await Csepp.emlekKivon(api.me.name, q, a.text, kisPeldany), k = HM.visszakerdes(nyers);
+      if (k) {   // bizonytalan: nem talál ki semmit, inkább visszakérdez (a következő üzenet a tisztázás)
+        HM.fuggoBeallit('h:' + a.t, { kerdes: q, valasz: a.text, aiKerdes: k });
+        a.text += `\n\n🧠 ${k}`; saveHelyi();
+        const d = [...thread.querySelectorAll('.msg.ai')].find(x => x._msg === a); if (d) aiDone(d, a.text);
+        return vege('Kérdésem van, mielőtt megjegyezném');
+      }
+      lista = HM.emlekMondatok(nyers);
+    }
+    if (!lista.length) return vege(f ? 'A válaszod alapján nem jegyzek meg semmit' : 'Nem találtam megjegyezni valót');
     const uj = [], ids = [], valt = [];
     // mély gondolkodásban a Hydra mérlegeli: új emlék, vagy egy meglévő felülírása / összevonása (információvesztés nélkül)
     const dont = HM.mely() && kisPeldany && !api.me.vendeg ? (x, r) => Csepp.emlekDont(x, r, { m: kisPeldany }) : null;

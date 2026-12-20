@@ -424,7 +424,8 @@ export async function emlekKivon(nev, kerdes, valasz, m = null) {
     + 'Van ebben valami új, ami később is tartósan hasznos? (tény, vélemény, ízlés, terv, esemény, időpont, kapcsolat – a felhasználóról, másokról, a közösségről, a HGWS-ről vagy a játékokról) '
     + 'Kevesebb, de értékes: legfeljebb EGY dolgot írj (a legfontosabbat), „- ” jellel kezdve, egységes formában: „Név + állítás.” Csak akkor, ha tényleg tartósan fontos – a legtöbb beszélgetésből nem kell emlék. '
     + 'Alapból egy rövid mondat (5–20 szó); hosszabb csak akkor, ha maga a tény összetett (pl. több időpont vagy szabály). Ne írd le, miről beszélgettetek vagy mit kérdezett – csak magát a tényt. '
-    + 'Minden fontos részlet (név, időpont, szám) maradjon benne, harmadik személyben (pl. „- Levi kedvenc játéka a Kohóvár.”). Ha nincs igazán értékes új tény (csak köszönés, kérdés, általános tudás, átmeneti dolog), írd: NINCS.';
+    + 'Minden fontos részlet (név, időpont, szám) maradjon benne, harmadik személyben (pl. „- Levi kedvenc játéka a Kohóvár.”). Ha nincs igazán értékes új tény (csak köszönés, kérdés, általános tudás, átmeneti dolog), írd: NINCS. '
+    + 'Ha van megjegyzendő tény, de nem vagy biztos benne (nem egyértelmű, kire vagy mire vonatkozik, hiányzik egy fontos részlet, vagy lehet, hogy csak vicc / feltételezés), ne találgass: emlék helyett írd ezt: „KÉRDÉS: <egy rövid, konkrét kérdés a felhasználónak>”.';
   try {
     return await kizar(async () => {
       const mm = m || w; if (!mm) return '';
@@ -432,6 +433,21 @@ export async function emlekKivon(nev, kerdes, valasz, m = null) {
       return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim();
     });
   } catch (e) { console.warn('Hydra emlékformálás:', e); return ''; }
+}
+/* a Hydra korábban visszakérdezett egy bizonytalan emléknél – most a felhasználó válaszával együtt dönt (újabb kérdés már nincs) */
+export async function emlekTisztaz(nev, kerdes, valasz, aiKerdes, felelet, m = null) {
+  if (!m && !w) return '';
+  const u = `Beszélgetés:\n${nev}: ${String(kerdes).replace(/@Hydra\b/gi, '').slice(0, 500)}\nHydra: ${String(valasz).slice(0, 500)}\n`
+    + `Hydra kérdése (mielőtt megjegyezné): ${String(aiKerdes).slice(0, 200)}\n${nev} válasza: ${String(felelet).replace(/@Hydra\b/gi, '').slice(0, 500)}\n\n`
+    + 'A válasz alapján most már egyértelmű a tény? Ha igen, írd le EGY mondatban, „- ” jellel kezdve, harmadik személyben, minden fontos részlettel („Név + állítás.”). '
+    + 'Ha a felhasználó szerint nem igaz, nem fontos, vagy csak vicc volt, illetve még mindig nem egyértelmű, írd: NINCS. Kérdést most már ne írj.';
+  try {
+    return await kizar(async () => {
+      const mm = m || w; if (!mm) return '';
+      const r = await mm.createChatCompletion({ messages: [{ role: 'system', content: 'Egy közösségi oldal AI-jának emlékezetét kezeled: csak pontos, a felhasználó által megerősített tényt jegyzel meg.' }, { role: 'user', content: u }], max_tokens: 160, temperature: 0, top_p: 0.9 });
+      return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim();
+    });
+  } catch (e) { console.warn('Hydra emlék-tisztázás:', e); return ''; }
 }
 const tisztit = s => String(s || '').replace(/@(?:Hydra|Harmat)\b/gi, '').replace(/\s+/g, ' ').trim();
 /* hist: [{ nev, text, ai }] – a csatorna utolsó néhány üzenete (a legutolsó a kérdés)
