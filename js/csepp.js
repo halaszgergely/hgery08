@@ -187,10 +187,23 @@ export async function emlekFeldolgoz(kerdes, lista, o = {}) {
     }
   } catch (e) { console.warn('Hydra – emlékfeldolgozás:', e); }
   let ki = [...new Set(jegyz)].join('\n');
-  if (ki.length > osszMax()) {
-    o.g?.lep('Tömörítem a jegyzeteket…');
-    try { const t = await hiv('Jegyzeteket tömörítesz egy kérdéshez, információvesztés nélkül.', `Kérdés: ${q}\n\nJegyzetek:\n${ki.slice(0, mobil() ? 2400 : 6000)}\n\nVond össze az ismétlődőket, és írd ki pontokba („- ” jellel), legfeljebb ${Math.round(osszMax() / 6)} szóban. Minden név, szám és időpont maradjon meg.`, mobil() ? 320 : 900); if (t.length > 20) ki = o.tiltFn ? t.split('\n').filter(s => !o.tiltFn(s)).join('\n') : t; } catch (e) { console.warn(e); }
-    o.g?.kesz('Jegyzetek tömörítve');
+  // tömörítés körökben: a jegyzeteket darabokra bontja, mindegyiket sűríti, amíg az egész be nem fér (sok témánál több kör is lehet)
+  const DARAB = mobil() ? 2400 : 6000;
+  for (let kor = 1; ki.length > osszMax() && kor <= 4; kor++) {
+    const darabok = []; let d = '';
+    for (const s of ki.split('\n')) { if (d && d.length + s.length > DARAB) { darabok.push(d); d = ''; } d += (d ? '\n' : '') + s; }
+    if (d) darabok.push(d);
+    const cel = Math.max(40, Math.round(osszMax() / 6 / darabok.length * (darabok.length > 1 ? 1.6 : 1))), uj = [];
+    for (let i = 0; i < darabok.length; i++) {
+      o.g?.lep(`Tömörítem a jegyzeteket (${kor}. kör, ${i + 1}/${darabok.length})…`);
+      try {
+        const t = await hiv('Jegyzeteket tömörítesz egy kérdéshez, információvesztés nélkül.', `Kérdés: ${q}\n\nJegyzetek:\n${darabok[i]}\n\nVond össze az ismétlődőket, és írd ki pontokba („- ” jellel), legfeljebb ${cel} szóban. Minden név, szám és időpont maradjon meg.`, mobil() ? 320 : 900);
+        uj.push(t.length > 20 ? (o.tiltFn ? t.split('\n').filter(s => !o.tiltFn(s)).join('\n') : t) : darabok[i].slice(0, Math.round(osszMax() / darabok.length)));
+      } catch (e) { console.warn(e); uj.push(darabok[i].slice(0, Math.round(osszMax() / darabok.length))); }
+    }
+    const elozo = ki.length; ki = uj.join('\n');
+    o.g?.kesz(`Jegyzetek tömörítve (${kor}. kör)`);
+    if (ki.length >= elozo * 0.9) break;   // nem lett rövidebb – nem pörgünk tovább
   }
   return ki.slice(0, osszMax());
 }
