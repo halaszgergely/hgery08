@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612212034';
-import * as HM from '../../js/hydramem.js?v=202612212034';
-import * as Kozos from '../../js/hydrakozos.js?v=202612212034';
-import { halo } from './halo.js?v=202612212034';
+import * as Csepp from '../../js/csepp.js?v=202612212048';
+import * as HM from '../../js/hydramem.js?v=202612212048';
+import * as Kozos from '../../js/hydrakozos.js?v=202612212048';
+import { halo } from './halo.js?v=202612212048';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612212034');
+  const core = await import('../../js/core.js?v=202612212048');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1430,7 +1430,7 @@ function uiTemak() {
 }
 function memSor(m) {
   const { fel, le } = HM.pontok(m), kot = Object.keys(m.k || {}).length;
-  return `<div class="memrow${HM.kiesett(m) ? ' ki' : ''}" data-id="${esc(m.id)}"><div><p>${esc(m.text)}</p><span>${m.vendeg ? '<b class="vendeg">vendég</b> ' : ''}${esc(m.nev || '?')} · ${m.ai === 'neptun' ? '🔱 Neptun formálta' : m.src === 'kert' ? 'kérésre' : 'saját döntés'} · ${nap(m.atMs || Date.now())} · 👍 ${fel} · 👎 ${le} · ${m.uses || 0}× használva${kot ? ` · ${kot} kötés` : ''}</span></div>${api.me.mod ? '<button class="pill" data-del>🗑</button>' : ''}</div>`;
+  return `<div class="memrow${HM.kiesett(m) ? ' ki' : ''}" data-id="${esc(m.id)}"><div><p>${esc(m.text)}</p><span>${m.vendeg ? '<b class="vendeg">vendég</b> ' : ''}${esc(m.nev || '?')} · ${m.ai === 'neptun' ? '🔱 Neptun formálta' : m.src === 'kert' ? 'kérésre' : 'saját döntés'} · ${nap(m.atMs || Date.now())} · 👍 ${fel} · 👎 ${le} · ${m.uses || 0}× használva${kot ? ` · ${kot} kötés` : ''}</span></div>${api.me.mod ? '<button class="pill" data-medit title="Szerkesztés">✏️</button><button class="pill" data-del>🗑</button>' : ''}</div>`;
 }
 function memRender() {
   $('#memDb').textContent = mems.length ? mems.length + ' emlék' : '';
@@ -1448,7 +1448,7 @@ function memRender() {
   if (q) { const l = HM.rangsor(mems, q, { mind: true }); $('#memList').innerHTML = l.length ? l.slice(0, 300).map(memSor).join('') : '<div class="amnote">Nincs találat.</div>'; return; }
   const T = uiTemak(), srt = l => [...l].sort((a, b) => netto(b) - netto(a) || (b.atMs || 0) - (a.atMs || 0));
   if (!temaNyit) temaNyit = new Set(T.slice(0, 3).map(t => t.nev));
-  $('#memList').innerHTML = T.map(t => `<details class="tema${t.egyeb ? ' egyeb' : ''}" data-t="${esc(t.nev)}"${temaNyit.has(t.nev) ? ' open' : ''}><summary><b>${t.kezi ? '📌 ' : ''}${esc(t.nev)}</b><span>${t.l.length}</span>${api.me.mod && t.kezi ? `<button class="hedit" data-hedit="${esc(t.id)}">✏️</button>` : ''}${api.me.mod ? `<button class="tdel" data-tdel="${esc(t.nev)}" title="Az egész téma törlése">🗑</button>` : ''}</summary>${srt(t.l).map(memSor).join('')}</details>`).join('');
+  $('#memList').innerHTML = T.map(t => `<details class="tema${t.egyeb ? ' egyeb' : ''}" data-t="${esc(t.nev)}"${temaNyit.has(t.nev) ? ' open' : ''}><summary><b>${t.kezi ? '📌 ' : ''}${esc(t.nev)}</b><span>${t.l.length}</span>${api.me.mod && t.kezi ? `<button class="hedit" data-hedit="${esc(t.id)}">✏️</button>` : api.me.mod && !t.egyeb ? `<button class="hedit" data-tedit="${esc(t.nev)}" title="Átnevezés / halmazzá alakítás">✏️</button>` : ''}${api.me.mod ? `<button class="tdel" data-tdel="${esc(t.nev)}" title="Az egész téma törlése">🗑</button>` : ''}</summary>${srt(t.l).map(memSor).join('')}</details>`).join('');
 }
 let temaNyit = null;
 $('#memList').addEventListener('toggle', e => { const d = e.target.closest?.('details.tema'); if (!d || !temaNyit) return; d.open ? temaNyit.add(d.dataset.t) : temaNyit.delete(d.dataset.t); }, true);
@@ -1746,7 +1746,7 @@ $('#memBtn').onclick = memNyit; $('#memBtnM').onclick = memNyit;
 let NY = null, nyhKesz = false;
 const nyhNyitva = () => !$('#nyh').hidden;
 function nyhRajz() {
-  if (!NY) NY = halo($('#nyhCv'), { szovegNelkul: true });
+  if (!NY) NY = halo($('#nyhCv'), { onValaszt: nyhInfo });
   const T = NY.adat(mems, HM.szomszedsag(mems), uiTemak());
   if (NY.mod !== haloMod()) NY.modValt(haloMod());
   for (const b of $('#nyhMod').children) b.classList?.toggle('on', b.dataset?.m === NY.mod);
@@ -1782,6 +1782,12 @@ function miniFrissit(elozo) {
 const miniVillant = ids => { if (miniOn() && MINI && ids?.length) MINI.villant(ids); };
 $('#miniBtn').onclick = () => { store.set(MINI_K, miniOn() ? '0' : '1'); miniAllit(); };
 $('#mini').onclick = () => nyhNyit();
+function nyhInfo(id) {
+  const m = mems.find(x => x.id === id), el = $('#nyhInfo'); if (!el) return;
+  if (!m) { el.hidden = true; el.innerHTML = ''; return; }
+  const { fel, le } = HM.pontok(m), tn = (uiUtolso || []).find(t => !t.egyeb && t.l.some(x => x.id === id))?.nev || '';
+  el.hidden = false; el.innerHTML = `<div class="memrow"><div><p>${esc(m.text)}</p><span>${esc(tn)}${tn ? ' · ' : ''}👍 ${fel} · 👎 ${le} · ${m.uses || 0}× használva</span></div></div>`;
+}
 function nyhFrissit(elozo) {
   if (!nyhNyitva()) return;
   const regi = new Map((elozo || []).map(m => [m.id, m.uses || 0]));
@@ -1819,13 +1825,14 @@ async function temaTorol(nev, b) {
   for (const id of ids) { try { await api.memDel(id); n++; } catch (err) { console.warn(err); } }
   b.disabled = false; toast(`🗑 „${nev}” téma törölve (${n} emlék)`); if (H?.fokusz === nev) H.temara(nev); memRender();
 }
-function temaGomb() { const b = $('#temaDel'), f = H?.fokusz; b.hidden = !api.me.mod || !f; if (f && !b.classList.contains('bad')) b.textContent = `🗑 „${f}” téma törlése (${temaIds(f).length})`; }
+function temaGomb() { const b = $('#temaDel'), f = H?.fokusz; b.hidden = !api.me.mod || !f; $('#temaEdit').hidden = b.hidden; if (f) $('#temaEdit').dataset.t = f; if (f && !b.classList.contains('bad')) b.textContent = `🗑 „${f}” téma törlése (${temaIds(f).length})`; }
 $('#temaDel').onclick = e => temaTorol(H?.fokusz, e.currentTarget);
+$('#temaEdit').onclick = e => temaSzerk(e.currentTarget.dataset.t);
 /* kézi halmaz (moderátor): név, kulcsszavak, prioritás – a beillő emlékek automatikusan bekerülnek */
 let hSzerk = null;
-function halmazNyit(id) {
+function halmazNyit(id, elo = null) {
   const h = id ? HM.halmazok().find(x => x.id === id) : null; hSzerk = h?.id || null;
-  $('#hNev').value = h?.nev || ''; $('#hKw').value = (h?.kw || []).join(', '); $('#hPrio').value = String(h?.prio || 3);
+  $('#hNev').value = h?.nev || elo?.nev || ''; $('#hKw').value = (h?.kw || elo?.kw || []).join(', '); $('#hPrio').value = String(h?.prio || 3);
   $('#hTorol').hidden = !h; $('#hTorol').classList.remove('bad'); $('#hTorol').textContent = 'Halmaz törlése'; $('#hMsg').textContent = '';
   $('#halmazP').hidden = false; $('#hNev').focus();
 }
@@ -1844,11 +1851,39 @@ $('#hTorol').onclick = async () => {
   try { await api.halmazDel(hSzerk); $('#halmazP').hidden = true; hSzerk = null; memRender(); toast('Halmaz törölve'); } catch (e) { console.warn(e); $('#hMsg').textContent = 'Nem sikerült törölni.'; }
 };
 $('#memList').addEventListener('click', e => { const h = e.target.closest('[data-hedit]'); if (!h) return; e.preventDefault(); e.stopPropagation(); halmazNyit(h.dataset.hedit); }, true);
+$('#memList').addEventListener('click', e => { const h = e.target.closest('[data-tedit]'); if (!h) return; e.preventDefault(); e.stopPropagation(); temaSzerk(h.dataset.tedit); }, true);
+/* automatikus téma szerkesztése: kézi halmazzá válik (a megadott névvel, a téma leggyakoribb kulcsszavaival, állítható prioritással) */
+function temaSzerk(nev) {
+  const t = (uiUtolso || uiTemak()).find(x => x.nev === nev); if (!t) return;
+  if (t.kezi) return halmazNyit(t.id);
+  // a leggyakoribb szótövek – a szövegben előforduló teljes szóalakkal (olvashatóbb, és a halmaz ugyanúgy illeszti)
+  const db = new Map(), alak = new Map();
+  for (const m of t.l) { const lat = new Set(); for (const sz of String(m.text).match(/[\p{L}\d-]{3,}/gu) || []) { const s = HM.kulcsok(sz)[0]; if (!s || lat.has(s)) continue; lat.add(s); db.set(s, (db.get(s) || 0) + 1); const a = alak.get(s) || new Map(); a.set(sz.toLowerCase(), (a.get(sz.toLowerCase()) || 0) + 1); alak.set(s, a); } }
+  const kw = [...db].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([s]) => [...alak.get(s)].sort((a, b) => b[1] - a[1])[0][0]);
+  halmazNyit(null, { nev: t.nev, kw }); if (memNezet !== 'lista') $('#halmazP').scrollIntoView?.({ block: 'nearest' });
+}
 $('#memList').addEventListener('click', e => { const b = e.target.closest('[data-tdel]'); if (!b) return; e.preventDefault(); e.stopPropagation(); temaTorol(b.dataset.tdel, b); }, true);
 $('#mem').onclick = async e => {
   if (e.target.id === 'mem' || e.target.id === 'memBezar') { $('#mem').hidden = true; H?.stop(); return; }
   const n = e.target.closest('#memSeg button'); if (n) { memNezet = n.dataset.n; memRender(); return; }
   const nb = e.target.closest('[data-nb]'); if (nb) { H?.valaszt(nb.dataset.nb); return; }
+  // ✏️ emlék szerkesztése (moderátor): a sor helyben szerkeszthetővé válik
+  const me = e.target.closest('[data-medit]');
+  if (me) {
+    const row = me.closest('[data-id]'), m = mems.find(x => x.id === row.dataset.id); if (!m || row.querySelector('.medit')) return;
+    row.querySelector('p').outerHTML = `<div class="medit"><textarea rows="3">${esc(m.text)}</textarea><div><button class="pill" data-mm="megse">Mégse</button><button class="pill" data-mm="ment" style="border-color:var(--accent)">Mentés</button></div></div>`;
+    const ta = row.querySelector('textarea'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); return;
+  }
+  const mm = e.target.closest('[data-mm]');
+  if (mm) {
+    const row = mm.closest('[data-id]'), m = mems.find(x => x.id === row.dataset.id);
+    if (mm.dataset.mm === 'megse' || !m) { memRender(); if (H?.sel) memInfo(H.sel); return; }
+    const t = HM.szoKorlat(row.querySelector('textarea').value); if (t.length < 8) return toast('Túl rövid');
+    mm.disabled = true;
+    try { if (t !== m.text) { await api.memFrissit(m.id, { text: t, kw: HM.kulcsok(t) }); m.text = t; m.kw = HM.kulcsok(t); } toast('✏️ Emlék mentve'); memRender(); if (H?.sel) memInfo(H.sel); }
+    catch (err) { console.warn(err); mm.disabled = false; toast('Nem sikerült menteni.'); }
+    return;
+  }
   const b = e.target.closest('[data-del]'); if (!b) return;
   // kétlépcsős törlés (felugró ablak nélkül): első koppintásra „Biztos?”
   if (!b.classList.contains('bad')) { b.classList.add('bad'); b.textContent = 'Biztos?'; setTimeout(() => { if (b.isConnected) { b.classList.remove('bad'); b.textContent = '🗑'; } }, 3000); return; }

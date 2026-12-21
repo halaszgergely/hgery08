@@ -1,7 +1,7 @@
 // HGWS – barátrendszer: barátkérelem név alapján, privát üzenet csak barátnak.
 // Adat: friends/{a_b} (a két uid ábécérendben) = { users:[a,b], from, to, status:'pending'|'accepted', createdAt, acceptedAt? }
-import { FB, db, $, esc, avatar, isOnline, timeLabel, toast, errText, notify, blip } from './core.js?v=202612212034';
-import { confirmBox, popover, closePop } from './ui.js?v=202612212034';
+import { FB, db, $, esc, avatar, isOnline, timeLabel, toast, errText, notify, blip } from './core.js?v=202612212048';
+import { confirmBox, popover, closePop } from './ui.js?v=202612212048';
 
 let C = null;
 export const F = new Map();            // másik uid → kapcsolat dokumentum
