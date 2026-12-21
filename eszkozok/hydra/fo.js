@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612212212';
-import * as HM from '../../js/hydramem.js?v=202612212212';
-import * as Kozos from '../../js/hydrakozos.js?v=202612212212';
-import { halo } from './halo.js?v=202612212212';
+import * as Csepp from '../../js/csepp.js?v=202612220031';
+import * as HM from '../../js/hydramem.js?v=202612220031';
+import * as Kozos from '../../js/hydrakozos.js?v=202612220031';
+import { halo } from './halo.js?v=202612220031';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612212212');
+  const core = await import('../../js/core.js?v=202612220031');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -235,8 +235,9 @@ async function fireApi() {
         if (!notify || e.code !== 'permission-denied') throw e;
         try { await commit([core.OWNER_UID]); } catch (e2) { if (e2.code !== 'permission-denied') throw e2; await commit([]); }
       }
-      if (notify && NTFY_TEMA) fetch('https://ntfy.sh/' + NTFY_TEMA, { method: 'POST', body: short,
-        headers: { Title: 'Hydra - ' + name.normalize('NFD').replace(/[^\x20-\x7e]/g, ''), Tags: 'droplet', Click: 'https://hgery08.hu/#/eszkozok/hydra' } }).catch(() => {});
+      // adatvédelem: a telefonos értesítésben nincs se név, se üzenetszöveg (az ntfy-téma neve a nyilvános kódban van, bárki feliratkozhatna rá)
+      if (notify && NTFY_TEMA) fetch('https://ntfy.sh/' + NTFY_TEMA, { method: 'POST', body: 'Uj uzenet erkezett',
+        headers: { Title: 'Hydra', Tags: 'droplet', Click: 'https://hgery08.hu/#/eszkozok/hydra' } }).catch(() => {});
     },
     watchMine(cb) {
       // csak akkor szól először, ha a fő dokumentum és az üzenetek is megjöttek

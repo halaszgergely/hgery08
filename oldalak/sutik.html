@@ -9,15 +9,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../css/jogi.css?v=202611301040">
+<link rel="stylesheet" href="../css/jogi.css?v=202612220031">
 </head>
 <body>
 <header class="top"><a class="logo" href="../#/"><img src="../img/logo.webp" alt="">HGWS</a><a class="back" href="../#/">← Vissza az oldalra</a></header>
 <main>
 <h1>Sütik és helyi tárolás</h1>
-<p class="meta">Hatályos: 2026. november 30-tól · www.hgery08.hu</p>
+<p class="meta">Hatályos: 2026. december 22-től · www.hgery08.hu</p>
 
-<div class="box"><b>Röviden:</b> nem használunk reklám-, követő- vagy analitikai sütiket. Csak olyan adatot tárolunk a böngésződben, ami az oldal működéséhez kell (belépve maradás, beállítások, játékmentések). Ezért nincs „Elfogadom” süti-ablak sem – ezekhez a jogszabály szerint nem kell hozzájárulás.</div>
+<div class="box"><b>Röviden:</b> nem használunk reklám-, követő- vagy analitikai sütiket. Csak olyan adatot tárolunk a böngésződben, ami az oldal működéséhez kell (belépve maradás, beállítások, játékmentések, az AI helyben futó modellje és beszélgetései). Ezért nincs „Elfogadom” süti-ablak sem – ezekhez a jogszabály szerint nem kell hozzájárulás.</div>
 
 <h2>Mit tárolunk a böngésződben?</h2>
 <div class="tw"><table>
@@ -26,6 +26,9 @@
 <tr><td><code>firestore/…</code> (IndexedDB)</td><td>Firebase (Google)</td><td>adatbázis-gyorsítótár, hogy az oldal gyorsabb legyen és rossz kapcsolatnál is működjön</td><td>amíg nem törlöd a böngészőadatokat</td></tr>
 <tr><td><code>firebase-heartbeat-database</code> (IndexedDB)</td><td>Firebase (Google)</td><td>az SDK technikai működése</td><td>amíg nem törlöd a böngészőadatokat</td></tr>
 <tr><td><code>hgws_*</code> (localStorage)</td><td>HGWS</td><td>beállítások és kényelmi funkciók: hangerő, összecsukott panelek, játékok legjobb eredményei és mentései, olvasottsági jelölések</td><td>amíg nem törlöd a böngészőadatokat</td></tr>
+<tr><td><code>hgws_hydra_*</code> (localStorage)</td><td>HGWS</td><td>a böngésződben futó AI-okkal (Hydra, Harmat) folytatott beszélgetések és az AI beállításai – ezek nem kerülnek a szerverre</td><td>amíg nem törlöd a beszélgetést vagy a böngészőadatokat</td></tr>
+<tr><td>AI-modellek fájljai (a böngésző saját fájltárolója és gyorsítótára)</td><td>HGWS</td><td>a Hydra, a Harmat és a feliratozó beszédfelismerő modellje (kb. 1–3 GB), hogy ne kelljen minden alkalommal újra letölteni; csak akkor töltődik le, ha elindítod</td><td>amíg nem törlöd a böngészőadatokat</td></tr>
+<tr><td>az online eszközök mentései (localStorage, IndexedDB)</td><td>HGWS</td><td>pl. a kiadás-elszámoló csoportjai, a kódjátszótér projektjei, a kvízeid, a PLC-programjaid, az útvonalaid, a legutóbb megadott település</td><td>amíg nem törlöd a böngészőadatokat</td></tr>
 <tr><td>Service worker gyorsítótár</td><td>HGWS</td><td>az oldal telepíthető alkalmazásként működik; csak az „offline” hibaoldalt és a logót tárolja</td><td>amíg nem törlöd a böngészőadatokat</td></tr>
 <tr><td><code>__cf_bm</code> és hasonló sütik</td><td>Cloudflare</td><td>robotok és támadások kiszűrése</td><td>legfeljebb 30 perc</td></tr>
 </table></div>
@@ -34,11 +37,13 @@
 <ul>
 <li><b>Google Fonts:</b> a betűtípusokat a Google szervereiről töltjük be, ehhez a böngésződ elküldi az IP-címedet a Google-nek. Sütit nem tesz.</li>
 <li><b>YouTube-videók:</b> ha egy videó YouTube-ról jön, adatvédelmi módban (youtube-nocookie.com) ágyazzuk be. A YouTube a lejátszás elindításakor saját adatokat tárolhat a böngésződben – erről a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google adatvédelmi irányelvei</a> szólnak.</li>
+<li><b>AI-modellek és programkönyvtárak:</b> a helyben futó AI-ok és a feliratozó modelljét a böngésződ a Hugging Face, egyes programkönyvtárakat a jsDelivr és a cdnjs kiszolgálóiról tölti le. Ehhez elküldi nekik az IP-címedet; sütit nem tesznek.</li>
+<li><b>Időjárás és térkép:</b> a „Locsoljak ma?”, az öntözési kalkulátor és az útvonaltervező az Open-Meteo, illetve az OpenStreetMap, a Photon és az OSRM kiszolgálóitól kér adatot a megadott hely alapján. A pontos helyzetedet csak akkor használják, ha a böngésző kérdésére engedélyezed.</li>
 <li><b>Partneroldalak:</b> ha egy külső linkre kattintasz, az ottani oldal saját sütiket használhat.</li>
 </ul>
 
 <h2>Hogyan törölheted?</h2>
-<p>Az összes fent említett adatot a böngésződ beállításaiban törölheted („Böngészési adatok törlése” / „Webhelyadatok”). Ilyenkor ki leszel léptetve, és a böngészőben tárolt játékmentések, beállítások elvesznek – a fiókodhoz kötött adatok (üzenetek, ranglista, saját lista) megmaradnak.</p>
+<p>Az összes fent említett adatot a böngésződ beállításaiban törölheted („Böngészési adatok törlése” / „Webhelyadatok”). Ilyenkor ki leszel léptetve, és a böngészőben tárolt játékmentések, beállítások, helyi AI-beszélgetések és a letöltött AI-modellek elvesznek – a fiókodhoz kötött adatok (üzenetek, ranglista, saját lista) megmaradnak.</p>
 
 <p>A személyes adataid kezeléséről bővebben: <a href="adatvedelem.html">Adatvédelmi tájékoztató</a>.</p>
 </main>
