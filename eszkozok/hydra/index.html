@@ -71,6 +71,12 @@ header{display:flex;align-items:center;gap:8px;padding:10px 16px;min-height:54px
 .tarures{color:var(--muted);font-size:13px;margin:6px 0}
 .menu b{display:block;font-weight:600;font-size:14.5px}.menu span{font-size:12.5px;color:var(--muted)}.menu .chk{float:right;color:var(--accent)}
 .ownbar{margin-left:auto;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);color:var(--gold)}
+.minikap{display:inline-flex;align-items:center;gap:6px;margin-left:6px;color:#b9c7da}.minikap .kap{width:24px;height:13px;border-radius:9px;background:#2a3446;position:relative;transition:.2s}.minikap .kap::after{content:'';position:absolute;left:2px;top:2px;width:9px;height:9px;border-radius:50%;background:#8a97ad;transition:.2s}
+.minikap.on{color:#e8f4ff;border-color:rgba(95,216,255,.5)}.minikap.on .kap{background:#1d6fb0}.minikap.on .kap::after{left:13px;background:#fff}
+main{position:relative}#mini{position:absolute;top:62px;right:14px;width:230px;height:230px;border-radius:50%;background:radial-gradient(circle,rgba(14,22,38,.92),rgba(8,13,24,.85));border:1px solid rgba(95,216,255,.25);box-shadow:0 6px 24px rgba(0,0,0,.45);z-index:6;cursor:pointer;overflow:hidden}
+#mini canvas{width:100%;height:100%;display:block;pointer-events:none}
+@media (min-width:821px){main.minion #scroll{padding-right:250px}}
+@media (max-width:820px){#mini{width:128px;height:128px;top:58px;right:8px}.minikap{margin-left:0}}
 #scroll{flex:1;overflow-y:auto}
 .thread{max-width:760px;margin:0 auto;padding:12px 20px 30px}
 .welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56vh;text-align:center}
@@ -370,11 +376,12 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
     <header>
       <div class="mob brand" style="padding:0;font-size:17px"><span class="logo"></span>Hydra</div>
       <span class="ownbar gepdb" id="gepDb" hidden></span><button class="ownbar" id="gepBtn" hidden>🖥️ Gépem megosztása</button>
-      <button class="ownbar" id="haloBtn" title="A Hydra emlékhálója">🕸️ Háló</button>
+      <button class="ownbar" id="haloBtn" title="A Hydra emlékhálója">🕸️ Háló</button><button class="ownbar minikap" id="miniBtn" aria-pressed="false"><span class="kap"></span>Mini háló</button>
       <button class="ownbar" id="memBtnM" hidden>🧠 Emlékek</button>
       <button class="ownbar" id="toAdmin" hidden>👑 Vezérlőpult</button>
       <button class="mob navbtn" style="width:auto" id="newBtnM"><span class="plus">+</span></button>
     </header>
+    <div id="mini" hidden><canvas id="miniCv"></canvas></div>
     <div id="scroll"><div class="thread" id="thread"></div></div>
     <div class="composer-wrap">
       <div class="status" id="status" hidden><span class="dot"></span><span>A Hydra most alacsony víznyomáson üzemel – a válasz kicsit tovább tarthat.</span></div>
@@ -480,5 +487,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612212009"></script>
+<script type="module" src="fo.js?v=202612212011"></script>
 </body></html>

@@ -2,7 +2,7 @@
    Erőtér-elrendezés: az emlékek taszítják egymást, a kötések rugóként húznak (az erősebb kötés rövidebb és erősebb rugó).
    Csomópont: méret = használat + like-ok, szín = szavazatok (zöld: kedvelt, piros: leszavazott, kék: semleges).
    Keresésnél a felgyúlt emlékek világítanak, a kötéseiken impulzusok futnak (ahogy a válaszadás terjedő aktivációja). */
-import { pontok, kiesett } from '../../js/hydramem.js?v=202612212009';
+import { pontok, kiesett } from '../../js/hydramem.js?v=202612212011';
 
 export function halo(cv, o = {}) {
   const ctx = cv.getContext('2d');
@@ -252,14 +252,14 @@ export function halo(cv, o = {}) {
   }
   /* amíg nem mozgatták kézzel: a nézet finoman ráközelít a hálóra (keresésnél a felgyúlt emlékekre) */
   function illeszt() {
-    let l = akt.size ? [...akt.keys()].map(id => byId.get(id)).filter(Boolean) : fokusz ? nodes.filter(n => n.t?.nev === fokusz) : nodes;
-    if (sel && byId.get(sel) && akt.size) l = [...l, byId.get(sel)];
+    let l = o.teljes ? nodes : akt.size ? [...akt.keys()].map(id => byId.get(id)).filter(Boolean) : fokusz ? nodes.filter(n => n.t?.nev === fokusz) : nodes;   // teljes: mindig az egész háló látszik (mini nézet)
+    if (sel && byId.get(sel) && akt.size && !o.teljes) l = [...l, byId.get(sel)];
     if (!l.length || !W) return;
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const n of l) { x0 = Math.min(x0, n.x - n.r); y0 = Math.min(y0, n.y - n.r); x1 = Math.max(x1, n.x + n.r); y1 = Math.max(y1, n.y + n.r); }
     if (mod === 'idovonal' && !akt.size && !fokusz) x0 -= 120;   // a sávok neve balra
     if (mod === 'kor' && !akt.size && !fokusz) { x0 -= 60; x1 += 60; y0 -= 40; y1 += 40; }   // a témanevek a kör szélén
-    const cimkes = akt.size || fokusz, pad = cimkes ? 90 : 40, z = Math.max(.04, Math.min(1.6, Math.min((W - pad * 2) / Math.max(1, x1 - x0), (H - pad * 2) / Math.max(1, y1 - y0))));
+    const cimkes = !o.teljes && (akt.size || fokusz), pad = o.teljes ? 6 : cimkes ? 90 : 40, z = Math.max(.04, Math.min(1.6, Math.min((W - pad * 2) / Math.max(1, x1 - x0), (H - pad * 2) / Math.max(1, y1 - y0))));
     const tx = -(x0 + x1) / 2 * z - (cimkes ? Math.min(90, W * .2) : 0), ty = -(y0 + y1) / 2 * z;   // a feliratok jobbra lógnak: kicsit balra tolva
     cam.z += (z - cam.z) * .08; cam.x += (tx - cam.x) * .08; cam.y += (ty - cam.y) * .08;
   }
