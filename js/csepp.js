@@ -67,6 +67,19 @@ export async function letoltottek() {
   const { CacheManager } = await libLoad(), l = await new CacheManager().list();
   return l.map(e => { const m = ISMERT().find(([x]) => e.name.endsWith(x.file)); return { name: e.name, size: e.size || 0, nev: m ? m[1] : e.name.replace(/^.*?([^/_]+\.gguf)$/, '$1'), modell: m ? m[0].nev : '', kesz: !e.metadata?.originalSize || e.size === e.metadata.originalSize }; });
 }
+/* kézi letöltés (📦 Modellek és futtatás): csak a böngésző tárába kerül, nem töltődik be (nem foglal memóriát) */
+export const LETOLTHETO = () => [['hydra11', KIS_MODELL, 'Hydra 1.1'], ['hydra12', UJ_MODELL, 'Hydra 1.2'], ['harmat', mobil() ? REGI_MOBIL : REGI_MODELL, 'Harmat']];
+export async function modellLetolt(kulcs, prog) {
+  const t = LETOLTHETO().find(x => x[0] === kulcs); if (!t) throw new Error('Ismeretlen modell');
+  const M = t[1], url = `https://huggingface.co/${M.repo}/resolve/main/${M.file}`, L = await libLoad();
+  const p = q => prog?.(q.total ? q.loaded / q.total : 0);
+  if (L.ModelManager?.prototype?.downloadModel) {   // letöltés betöltés nélkül
+    try { await new L.ModelManager().downloadModel(url, { progressCallback: p }); return; } catch (e) { if (/abort/i.test(e?.message || '')) throw e; console.warn('ModelManager letöltés:', e); }
+  }
+  // tartalék: betöltés (ez letölti a tárba), utána azonnal leáll
+  const x = new L.Wllama({ default: BASE + 'wasm/wllama.wasm' }, { suppressNativeLog: true, allowOffline: true });
+  try { await x.loadModelFromHF({ repo: M.repo, file: M.file }, { n_ctx: 512, n_gpu_layers: 0, progressCallback: p }); } finally { try { await x.exit(); } catch (_) {} }
+}
 /* a futó példányt leállítja (ha ugyanazt használná), majd törli a fájlt */
 export async function modellTorol(name) {
   const r = w; w = null; wTip = null; try { await r?.exit(); } catch (_) {}
