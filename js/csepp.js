@@ -98,10 +98,19 @@ export async function duplaAllit(be) { try { localStorage.setItem(DUPLA, be ? '1
 /* kontextus (munkamemória) – ha kell, bővül: a választott méret megmarad (CTX), a gép által bírt felső határ is (CTX_MAX).
    Gépen 8192-ről indul, és 16 384 / 32 768-ra bővülhet; telefonon 2048 → 3072 → 4096. Dupla hossznál legalább a második fokozat. */
 const CTX = 'hgws_hydra_ctx', CTX_MAX = 'hgws_hydra_ctx_max';
+/* kézzel is beállítható (📦 Modellek és futtatás → Kontextus): ilyenkor legalább ekkora; kézzel nagyobb is választható (gépen 64k, telefonon 8k).
+   Ha a gép nem bírja, a betöltés a legnagyobb működő méretre lép vissza (CTX_MAX) – az új kézi választás ezt törli. */
+const CTX_KEZI = 'hgws_hydra_ctx_kezi';
 const meretek = () => mobil() ? [2048, 3072, 4096] : [8192, 16384, 32768];
+export const ctxOpciok = () => mobil() ? [2048, 3072, 4096, 8192] : [8192, 16384, 32768, 65536];
 const lsSzam = k => { try { return +localStorage.getItem(k) || 0; } catch (_) { return 0; } };
-export const ctxFelso = () => Math.min(meretek().at(-1), lsSzam(CTX_MAX) || Infinity);
-export const ctxCel = () => { const M = meretek(); let c = Math.max(M[0], lsSzam(CTX) || 0); if (dupla()) c = Math.max(c, M[1]); return Math.min(c, ctxFelso()); };
+export const ctxKezi = () => lsSzam(CTX_KEZI);
+export const ctxFelso = () => Math.min(Math.max(meretek().at(-1), ctxKezi()), lsSzam(CTX_MAX) || Infinity);
+export const ctxCel = () => { const M = meretek(); let c = Math.max(M[0], lsSzam(CTX) || 0, ctxKezi()); if (dupla()) c = Math.max(c, M[1]); return Math.min(c, ctxFelso()); };
+export async function ctxKeziAllit(n) {
+  try { if (n) { localStorage.setItem(CTX_KEZI, String(n)); localStorage.removeItem(CTX_MAX); } else localStorage.removeItem(CTX_KEZI); } catch (_) {}
+  szintNullaz(); const r = w; w = null; wTip = null; try { await r?.exit(); } catch (_) {}   // a következő válasznál az új mérettel töltődik be
+}
 /* mennyi kell (token) → a legkisebb elég nagy méret, ha a gép bírja; null, ha nem lehet nagyobb */
 export function ctxKovetkezo(kell, most) {
   if (most < meretek()[0]) return null;   // óvatos (visszalépett) szinten fut: ott a kontextus rögzített, újratöltés nem segítene
