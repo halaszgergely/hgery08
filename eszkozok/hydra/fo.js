@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612212020';
-import * as HM from '../../js/hydramem.js?v=202612212020';
-import * as Kozos from '../../js/hydrakozos.js?v=202612212020';
-import { halo } from './halo.js?v=202612212020';
+import * as Csepp from '../../js/csepp.js?v=202612212034';
+import * as HM from '../../js/hydramem.js?v=202612212034';
+import * as Kozos from '../../js/hydrakozos.js?v=202612212034';
+import { halo } from './halo.js?v=202612212034';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612212020');
+  const core = await import('../../js/core.js?v=202612212034');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -343,7 +343,13 @@ async function tarRajz() {
   $('#tarOssz').textContent = (l.length ? mb(l.reduce((s, x) => s + x.size, 0)) : '') + (est?.quota ? ` · szabad hely: ${mb(Math.max(0, est.quota - est.usage))}` : '');
   el.innerHTML = l.length ? l.map(x => `<div class="tarsor"><div><b>${esc(x.nev)}</b><span>${esc(x.modell)}${x.modell ? ' · ' : ''}${mb(x.size)}${x.kesz ? '' : ' · félbemaradt letöltés'}</span></div><button class="pill" data-del="${esc(x.name)}">🗑 Törlés</button></div>`).join('')
     : '<p class="tarures">Nincs letöltött modell.</p>';
+  // kézi letöltés: ami még nincs a tárban
+  const van = new Set(l.filter(x => x.kesz).map(x => x.nev));
+  const hianyzik = Csepp.LETOLTHETO().filter(([, , nev]) => !van.has(nev) && !(nev === 'Harmat' && van.has('Harmat (telefonos)')));
+  if (hianyzik.length) el.innerHTML += `<h4 class="tarcim">Letölthető</h4>` + hianyzik.map(([k, M, nev]) => `<div class="tarsor"><div><b>${esc(nev)}</b><span>${esc(M.nev)} · kb. ${mb(M.mb * 1048576)}</span></div>${letoltes[k] != null ? `<span class="tarprog" data-p="${k}">${Math.round(letoltes[k] * 100)}%</span>` : `<button class="pill" data-le="${k}">⬇ Letöltés</button>`}</div>`).join('');
 }
+const letoltes = {};
+const tarProgRajz = () => { for (const s of document.querySelectorAll('#tarList [data-p]')) s.textContent = Math.round((letoltes[s.dataset.p] || 0) * 100) + '%'; };
 function eszkozRajz() {
   const e = Csepp.eszkoz(); for (const b of $('#eszkozSav').querySelectorAll('[data-e]')) b.classList.toggle('on', b.dataset.e === e);
   const kg = masGepek().length;
@@ -359,6 +365,14 @@ function tarNyit() { $('#tar').hidden = false; eszkozRajz(); tarRajz(); }
 $('#tarBezar').onclick = () => { $('#tar').hidden = true; };
 $('#tar').addEventListener('click', e => { if (e.target.id === 'tar') $('#tar').hidden = true; });
 $('#tarList').onclick = async e => {
+  const le = e.target.closest('[data-le]');
+  if (le) {
+    const k = le.dataset.le; if (letoltes[k] != null) return;
+    letoltes[k] = 0; tarRajz(); let ut = 0;
+    try { await Csepp.modellLetolt(k, f => { letoltes[k] = f; if (Date.now() - ut > 400 && !$('#tar').hidden) { ut = Date.now(); tarProgRajz(); } }); toast('⬇ Letöltve'); }
+    catch (err) { console.warn('letöltés:', err); toast('Nem sikerült letölteni: ' + String(err?.message || err).slice(0, 60)); }
+    delete letoltes[k]; if (!$('#tar').hidden) tarRajz(); return;
+  }
   const b = e.target.closest('[data-del]'); if (!b) return;
   if (busyLocal) return toast('Várd meg, amíg befejezi a választ');
   if (!b.classList.contains('bad')) { b.classList.add('bad'); b.textContent = 'Biztos?'; return; }
