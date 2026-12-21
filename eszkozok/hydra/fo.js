@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612211446';
-import * as HM from '../../js/hydramem.js?v=202612211446';
-import * as Kozos from '../../js/hydrakozos.js?v=202612211446';
-import { halo } from './halo.js?v=202612211446';
+import * as Csepp from '../../js/csepp.js?v=202612211957';
+import * as HM from '../../js/hydramem.js?v=202612211957';
+import * as Kozos from '../../js/hydrakozos.js?v=202612211957';
+import { halo } from './halo.js?v=202612211957';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612211446');
+  const core = await import('../../js/core.js?v=202612211957');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1429,6 +1429,7 @@ function haloRender() {
   const T = H.adat(mems, adj, uiTemak());
   if (H.mod !== haloMod()) H.modValt(haloMod());
   for (const b of $('#memMod').children) b.classList?.toggle('on', b.dataset?.m === H.mod);
+  if (H.kot !== haloKot()) H.kotValt(haloKot()); for (const b of $('#memKot').children) b.classList?.toggle('on', b.dataset?.k === H.kot);
   temaGomb();
   // jelmagyarázat: a témák színes címkéi – koppintásra arra a témára közelít
   $('#memTemak').innerHTML = T.map(t => `<button data-tema="${esc(t.nev)}" class="${H.fokusz === t.nev ? 'on' : ''}" style="--c:${t.szin}"><i></i>${t.kezi ? '📌 ' : ''}${esc(t.nev)} <span>${t.n}</span></button>`).join('');
@@ -1695,6 +1696,7 @@ function nyhRajz() {
   const T = NY.adat(mems, HM.szomszedsag(mems), uiTemak());
   if (NY.mod !== haloMod()) NY.modValt(haloMod());
   for (const b of $('#nyhMod').children) b.classList?.toggle('on', b.dataset?.m === NY.mod);
+  if (NY.kot !== haloKot()) NY.kotValt(haloKot()); for (const b of $('#nyhKot').children) b.classList?.toggle('on', b.dataset?.k === NY.kot);
   const bo = HM.bontas(); for (const b of $('#nyhBontas').children) b.classList?.toggle('on', b.dataset?.b === bo);
   $('#nyhTemak').innerHTML = T.map(t => `<button data-tema="${esc(t.nev)}" class="${NY.fokusz === t.nev ? 'on' : ''}" style="--c:${t.szin}"><i></i>${t.kezi ? '📌 ' : ''}${esc(t.nev)} <span>${t.n}</span></button>`).join('');
   $('#nyhDb').textContent = `${mems.length} emlék · ${T.filter(t => !t.egyeb).length} téma`;
@@ -1724,6 +1726,8 @@ $('#memQ').oninput = memRender;
 $('#memBontas').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; store.set(HM.BONTAS, b.dataset.b); temaNyit = null; memRender(); };
 $('#memTemak').onclick = e => { const b = e.target.closest('[data-tema]'); if (!b || !H) return; H.temara(b.dataset.tema); for (const x of $('#memTemak').children) x.classList.toggle('on', x.dataset.tema === H.fokusz); temaGomb(); };
 /* megjelenítési mód (a böngésző megjegyzi) */
+const HALO_KOT = 'hgws_hydra_halokot', haloKot = () => ['vaz', 'eros', 'mind', 'nincs'].includes(store.get(HALO_KOT)) ? store.get(HALO_KOT) : 'vaz';
+for (const [sav, h] of [['#memKot', () => H], ['#nyhKot', () => NY]]) $(sav).onclick = e => { const b = e.target.closest('[data-k]'); if (!b || !h()) return; store.set(HALO_KOT, b.dataset.k); h().kotValt(b.dataset.k); for (const x of $(sav).children) x.classList.toggle('on', x.dataset?.k === b.dataset.k); };
 const HALO_MOD = 'hgws_hydra_halomod', haloMod = () => ['szigetek', 'szabad', 'kor', 'idovonal', 'nepszeruseg'].includes(store.get(HALO_MOD)) ? store.get(HALO_MOD) : 'szigetek';
 $('#memMod').onclick = e => { const b = e.target.closest('[data-m]'); if (!b || !H) return; store.set(HALO_MOD, b.dataset.m); H.modValt(b.dataset.m); for (const x of $('#memMod').children) x.classList.toggle('on', x.dataset.m === b.dataset.m); };
 /* egész téma törlése (moderátorok): a listában a téma fejlécén, a hálóban a kiemelt témánál – kétlépcsős, felugró ablak nélkül */
