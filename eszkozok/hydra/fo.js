@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612212018';
-import * as HM from '../../js/hydramem.js?v=202612212018';
-import * as Kozos from '../../js/hydrakozos.js?v=202612212018';
-import { halo } from './halo.js?v=202612212018';
+import * as Csepp from '../../js/csepp.js?v=202612212020';
+import * as HM from '../../js/hydramem.js?v=202612212020';
+import * as Kozos from '../../js/hydrakozos.js?v=202612212020';
+import { halo } from './halo.js?v=202612212020';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612212018');
+  const core = await import('../../js/core.js?v=202612212020');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -441,9 +441,17 @@ function aiEl() {
   return d;
 }
 function aiDone(d, text) {
-  d.querySelector('.szov').innerHTML = md(text) + `<div class="actions"><button data-a="copy">⧉ Másolás</button><button data-a="up" title="Jó válasz">👍</button><button data-a="down" title="Rossz válasz">👎</button></div>`;
+  const allt = /⏹ \*megállítva\*$/.test(String(text).trim());
+  d.querySelector('.szov').innerHTML = md(text) + `<div class="actions">${allt ? '<button data-a="ujra" class="ujrainditas">▶ Újraindítás</button>' : ''}<button data-a="copy">⧉ Másolás</button><button data-a="up" title="Jó válasz">👍</button><button data-a="down" title="Rossz válasz">👎</button></div>`;
   for (const b of d.querySelectorAll('.actions button')) b.onclick = () => {
     if (b.dataset.a === 'copy') { navigator.clipboard?.writeText(text); toast('Kimásolva'); return; }
+    if (b.dataset.a === 'ujra') {   // megállított válasz: a csonka válasz törlődik, és ugyanarra a kérdésre újra elindul
+      if (busyLocal) return toast('Még fut egy válasz');
+      const a = d._msg || [...all].reverse().find(m => m.t === cur && m.role === 'ai' && m.local && m.text === text);
+      if (!a || [...all].reverse().find(m => m.t === a.t)?.id !== a.id) return toast('Csak a legutolsó választ lehet újraindítani');
+      helyi = helyi.filter(m => m.id !== a.id); all = all.filter(m => m.id !== a.id); saveHelyi(); d.remove(); lastRole = 'user';
+      kisUjra(a.t); return;
+    }
     const volt = b.classList.contains('on');
     for (const x of d.querySelectorAll('[data-a="up"],[data-a="down"]')) x.classList.remove('on');
     if (!volt) { b.classList.add('on'); toast('Köszönjük a visszajelzést!'); }
