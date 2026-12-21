@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612212050';
-import * as HM from '../../js/hydramem.js?v=202612212050';
-import * as Kozos from '../../js/hydrakozos.js?v=202612212050';
-import { halo } from './halo.js?v=202612212050';
+import * as Csepp from '../../js/csepp.js?v=202612212059';
+import * as HM from '../../js/hydramem.js?v=202612212059';
+import * as Kozos from '../../js/hydrakozos.js?v=202612212059';
+import { halo } from './halo.js?v=202612212059';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612212050');
+  const core = await import('../../js/core.js?v=202612212059');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -408,8 +408,9 @@ $('#melyBtn').onclick = () => { store.set(HM.MELY, HM.mely() ? '0' : '1'); melyR
 const jegyezRajz = () => { const b = $('#jegyezBtn'), on = HM.jegyez(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
 $('#jegyezBtn').onclick = () => { HM.jegyezAllit(!HM.jegyez()); jegyezRajz(); input.focus(); };
 jegyezRajz();
-const duplaRajz = () => { const b = $('#duplaBtn'), on = Csepp.dupla(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
-$('#duplaBtn').onclick = async () => { if (busyLocal) return toast('Várd meg, amíg befejezi a választ'); await Csepp.duplaAllit(!Csepp.dupla()); await kisLeall(); duplaRajz(); toast(Csepp.dupla() ? '📏 Dupla hosszú válaszok' : 'Normál válaszhossz'); };
+/* 📏 válaszhossz: koppintásra 1× → 2× → 3× → 4× → 1× */
+const duplaRajz = () => { const b = $('#duplaBtn'), s = Csepp.szorzo(); b.classList.toggle('on', s > 1); b.setAttribute('aria-pressed', s > 1); b.lastChild.textContent = s > 1 ? `📏 Hossz: ${s}×` : '📏 Hossz: normál'; };
+$('#duplaBtn').onclick = async () => { if (busyLocal) return toast('Várd meg, amíg befejezi a választ'); const H = Csepp.HOSSZOK, s = H[(H.indexOf(Csepp.szorzo()) + 1) % H.length]; await Csepp.duplaAllit(s); await kisLeall(); duplaRajz(); toast(s > 1 ? `📏 ${s}× hosszú válaszok` : 'Normál válaszhossz'); };
 duplaRajz();
 /* Pontosítás: tiltólista – az ezeket tartalmazó emlékek kimaradnak, és a válasz sem tér ki rájuk (közös a csettel) */
 const ELO_NEV = { tema: 'Témák', emlek: 'Emlékek' };
@@ -843,7 +844,7 @@ async function kozosProbal(t) {
   try {
     const kert = Csepp.hydraValasztott(), v = kert === '1.2' && masGepek().some(x => x.v === '1.2') ? '1.2' : '1.1';
     if (kert === '1.2' && v === '1.1') g.info('Nincs Hydra 1.2-es közös gép – az 1.1 válaszol');
-    r = await api.kozosKer({ nev: api.me.name, q, hist, mely: HM.mely(), tilt: HM.tiltLista(), dupla: Csepp.dupla(), melyB: { ...HM.melyBeall(), elo: HM.elohiv() }, v },
+    r = await api.kozosKer({ nev: api.me.name, q, hist, mely: HM.mely(), tilt: HM.tiltLista(), dupla: Csepp.szorzo(), melyB: { ...HM.melyBeall(), elo: HM.elohiv() }, v },
       { felvette: nev => { g.kesz(`${nev} gépe vállalta`); g.lep(`${nev} gépén gondolkodom…`); }, jel: kisAC?.signal });
   } catch (e) { console.warn('Hydra – közös gép:', e); }
   if (kisStop) { g.kesz('Megállítva'); return { out: '', d: null }; }
@@ -860,7 +861,7 @@ async function tavoliGen(req) {
   return Csepp.kizar(async () => {
     const g = new Csepp.Gondolat(null), kerdes = String(req.q || '');
     const { used, sys } = await emlekElo(kerdes, g, w, { mely: !!req.mely, tilt: req.tilt || [], melyB: req.melyB || {}, nev: req.nev, elo: req.melyB?.elo });
-    const alap = Csepp.hosszuKell(kerdes) ? 2400 : 750, maxT0 = Math.min(Csepp.profil().max_tokens, alap * (req.dupla ? 2 : 1));
+    const alap = Csepp.hosszuKell(kerdes) ? 2400 : 750, sz = req.dupla === true ? 2 : Math.max(1, Math.min(16, +req.dupla || 1)), maxT0 = Math.min(Csepp.profil().max_tokens * Math.max(1, sz / Csepp.szorzo()), alap * sz);
     w = await memBovit(w, sys, (req.hist || []).slice(-12), maxT0, g);
     const messages = await Csepp.illeszt(w, sys, (req.hist || []).slice(-12), maxT0), maxT = messages.maxTok || maxT0;
     g.lep('Gondolkodom…');

@@ -1,8 +1,8 @@
 // HGWS – közös nézés (watch party): a házigazda irányítja a lejátszást, mindenki más szinkronban nézi, mellette csevegés
-import { FB, db, $, $$, esc, avatar, timeLabel, toast, errText, notify, isOnline } from './core.js?v=202612212050';
-import { modal } from './ui.js?v=202612212050';
-import * as VP from './vplayer.js?v=202612212050';
-import { ambilight, applyTint } from './fx.js?v=202612212050';
+import { FB, db, $, $$, esc, avatar, timeLabel, toast, errText, notify, isOnline } from './core.js?v=202612212059';
+import { modal } from './ui.js?v=202612212059';
+import * as VP from './vplayer.js?v=202612212059';
+import { ambilight, applyTint } from './fx.js?v=202612212059';
 
 let C = null, gen = 0, cleanup = [];
 export function init(ctx) { C = ctx; }
