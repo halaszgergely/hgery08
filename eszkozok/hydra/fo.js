@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612211957';
-import * as HM from '../../js/hydramem.js?v=202612211957';
-import * as Kozos from '../../js/hydrakozos.js?v=202612211957';
-import { halo } from './halo.js?v=202612211957';
+import * as Csepp from '../../js/csepp.js?v=202612212009';
+import * as HM from '../../js/hydramem.js?v=202612212009';
+import * as Kozos from '../../js/hydrakozos.js?v=202612212009';
+import { halo } from './halo.js?v=202612212009';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612211957');
+  const core = await import('../../js/core.js?v=202612212009');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -210,7 +210,7 @@ async function fireApi() {
     lapokMind: () => HM.lapokMind(FB, db),
     // a moderátorok által a közös gépekre bízott témalapok (hydracfg/lapkeres: { temak: [{ nev, at }] })
     lapKeresWatch: cb => FB.onSnapshot(FB.doc(db, 'hydracfg', 'lapkeres'), s => cb(s.exists() ? s.data().temak || [] : []), () => cb([])),
-    lapKeresIr: temak => FB.setDoc(FB.doc(db, 'hydracfg', 'lapkeres'), { temak: temak.slice(-50) }),
+    lapKeresIr: temak => FB.setDoc(FB.doc(db, 'hydracfg', 'lapkeres'), { temak: temak.slice(0, 200) }),
     halmazMent: d => HM.halmazMent(FB, db, d, u.uid),
     halmazDel: id => HM.halmazTorol(FB, db, id),
     admins: { [core.OWNER_UID]: 'Hgery', [ZERO_UID]: 'Zero' },
@@ -1497,7 +1497,7 @@ function lapReszlRajz() {
   if (!k) { el.innerHTML = '<p class="tarures">Válassz egy témát.</p>'; return; }
   const l = k.startsWith('l:') ? lapok.find(x => x.id === k.slice(2)) : null, t = l ? lapTemak().find(t => HM.lapTemahoz(lapok, t) === l) : lapTemak().find(t => 'l:' !== k && t.nev === k.slice(2));
   const fej = `<div class="lapfej">${l ? `<input id="lapNevIn" value="${esc(l.nev)}" maxlength="80">` : `<b style="flex:1">${esc(t?.nev || '')}</b>`}
-    ${t ? `<button class="pill" id="lapGen">${lapKeresek.some(x => x.nev === t.nev) ? '⏳ Sorban – visszavonás' : l ? '🔄 Frissítés' : '✍️ Lap készítése'}</button>` : ''}${l ? '<button class="pill" id="lapUjF">＋ Új fejezet</button><button class="pill" id="lapDel">🗑 Lap törlése</button>' : ''}</div>
+    ${t ? `<span class="lapall">${lapKeresek.some(x => x.nev === t.nev) ? '⏳ Frissül' : (a => a.mit === 'friss' ? '✅ Naprakész' : '⏳ Sorba kerül')(HM.lapAllapot(l, t))}</span>` : ''}${l ? '<button class="pill" id="lapUjF">＋ Új fejezet</button><button class="pill" id="lapDel">🗑 Lap törlése</button>' : ''}</div>
     <div class="lapuzi" id="lapUzi">${lapFut ? 'Készül…' : t ? `${t.l.length} emlék a témában · író: közös gép · ${(n => n ? n + ' online' : 'most egy sincs online, sorban vár')(masGepek().length)}${lapKeresek.length ? ` · ${lapKeresek.length} lap a sorban` : ''}` : ''}</div>`;
   const resz = (l?.reszek || []).map((r, i) => lapSzerk === i
     ? `<div class="fejezet" data-i="${i}"><input id="fCim" value="${esc(r.cim)}" maxlength="120"><textarea id="fText">${esc(r.text)}</textarea><div style="display:flex;gap:6px"><button class="pill" data-f="ment">Mentés</button><button class="pill" data-f="megse">Mégse</button></div></div>`
@@ -1506,10 +1506,28 @@ function lapReszlRajz() {
 }
 function lapRajz() { lapListaRajz(); lapReszlRajz(); }
 let lapKeresek = [], lapKeresOff = null;
-async function lapNyit() {
-  $('#lapok').hidden = false; await memek();
+function lapFigyelIndit() {
   if (!lapKeresOff) lapKeresOff = api.lapKeresWatch(l => { lapKeresek = l; if (!$('#lapok').hidden && lapSzerk == null) lapRajz(); });
   if (!lapWatchOff) lapWatchOff = api.lapWatch(l => { lapok = l; if (!$('#lapok').hidden && lapSzerk == null) lapRajz(); });
+}
+/* automatikus sorba állítás (moderátorok gépén, 90 mp-enként): minden lap nélküli vagy elavult téma a közös gépek sorába kerül –
+   a moderátor bontása szerint, így az a lap frissül, amit a listában lát. Kézi gombnyomás nem kell. */
+let lapSorIdo = null, lapSorFut = false;
+async function lapAutoSor() {
+  if (!api.me.mod || lapSorFut) return; lapSorFut = true;
+  try {
+    lapFigyelIndit(); await memek(); await new Promise(r => setTimeout(r, 1500));
+    const b = HM.bontas(), van = new Set(lapKeresek.map(x => x.nev));
+    const kell = lapTemak().map(t => ({ t, a: HM.lapAllapot(HM.lapTemahoz(lapok, t), t) })).filter(({ t, a }) => a.mit !== 'friss' && !van.has(t.nev))
+      .sort((x, y) => (y.a.mit === 'nincs') - (x.a.mit === 'nincs') || (y.a.uj || 0) - (x.a.uj || 0));
+    if (kell.length) await api.lapKeresIr([...lapKeresek, ...kell.map(({ t }) => ({ nev: t.nev, bontas: b, at: Date.now() }))]);
+  } catch (e) { console.warn('témalap – automatikus sor:', e); }
+  finally { lapSorFut = false; }
+}
+function lapAutoIndit() { if (lapSorIdo || !api.me.mod) return; setTimeout(lapAutoSor, 15e3); lapSorIdo = setInterval(lapAutoSor, 90e3); }
+async function lapNyit() {
+  $('#lapok').hidden = false; await memek();
+  lapFigyelIndit(); lapAutoSor();
   lapRajz();
 }
 $('#memLap').onclick = lapNyit;
@@ -1936,5 +1954,6 @@ addEventListener('hashchange', () => { if (api) route(); });
   try { api.gepek(l => { gepek = l; gepRajz(); }); } catch (e) { console.warn(e); }
   gepRajz();
   if (api.me.mod) api.betaSzinkron?.();
+  lapAutoIndit();
   if (api.me.beta && store.get('hgws_hydra_ado') === '1') adoValt();
 })();
