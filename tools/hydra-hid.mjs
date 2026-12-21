@@ -3,7 +3,8 @@
 //
 // Mit enged:  GET /health   – fut-e az Ollama, megvan-e a modell
 //             POST /chat    – { messages: [{ role: 'user' | 'assistant', content }] }  →  { text }
-//                             opcionális: persona: 'neptun', system: a vezérlőpulton szerkesztett személyiség (max. 2000 karakter)
+//                             opcionális: persona: 'neptun', system: a vezérlőpulton szerkesztett személyiség (max. 2000 karakter),
+//                             emlek: a közös emlékezetből a kérdéshez előhívott rész (a rendszerutasítás végére kerül)
 // Mit nem:    minden mást. A modell és a korlátok itt vannak rögzítve, a hívó nem adhatja meg.
 //             Az Ollama saját API-ja (modellek törlése, letöltése…) a weboldalról nem érhető el.
 // Csak a saját gépről (127.0.0.1) hallgat, és csak a megengedett oldalról (Origin) jövő kérésre válaszol.
@@ -48,7 +49,9 @@ const hello = () => { try { if (opener && !opener.closed) opener.postMessage({ h
 hello(); setInterval(hello, 5000);
 </script></body></html>`;
 
-const MAX_BODY = 64 * 1024, MAX_MSGS = 16, MAX_CHARS = 4000, MAX_TOKENS = 2000, MAX_SYSTEM = 2000, MAX_VALASZ = 9000;   // válasz: max. 2000 token / 9000 karakter
+// MAX_EMLEK: ennyi karakternyi emléket fogad egy kéréshez (llama.cpp: 16k tokenes ablak; Ollama: 8k, ott kevesebb fér)
+const MAX_EMLEK = (process.env.HYDRA_MOTOR || '').toLowerCase() === 'llama' ? 16000 : 6000;
+const MAX_BODY = 160 * 1024,MAX_MSGS = 16, MAX_CHARS = 4000, MAX_TOKENS = 2000, MAX_SYSTEM = 2000, MAX_VALASZ = 9000;   // válasz: max. 2000 token / 9000 karakter
 
 const SYSTEM = `A neved Hydra. Te vagy a HGWS (Halász Gergely Watering Solutions) weboldal mesterséges intelligenciája, a HGWS saját modellje.
 Helyes, természetes magyarsággal válaszolsz (ha a kérdező más nyelven ír, azon a nyelven), tömören, barátságosan, néha egy kis vizes humorral.
@@ -114,7 +117,10 @@ async function chat(raw) {
   // keep_alive: a modell fél óráig a memóriában marad, hogy a következő válasz ne hidegindítással kezdődjön
   // system: a vezérlőpult „Személyiség” ablakában szerkesztett rendszerutasítás (meta/hydraszem); ha nincs, a fenti alap él
   const sajat = typeof body?.system === 'string' ? body.system.trim().slice(0, MAX_SYSTEM) : '';
-  const all = [{ role: 'system', content: sajat || (body?.persona === 'neptun' ? NEPTUN : SYSTEM) }, ...messages];
+  // emlek: a közös emlékezetből (hydramem, témalapok) a kérdéshez előhívott rész – a vezérlőpult válogatja ki, és a
+  // rendszerutasítás végére kerül (így nem a kérdés 4000 karakteres keretét fogyasztja)
+  const emlek = typeof body?.emlek === 'string' ? body.emlek.trim().slice(0, MAX_EMLEK) : '';
+  const all = [{ role: 'system', content: (sajat || (body?.persona === 'neptun' ? NEPTUN : SYSTEM)) + (emlek ? '\n\n' + emlek : '') }, ...messages];
   const r = LLAMA
     ? await ollama('/v1/chat/completions', { messages: all, max_tokens: MAX_TOKENS, temperature: 0.7, stream: false })
     : await ollama('/api/chat', { model: MODEL, stream: false, keep_alive: '30m', messages: all, options: { num_ctx: 8192, num_predict: MAX_TOKENS, temperature: 0.7 } });
@@ -148,7 +154,8 @@ const server = http.createServer(async (req, res) => {
       const r = await ollama(LLAMA ? '/health' : '/api/tags');
       const ok = r.status === 200 && (LLAMA ? r.json.status === 'ok' : (r.json.models || []).some(m => m.name === MODEL || m.name === MODEL + ':latest'));
       // alap: a beépített személyiségek – a vezérlőpult szerkesztője ebből tölti be az „alap” szöveget
-      return send(200, { ok, alap: { ultra: SYSTEM, neptun: NEPTUN } });
+      // emlekMax: ennyi karakternyi emléket küldhet a vezérlőpult az „emlek” mezőben (régi hídnál nincs ilyen mező)
+      return send(200, { ok, alap: { ultra: SYSTEM, neptun: NEPTUN }, emlekMax: MAX_EMLEK });
     }
     if (req.method === 'POST' && path === '/chat') {
       const raw = await readBody(req);

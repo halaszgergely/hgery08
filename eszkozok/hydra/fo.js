@@ -1138,6 +1138,10 @@ async function setMod(m) {
   if (m === 'ai') aiSweep();
 }
 let hidModell = '', hidAlap = null;   // hidAlap: a hídba épített alap személyiségek { ultra, neptun }
+/* Neptun emlékkerete: ennyi karakternyi emléket + témalapot kap egy kérdéshez (kb. 20 mp feldolgozás a gépen futó modellnek).
+   hidEmlekMax: amennyit a híd fogad az „emlek” mezőben – 0, amíg a híd régi (akkor a régi, 5 emlékes út él). */
+const NEPTUN_EMLEK_KERET = 10000;
+let hidEmlekMax = 0;
 /* A híd elérése. Először közvetlenül (fetch); ha a böngésző ezt nem engedi (Opera, Brave: a weboldal nem hívhatja a
    saját gépet), akkor a hídról betöltött kis reléablakon át, postMessage-dzsel – azt a böngészők nem tiltják. */
 let direkt = Q.has('rele') ? false : null, rele = null, releN = 0;
@@ -1180,7 +1184,7 @@ function openRele() {
 }
 async function aiCheck() {
   let ok = false;
-  if (aiOn) try { const r = await hid('health'); ok = r.ok && r.data?.ok === true; hidModell = String(r.data?.model || '').slice(0, 40); if (r.data?.alap) hidAlap = r.data.alap; } catch (_) {}
+  if (aiOn) try { const r = await hid('health'); ok = r.ok && r.data?.ok === true; hidModell = String(r.data?.model || '').slice(0, 40); if (r.data?.alap) hidAlap = r.data.alap; hidEmlekMax = ok ? Math.max(0, Math.min(+r.data?.emlekMax || 0, NEPTUN_EMLEK_KERET)) : hidEmlekMax; } catch (_) {}
   if (aiOn && ok) store.set('hgws_hydra_rele', direkt === false ? '1' : '0');
   const ch = ok !== aiOk; aiOk = ok; drawAi();
   if (ch && online) beatNow();
@@ -1241,6 +1245,23 @@ async function neptunEmlek(q, hol, nev = '') {
     return '[' + HM.tudat(ml.length) + (l.length ? ' Ehhez a kérdéshez ezek tartoznak:]\n' + l.map(m => '- ' + String(m.text).slice(0, 600)).join('\n') : ' Ehhez a kérdéshez egyik sem illik.]') + '\n\n';
   } catch (_) { return ''; }
 }
+/* Bővített előhívás (ha a híd fogadja az „emlek” mezőt): ugyanazt kapja, amit a böngészőben futó Hydra –
+   részletes / „mit tudsz róla” kérdésnél sok emléket (a keretig), egyébként a legjobb nyolcat, mellé a hiteles témalapokat.
+   Vissza: { elo: a kérdés elé kerülő szöveg (régi híd), emlek: a híd „emlek” mezőjébe kerülő blokk (új híd) } */
+async function neptunEm(q, hol, nev = '') {
+  if (!hidEmlekMax) return { elo: await neptunEmlek(q, hol, nev), emlek: '' };
+  try {
+    const ml = await Promise.race([memek(), new Promise(r => setTimeout(() => r(mems), 3000))]);
+    const nagy = HM.sokKell(ml, q), l = HM.valaszhoz(ml, q, nagy ? { hol, nev, bov: true, max: 80 } : { hol, nev, n: 8 });
+    let lap = '';
+    try { lap = HM.lapBlokk(await Promise.race([api.lapokKerdeshez(q), new Promise(r => setTimeout(() => r([]), 4000))]), q, Math.round(hidEmlekMax * 0.4)).blokk; } catch (e) { console.warn('Neptun témalap:', e); }
+    let blokk = '', maradt = hidEmlekMax - lap.length - 400; const be = [];
+    for (const m of l) { const s = '- ' + String(m.text).slice(0, 600) + '\n'; if (s.length > maradt) break; blokk += s; maradt -= s.length; be.push(m.id); }
+    HM.hasznalt(be);
+    return { elo: '', emlek: HM.tudat(ml.length) + (blokk ? ' A mostani kérdéshez ezek az emlékek tartoznak:\n' + blokk : ' A mostani kérdéshez egyik emlék sem illik.\n') + lap
+      + '\nAmi az emlékekben vagy a témalapokon áll, azt tényként kezeld, és ezekből válaszolj; amit nem tudsz belőlük, azt ne találd ki, inkább mondd meg, hogy erről nincs emléked.' };
+  } catch (e) { console.warn('Neptun emlék:', e); return { elo: '', emlek: '' }; }
+}
 /* Neptun emlékformálása: a válasza után még egyszer megkérdezzük, alaposan gondolja át, mit érdemes megjegyezni
    (ő a legerősebb modellünk) – látja a témához már meglévő emlékeket is, hogy ne ismételjen, hanem pontosítson; legfeljebb 2 emlék.
    Sorban fut (egyszerre egy), hogy ne torlódjon a hídon. */
@@ -1284,12 +1305,12 @@ async function aiqPump() {
       if (Date.now() - ms(q.at) > 10 * 60e3) { api.aiqDone(q.id, { st: 'lejart' }).catch(() => {}); continue; }
       try {
         const ctx = (q.ctx || []).map(c => `${String(c.n || '?').slice(0, 40)}: ${String(c.t || '').slice(0, 600)}`).join('\n');
-        const em = await neptunEmlek(q.q, q.room, q.nev);
+        const E = await neptunEm(q.q, q.room, q.nev), em = E.elo, emB = E.emlek ? { emlek: E.emlek } : {};
         const content = em + (ctx ? `A(z) ${q.kind === 'chan' ? '#' : ''}${q.rn || 'beszélgetés'} szobában az utolsó üzenetek:\n${ctx}\n\n` : '') + `${q.nev || 'Valaki'} ezt írta neked: ${String(q.q).slice(0, 2000)}`;
         // a Hydra oldal Csepp-jének tartaléka: beszélgetésként, a Hydra (Ultra) személyiségével
         const r = q.kind === 'lap'
-          ? await hid('chat', { messages: [...(q.ctx || []).map(c => ({ role: c.n === 'a' ? 'assistant' : 'user', content: String(c.t || '').slice(0, 1500) })), { role: 'user', content: em + String(q.q).slice(0, 2000) }], persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}) })
-          : await hid('chat', { messages: [{ role: 'user', content }], persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}) });
+          ? await hid('chat', { messages: [...(q.ctx || []).map(c => ({ role: c.n === 'a' ? 'assistant' : 'user', content: String(c.t || '').slice(0, 1500) })), { role: 'user', content: em + String(q.q).slice(0, 2000) }], persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}), ...emB })
+          : await hid('chat', { messages: [{ role: 'user', content }], persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}), ...emB });
         const text = r.ok ? String(r.data?.text || '').trim().slice(0, 8800) : '';
         await api.aiqDone(q.id, text ? { st: 'kesz', answer: text } : { st: 'hiba' });
         if (text) neptunFormal(q.nev || 'Valaki', q.q, text, q.room);
@@ -1330,8 +1351,8 @@ async function aiAnswer(c) {
   const list = await mine();
   if (!list.length || list[list.length - 1].role !== 'user') return;
   const messages = list.slice(-12).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: String(m.text).slice(0, 4000) }));
-  const last = messages[messages.length - 1], kerdes = last.content; last.content = (await neptunEmlek(last.content, 'hydra', c.name)) + last.content;
-  const r = await hid('chat', { messages, persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}) });
+  const last = messages[messages.length - 1], kerdes = last.content, E = await neptunEm(kerdes, 'hydra', c.name); last.content = E.elo + last.content;
+  const r = await hid('chat', { messages, persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}), ...(E.emlek ? { emlek: E.emlek } : {}) });
   if (!r.ok) throw new Error('híd: ' + r.status);
   const text = String(r.data?.text || '').trim().slice(0, 4000);
   if (!text || !aiActive()) return;
