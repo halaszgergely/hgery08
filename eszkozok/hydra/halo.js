@@ -2,7 +2,7 @@
    Erőtér-elrendezés: az emlékek taszítják egymást, a kötések rugóként húznak (az erősebb kötés rövidebb és erősebb rugó).
    Csomópont: méret = használat + like-ok, szín = szavazatok (zöld: kedvelt, piros: leszavazott, kék: semleges).
    Keresésnél a felgyúlt emlékek világítanak, a kötéseiken impulzusok futnak (ahogy a válaszadás terjedő aktivációja). */
-import { pontok, kiesett } from '../../js/hydramem.js?v=202612212034';
+import { pontok, kiesett } from '../../js/hydramem.js?v=202612212048';
 
 export function halo(cv, o = {}) {
   const ctx = cv.getContext('2d');
@@ -213,9 +213,11 @@ export function halo(cv, o = {}) {
     for (const n of nodes) {
       const a = vil(n), halv = (vanAkt && !a && n.id !== sel) || !lathato(n) ? .2 : 1, r = n.r * (1 + .35 * a);
       if (a > 0) { ctx.shadowColor = szin(n); ctx.shadowBlur = 8 + 22 * a; }
-      ctx.fillStyle = szin(n, halv); ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
-      // szavazat: zöld gyűrű = kedvelt, piros = leszavazott
-      if (n.fel !== n.le && halv === 1) { ctx.strokeStyle = n.fel > n.le ? 'rgba(90,235,150,.95)' : 'rgba(255,95,85,.95)'; ctx.lineWidth = 1.8 / cam.z; ctx.beginPath(); ctx.arc(n.x, n.y, r + 2.2 / cam.z, 0, 7); ctx.stroke(); }
+      // szavazat: a kedvelt emlék világosabb (a téma színe fehér felé), a leszavazott halványabb – gyűrű nélkül
+      const net = (n.fel || 0) - (n.le || 0), vil2 = net > 0 ? Math.min(.55, .2 + .1 * net) : 0, halv2 = net < 0 ? Math.max(.3, .65 + .1 * net) : 1;
+      if (vil2) { const c = n.t?.rgb || [95, 190, 255], k = x => Math.round(x + (255 - x) * vil2); ctx.fillStyle = `rgba(${k(c[0])},${k(c[1])},${k(c[2])},${n.ki ? halv * .4 : halv})`; }
+      else ctx.fillStyle = szin(n, halv * halv2);
+      ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
       if (n.id === sel || n === hover) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / cam.z; ctx.beginPath(); ctx.arc(n.x, n.y, n.r * (1 + .35 * a) + 4 / cam.z, 0, 7); ctx.stroke(); }
     }
     // feliratok: a kiválasztott, a rámutatott és a legjobban világító néhány
