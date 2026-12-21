@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612212011';
-import * as HM from '../../js/hydramem.js?v=202612212011';
-import * as Kozos from '../../js/hydrakozos.js?v=202612212011';
-import { halo } from './halo.js?v=202612212011';
+import * as Csepp from '../../js/csepp.js?v=202612212018';
+import * as HM from '../../js/hydramem.js?v=202612212018';
+import * as Kozos from '../../js/hydrakozos.js?v=202612212018';
+import { halo } from './halo.js?v=202612212018';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612212011');
+  const core = await import('../../js/core.js?v=202612212018');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1272,7 +1272,13 @@ function neptunFormal(nev, kerdes, valasz, hol) {
   neptunSor = neptunSor.then(async () => {
     try {
       if (!aiActive()) return;
+      const kert = HM.kertEmlek(kerdes); kerdes = HM.elotagNelkul(kerdes);
       const l = await memek(), rokon = HM.valaszhoz(l, kerdes + ' ' + valasz, { n: 8 });
+      if (kert) {   // „jegyezd meg …” (pl. a 📝 kapcsolóval): a kért szöveg kerül be, modell nélkül
+        const text = `${String(nev || 'Valaki').slice(0, 40)}: „${kert}”`;
+        if (!HM.vanMar(l, text)) await api.memAdd({ text, nev: String(nev || 'Valaki').slice(0, 40), src: 'kert', ai: 'neptun', hol: hol || 'hydra', k: HM.kezdoKotesek(l, text, []) });
+        return;
+      }
       // a híd üzenetenként max. 4000 karaktert fogad: előbb az utasítás, utána a (vágott) beszélgetés és a rokon emlékek
       const u = 'Gondold át komolyan: mi az ebből a beszélgetésből, ami hónapok múlva is értékes lesz a közösségnek vagy a tagjainak? '
         + '(tény, vélemény, ízlés, terv, esemény, időpont, kapcsolat, döntés – a felhasználóról, másokról, a közösségről, a HGWS-ről, a játékokról) '
@@ -1525,7 +1531,14 @@ async function lapAutoSor() {
   } catch (e) { console.warn('témalap – automatikus sor:', e); }
   finally { lapSorFut = false; }
 }
-function lapAutoIndit() { if (lapSorIdo || !api.me.mod) return; setTimeout(lapAutoSor, 15e3); lapSorIdo = setInterval(lapAutoSor, 90e3); }
+/* egyszeri takarítás: a korábban „Ezt jegyezd meg:” előtaggal elmentett emlékekből az előtag kikerül */
+let elotagKesz = false;
+async function elotagTakarit() {
+  if (elotagKesz || !api.me.mod) return; elotagKesz = true;
+  try { for (const m of await memek()) { const t = HM.elotagNelkul(m.text); if (t !== m.text && t.trim().length >= 8) await api.memFrissit(m.id, { text: t, kw: HM.kulcsok(t) }); } }
+  catch (e) { console.warn('előtag-takarítás:', e); }
+}
+function lapAutoIndit() { setTimeout(elotagTakarit, 8e3); if (lapSorIdo || !api.me.mod) return; setTimeout(lapAutoSor, 15e3); lapSorIdo = setInterval(lapAutoSor, 90e3); }
 async function lapNyit() {
   $('#lapok').hidden = false; await memek();
   lapFigyelIndit(); lapAutoSor();
