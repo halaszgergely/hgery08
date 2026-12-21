@@ -31,7 +31,7 @@ export const KESZ = [
 
   { id: 'hgws-eszkozok', ikon: '🧰', cim: 'Online eszközeink', mod: 'kviz', ido: 20, k: [
     K('Milyen három választ adhat a „Locsoljak ma?” eszköz?', ['Igen, nem, talán', 'Igen, nem, majd este', 'Most, holnap, soha', 'Reggel, délben, este'], 1),
-    K('Milyen gyakran tehet le egy pixelt egy tag a Pixelvásznon?', ['Másodpercenként', 'Fél percenként', 'Óránként', 'Naponta egyszer'], 1),
+    K('Milyen gyakran tehet le egy pixelt egy tag a Pixelvásznon?', ['3 másodpercenként', 'Percenként', 'Óránként', 'Naponta egyszer'], 0),
     K('Hogyan kezdődnek a HGWS rövid linkjei?', ['hgery08.hu/r/', 'hgery08.hu/x/', 'hgws.hu/l/', 'hgery08.hu/go/'], 1),
     K('Hogy hívják a HGWS saját mesterséges intelligenciáját?', ['Hydra AI', 'Zero AI', 'Locsoló GPT', 'Szilárd AI'], 0),
     K('Hány tengelyes robotkart szimulál a RoboSim?', ['3', '4', '6', '8'], 2),
