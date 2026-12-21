@@ -93,8 +93,11 @@ export async function regiValt(be) { try { be ? localStorage.setItem(REGI, '1') 
 /* telefonon: kisebb kontextus és rövidebb válasz – kevesebb memória, hamarabb kész */
 /* 📏 Dupla hossz (kapcsoló, a böngésző megjegyzi): kétszer akkora válasz – ehhez nagyobb kontextus kell, ezért a modell újratöltődik */
 export const DUPLA = 'hgws_hydra_dupla';
-export const dupla = () => { try { return localStorage.getItem(DUPLA) === '1'; } catch (_) { return false; } };
-export async function duplaAllit(be) { try { localStorage.setItem(DUPLA, be ? '1' : '0'); } catch (_) {} const r = w; w = null; try { await r?.exit(); } catch (_) {} }
+/* válaszhossz-szorzó: 1× (normál) / 2× / 4× / 8× / 16× – a régi „1” (dupla) értéke 2×. Nagy szorzónál a kontextus is nő (akár 64k-ig), hogy a válasz elférjen. */
+export const HOSSZOK = [1, 2, 4, 8, 16];
+export const szorzo = () => { try { const v = localStorage.getItem(DUPLA); return v === '1' ? 2 : HOSSZOK.includes(+v) ? +v : 1; } catch (_) { return 1; } };
+export const dupla = () => szorzo() > 1;
+export async function duplaAllit(x) { const n = x === true ? 2 : x === false ? 1 : HOSSZOK.includes(+x) ? +x : 1; try { localStorage.setItem(DUPLA, n === 1 ? '0' : String(n)); } catch (_) {} const r = w; w = null; try { await r?.exit(); } catch (_) {} }
 /* kontextus (munkamemória) – ha kell, bővül: a választott méret megmarad (CTX), a gép által bírt felső határ is (CTX_MAX).
    Gépen 8192-ről indul, és 16 384 / 32 768-ra bővülhet; telefonon 2048 → 3072 → 4096. Dupla hossznál legalább a második fokozat. */
 const CTX = 'hgws_hydra_ctx', CTX_MAX = 'hgws_hydra_ctx_max';
@@ -105,8 +108,9 @@ const meretek = () => mobil() ? [2048, 3072, 4096] : [8192, 16384, 32768];
 export const ctxOpciok = () => mobil() ? [2048, 3072, 4096, 8192] : [8192, 16384, 32768, 65536];
 const lsSzam = k => { try { return +localStorage.getItem(k) || 0; } catch (_) { return 0; } };
 export const ctxKezi = () => lsSzam(CTX_KEZI);
-export const ctxFelso = () => Math.min(Math.max(meretek().at(-1), ctxKezi()), lsSzam(CTX_MAX) || Infinity);
-export const ctxCel = () => { const M = meretek(); let c = Math.max(M[0], lsSzam(CTX) || 0, ctxKezi()); if (dupla()) c = Math.max(c, M[1]); return Math.min(c, ctxFelso()); };
+const hosszIgeny = () => { const s = szorzo(); if (s <= 1) return 0; const kell = (mobil() ? 1000 : 2400) * s + 3000; return ctxOpciok().find(x => x >= kell) || ctxOpciok().at(-1); };   // a válaszkeret + előzmény + utasítás
+export const ctxFelso = () => Math.min(Math.max(meretek().at(-1), ctxKezi(), hosszIgeny()), lsSzam(CTX_MAX) || Infinity);
+export const ctxCel = () => { const M = meretek(); let c = Math.max(M[0], lsSzam(CTX) || 0, ctxKezi()); if (szorzo() > 1) c = Math.max(c, M[1], hosszIgeny()); return Math.min(c, ctxFelso()); };
 export async function ctxKeziAllit(n) {
   try { if (n) { localStorage.setItem(CTX_KEZI, String(n)); localStorage.removeItem(CTX_MAX); } else localStorage.removeItem(CTX_KEZI); } catch (_) {}
   szintNullaz(); const r = w; w = null; wTip = null; try { await r?.exit(); } catch (_) {}   // a következő válasznál az új mérettel töltődik be
@@ -116,7 +120,7 @@ export function ctxKovetkezo(kell, most) {
   if (most < meretek()[0]) return null;   // óvatos (visszalépett) szinten fut: ott a kontextus rögzített, újratöltés nem segítene
   const n = meretek().find(x => x >= kell && x > most) || meretek().filter(x => x > most).at(-1); return n && n <= ctxFelso() ? n : null; }
 export function ctxBeallit(n) { try { localStorage.setItem(CTX, String(n)); } catch (_) {} }
-export const profil = () => { const d = dupla(), n_ctx = ctxCel(); return mobil() ? { n_ctx, max_tokens: d ? 2000 : 1000, hist: 10 } : { n_ctx, max_tokens: d ? 4800 : 2400, hist: 14 }; };
+export const profil = () => { const s = szorzo(), n_ctx = ctxCel(); return mobil() ? { n_ctx, max_tokens: Math.min(1000 * s, n_ctx - 1500), hist: 10 } : { n_ctx, max_tokens: Math.min(2400 * s, n_ctx - 3000), hist: 14 }; };
 /* a kéréshez szükséges kontextus (rendszerutasítás + előzmény + válaszkeret) */
 export async function igeny(m, system, hist, maxTok) {
   const db = tokSzam(m); let n = await db(system) + maxTok + 64;
@@ -128,7 +132,7 @@ export async function bovitW(n) { ctxBeallit(n); const r = w; w = null; wTip = n
 /* válaszhossz: alapból tömör, de ha a felhasználó hosszabbat / részletesebbet kér (történet, vers, magyarázat…), annyit, amennyi kell */
 const HOSSZU_RE = /r[eé]szletes|hossz(an|abb|[uú])|b[oő]vebb|t[oö]rt[eé]net|mes[eé]|vers|dal(t|szöveg)|fogalmaz|essz[eé]|cikk|le[ií]r[aá]s|magyar[aá]zd|list[aá](t|z)|[oö]sszefoglal|terv(et|ezd)|level?et|sz[oö]veget|minden(t|r[oő]l)|pontokba/i;
 export const hosszuKell = t => HOSSZU_RE.test(String(t || ''));
-export const tokenKeret = t => hosszuKell(t) ? profil().max_tokens : (mobil() ? 420 : 750) * (dupla() ? 2 : 1);
+export const tokenKeret = t => hosszuKell(t) ? profil().max_tokens : (mobil() ? 420 : 750) * szorzo();
 /* az előzményekből annyit küldünk, amennyi a kontextusba belefér (rendszerutasítás + előzmények + a válasz helye) –
    így hosszú beszélgetésnél sem telik be; a legutolsó üzenet mindig megy */
 /* a kérés mindig beférjen a modell kontextusába: a válaszkeret legfeljebb a kontextus fele, és ha a rendszerutasítás

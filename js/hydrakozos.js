@@ -34,7 +34,7 @@ export async function ker(FB, db, d, o = {}) {
   const ref = await FB.addDoc(FB.collection(db, KER), {
     uid: d.uid, nev: String(d.nev || '').slice(0, 40), q: String(d.q).slice(0, 4000),
     hist: (d.hist || []).slice(-12).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 1500) })),
-    mely: !!d.mely, tilt: (d.tilt || []).slice(0, 20).map(x => String(x).slice(0, 60)), dupla: !!d.dupla, melyB: d.melyB || {}, v: d.v === '1.2' ? '1.2' : '1.1', st: 'var', at: FB.serverTimestamp() });
+    mely: !!d.mely, tilt: (d.tilt || []).slice(0, 20).map(x => String(x).slice(0, 60)), dupla: d.dupla === true ? 2 : Math.max(1, Math.min(16, +d.dupla || 1)), melyB: d.melyB || {}, v: d.v === '1.2' ? '1.2' : '1.1', st: 'var', at: FB.serverTimestamp() });
   return new Promise(res => {
     let felvett = false, kesz = false, off = () => {};
     const vege = x => { if (kesz) return; kesz = true; clearTimeout(t1); clearTimeout(t2); off(); FB.deleteDoc(ref).catch(() => {}); res(x); };
