@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612212048';
-import * as HM from '../../js/hydramem.js?v=202612212048';
-import * as Kozos from '../../js/hydrakozos.js?v=202612212048';
-import { halo } from './halo.js?v=202612212048';
+import * as Csepp from '../../js/csepp.js?v=202612212050';
+import * as HM from '../../js/hydramem.js?v=202612212050';
+import * as Kozos from '../../js/hydrakozos.js?v=202612212050';
+import { halo } from './halo.js?v=202612212050';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612212048');
+  const core = await import('../../js/core.js?v=202612212050');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -361,7 +361,22 @@ $('#eszkozSav').onclick = async e => {
   await kisLeall(); await Csepp.eszkozAllit(b.dataset.e); eszkozRajz();
   toast({ auto: 'Futtatás: automatikus', gpu: 'Futtatás: csak videókártyán', cpu: 'Futtatás: csak processzoron', kozos: 'Futtatás: közös gépen, ha van' }[b.dataset.e] + (b.dataset.e === 'kozos' ? '' : ' – a következő válasznál töltődik be'));
 };
-function tarNyit() { $('#tar').hidden = false; eszkozRajz(); tarRajz(); }
+/* kontextus (munkamemória) kézzel: Auto, vagy egy rögzített legkisebb méret – nagyobb = hosszabb előzmény / több emlék fér bele, de több memória */
+const kMeret = n => n >= 1024 ? (n / 1024) + 'k' : String(n);
+async function ctxRajz() {
+  const s = $('#ctxSav'), k = Csepp.ctxKezi(), most = $('#ctxMost');
+  for (const b of [...s.querySelectorAll('button')]) b.remove();
+  most.insertAdjacentHTML('beforebegin', [['0', 'Auto'], ...Csepp.ctxOpciok().map(n => [String(n), kMeret(n)])].map(([v, t]) => `<button data-c="${v}" class="${+v === k ? 'on' : ''}">${t}</button>`).join(''));
+  let fut = 0; try { if (kisPeldany) fut = await Csepp.kontextus(kisPeldany); } catch (_) {}
+  most.textContent = fut ? `most ${kMeret(fut)}` + (k && fut < k ? ' · a gép ennyit bírt' : '') : `következő betöltés: ${kMeret(Csepp.ctxCel())}`;
+}
+$('#ctxSav').onclick = async e => {
+  const b = e.target.closest('[data-c]'); if (!b) return;
+  if (busyLocal) return toast('Várd meg, amíg befejezi a választ');
+  await kisLeall(); await Csepp.ctxKeziAllit(+b.dataset.c); ctxRajz();
+  toast(+b.dataset.c ? `Kontextus: ${kMeret(+b.dataset.c)} – a következő válasznál töltődik be` : 'Kontextus: automatikus');
+};
+function tarNyit() { $('#tar').hidden = false; eszkozRajz(); ctxRajz(); tarRajz(); }
 $('#tarBezar').onclick = () => { $('#tar').hidden = true; };
 $('#tar').addEventListener('click', e => { if (e.target.id === 'tar') $('#tar').hidden = true; });
 $('#tarList').onclick = async e => {

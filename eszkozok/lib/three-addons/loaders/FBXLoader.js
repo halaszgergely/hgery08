@@ -44,8 +44,8 @@ import {
 	VectorKeyframeTrack
 } from 'three';
 
-import * as fflate from '../libs/fflate.module.js?v=202612212048';
-import { NURBSCurve } from '../curves/NURBSCurve.js?v=202612212048';
+import * as fflate from '../libs/fflate.module.js?v=202612212050';
+import { NURBSCurve } from '../curves/NURBSCurve.js?v=202612212050';
 
 /**
  * Loader loads FBX file and generates Group representing FBX scene.
