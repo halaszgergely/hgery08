@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612212009';
-import * as HM from '../../js/hydramem.js?v=202612212009';
-import * as Kozos from '../../js/hydrakozos.js?v=202612212009';
-import { halo } from './halo.js?v=202612212009';
+import * as Csepp from '../../js/csepp.js?v=202612212011';
+import * as HM from '../../js/hydramem.js?v=202612212011';
+import * as Kozos from '../../js/hydrakozos.js?v=202612212011';
+import { halo } from './halo.js?v=202612212011';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612212009');
+  const core = await import('../../js/core.js?v=202612212011');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -557,6 +557,7 @@ function onMine(list, doc) {
   for (const m of list) {
     if (seen.has(m.id)) continue;
     seen.add(m.id); all.push(m);
+    if (m.role === 'ai' && Array.isArray(m.mem)) miniVillant(m.mem.map(x => x?.id || x).filter(x => typeof x === 'string'));
     if (m.t !== cur) continue;
     queue = queue.then(() => {
       const stick = nearBottom() || m.role === 'user';
@@ -654,7 +655,7 @@ async function kisValasz(t) {
 }
 /* a Hydra emlékei: az első használatkor töltődnek be, utána élőben frissülnek */
 let mems = [], memVar = null;
-const memek = () => memVar || (memVar = new Promise(res => { HM.beallit((id, d) => api.memIr(id, d), () => mems); try { api.halmazWatch?.(() => { if (!$('#mem').hidden) memRender(); }); } catch (_) {} try { api.memWatch(l => { const elozo = mems; mems = l || mems; res(mems); if (!$('#mem').hidden) memRender(); nyhFrissit(elozo); }); } catch (_) { res(mems); } }));
+const memek = () => memVar || (memVar = new Promise(res => { HM.beallit((id, d) => api.memIr(id, d), () => mems); try { api.halmazWatch?.(() => { if (!$('#mem').hidden) memRender(); }); } catch (_) {} try { api.memWatch(l => { const elozo = mems; mems = l || mems; res(mems); if (!$('#mem').hidden) memRender(); nyhFrissit(elozo); miniFrissit(elozo); }); } catch (_) { res(mems); } }));
 let kisUsed = [];
 /* gondolatmenet: amíg nincs válasz, a „gondolkodik” jelzőben lépésenként; utána a válasz fölött összecsukva (és a helyi naplóba mentve) */
 let kisGond = null, gondCel = null;
@@ -889,7 +890,7 @@ async function kisVege(t, out, d, valasz = true) {
     lastRole = 'ai'; hideThinking(); toBottom();
   }
   if (!valasz) return;
-  const usedIds = kisUsed.map(m => m.id); HM.hasznalt(usedIds); kisUsed = [];
+  const usedIds = kisUsed.map(m => m.id); HM.hasznalt(usedIds); kisUsed = []; miniVillant(usedIds);
   const q = [...all].reverse().find(m => m.t === t && m.local && m.role === 'user')?.text || '';
   // összefoglalóból / áttekintésből nem lesz automatikus emlék (a modell tévedései ne kerüljenek be); kérésre („jegyezd meg”) igen
   if (!/⏹ \*megállítva\*$/.test(out) && !(HM.osszefoglaloE(q) && !HM.kertEmlek(q)) && !Csepp.regi() && (api.me.reg || (api.me.vendeg && HM.kertEmlek(q))) && (HM.kertEmlek(q) || HM.erdemes(q) || HM.fuggoVan('h:' + a.t) || HM.ujTema(mems, q))) emlekFormal(a, q, usedIds, g);   // önálló mérlegelés csak érdemi üzenetnél   // a Harmat (régi modell) nem alkot emléket   // vendégnél csak kérésre (a keret miatt)
@@ -1720,6 +1721,32 @@ function nyhRajz() {
   $('#nyhDb').textContent = `${mems.length} emlék · ${T.filter(t => !t.egyeb).length} téma`;
   NY.indit();
 }
+/* mini népszerűség-háló a jobb felső sarokban (kapcsolóval, a böngésző megjegyzi): mindig a teljes kört mutatja,
+   a válaszhoz használt és az új emlékek felvillannak; rákattintva a nagy Háló nyílik meg */
+const MINI_K = 'hgws_hydra_mini';
+let MINI = null, miniKesz = false;
+const miniOn = () => store.get(MINI_K) === '1';
+function miniRajz() {
+  if (!miniOn()) return;
+  if (!MINI) MINI = halo($('#miniCv'), { szovegNelkul: true, teljes: true });
+  MINI.adat(mems, HM.szomszedsag(mems), uiTemak());
+  if (MINI.mod !== 'nepszeruseg') MINI.modValt('nepszeruseg');
+  if (MINI.kot !== 'vaz') MINI.kotValt('vaz');
+  MINI.indit();
+}
+function miniAllit() {
+  const on = miniOn(); $('#mini').hidden = !on; $('#mini').parentElement.classList.toggle('minion', on); $('#miniBtn').classList.toggle('on', on); $('#miniBtn').setAttribute('aria-pressed', on);
+  if (on) { miniKesz = false; miniRajz(); memek().then(() => { miniRajz(); miniKesz = true; }); } else MINI?.stop?.();
+}
+function miniFrissit(elozo) {
+  if (!miniOn() || !MINI) return;
+  const regi = new Map((elozo || []).map(m => [m.id, m.uses || 0]));
+  const vilag = miniKesz ? mems.filter(m => !regi.has(m.id) || (m.uses || 0) > regi.get(m.id)).map(m => m.id) : [];
+  miniRajz(); if (vilag.length) MINI.villant(vilag);
+}
+const miniVillant = ids => { if (miniOn() && MINI && ids?.length) MINI.villant(ids); };
+$('#miniBtn').onclick = () => { store.set(MINI_K, miniOn() ? '0' : '1'); miniAllit(); };
+$('#mini').onclick = () => nyhNyit();
 function nyhFrissit(elozo) {
   if (!nyhNyitva()) return;
   const regi = new Map((elozo || []).map(m => [m.id, m.uses || 0]));
@@ -1955,5 +1982,6 @@ addEventListener('hashchange', () => { if (api) route(); });
   gepRajz();
   if (api.me.mod) api.betaSzinkron?.();
   lapAutoIndit();
+  miniAllit();
   if (api.me.beta && store.get('hgws_hydra_ado') === '1') adoValt();
 })();
