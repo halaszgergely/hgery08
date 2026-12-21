@@ -1467,7 +1467,7 @@ service cloud.firestore {
           && ((request.auth.uid == uid && request.resource.data.role == 'user'
                 && getAfter(hydraParent()).data.lastAt == request.time && getAfter(hydraParent()).data.t == request.resource.data.t)
             || (hydraAdmin() && request.resource.data.role == 'ai' && exists(hydraParent())));
-        allow delete: if hydraAdmin();
+        allow delete: if hydraAdmin() || (signedIn() && request.auth.uid == uid);   // a saját beszélgetését bárki törölheti
       }
     }
   }

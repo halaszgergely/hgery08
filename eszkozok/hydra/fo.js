@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612202259';
-import * as HM from '../../js/hydramem.js?v=202612202259';
-import * as Kozos from '../../js/hydrakozos.js?v=202612202259';
-import { halo } from './halo.js?v=202612202259';
+import * as Csepp from '../../js/csepp.js?v=202612211446';
+import * as HM from '../../js/hydramem.js?v=202612211446';
+import * as Kozos from '../../js/hydrakozos.js?v=202612211446';
+import { halo } from './halo.js?v=202612211446';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -141,6 +141,7 @@ function demoApi() {
       return Promise.resolve();
     },
     watchMine(cb) { const f = () => cb(chats[uid].msgs.slice(), chats[uid].doc); subs.add(f); f(); return () => subs.delete(f); },
+    szalTorol(t) { chats[uid].msgs = chats[uid].msgs.filter(m => m.t !== t); return Promise.resolve(); },
     watchStatus(cb) { stSubs.add(cb); cb(status); return () => stSubs.delete(cb); },
     watchSzem(cb) { szemSubs.add(cb); cb(szemD); return () => szemSubs.delete(cb); },
     setSzem(d) { szemD = { ...d, at: Date.now() }; szemSubs.forEach(f => f(szemD)); return Promise.resolve(); },
@@ -157,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612202259');
+  const core = await import('../../js/core.js?v=202612211446');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -288,6 +289,10 @@ async function fireApi() {
       const d = await new Promise(res => { const t = setTimeout(() => { off(); res(null); }, 5 * 60e3), off = FB.onSnapshot(ref, s => { const x = s.data(); if (x && x.st !== 'var') { clearTimeout(t); off(); res(x); } }, () => { clearTimeout(t); off(); res(null); }); });
       FB.deleteDoc(ref).catch(() => {});
       return d?.st === 'kesz' ? String(d.answer || '') : '';
+    },
+    async szalTorol(t) {   // a saját beszélgetés (szál) szerveren tárolt üzenetei
+      const s = await FB.getDocs(FB.query(FB.collection(db, 'hydra', u.uid, 'msgs'), FB.where('t', '==', t)));
+      await Promise.all(s.docs.map(d => FB.deleteDoc(d.ref)));
     },
     async del(id) {
       const s = await FB.getDocs(FB.collection(db, 'hydra', id, 'msgs'));
@@ -472,10 +477,23 @@ function drawThreads() {
   if (!m.has(cur)) ids.unshift(cur);
   $('#threads').innerHTML = ids.map(t => {
     const f = all.find(x => x.t === t && x.role === 'user');
-    return `<button class="hist ${t === cur ? 'on' : ''}" data-t="${t}">${esc(f ? f.text.slice(0, 60) : 'Új beszélgetés')}</button>`;
+    return `<div class="histsor"><button class="hist ${t === cur ? 'on' : ''}" data-t="${t}">${esc(f ? f.text.slice(0, 60) : 'Új beszélgetés')}</button>${m.has(t) ? `<button class="histdel" data-del="${t}" aria-label="Törlés">🗑</button>` : ''}</div>`;
   }).join('');
 }
-$('#threads').onclick = e => { const b = e.target.closest('.hist'); if (b) openThread(+b.dataset.t); };
+$('#threads').onclick = async e => {
+  const d = e.target.closest('.histdel');
+  if (d) {   // 🗑 → „Biztos?” → törlés (a helyi és a szerveren tárolt üzenetek is); az emlékek megmaradnak
+    if (!d.classList.contains('biztos')) { document.querySelectorAll('#threads .histdel.biztos').forEach(x => { x.classList.remove('biztos'); x.textContent = '🗑'; }); d.classList.add('biztos'); d.textContent = 'Biztos?'; return; }
+    const t = +d.dataset.del; if (t === cur && busyLocal) return toast('Várd meg, amíg befejezi a választ');
+    d.disabled = true;
+    try { if (all.some(x => x.t === t && !x.local)) await api.szalTorol(t); }
+    catch (err) { console.warn(err); d.disabled = false; return toast('Nem sikerült törölni'); }
+    helyi = helyi.filter(x => x.t !== t); saveHelyi(); all = all.filter(x => x.t !== t);
+    if (t === cur) { const m = threadsOf(); openThread(m.size ? Math.max(...m.keys()) : t); } else drawThreads();
+    toast('Beszélgetés törölve'); return;
+  }
+  const b = e.target.closest('.hist'); if (b) openThread(+b.dataset.t);
+};
 /* mi látszik az utolsó (megválaszolatlan) kérdés alatt: gondolkodás, vagy csatlakozási hiba */
 let st = null, deadId = null, busyLocal = false;
 /* ⏹ megállítás: a futó válasz leáll (ami addig megíródott, megmarad), az emlékfeldolgozás a következő kötegnél megáll */
