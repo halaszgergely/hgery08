@@ -2,7 +2,7 @@
    Erőtér-elrendezés: az emlékek taszítják egymást, a kötések rugóként húznak (az erősebb kötés rövidebb és erősebb rugó).
    Csomópont: méret = használat + like-ok, szín = szavazatok (zöld: kedvelt, piros: leszavazott, kék: semleges).
    Keresésnél a felgyúlt emlékek világítanak, a kötéseiken impulzusok futnak (ahogy a válaszadás terjedő aktivációja). */
-import { pontok, kiesett } from '../../js/hydramem.js?v=202612211446';
+import { pontok, kiesett } from '../../js/hydramem.js?v=202612211957';
 
 export function halo(cv, o = {}) {
   const ctx = cv.getContext('2d');
@@ -66,6 +66,7 @@ export function halo(cv, o = {}) {
     // váz: minden emlék legerősebb 3 kötése – csak ezek húznak és ezek látszanak alapból (a sok gyenge kötés gombolyaggá rántaná)
     const leg = new Map(); for (const e of edges) for (const [x, y] of [[e.a, e], [e.b, e]]) (leg.get(x) || leg.set(x, []).get(x)).push(y);
     for (const l of leg.values()) { l.sort((p, q) => q.w - p.w); l.slice(0, 3).forEach(e => { e.vaz = true; }); }
+    kotSzamol();
     if (sel && !byId.has(sel)) sel = null;
     alpha = elso ? 1 : Math.max(alpha, .05); vanUj = nodes.some(n => n.uj > 0); indit();   // frissítéskor nincs „felrázás” – csak az új / áthelyezett emlékek mozognak
     celok();
@@ -96,6 +97,12 @@ export function halo(cv, o = {}) {
     }
   }
   function modValt(m) { mod = m; alpha = 1; kezi = false; celok(); indit(); }
+  /* kötések megjelenítése (a kiválasztott emlék és a villanó kötések mindig látszanak):
+     vaz = emlékenként a 3 legerősebb · eros = 0,5 feletti · mind = 0,25 feletti · nincs */
+  let kotMod = 'vaz', kotHalv = 1;
+  const kotLatszik = e => kotMod === 'nincs' ? false : kotMod === 'vaz' ? e.vaz && e.w >= .15 : kotMod === 'eros' ? e.w >= .5 : e.w >= .25;
+  function kotSzamol() { let n = 0; for (const e of edges) if (kotLatszik(e)) n++; kotHalv = Math.min(1, Math.sqrt(350 / Math.max(1, n))); }   // sok vonalnál halványabbak, hogy ne legyen „köd”
+  function kotValt(m) { kotMod = m; kotSzamol(); }
   /* erőtér egy lépése */
   function lep() {
     const n = nodes.length; if (!n) return;
@@ -186,9 +193,9 @@ export function halo(cv, o = {}) {
     for (const e of edges) {
       const ae = Math.min(vil(e.a), vil(e.b)), kiv = sel && (e.a.id === sel || e.b.id === sel);
       // a gyenge kötések rejtve (csak a kiválasztott emléké látszik mind); a témák közöttiek halványabbak
-      if (!kiv && !ae && e.w < .25) continue;
+      if (!kiv && !ae && !kotLatszik(e)) continue;
       if (halk && !kiv && !(fokusz && e.a.t?.nev === fokusz && e.b.t?.nev === fokusz)) { if (!ae) continue; }
-      ctx.strokeStyle = ae > 0 || kiv ? `rgba(120,230,255,${.25 + .6 * e.w})` : e.a.t !== e.b.t ? `rgba(150,160,190,${.05 + .15 * e.w})` : `rgba(${(e.a.t?.rgb || [110, 170, 230]).join(',')},${(vanAkt ? .05 : .12) + .4 * e.w * (vanAkt ? .4 : 1)})`;
+      ctx.strokeStyle = ae > 0 || kiv ? `rgba(120,230,255,${.25 + .6 * e.w})` : e.a.t !== e.b.t ? `rgba(150,160,190,${(.05 + .15 * e.w) * kotHalv})` : `rgba(${(e.a.t?.rgb || [110, 170, 230]).join(',')},${((vanAkt ? .05 : .12) + .4 * e.w * (vanAkt ? .4 : 1)) * kotHalv})`;
       ctx.lineWidth = (.6 + 2.4 * e.w) / Math.sqrt(cam.z);
       ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y);
       if (mod === 'kor') ctx.quadraticCurveTo((e.a.x + e.b.x) * .2, (e.a.y + e.b.y) * .2, e.b.x, e.b.y);   // kör: ívek a belsejében
@@ -252,7 +259,7 @@ export function halo(cv, o = {}) {
     for (const n of l) { x0 = Math.min(x0, n.x - n.r); y0 = Math.min(y0, n.y - n.r); x1 = Math.max(x1, n.x + n.r); y1 = Math.max(y1, n.y + n.r); }
     if (mod === 'idovonal' && !akt.size && !fokusz) x0 -= 120;   // a sávok neve balra
     if (mod === 'kor' && !akt.size && !fokusz) { x0 -= 60; x1 += 60; y0 -= 40; y1 += 40; }   // a témanevek a kör szélén
-    const cimkes = akt.size || fokusz, pad = cimkes ? 90 : 40, z = Math.max(.3, Math.min(1.6, Math.min((W - pad * 2) / Math.max(1, x1 - x0), (H - pad * 2) / Math.max(1, y1 - y0))));
+    const cimkes = akt.size || fokusz, pad = cimkes ? 90 : 40, z = Math.max(.04, Math.min(1.6, Math.min((W - pad * 2) / Math.max(1, x1 - x0), (H - pad * 2) / Math.max(1, y1 - y0))));
     const tx = -(x0 + x1) / 2 * z - (cimkes ? Math.min(90, W * .2) : 0), ty = -(y0 + y1) / 2 * z;   // a feliratok jobbra lógnak: kicsit balra tolva
     cam.z += (z - cam.z) * .08; cam.x += (tx - cam.x) * .08; cam.y += (ty - cam.y) * .08;
   }
@@ -272,7 +279,7 @@ export function halo(cv, o = {}) {
   cv.addEventListener('pointermove', e => {
     if (!ujjak.has(e.pointerId)) { const h = talal(e.clientX, e.clientY); if (h !== hover) { hover = h; cv.style.cursor = h ? 'pointer' : 'grab'; if (!fut) rajz(); } return; }
     ujjak.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (csip && ujjak.size === 2) { kezi = true; const [a, b] = [...ujjak.values()]; cam.z = Math.max(.25, Math.min(4, csip.z * Math.hypot(a.x - b.x, a.y - b.y) / csip.d)); return; }
+    if (csip && ujjak.size === 2) { kezi = true; const [a, b] = [...ujjak.values()]; cam.z = Math.max(.03, Math.min(6, csip.z * Math.hypot(a.x - b.x, a.y - b.y) / csip.d)); return; }
     if (!kezd) return;
     if (Math.hypot(e.clientX - kezd.x, e.clientY - kezd.y) > 5) { mozdult = true; kezi = true; }
     if (!mozdult) return;
@@ -288,7 +295,7 @@ export function halo(cv, o = {}) {
   cv.addEventListener('pointerup', fel); cv.addEventListener('pointercancel', fel);
   cv.addEventListener('wheel', e => {
     e.preventDefault(); kezi = true; const r = cv.getBoundingClientRect(), mx = e.clientX - r.left - W / 2, my = e.clientY - r.top - H / 2;
-    const z = Math.max(.25, Math.min(4, cam.z * Math.exp(-e.deltaY * .0015))), f = z / cam.z;
+    const z = Math.max(.03, Math.min(6, cam.z * Math.exp(-e.deltaY * .0015))), f = z / cam.z;
     cam.x = mx - (mx - cam.x) * f; cam.y = my - (my - cam.y) * f; cam.z = z;
   }, { passive: false });
 
@@ -308,5 +315,5 @@ export function halo(cv, o = {}) {
     for (const id of l.slice(0, 12)) tuzel(byId.get(id), 4);
     indit(); clearTimeout(vt); vt = setTimeout(() => { akt = new Map(); indit(); }, ms);
   }
-  return { adat, aktival, villant, valaszt, indit, stop, temara, modValt, get mod() { return mod; }, kozepre() { kezi = false; }, get sel() { return sel; }, get fokusz() { return fokusz; } };
+  return { adat, aktival, villant, valaszt, indit, stop, temara, modValt, kotValt, get kot() { return kotMod; }, get mod() { return mod; }, kozepre() { kezi = false; }, get sel() { return sel; }, get fokusz() { return fokusz; } };
 }
