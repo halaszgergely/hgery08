@@ -15,7 +15,7 @@ A kapcsolatok **hibernálhatók**: ha épp senki nem rak le pixelt, az objektum 
 
 - **Vászon**: alapból 256 × 256, 32 színes paletta (`SZELES`, `MAGAS` a `wrangler.toml`-ban, legfeljebb 1024 × 1024).
 - **Ki rakhat le pixelt**: csak bejelentkezett, megerősített e-mail-címes HGWS-fiók. A vendég és a bejelentkezés nélküli látogató csak nézheti a vásznat. A felület a Firebase ID-tokent küldi el, a szerver a Google nyilvános kulcsaival ellenőrzi.
-- **Cooldown**: egy pixel / 30 másodperc / **fiók** – a szerver ellenőrzi. Közös hálózaton (iskola, Logiscool) mindenkinek saját várakozása van.
+- **Cooldown**: egy pixel / 3 másodperc (COOLDOWN_MP) / **fiók** – a szerver ellenőrzi. Közös hálózaton (iskola, Logiscool) mindenkinek saját várakozása van.
   Aki az Admin panelen belépett, annál nincs várakozás (a vászon a WebSocketen is azonosítja magát a jelszóval).
 - **Élő frissítés**: minden lerakott pixel azonnal megy mindenkinek; a fejlécben az online nézők száma.
 - **Időzített mentés**: 10 percenként (ha változott a vászon), a legutóbbi 144 mentés (= 1 nap) marad meg.
