@@ -544,8 +544,11 @@ export function kertEmlek(text, elozo = '') {
 /* egy emlék legfeljebb MAX_SZO szó: a fölösleget mondathatáron (ha lehet), különben szóhatáron vágja */
 export const MAX_SZO = 300;
 
+/* a „📝 Jegyezd meg” kapcsoló előtagja (és a hasonló kérő fordulat) sosem kerül az emlék szövegébe – se az elejére, se a „Név: „…” idézet elejére */
+const ELOTAG_RE = /(^|^[^:„"]{1,60}:\s*[„"])\s*(?:ezt\s+(?:is\s+)?)?jegyezd\s+meg\s*(?:kérlek|légyszi|pls)?\s*[:,–-]\s*/i;
+export const elotagNelkul = s => { let t = String(s || ''), x; for (let i = 0; i < 3 && (x = t.replace(ELOTAG_RE, '$1')) !== t; i++) t = x; return t; };
 export function szoKorlat(s, n = MAX_SZO) {
-  s = String(s || '').replace(/\s+/g, ' ').trim();
+  s = elotagNelkul(String(s || '').replace(/\s+/g, ' ').trim());
   const sz = s.split(' '); if (sz.length <= n) return s;
   const cut = sz.slice(0, n).join(' '), v = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
   return v > cut.length * 0.6 ? cut.slice(0, v + 1) : cut.replace(/[,;:\s–-]+$/, '') + '…';
