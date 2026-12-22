@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612220350';
-import * as HM from '../../js/hydramem.js?v=202612220350';
-import * as Kozos from '../../js/hydrakozos.js?v=202612220350';
-import { halo } from './halo.js?v=202612220350';
+import * as Csepp from '../../js/csepp.js?v=202612220425';
+import * as HM from '../../js/hydramem.js?v=202612220425';
+import * as Kozos from '../../js/hydrakozos.js?v=202612220425';
+import { halo } from './halo.js?v=202612220425';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612220350');
+  const core = await import('../../js/core.js?v=202612220425');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -338,7 +338,25 @@ $('#menu').onclick = e => { const b = e.target.closest('button'); if (!b) return
 document.addEventListener('click', () => $('#menu').classList.remove('open'));
 /* 📦 letöltött modellek: méret, kézi törlés (kétlépcsős, felugró ablak nélkül) */
 const mb = b => b >= 1e9 ? (b / 1e9).toFixed(2).replace('.', ',') + ' GB' : Math.round(b / 1e6) + ' MB';
+/* 📁 tárhely: a böngésző tára (alapból) vagy egy választott mappa (Chrome / Edge, gépen) */
+async function mappaRajz() {
+  const s = $('#mappaSav'); s.hidden = !Csepp.mappaTamogatott(); if (s.hidden) return;
+  const a = await Csepp.mappaAllapot();
+  $('#mappaMost').textContent = a.van ? `📁 ${a.nev}${a.engedely === 'granted' ? '' : ' · engedély kell'}` : 'a böngésző tárában';
+  $('#mappaGomb').innerHTML = (a.van && a.engedely !== 'granted' ? '<button class="pill" data-m="eng">🔓 Engedélyezés</button>' : '') + `<button class="pill" data-m="val">${a.van ? '📁 Másik mappa' : '📁 Mappa választása'}</button>` + (a.van ? '<button class="pill" data-m="ki">Vissza a böngészőbe</button>' : '');
+}
+$('#mappaGomb').onclick = async e => {
+  const b = e.target.closest('[data-m]'); if (!b) return;
+  if (busyLocal) return toast('Várd meg, amíg befejezi a választ');
+  try {
+    if (b.dataset.m === 'val') { await kisLeall(); const n = await Csepp.mappaValaszt(); toast(`📁 A modellek ide kerülnek: ${n}`); }
+    else if (b.dataset.m === 'eng') { if (!(await Csepp.mappaEngedely())) toast('Nem kaptam engedélyt a mappához'); }
+    else { await kisLeall(); await Csepp.mappaKi(); toast('A modellek újra a böngésző tárában vannak'); }
+  } catch (err) { if (err?.name !== 'AbortError') { console.warn(err); toast('Nem sikerült: ' + String(err?.message || err).slice(0, 60)); } }
+  mappaRajz(); tarRajz();
+};
 async function tarRajz() {
+  mappaRajz();
   const el = $('#tarList'); el.innerHTML = '<p class="tarures">Betöltöm…</p>';
   let l = []; try { l = await Csepp.letoltottek(); } catch (e) { console.warn(e); el.innerHTML = '<p class="tarures">Most nem érem el a böngésző tárát.</p>'; return; }
   let est = null; try { est = await navigator.storage?.estimate?.(); } catch (_) {}
@@ -346,7 +364,7 @@ async function tarRajz() {
   el.innerHTML = l.length ? l.map(x => `<div class="tarsor"><div><b>${esc(x.nev)}</b><span>${esc(x.modell)}${x.modell ? ' · ' : ''}${mb(x.size)}${x.kesz ? '' : ' · félbemaradt letöltés'}</span></div><button class="pill" data-del="${esc(x.name)}">🗑 Törlés</button></div>`).join('')
     : '<p class="tarures">Nincs letöltött modell.</p>';
   // kézi letöltés: ami még nincs a tárban
-  const van = new Set(l.filter(x => x.kesz).map(x => x.nev));
+  const van = new Set(l.filter(x => x.kesz).map(x => x.nev.replace(/ 📁$/, '')));
   const hianyzik = Csepp.LETOLTHETO().filter(([, , nev]) => !van.has(nev) && !(nev === 'Harmat' && van.has('Harmat (telefonos)')));
   if (hianyzik.length) el.innerHTML += `<h4 class="tarcim">Letölthető</h4>` + hianyzik.map(([k, M, nev]) => `<div class="tarsor"><div><b>${esc(nev)}</b><span>${esc(M.nev)} · kb. ${mb(M.mb * 1048576)}</span></div>${letoltes[k] != null ? `<span class="tarprog" data-p="${k}">${Math.round(letoltes[k] * 100)}%</span>` : `<button class="pill" data-le="${k}">⬇ Letöltés</button>`}</div>`).join('');
 }
@@ -630,6 +648,7 @@ $('#stopBtn').onclick = () => { if (!busyLocal) return; kisStop = true; try { ki
 let sending = false;
 async function send() {
   let text = input.value.trim(); if (!text || sending) return;
+  if (Csepp.mappaTamogatott()) await Csepp.mappaEngedely().catch(() => {});   // 📁 saját mappa: az engedélykérés csak kattintásból / küldésből működik
   if (HM.jegyez()) text = HM.jegyezElo(text);   // 📝 Jegyezd meg
   if (busyLocal) { toast('Egy pillanat – a Hydra még az előző kérdésen dolgozik.'); return; }
   if (model === 1) { sendLocal(text); return; }

@@ -52,8 +52,44 @@ let lib = null, w = null, nincs = false;
 // összeomlás után a modult is frissen töltjük be („please reload the module”)
 let libSo = '';
 const libLoad = () => lib || (lib = import(BASE + 'index.js' + libSo).catch(e => { lib = null; throw e; }));
+/* ---------- 📁 saját mappa a modelleknek (opcionális; gépen Chrome / Edge – File System Access API) ----------
+   Ha be van állítva, a modellfájlok oda töltődnek le (bármelyik meghajtó), és onnan töltődnek be; különben a böngésző tárában maradnak.
+   A mappa kezelője IndexedDB-ben marad meg; új munkamenetben a böngésző egy kattintással újra engedélyt kér. */
+export const mappaTamogatott = () => typeof window !== 'undefined' && 'showDirectoryPicker' in window && !mobil();
+const idb = () => new Promise((r, j) => { const q = indexedDB.open('hgws_hydra_fs', 1); q.onupgradeneeded = () => q.result.createObjectStore('h'); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); });
+const idbGet = async k => { const d = await idb(); return new Promise(r => { const q = d.transaction('h').objectStore('h').get(k); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); };
+const idbSet = async (k, v) => { const d = await idb(); return new Promise(r => { const t = d.transaction('h', 'readwrite'); v == null ? t.objectStore('h').delete(k) : t.objectStore('h').put(v, k); t.oncomplete = () => r(); t.onerror = () => r(); }); };
+let mappaH;   // undefined: még nem olvastuk; null: nincs
+async function mappa() { if (mappaH === undefined) { try { mappaH = mappaTamogatott() ? await idbGet('dir') : null; } catch (_) { mappaH = null; } } return mappaH; }
+export async function mappaAllapot() {
+  const h = await mappa(); if (!h) return { van: false };
+  let engedely = 'prompt'; try { engedely = await h.queryPermission({ mode: 'readwrite' }); } catch (_) {}
+  return { van: true, nev: h.name, engedely };
+}
+export async function mappaValaszt() { const h = await window.showDirectoryPicker({ id: 'hydra-modellek', mode: 'readwrite' }); mappaH = h; try { await idbSet('dir', h); } catch (e) { console.warn('mappa megjegyzése:', e); } const r = w; w = null; wTip = null; try { await r?.exit(); } catch (_) {} return h.name; }
+export async function mappaKi() { await idbSet('dir', null); mappaH = null; const r = w; w = null; wTip = null; try { await r?.exit(); } catch (_) {} }
+/* engedély kérése – csak felhasználói kattintásból / küldésből hívható (a böngésző különben nem kérdez) */
+export async function mappaEngedely() { const h = await mappa(); if (!h) return true; try { if (await h.queryPermission({ mode: 'readwrite' }) === 'granted') return true; return (await h.requestPermission({ mode: 'readwrite' })) === 'granted'; } catch (_) { return false; } }
+async function mappaAktiv() { const h = await mappa(); if (!h) return null; try { return (await h.queryPermission({ mode: 'readwrite' })) === 'granted' ? h : null; } catch (_) { return null; } }
+async function mappaFajl(f) { const h = await mappaAktiv(); if (!h) return null; try { const fh = await h.getFileHandle(f); const x = await fh.getFile(); return x.size > 1e6 ? x : null; } catch (_) { return null; } }
+/* letöltés közvetlenül a mappába (ideiglenes névvel, a végén átnevezve – félbeszakadt letöltés nem számít késznek) */
+async function mappaLetolt(M, prog) {
+  const h = await mappaAktiv(); if (!h) throw new Error('Nincs engedély a mappához');
+  const r = await fetch(`https://huggingface.co/${M.repo}/resolve/main/${M.file}`); if (!r.ok || !r.body) throw new Error('letöltés: ' + r.status);
+  const ossz = +r.headers.get('content-length') || M.mb * 1048576, tmp = M.file + '.letoltes';
+  const fh = await h.getFileHandle(tmp, { create: true }), ws = await fh.createWritable(), rd = r.body.getReader(); let n = 0;
+  try { for (;;) { const { done, value } = await rd.read(); if (done) break; await ws.write(value); n += value.length; prog?.({ loaded: n, total: ossz }); } await ws.close(); }
+  catch (e) { try { await ws.abort(); } catch (_) {} try { await h.removeEntry(tmp); } catch (_) {} throw e; }
+  if (fh.move) await fh.move(M.file); else { const x = await (await h.getFileHandle(M.file, { create: true })).createWritable(); await x.write(await fh.getFile()); await x.close(); await h.removeEntry(tmp); }
+}
 async function tarban(tip) {
   try {
+    if (await mappaAktiv()) {   // saját mappa: ami ott van, az számít letöltöttnek
+      const okm = async f => !!(await mappaFajl(f));
+      if (harmatE(tip)) return (await okm(REGI_MODELL.file)) ? REGI_MODELL : (await okm(REGI_MOBIL.file)) ? REGI_MOBIL : null;
+      if (v12()) return (await okm(UJ_MODELL.file)) ? UJ_MODELL : null;
+      return (await okm(KIS_MODELL.file)) ? KIS_MODELL : null;
+    }
     const { CacheManager } = await libLoad();
     const l = await new CacheManager().list(), ok = f => l.some(e => e.name.endsWith(f) && (!e.metadata?.originalSize || e.size === e.metadata.originalSize));
     if (harmatE(tip)) return ok(REGI_MODELL.file) ? REGI_MODELL : ok(REGI_MOBIL.file) ? REGI_MOBIL : null;
@@ -64,7 +100,12 @@ async function tarban(tip) {
 /* ---------- letöltött modellek (a böngésző tárában, OPFS) – listázás és kézi törlés ---------- */
 const ISMERT = () => [[KIS_MODELL, 'Hydra 1.1'], [UJ_MODELL, 'Hydra 1.2'], [REGI_MODELL, 'Harmat'], [REGI_MOBIL, 'Harmat (telefonos)']];
 export async function letoltottek() {
+  const ki = [], h = await mappaAktiv();
+  if (h) for await (const [nev, e] of h.entries()) { if (e.kind !== 'file' || !/\.gguf$/i.test(nev)) continue; const f = await e.getFile(), m = ISMERT().find(([x]) => nev === x.file); ki.push({ name: 'mappa:' + nev, size: f.size, nev: (m ? m[1] : nev) + ' 📁', modell: m ? m[0].nev : '', kesz: true, mappa: true }); }
   const { CacheManager } = await libLoad(), l = await new CacheManager().list();
+  return [...ki, ...(await letoltottekTar(l))];
+}
+async function letoltottekTar(l) {
   return l.map(e => { const m = ISMERT().find(([x]) => e.name.endsWith(x.file)); return { name: e.name, size: e.size || 0, nev: m ? m[1] : e.name.replace(/^.*?([^/_]+\.gguf)$/, '$1'), modell: m ? m[0].nev : '', kesz: !e.metadata?.originalSize || e.size === e.metadata.originalSize }; });
 }
 /* kézi letöltés (📦 Modellek és futtatás): csak a böngésző tárába kerül, nem töltődik be (nem foglal memóriát) */
@@ -73,6 +114,7 @@ export async function modellLetolt(kulcs, prog) {
   const t = LETOLTHETO().find(x => x[0] === kulcs); if (!t) throw new Error('Ismeretlen modell');
   const M = t[1], url = `https://huggingface.co/${M.repo}/resolve/main/${M.file}`, L = await libLoad();
   const p = q => prog?.(q.total ? q.loaded / q.total : 0);
+  if (await mappaAktiv()) return mappaLetolt(M, p);   // 📁 saját mappába
   if (L.ModelManager?.prototype?.downloadModel) {   // letöltés betöltés nélkül
     try { await new L.ModelManager().downloadModel(url, { progressCallback: p }); return; } catch (e) { if (/abort/i.test(e?.message || '')) throw e; console.warn('ModelManager letöltés:', e); }
   }
@@ -83,6 +125,7 @@ export async function modellLetolt(kulcs, prog) {
 /* a futó példányt leállítja (ha ugyanazt használná), majd törli a fájlt */
 export async function modellTorol(name) {
   const r = w; w = null; wTip = null; try { await r?.exit(); } catch (_) {}
+  if (name.startsWith('mappa:')) { const h = await mappaAktiv(); if (h) await h.removeEntry(name.slice(6)); return; }
   const { CacheManager } = await libLoad(); await new CacheManager().delete(name);
 }
 export async function letoltve(tip) { return !nincs && eros() && !!(await tarban(tip)); }
@@ -215,11 +258,18 @@ export async function betolt(prog, tip) {
       megj = 'Ezen a gépen a Hydra 1.2 túl lassú lenne (nincs elég videókártya-memória) – a Hydra 1.1 válaszol';
       return betolt(prog, tip);
     }
-    try { await x.loadModelFromHF({ repo: M.repo, file: M.file }, { ...l, default_template_kwargs: { enable_thinking: false }, progressCallback: q => prog?.(q) });
+    try {
+      const opc = { ...l, default_template_kwargs: { enable_thinking: false }, progressCallback: q => prog?.(q) };
+      if (!(await mappaAktiv()) && await mappa()) throw Object.assign(new Error('A modellek mappájához újra engedély kell: 📦 Modellek és futtatás → 🔓 Engedélyezés (vagy küldj egy üzenetet)'), { mappa: true });
+      if (await mappaAktiv()) {   // 📁 saját mappa: ha nincs ott, előbb oda töltődik le, aztán onnan töltődik be
+        if (!(await mappaFajl(M.file))) await mappaLetolt(M, q => prog?.(q));
+        await x.loadModel([await mappaFajl(M.file)], opc);
+      } else await x.loadModelFromHF({ repo: M.repo, file: M.file }, opc);
       holFut = l.n_gpu_layers === 0 || !(await gpuP) ? 'processzoron' : 'videókártyán';
       if (!megj && !harmatE(tip) && M !== UJ_MODELL && hydraValasztott() === '1.2' && !mobil()) megj = 'Ezen a gépen a Hydra 1.2 túl lassú lenne (nincs használható videókártya) – a Hydra 1.1 válaszol';
       return x; }
     catch (e) { hiba = e; console.warn('Hydra – betöltés nem ment', l, e); try { await x.exit(); } catch (_) {}
+      if (e?.mappa) throw e;   // engedélyhiány: nem a gép hibája, nincs értelme lejjebb lépni
       // a bővített kontextus nem fért el: ennél kisebb a felső határ ezen a gépen, és visszaállunk – ez nem összeomlás
       if (l.n_ctx > meretek()[0] && !/fetch|network|download|abort/i.test(e?.message || '')) { const M = meretek(), kisebb = M.filter(x => x < l.n_ctx).at(-1) || M[0]; try { localStorage.setItem(CTX_MAX, String(kisebb)); localStorage.setItem(CTX, String(kisebb)); } catch (_) {} megj = `A memóriám nem bővíthető ${l.n_ctx} tokenre ezen a gépen – ${kisebb} tokennel dolgozom`; continue; }
       if (i < L.length - 1 && !/fetch|network|download|abort/i.test(e?.message || '')) osszeomlott(); }   // hálózati hiba nem a gép hibája
