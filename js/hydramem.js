@@ -972,12 +972,20 @@ export const jegyezElo = t => !t || KERT_RE.test(t) ? t : JEGYEZ_ELO + t;
    A kitalált válaszból nem lesz automatikusan emlék – csak 👍-ra vagy „jegyezd meg”-re. */
 export const KIT_BO = 3;
 const KERDO_RE = /\?\s*$|^\s*(mi|mit|mik|ki|kik|kit|kinek|mikor|hol|honnan|hova|hogyan|miért|milyen|melyik|mennyi|hány|mesélj|meséld|mondd el|írd le|ismered|tudsz|tudod|van(?:nak)?)(?![\p{L}])/iu;
-const LENYEG_STOP = /^(mukod|tortent|csinal|mesel|mondd|mondj|kicso|tudsz|tudod|ismer|valam|lehet|milye|melyi|hogya|miert|mikor|honna|torte|dolog|szeri|gondo|hydra|neptu|harma)/;
+const LENYEG_STOP = /^(spekul|talal|kital|kepze|fanta|tippe|gondo|kreat|mukod|tortent|csinal|mesel|mondd|mondj|kicso|tudsz|tudod|ismer|valam|lehet|milye|melyi|hogya|miert|mikor|honna|torte|dolog|szeri|gondo|hydra|neptu|harma)/;
 const nrm = s => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 export const kerdesE = t => KERDO_RE.test(String(t || '').replace(/@\S+/g, ' ').trim());
+/* kifejezett kérés: „spekulálj”, „találj ki”, „képzeld el”, „fantáziálj”, „találgass”, „mi lenne ha…” stb. → mindenképp kitalál, bátrabban és hosszabban */
+const SPEKUL_RE = /(?:^|[^\p{L}])(spekul\p{L}*|tal[aá]l(?:j|d|jatok)\s+ki|ki\s*tal[aá]l(?:j|d|hatod|hatsz|n[aá]l)\p{L}*|k[eé]pzeld?\s+el|k[eé]pzelj\p{L}*|fant[aá]zi[aá]l\p{L}*|gondold?\s+ki|tal[aá]lgass\p{L}*|tippel(?:j|d)\p{L}*|mi\s+lenne,?\s+ha|mi\s+lett\s+volna,?\s+ha|eszel(?:j|d)\s+ki|agyal(?:j|d)\s+ki|kreat[ií]vkodj|sz[oő]j\p{L}*\s+t[oö]rt[eé]net|[ií]rj\s+(?:egy\s+)?(?:t[oö]rt[eé]netet|legend[aá]t|mes[eé]t)|feltal[aá]l(?:j|d))(?![\p{L}])/iu;
+export const spekulKert = t => SPEKUL_RE.test(String(t || '').replace(/@\S+/g, ' '));
 export function lefedettseg(mems, kerdes) {
   const q = String(kerdes || '').replace(/@\S+/g, ' ');
-  if (!kerdesE(q) || kertEmlek(q) || osszefoglaloE(q)) return null;
+  if (kertEmlek(q)) return null;
+  if (spekulKert(q)) { const L0 = (() => { try { return lefedettsegBelso(mems, q, true); } catch (_) { return null; } })(); return { szint: 'kert', szo: L0?.szo || '', db: L0?.db ?? 0 }; }
+  if (!kerdesE(q) || osszefoglaloE(q)) return null;
+  return lefedettsegBelso(mems, q);
+}
+function lefedettsegBelso(mems, q, nyers = false) {
   const szavak = [...new Set((q.match(/[\p{L}\d-]+/gu) || []).filter(w => w.length >= 5 || (/^\p{Lu}/u.test(w) && w.length >= 3)))];
   const jel = szavak.map(w => ({ w, s: kulcsok(w)[0] })).filter(x => x.s && x.s.length >= 3 && !LENYEG_STOP.test(x.s));
   if (!jel.length) return null;
@@ -991,10 +999,12 @@ export function lefedettseg(mems, kerdes) {
   const f = l[0];
   return { szint: f.db >= KIT_BO ? 'bo' : f.db ? 'keves' : 'nincs', szo: f.w, db: f.db };
 }
-export function kitalalUtasitas(L) {
+export function kitalalUtasitas(L, szo = 220) {
   if (!L || L.szint === 'bo') return '';
-  return L.szint === 'keves'
+  const hossz = ` A kitalált rész legyen részletes és kidolgozott: legalább kb. ${szo} szó${szo >= 400 ? ', több bekezdésben' : ''} – ne intézd el 1–2 mondattal.`;
+  if (L.szint === 'kert') return ` A felhasználó kifejezetten azt kérte, hogy spekulálj / találj ki${L.szo ? ` („${L.szo}”)` : ''}: ami az emlékekben áll, azt tartsd meg tényként, de a hiányzó részeket bátran, ötletesen és a világhoz illően találd ki – ellentmondás nélkül. Ne kérj elnézést, ne mondd, hogy nem tudod.` + hossz;
+  return (L.szint === 'keves'
     ? ` Erről („${L.szo}”) csak kevés emléked van. Ami az emlékekben áll, azt tartsd meg tényként, a hiányzó részleteket viszont nyugodtan találd ki magadtól – a meglévő emlékekkel és a világgal összhangban, ellentmondás nélkül. Ne mondd, hogy nem tudod.`
-    : ` Erről („${L.szo}”) még nincs emléked. Ne mondd, hogy nem tudod: találj ki egy érdekes, a világhoz és a többi emlékhez illő választ magadtól, ellentmondás nélkül.`;
+    : ` Erről („${L.szo}”) még nincs emléked. Ne mondd, hogy nem tudod: találj ki egy érdekes, a világhoz és a többi emlékhez illő választ magadtól, ellentmondás nélkül.`) + hossz;
 }
-export const kitalalLepes = L => L && L.szint !== 'bo' ? (L.szint === 'keves' ? `Keveset tudok erről: „${L.szo}” (${L.db} emlék) – a hiányzó részleteket kitalálom` : `Nincs emlékem erről: „${L.szo}” – kitalálom`) : '';
+export const kitalalLepes = (L, nev = '') => L && L.szint !== 'bo' ? (L.szint === 'kert' ? `Spekulálást kértél – kitalálom${nev ? ` (képzelet: ${nev})` : ''}` : L.szint === 'keves' ? `Keveset tudok erről: „${L.szo}” (${L.db} emlék) – a hiányzó részleteket kitalálom` : `Nincs emlékem erről: „${L.szo}” – kitalálom`) : '';

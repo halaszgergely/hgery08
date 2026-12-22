@@ -175,7 +175,13 @@ export async function bovitW(n) { ctxBeallit(n); const r = w; w = null; wTip = n
 /* válaszhossz: alapból tömör, de ha a felhasználó hosszabbat / részletesebbet kér (történet, vers, magyarázat…), annyit, amennyi kell */
 const HOSSZU_RE = /r[eé]szletes|hossz(an|abb|[uú])|b[oő]vebb|t[oö]rt[eé]net|mes[eé]|vers|dal(t|szöveg)|fogalmaz|essz[eé]|cikk|le[ií]r[aá]s|magyar[aá]zd|list[aá](t|z)|[oö]sszefoglal|terv(et|ezd)|level?et|sz[oö]veget|minden(t|r[oő]l)|pontokba/i;
 export const hosszuKell = t => HOSSZU_RE.test(String(t || ''));
-export const tokenKeret = t => hosszuKell(t) ? profil().max_tokens : (mobil() ? 420 : 750) * szorzo();
+/* 🎲 Képzelet: kitaláláskor milyen hosszú legyen a kitalált rész (a válaszkeret is ehhez nő) */
+const KEPZ = 'hgws_hydra_kepzelet';
+export const KEPZ_SZINT = [{ nev: 'rövid', szo: 80 }, { nev: 'közepes', szo: 220 }, { nev: 'hosszú', szo: 450 }, { nev: 'nagyon hosszú', szo: 900 }];
+export const kepzelet = () => { try { const v = localStorage.getItem(KEPZ); return v == null ? 1 : Math.max(0, Math.min(3, +v || 0)); } catch (_) { return 1; } };
+export const kepzeletAllit = i => { try { localStorage.setItem(KEPZ, String(i)); } catch (_) {} };
+export const kepzeletSzo = (i = kepzelet()) => KEPZ_SZINT[i]?.szo || 220;
+export const tokenKeret = (t, kit = false) => Math.min(Math.max(hosszuKell(t) ? profil().max_tokens : (mobil() ? 420 : 750) * szorzo(), kit ? Math.round(kepzeletSzo() * 2.8) + 200 : 0), Math.max(profil().max_tokens, 3000));
 /* az előzményekből annyit küldünk, amennyi a kontextusba belefér (rendszerutasítás + előzmények + a válasz helye) –
    így hosszú beszélgetésnél sem telik be; a legutolsó üzenet mindig megy */
 /* a kérés mindig beférjen a modell kontextusába: a válaszkeret legfeljebb a kontextus fele, és ha a rendszerutasítás
@@ -576,14 +582,14 @@ async function csetGen(hist, o) {
       if (g.aktiv?.txt.startsWith('Felébredek')) { g.kesz(`Felébredtem (${holFut || 'kész'})`); const mj = megjegyzes(); if (mj) g.info(mj); }
       const tartalom = (elozo && k < 2 ? `A csevegés előzménye (csak háttérnek):\n${elozo}\n\n` : '') + kerd;
       // ha nem fér bele a munkamemóriába: bővítés (újratöltés nagyobb kontextussal), ha a gép bírja
-      { const most = await kontextus(m), kell = await igeny(m, sys, [{ content: tartalom }], tokenKeret(kerdes.text)), n = kell > most ? ctxKovetkezo(kell, most) : null;
+      { const most = await kontextus(m), kell = await igeny(m, sys, [{ content: tartalom }], tokenKeret(kerdes.text, o.kitalal)), n = kell > most ? ctxKovetkezo(kell, most) : null;
         if (n) { g.lep(`Bővítem a memóriámat (${n} token)…`); await kizar(() => bovitW(n)); m = await kizar(() => modell(o.prog, tip)); g.kesz(`Memória bővítve (${await kontextus(m)} token)`); const mj = megjegyzes(); if (mj) g.info(mj); } }
       g.lep(k ? 'Újragondolom – az előző válaszom nem volt jó…' : 'Gondolkodom…');
       const t0 = performance.now(); let raw = '', t1 = 0, tok = 0;
       await kizar(async () => {
         if (w !== m) throw new Error('modellcsere közben – újra');
-        const B = await szukit(m, sys, tartalom, tokenKeret(kerdes.text));   // mindig férjen bele a kontextusba
-        const it = await m.createChatCompletion({ messages: [{ role: 'system', content: B.system }, { role: 'user', content: B.user }], max_tokens: B.maxTok, temperature: k ? 0.85 : o.kitalal ? 0.75 : (o.emlekek?.length || o.osszegzes ? 0 : 0.6), /* emlékekből: sorsolás nélkül (mindenkinek ugyanaz) */ top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
+        const B = await szukit(m, sys, tartalom, tokenKeret(kerdes.text, o.kitalal));   // mindig férjen bele a kontextusba
+        const it = await m.createChatCompletion({ messages: [{ role: 'system', content: B.system }, { role: 'user', content: B.user }], max_tokens: B.maxTok, temperature: k ? 0.85 : o.kitalal === 'kert' ? 0.85 : o.kitalal ? 0.75 : (o.emlekek?.length || o.osszegzes ? 0 : 0.6), /* emlékekből: sorsolás nélkül (mindenkinek ugyanaz) */ top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
         for await (const ch of it) {
           if (o.megall?.()) break;   // ⏹ megállítva
           const p = ch?.choices?.[0]?.delta?.content; if (!p) continue;

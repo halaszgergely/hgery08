@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612220425';
-import * as HM from '../../js/hydramem.js?v=202612220425';
-import * as Kozos from '../../js/hydrakozos.js?v=202612220425';
-import { halo } from './halo.js?v=202612220425';
+import * as Csepp from '../../js/csepp.js?v=202612220431';
+import * as HM from '../../js/hydramem.js?v=202612220431';
+import * as Kozos from '../../js/hydrakozos.js?v=202612220431';
+import { halo } from './halo.js?v=202612220431';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612220425');
+  const core = await import('../../js/core.js?v=202612220431');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -428,6 +428,10 @@ $('#melyBtn').onclick = () => { store.set(HM.MELY, HM.mely() ? '0' : '1'); melyR
 const jegyezRajz = () => { const b = $('#jegyezBtn'), on = HM.jegyez(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
 $('#jegyezBtn').onclick = () => { HM.jegyezAllit(!HM.jegyez()); jegyezRajz(); input.focus(); };
 jegyezRajz();
+/* 🎲 Képzelet: kitaláláskor (kevés emlék, vagy „spekulálj / találj ki”) milyen hosszú legyen a kitalált rész – koppintásra rövid → közepes → hosszú → nagyon hosszú */
+const kepzRajz = () => { const b = $('#kepzBtn'), i = Csepp.kepzelet(); b.lastChild.textContent = '🎲 Képzelet: ' + Csepp.KEPZ_SZINT[i].nev; b.classList.toggle('on', i > 0); b.setAttribute('aria-pressed', i > 0); };
+$('#kepzBtn').onclick = () => { const i = (Csepp.kepzelet() + 1) % Csepp.KEPZ_SZINT.length; Csepp.kepzeletAllit(i); kepzRajz(); toast(`🎲 Kitaláláskor kb. ${Csepp.kepzeletSzo(i)} szó`); };
+kepzRajz();
 /* 📏 válaszhossz: koppintásra 1× → 2× → 3× → 4× → 1× */
 const duplaRajz = () => { const b = $('#duplaBtn'), s = Csepp.szorzo(); b.classList.toggle('on', s > 1); b.setAttribute('aria-pressed', s > 1); b.lastChild.textContent = s > 1 ? `📏 Hossz: ${s}×` : '📏 Hossz: normál'; };
 $('#duplaBtn').onclick = async () => { if (busyLocal) return toast('Várd meg, amíg befejezi a választ'); const H = Csepp.HOSSZOK, s = H[(H.indexOf(Csepp.szorzo()) + 1) % H.length]; await Csepp.duplaAllit(s); await kisLeall(); duplaRajz(); toast(s > 1 ? `📏 ${s}× hosszú válaszok` : 'Normál válaszhossz'); };
@@ -790,8 +794,10 @@ async function emlekElo(kerdes, g, w, o = {}) {
   try { const L = HM.lapBlokk(await Promise.race([api.lapokKerdeshez(kerdes), new Promise(r => setTimeout(() => r([]), 4000))]), kerdes, Csepp.mobil() ? 2500 : 8000);
     if (L.blokk) { const sz = HM.tiltMondatSzur(L.blokk, tilt); lapBl = sz.text; g.info(`Témalap: ${L.nevek.join(', ')}${sz.db ? ` (${sz.db} mondat kihagyva)` : ''}`); } } catch (e) { console.warn('témalap:', e); }
   const szem = szemOf('csepp');
-  const L = lapBl ? null : HM.lefedettseg(ml, kerdes), kit = !!HM.kitalalUtasitas(L); if (kit) g.info(HM.kitalalLepes(L));   // ha témalap fedi, nem talál ki
-  const sys = (szem ? szem + ' ' + Csepp.HOSSZ_SZABALY : HYDRA_PROMPT) + ' ' + HM.tudat(ml.length) + (tilt.length ? ` A felhasználó kérésére ezekről SEMMIT ne írj, a nevüket se említsd, akkor sem, ha az előzményben vagy a kérdésben szerepelnek: ${tilt.join(', ')}.` : '') + lapBl + (ossz ? Csepp.osszBlokk(ossz) : Csepp.emlekBlokk(used.map(m => m.text))) + HM.kitalalUtasitas(L);
+  const L0 = HM.lefedettseg(ml, kerdes), L = lapBl && L0?.szint !== 'kert' ? null : L0;   // ha témalap fedi, magától nem talál ki (kérésre igen)
+  const kz = o.kepz ?? Csepp.kepzelet(), kitU = HM.kitalalUtasitas(L, Csepp.kepzeletSzo(kz)), kit = kitU ? (L.szint === 'kert' ? 'kert' : true) : false;
+  if (kit) g.info(HM.kitalalLepes(L, Csepp.KEPZ_SZINT[kz]?.nev));
+  const sys = (szem ? szem + ' ' + Csepp.HOSSZ_SZABALY : HYDRA_PROMPT) + ' ' + HM.tudat(ml.length) + (tilt.length ? ` A felhasználó kérésére ezekről SEMMIT ne írj, a nevüket se említsd, akkor sem, ha az előzményben vagy a kérdésben szerepelnek: ${tilt.join(', ')}.` : '') + lapBl + (ossz ? Csepp.osszBlokk(ossz) : Csepp.emlekBlokk(used.map(m => m.text))) + kitU;
   return { used, sys, kit };
 }
 async function kisGen(t) {
@@ -805,7 +811,7 @@ async function kisGen(t) {
   const kerdes = [...all].reverse().find(m => m.t === t && m.local && m.role === 'user')?.text || '';
   if (kisTiltMegj) { g.info(kisTiltMegj.replace(/\n/g, ' ')); kisTiltMegj = ''; }
   const { used, sys, kit } = await emlekElo(kerdes, g, w); kisUsed = used; kisKit = kit;
-  const maxT0 = Csepp.tokenKeret(kerdes);
+  const maxT0 = Csepp.tokenKeret(kerdes, !!kisKit);
   w = await memBovit(w, sys, hist, maxT0, g);
   const messages = await Csepp.illeszt(w, sys, hist, maxT0), maxT = messages.maxTok || maxT0;   // a kontextusba igazítva
   let text = '', d = null, raf = 0, tok = 0, t0 = 0;
@@ -822,7 +828,7 @@ async function kisGen(t) {
   // a válaszadás hibája nem a modell betöltéséé: ilyenkor a modell marad, csak rövidebb előzménnyel próbáljuk újra
   try {
     // emlékekből válaszolva sorsolás nélkül (temperature 0): ugyanarra a kérdésre mindenkinek ugyanaz; csevegésnél élőbb
-    const it = await w.createChatCompletion({ messages, max_tokens: maxT, temperature: kisKit ? 0.75 : kisUsed.length ? 0 : 0.6, top_p: 0.9,
+    const it = await w.createChatCompletion({ messages, max_tokens: maxT, temperature: kisKit === 'kert' ? 0.85 : kisKit ? 0.75 : kisUsed.length ? 0 : 0.6, top_p: 0.9,
       frequency_penalty: 0.5, presence_penalty: 0.3, stream: true, abortSignal: kisAC?.signal });   // a büntetések az önismétlés ellen kellenek
     for await (const ch of it) { if (kisStop || hurok) break; const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
   } catch (e) {
@@ -879,7 +885,7 @@ async function kozosProbal(t) {
   try {
     const kert = Csepp.hydraValasztott(), v = kert === '1.2' && masGepek().some(x => x.v === '1.2') ? '1.2' : '1.1';
     if (kert === '1.2' && v === '1.1') g.info('Nincs Hydra 1.2-es közös gép – az 1.1 válaszol');
-    r = await api.kozosKer({ nev: api.me.name, q, hist, mely: HM.mely(), tilt: HM.tiltLista(), dupla: Csepp.szorzo(), melyB: { ...HM.melyBeall(), elo: HM.elohiv() }, v },
+    r = await api.kozosKer({ nev: api.me.name, q, hist, mely: HM.mely(), tilt: HM.tiltLista(), dupla: Csepp.szorzo(), melyB: { ...HM.melyBeall(), elo: HM.elohiv(), kepz: Csepp.kepzelet() }, v },
       { felvette: nev => { g.kesz(`${nev} gépe vállalta`); g.lep(`${nev} gépén gondolkodom…`); }, jel: kisAC?.signal });
   } catch (e) { console.warn('Hydra – közös gép:', e); }
   if (kisStop) { g.kesz('Megállítva'); return { out: '', d: null }; }
@@ -895,13 +901,13 @@ async function tavoliGen(req) {
   let w = await loadKis();
   return Csepp.kizar(async () => {
     const g = new Csepp.Gondolat(null), kerdes = String(req.q || '');
-    const { used, sys, kit } = await emlekElo(kerdes, g, w, { mely: !!req.mely, tilt: req.tilt || [], melyB: req.melyB || {}, nev: req.nev, elo: req.melyB?.elo });
-    const alap = Csepp.hosszuKell(kerdes) ? 2400 : 750, sz = req.dupla === true ? 2 : Math.max(1, Math.min(16, +req.dupla || 1)), maxT0 = Math.min(Csepp.profil().max_tokens * Math.max(1, sz / Csepp.szorzo()), alap * sz);
+    const { used, sys, kit } = await emlekElo(kerdes, g, w, { mely: !!req.mely, tilt: req.tilt || [], melyB: req.melyB || {}, nev: req.nev, elo: req.melyB?.elo, kepz: req.melyB?.kepz });
+    const alap = Csepp.hosszuKell(kerdes) ? 2400 : 750, sz = req.dupla === true ? 2 : Math.max(1, Math.min(16, +req.dupla || 1)), maxT0 = Math.max(Math.min(Csepp.profil().max_tokens * Math.max(1, sz / Csepp.szorzo()), alap * sz), kit ? Math.round(Csepp.kepzeletSzo(req.melyB?.kepz ?? 1) * 2.8) + 200 : 0);
     w = await memBovit(w, sys, (req.hist || []).slice(-12).map(h => ({ ...h, content: HM.tiltMondatSzur(h.content, req.tilt || []).text || '…' })), maxT0, g);
     const messages = await Csepp.illeszt(w, sys, (req.hist || []).slice(-12).map(h => ({ ...h, content: HM.tiltMondatSzur(h.content, req.tilt || []).text || '…' })), maxT0), maxT = messages.maxTok || maxT0;
     g.lep('Gondolkodom…');
     const tiltK = req.tilt || [];
-    const kerd = async (msgs, x = {}) => HM.ismetlesVag(Csepp.gondolatNelkul((await w.createChatCompletion({ messages: msgs, max_tokens: maxT, temperature: kit ? 0.75 : used.length ? 0 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, ...x }))?.choices?.[0]?.message?.content || '').trim());
+    const kerd = async (msgs, x = {}) => HM.ismetlesVag(Csepp.gondolatNelkul((await w.createChatCompletion({ messages: msgs, max_tokens: maxT, temperature: kit === 'kert' ? 0.85 : kit ? 0.75 : used.length ? 0 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, ...x }))?.choices?.[0]?.message?.content || '').trim());
     let text = '';
     try { text = await kerd(messages); } catch (e) { console.warn('közös gép – válasz:', e); }
     if (!text) text = await kerd([messages[0], ...messages.slice(-1)], { temperature: 0.8, frequency_penalty: 0, presence_penalty: 0 });
@@ -1321,7 +1327,7 @@ async function neptunEmlek(q, hol, nev = '', tilt = []) {
     const l = HM.valaszhoz(ml, q, { hol, n: 5, nev });
     HM.hasznalt(l.map(m => m.id));
     // mindig tudja, hogy van emlékezete – akkor is, ha ehhez a kérdéshez egyik sem illik
-    const kit = HM.kitalalUtasitas(HM.lefedettseg(ml, q));
+    const kit = HM.kitalalUtasitas(HM.lefedettseg(ml, q), Csepp.kepzeletSzo());
     return '[' + HM.tudat(ml.length) + (l.length ? ' Ehhez a kérdéshez ezek tartoznak:]\n' + l.map(m => '- ' + String(m.text).slice(0, 600)).join('\n') : ' Ehhez a kérdéshez egyik sem illik.]') + (kit ? '\n[' + kit.trim() + ']' : '') + '\n\n';
   } catch (_) { return ''; }
 }
@@ -1339,7 +1345,7 @@ async function neptunEm(q, hol, nev = '', tilt = []) {
     let blokk = '', maradt = hidEmlekMax - lap.length - 400; const be = [];
     for (const m of l) { const s = '- ' + String(m.text).slice(0, 600) + '\n'; if (s.length > maradt) break; blokk += s; maradt -= s.length; be.push(m.id); }
     HM.hasznalt(be);
-    const L = lap ? null : HM.lefedettseg(ml, q), kit = HM.kitalalUtasitas(L);
+    const L0 = HM.lefedettseg(ml, q), L = lap && L0?.szint !== 'kert' ? null : L0, kit = HM.kitalalUtasitas(L, Csepp.kepzeletSzo());
     return { kit: !!kit, elo: '', emlek: HM.tudat(ml.length) + (blokk ? ' A mostani kérdéshez ezek az emlékek tartoznak:\n' + blokk : ' A mostani kérdéshez egyik emlék sem illik.\n') + lap
       + (kit ? '\nAmi az emlékekben vagy a témalapokon áll, azt tényként kezeld.' + kit : '\nAmi az emlékekben vagy a témalapokon áll, azt tényként kezeld, és ezekből válaszolj; amit nem tudsz belőlük, azt ne találd ki, inkább mondd meg, hogy erről nincs emléked.') + tiltU };
   } catch (e) { console.warn('Neptun emlék:', e); return { elo: '', emlek: '' }; }
