@@ -3,7 +3,8 @@
    kérésenként 4 írás – a kérdés, a lefoglalás, a kész válasz, végül a kérdező törli a kérést.
    hydragep/{uid}: jelenlét (percenként szívverés) · hydrareq/{id}: a kérés (st: var → fut → kesz | hiba) */
 const GEP = 'hydragep', KER = 'hydrareq', CFG = 'hydracfg';
-export const ONLINE_MS = 5 * 60e3, SZIV_MS = 2 * 60e3, VAR_MS = 20e3, MAX_MS = 6 * 60e3, ELAVULT_MS = 3 * 60e3;
+export const ONLINE_MS = 12 * 60e3, SZIV_MS = 5 * 60e3,   // szívverés ritkábban: minden írás minden nyitott Hydra oldalon olvasásnak számít
+  VAR_MS = 20e3, MAX_MS = 6 * 60e3, ELAVULT_MS = 3 * 60e3;
 
 /* a béta címkék azonosítói (a szabályok ezzel ellenőrzik, ki oszthat meg) – a moderátorok kliense tartja szinkronban */
 export async function betaSzinkron(FB, db) {
