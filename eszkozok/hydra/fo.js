@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612220333';
-import * as HM from '../../js/hydramem.js?v=202612220333';
-import * as Kozos from '../../js/hydrakozos.js?v=202612220333';
-import { halo } from './halo.js?v=202612220333';
+import * as Csepp from '../../js/csepp.js?v=202612220350';
+import * as HM from '../../js/hydramem.js?v=202612220350';
+import * as Kozos from '../../js/hydrakozos.js?v=202612220350';
+import { halo } from './halo.js?v=202612220350';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612220333');
+  const core = await import('../../js/core.js?v=202612220350');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1331,16 +1331,23 @@ async function neptunEm(q, hol, nev = '', tilt = []) {
 let neptunSor = Promise.resolve();
 const NEPTUN_EMLEK_SYS = 'Te vagy a HGWS közösség emlékezetének őre. Alaposan, lépésről lépésre átgondolod, mit érdemes egy beszélgetésből tartósan megjegyezni, és csak a valóban értékeset jegyzed fel – pontosan, egységes formában.';
 function neptunFormal(nev, kerdes, valasz, hol) {
-  neptunSor = neptunSor.then(async () => {
+  // „jegyezd meg …” (pl. a 📝 kapcsolóval): azonnal, modell nélkül, a sor megkerülésével – nem várhat a lassú emlékformálásokra
+  const kert = HM.kertEmlek(kerdes);
+  if (kert) {
+    (async () => {
+      try {
+        const l = await memek(), text = `${String(nev || 'Valaki').slice(0, 40)}: „${kert}”`;
+        if (!HM.vanMar(l, text)) { const id = await api.memAdd({ text, nev: String(nev || 'Valaki').slice(0, 40), src: 'kert', ai: 'neptun', hol: hol || 'hydra', k: HM.kezdoKotesek(l, text, []) }); console.info('Neptun – kért emlék mentve:', id, text.slice(0, 80)); }
+      } catch (e) { console.warn('Neptun – kért emlék:', e); toast('⚠️ A kért emléket nem sikerült menteni: ' + String(e?.code || e?.message || e).slice(0, 60)); }
+    })();
+    return;
+  }
+  // a többi emlékformálás sorban megy, de egy beragadt kérés legfeljebb 3 percig tarthatja fel a sort
+  const job = async () => {
     try {
       if (!aiActive()) return;
-      const kert = HM.kertEmlek(kerdes); kerdes = HM.elotagNelkul(kerdes);
+      kerdes = HM.elotagNelkul(kerdes);
       const l = await memek(), rokon = HM.valaszhoz(l, kerdes + ' ' + valasz, { n: 8 });
-      if (kert) {   // „jegyezd meg …” (pl. a 📝 kapcsolóval): a kért szöveg kerül be, modell nélkül
-        const text = `${String(nev || 'Valaki').slice(0, 40)}: „${kert}”`;
-        if (!HM.vanMar(l, text)) await api.memAdd({ text, nev: String(nev || 'Valaki').slice(0, 40), src: 'kert', ai: 'neptun', hol: hol || 'hydra', k: HM.kezdoKotesek(l, text, []) });
-        return;
-      }
       // a híd üzenetenként max. 4000 karaktert fogad: előbb az utasítás, utána a (vágott) beszélgetés és a rokon emlékek
       const u = 'Gondold át komolyan: mi az ebből a beszélgetésből, ami hónapok múlva is értékes lesz a közösségnek vagy a tagjainak? '
         + '(tény, vélemény, ízlés, terv, esemény, időpont, kapcsolat, döntés – a felhasználóról, másokról, a közösségről, a HGWS-ről, a játékokról) '
@@ -1360,7 +1367,8 @@ function neptunFormal(nev, kerdes, valasz, hol) {
       HM.egyutt(ids);
       if (lista.length) console.info('Neptun emlékei:', lista);
     } catch (e) { console.warn('Neptun emlékformálás:', e); }
-  });
+  };
+  neptunSor = neptunSor.then(() => Promise.race([job(), new Promise(r => setTimeout(r, 180e3))])).catch(e => console.warn('Neptun emlékformálás:', e));
 }
 /* Neptun – a közösségi cset kérései: ugyanaz a gép és híd, a hídon rögzített „Neptun” személyiséggel */
 let aiqList = [], aiqMost = false; const aiqVolt = new Set();
