@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612220449';
-import * as HM from '../../js/hydramem.js?v=202612220449';
-import * as Kozos from '../../js/hydrakozos.js?v=202612220449';
-import { halo } from './halo.js?v=202612220449';
+import * as Csepp from '../../js/csepp.js?v=202612220518';
+import * as HM from '../../js/hydramem.js?v=202612220518';
+import * as Kozos from '../../js/hydrakozos.js?v=202612220518';
+import { halo } from './halo.js?v=202612220518';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612220449');
+  const core = await import('../../js/core.js?v=202612220518');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -579,10 +579,11 @@ let st = null, deadId = null, busyLocal = false;
 /* ⏹ megállítás: a futó válasz leáll (ami addig megíródott, megmarad), az emlékfeldolgozás a következő kötegnél megáll */
 let kisStop = false, kisAC = null;
 const foglalt = b => { busyLocal = b; if (b) { kisStop = false; kisAC = new AbortController(); } $('#stopBtn').hidden = !b; sendBtn.hidden = b; };
-const aiLive = () => !!(st && st.ai && Date.now() - ms(st.aiAt || st.at) < 150e3);
+const ELO_MS = 10 * 60e3;   // a vezérlőpult 4 percenként jelez (meta/hydra) – ennyi ideig számít élőnek
+const aiLive = () => !!(st && st.ai && Date.now() - ms(st.aiAt || st.at) < ELO_MS);
 // az AI menü főkapcsolója: 'ember' = mi válaszolunk kézzel (ilyenkor nincs csatlakozási hiba, a látogató türelmesen vár)
 const emberMod = () => st?.mod === 'ember';
-const valaszoloOnline = () => !!(st && st.online && Date.now() - ms(st.at) < 150e3);
+const valaszoloOnline = () => !!(st && st.online && Date.now() - ms(st.at) < ELO_MS);
 function drawLassu() {
   // kézi módban, ha épp senki nincs a vezérlőpultnál: „alacsony víznyomás” – a válasz később jön (telefonos értesítés megy)
   const list = all.filter(x => x.t === cur), last = list[list.length - 1];
@@ -1196,7 +1197,7 @@ const aiBusy = new Set(), aiTries = {};
 let mod = store.get('hgws_hydra_mod') === 'ember' ? 'ember' : 'ai', stA = null;
 const aiActive = () => online && mod === 'ai' && aiOn && aiOk;
 // a modell máshol (pl. Zero gépén) fut és él
-const aiMashol = () => !aiActive() && !!(stA && stA.ai && Date.now() - ms(stA.aiAt || stA.at) < 150e3);
+const aiMashol = () => !aiActive() && !!(stA && stA.ai && Date.now() - ms(stA.aiAt || stA.at) < ELO_MS);
 function drawAi() {
   const ai = mod === 'ai', fut = aiActive() || aiMashol();
   const b = $('#aiMenuBtn');
@@ -1477,7 +1478,7 @@ function setOnline(v) {
   online = v; $('#sw').classList.toggle('on', v); $('#swt').textContent = v ? 'Online' : 'Offline';
   beatNow(); clearInterval(beat);
   // rejtett lapon is megy a szívverés, ha az automata válasz él – különben a látogatók csatlakozási hibát látnának
-  if (v) beat = setInterval(() => { if (!document.hidden || aiActive()) beatNow(); }, 60e3);
+  if (v) beat = setInterval(() => { if (!document.hidden || aiActive()) beatNow(); }, 4 * 60e3);
   if (v) aiSweep();
 }
 $('#sw').onclick = () => setOnline(!online);

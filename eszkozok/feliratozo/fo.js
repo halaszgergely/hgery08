@@ -1,5 +1,5 @@
 // HGWS Feliratozó – betöltés, felismerés, szerkesztés, idővonal, export, beégetés
-import { $, $$, esc, toast, tar, letolt } from '../kozos.js?v=202612220449';
+import { $, $$, esc, toast, tar, letolt } from '../kozos.js?v=202612220518';
 
 const video = $('#video');
 let F = [], fajl = null, fajlUrl = '', hang = null, kij = -1, munkas = null, fut = false;

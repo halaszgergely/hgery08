@@ -1,6 +1,6 @@
 // HGWS – közös Firebase-indítás és segédfüggvények
-import { firebaseConfig, notConfigured, useEmulator } from '../firebase-config.js?v=202612220449';
-import * as FB from './firebase.js?v=202612220449';
+import { firebaseConfig, notConfigured, useEmulator } from '../firebase-config.js?v=202612220518';
+import * as FB from './firebase.js?v=202612220518';
 
 export { FB, notConfigured };
 
@@ -101,7 +101,9 @@ export function shortTime(t) {
   return d.toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { month: 'short', day: 'numeric' });
 }
 export const huDate = d => { try { return new Date(d + 'T00:00:00').toLocaleDateString((globalThis.HG_LOC || 'hu-HU'), { year: 'numeric', month: 'long', day: 'numeric' }); } catch (_) { return d; } };
-export const isOnline = u => { const d = toDate(u?.lastSeen); return !!d && Date.now() - d < 3 * 60e3; };
+/* jelenlét: 4 percenként 1 írás (PING_MS), 10 percig számít online-nak – a percenkénti írás volt a napi keret legnagyobb fogyasztója */
+export const PING_MS = 4 * 60e3, ONLINE_MS = 10 * 60e3;
+export const isOnline = u => { const d = toDate(u?.lastSeen); return !!d && Date.now() - d < ONLINE_MS; };
 
 export function ytId(s) {
   s = (s || '').trim(); if (!s) return '';
@@ -133,6 +135,7 @@ export const bigNum = n => { n = Math.floor(n || 0); if (!isFinite(n)) return '�
   return k >= 100 ? num + ' × 10^' + 3 * (k + 1) : num + ' ' + (k < 10 ? F[k] : U[k % 10] + T[Math.floor(k / 10)]); };
 
 export const errText = e => ({
+  'resource-exhausted': 'Elfogyott a mai szerverkeret – reggel 9 után újra megy.',
   'auth/invalid-email': 'Érvénytelen e-mail-cím.',
   'auth/missing-password': 'Add meg a jelszót.',
   'auth/invalid-credential': 'Hibás e-mail-cím vagy jelszó.',
@@ -157,7 +160,7 @@ export const errText = e => ({
 }[e?.code] || (e?.message || String(e)));
 
 /* Foglalt nevek – ugyanaz a szabály, mint a firestore.rules-ban (ott is ellenőrizve van) */
-import { badName } from './nevszuro.js?v=202612220449';
+import { badName } from './nevszuro.js?v=202612220518';
 export function reservedName(n) {
   const s = String(n || '').toLowerCase(), A = '[aáà4@]', E = '[eéè3]', sep = '[^a-z0-9áéíóöőúüű]*';
   const full = r => new RegExp('^(?:' + r + ')$').test(s);
@@ -167,7 +170,7 @@ export function reservedName(n) {
     || full('(.*[^a-z]|)h[^a-z]+[g69]' + sep + E + sep + 'r' + sep + '[g69]' + sep + E + sep + 'l' + sep + '[yií1].*')
     || full('.*h' + sep + A + sep + 'l' + sep + A + sep + 's' + sep + 'z[^a-z]+[g69]([^a-z].*|)');
 }
-export { badName, BAD_MSG, badMsg, badReason } from './nevszuro.js?v=202612220449';
+export { badName, BAD_MSG, badMsg, badReason } from './nevszuro.js?v=202612220518';
 export const RESERVED_MSG = 'Ez a név foglalt (a HGWS tulajdonosáé). Válassz másikat!';
 
 /* Bejelentkezett felhasználó profiljának létrehozása (ha még nincs) */
