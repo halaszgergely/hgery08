@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612220303';
-import * as HM from '../../js/hydramem.js?v=202612220303';
-import * as Kozos from '../../js/hydrakozos.js?v=202612220303';
-import { halo } from './halo.js?v=202612220303';
+import * as Csepp from '../../js/csepp.js?v=202612220333';
+import * as HM from '../../js/hydramem.js?v=202612220333';
+import * as Kozos from '../../js/hydrakozos.js?v=202612220333';
+import { halo } from './halo.js?v=202612220333';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612220303');
+  const core = await import('../../js/core.js?v=202612220333');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1805,6 +1805,7 @@ function nyhRajz() {
 }
 /* mini népszerűség-háló a jobb felső sarokban (kapcsolóval, a böngésző megjegyzi): mindig a teljes kört mutatja,
    a válaszhoz használt és az új emlékek felvillannak; rákattintva a nagy Háló nyílik meg */
+HM.irasHibaKezelo(e => { console.warn('emlék feltöltése:', e); toast('⚠️ Egy emlék feltöltése nem sikerült: ' + String(e?.code || e?.message || e).slice(0, 60)); });
 const MINI_K = 'hgws_hydra_mini';
 let MINI = null, miniKesz = false;
 const miniOn = () => store.get(MINI_K) === '1';
