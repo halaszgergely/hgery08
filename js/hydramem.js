@@ -935,3 +935,36 @@ export const JEGYEZ = 'hgws_hydra_jegyez', JEGYEZ_ELO = 'Ezt jegyezd meg: ';
 export const jegyez = () => { try { return localStorage.getItem(JEGYEZ) === '1'; } catch (_) { return false; } };
 export const jegyezAllit = on => { try { localStorage.setItem(JEGYEZ, on ? '1' : '0'); } catch (_) {} };
 export const jegyezElo = t => !t || KERT_RE.test(t) ? t : JEGYEZ_ELO + t;
+
+/* ---------- 🎲 kitalálás, ha kevés az emlék ----------
+   Kérdésnél megnézi, hány emlékben szerepel ténylegesen a kérdés lényege (a legritkább tartalmas szó / név).
+   bő (≥ 3): az emlékekből válaszol, nem talál ki · kevés (1–2) / nincs (0): a hiányzó részleteket kitalálhatja (a meglévő emlékekkel összhangban).
+   A kitalált válaszból nem lesz automatikusan emlék – csak 👍-ra vagy „jegyezd meg”-re. */
+export const KIT_BO = 3;
+const KERDO_RE = /\?\s*$|^\s*(mi|mit|mik|ki|kik|kit|kinek|mikor|hol|honnan|hova|hogyan|miért|milyen|melyik|mennyi|hány|mesélj|meséld|mondd el|írd le|ismered|tudsz|tudod|van(?:nak)?)(?![\p{L}])/iu;
+const LENYEG_STOP = /^(mukod|tortent|csinal|mesel|mondd|mondj|kicso|tudsz|tudod|ismer|valam|lehet|milye|melyi|hogya|miert|mikor|honna|torte|dolog|szeri|gondo|hydra|neptu|harma)/;
+const nrm = s => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+export const kerdesE = t => KERDO_RE.test(String(t || '').replace(/@\S+/g, ' ').trim());
+export function lefedettseg(mems, kerdes) {
+  const q = String(kerdes || '').replace(/@\S+/g, ' ');
+  if (!kerdesE(q) || kertEmlek(q) || osszefoglaloE(q)) return null;
+  const szavak = [...new Set((q.match(/[\p{L}\d-]+/gu) || []).filter(w => w.length >= 5 || (/^\p{Lu}/u.test(w) && w.length >= 3)))];
+  const jel = szavak.map(w => ({ w, s: kulcsok(w)[0] })).filter(x => x.s && x.s.length >= 3 && !LENYEG_STOP.test(x.s));
+  if (!jel.length) return null;
+  const T = mems.filter(m => !m.olvadt).map(m => ({ t: nrm(m.text), kw: new Set(m.kw || []) }));
+  const benne = (m, x) => m.kw.has(x.s) || m.t.includes(nrm(x.w)) || m.t.includes(x.s);
+  if (jel.length >= 2 && T.some(m => jel.every(x => benne(m, x)))) return { szint: 'bo', szo: jel[0].w, db: KIT_BO };   // van emlék, ami a kérdés minden lényeges szavát tartalmazza
+  // a lényeg: a nevek (nagybetűs, nem mondatkezdő szavak) közül a legritkább; ha nincs név, a legritkább tartalmas szó
+  const elso = (q.trim().match(/^[\p{L}\d-]+/u) || [''])[0];
+  const nevek = jel.filter(x => /^\p{Lu}/u.test(x.w) && x.w !== elso), alap = nevek.length ? nevek : jel;
+  const l = alap.map(x => ({ ...x, db: T.filter(m => benne(m, x)).length })).sort((a, b) => a.db - b.db || b.w.length - a.w.length);
+  const f = l[0];
+  return { szint: f.db >= KIT_BO ? 'bo' : f.db ? 'keves' : 'nincs', szo: f.w, db: f.db };
+}
+export function kitalalUtasitas(L) {
+  if (!L || L.szint === 'bo') return '';
+  return L.szint === 'keves'
+    ? ` Erről („${L.szo}”) csak kevés emléked van. Ami az emlékekben áll, azt tartsd meg tényként, a hiányzó részleteket viszont nyugodtan találd ki magadtól – a meglévő emlékekkel és a világgal összhangban, ellentmondás nélkül. Ne mondd, hogy nem tudod.`
+    : ` Erről („${L.szo}”) még nincs emléked. Ne mondd, hogy nem tudod: találj ki egy érdekes, a világhoz és a többi emlékhez illő választ magadtól, ellentmondás nélkül.`;
+}
+export const kitalalLepes = L => L && L.szint !== 'bo' ? (L.szint === 'keves' ? `Keveset tudok erről: „${L.szo}” (${L.db} emlék) – a hiányzó részleteket kitalálom` : `Nincs emlékem erről: „${L.szo}” – kitalálom`) : '';
