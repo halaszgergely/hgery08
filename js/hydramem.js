@@ -800,7 +800,7 @@ export function ismetlesVag(text) {
   const latott = new Set();
   return String(text || '').split('\n').map(sor => {
     if (/^\s*#{1,4}\s/.test(sor)) return sor;
-    return egySor(sor).split(/(?<=[.!?])\s+/).filter(m => { const k = norm(m); if (k.length < 12) return true; if (latott.has(k)) return false; latott.add(k); return true; }).join(' ');
+    return egySor(sor).split(/(?<=[.!?])\s+/).filter(m => { const k = norm(m); if (k.length < 12) return true; if (latott.has(k)) return false; if (k.length >= 20) for (const x of latott) if (x.length >= 20 && (x.endsWith(k) || k.endsWith(x))) return false; latott.add(k); return true; }).join(' ');
   }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 const lapTisztit = l => ({ ...l, reszek: (l.reszek || []).map(r => r.kezi ? r : { ...r, text: ismetlesVag(r.text) }) });
