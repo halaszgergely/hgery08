@@ -1,30 +1,30 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612220350';
-import * as Tema from './tema.js?v=202612220350';
+import { lang as curLang, setLang } from './i18n.js?v=202612220424';
+import * as Tema from './tema.js?v=202612220424';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612220350';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612220350';
-import * as Admin from './admin.js?v=202612220350';
-import * as Browse from './browse.js?v=202612220350';
-import * as Notif from './notif.js?v=202612220350';
-import * as Profile from './profile.js?v=202612220350';
-import * as Party from './party.js?v=202612220350';
-import * as Premier from './premier.js?v=202612220350';
-import * as Ideas from './ideas.js?v=202612220350';
-import * as Player from './player.js?v=202612220350';
-import * as Cmdk from './cmdk.js?v=202612220350';
-import * as Stk from './stickers.js?v=202612220350';
-import * as Csepp from './csepp.js?v=202612220350';
-import * as HM from './hydramem.js?v=202612220350';
-import * as Kozos from './hydrakozos.js?v=202612220350';
-import * as Friends from './friends.js?v=202612220350';
-import * as Bo from './bo-ui.js?v=202612220350';
-import * as Tabs from './tabs.js?v=202612220350';
-import * as Eszkozok from './eszkozok.js?v=202612220350';
-import { bootOut, pageIn, I } from './fx.js?v=202612220350';
-import * as Settings from './beallitasok.js?v=202612220350';
-import * as JB from './jatek-beall.js?v=202612220350';
-import * as EB from './eszkoz-beall.js?v=202612220350';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612220424';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612220424';
+import * as Admin from './admin.js?v=202612220424';
+import * as Browse from './browse.js?v=202612220424';
+import * as Notif from './notif.js?v=202612220424';
+import * as Profile from './profile.js?v=202612220424';
+import * as Party from './party.js?v=202612220424';
+import * as Premier from './premier.js?v=202612220424';
+import * as Ideas from './ideas.js?v=202612220424';
+import * as Player from './player.js?v=202612220424';
+import * as Cmdk from './cmdk.js?v=202612220424';
+import * as Stk from './stickers.js?v=202612220424';
+import * as Csepp from './csepp.js?v=202612220424';
+import * as HM from './hydramem.js?v=202612220424';
+import * as Kozos from './hydrakozos.js?v=202612220424';
+import * as Friends from './friends.js?v=202612220424';
+import * as Bo from './bo-ui.js?v=202612220424';
+import * as Tabs from './tabs.js?v=202612220424';
+import * as Eszkozok from './eszkozok.js?v=202612220424';
+import { bootOut, pageIn, I } from './fx.js?v=202612220424';
+import * as Settings from './beallitasok.js?v=202612220424';
+import * as JB from './jatek-beall.js?v=202612220424';
+import * as EB from './eszkoz-beall.js?v=202612220424';
 HM.irasHibaKezelo(e => { console.warn("emlék feltöltése:", e); try { toast("⚠️ Egy emlék feltöltése nem sikerült"); } catch (_) {} });
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
@@ -1176,6 +1176,7 @@ class Chat {
     const ta = $('#mtext');
     let text = (textIn ?? ta?.value ?? '').trim();
     if (!text && !film && !track) return;
+    if (textIn == null && Csepp.mappaTamogatott() && /@(hydra|harmat)\b/i.test(text)) await Csepp.mappaEngedely().catch(() => {});   // 📁 a modellek saját mappájához az engedély csak kattintásból kérhető
     // @Hydra: ha a modell még nincs letöltve ezen a gépen, előbb rákérdezünk (~1 GB); „Nem” → az üzenet nem megy el
     // ha egy AI üzenetére válaszolnak, az olyan, mintha megszólítanák (@-olnák)
     const valaszAI = textIn == null && !S.guest ? this.reply?.bot || null : null, szolit = k => HELYI[k].re.test(text) || valaszAI === k;
