@@ -524,7 +524,8 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || hydraAdmin());
       // kind 'lap': a Hydra oldal Csepp-jének tartaléka – ott vendég (anonim) is kérdezhet
       allow create: if (active() || (signedIn() && request.resource.data.kind == 'lap')) && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time
-        && request.resource.data.keys().hasOnly(['uid', 'ai', 'kind', 'room', 'rn', 'nev', 'q', 'qid', 'ctx', 'depth', 'st', 'at', 'posted'])
+        && request.resource.data.keys().hasOnly(['uid', 'ai', 'kind', 'room', 'rn', 'nev', 'q', 'qid', 'ctx', 'depth', 'st', 'at', 'posted', 'tilt'])
+        && (!('tilt' in request.resource.data) || (request.resource.data.tilt is list && request.resource.data.tilt.size() <= 20))
         && request.resource.data.ai == 'neptun' && request.resource.data.st == 'var' && request.resource.data.posted == false
         && request.resource.data.kind in ['chan', 'conv', 'lap'] && request.resource.data.room is string && request.resource.data.qid is string
         && request.resource.data.q is string && request.resource.data.q.size() <= 2000
@@ -1460,7 +1461,8 @@ service cloud.firestore {
         function hydraParent() { return /databases/$(db)/documents/hydra/$(uid); }
         allow read: if signedIn() && (request.auth.uid == uid || hydraAdmin());
         allow create: if signedIn()
-          && request.resource.data.keys().hasOnly(['role', 'text', 'at', 't', 'by']) && request.resource.data.keys().hasAll(['role', 'text', 'at', 't'])
+          && request.resource.data.keys().hasOnly(['role', 'text', 'at', 't', 'by', 'tilt']) && request.resource.data.keys().hasAll(['role', 'text', 'at', 't'])
+          && (!('tilt' in request.resource.data) || (request.resource.data.tilt is list && request.resource.data.tilt.size() <= 20))   // a kérdező tiltólistája (Pontosítás)
           && request.resource.data.get('by', request.auth.uid) == request.auth.uid
           && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 4000
           && request.resource.data.at == request.time && request.resource.data.t is int

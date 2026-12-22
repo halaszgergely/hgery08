@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612220129';
-import * as HM from '../../js/hydramem.js?v=202612220129';
-import * as Kozos from '../../js/hydrakozos.js?v=202612220129';
-import { halo } from './halo.js?v=202612220129';
+import * as Csepp from '../../js/csepp.js?v=202612220156';
+import * as HM from '../../js/hydramem.js?v=202612220156';
+import * as Kozos from '../../js/hydrakozos.js?v=202612220156';
+import { halo } from './halo.js?v=202612220156';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612220129');
+  const core = await import('../../js/core.js?v=202612220156');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -223,7 +223,8 @@ async function fireApi() {
       const short = text.length > 120 ? text.slice(0, 117) + '…' : text;
       const commit = to => {
         const b = FB.writeBatch(db), at = FB.serverTimestamp();
-        b.set(FB.doc(FB.collection(db, 'hydra', u.uid, 'msgs')), { role: 'user', text, at, t });
+        const tl = HM.tiltLista().slice(0, 20).map(x => String(x).slice(0, 60));
+        b.set(FB.doc(FB.collection(db, 'hydra', u.uid, 'msgs')), { role: 'user', text, at, t, ...(tl.length ? { tilt: tl } : {}) });
         b.set(FB.doc(db, 'hydra', u.uid), { lastAt: at, lastText: text.slice(0, 160), unread: true, model, name, t });
         for (const a of to) b.set(FB.doc(FB.collection(db, 'users', a, 'notifs')),
           { type: 'hydra', text: ('💧 Hydra – ' + name + ': ' + short).slice(0, 200), link: '#/eszkozok/hydra', by: u.uid, at, read: false });
@@ -762,16 +763,16 @@ async function emlekElo(kerdes, g, w, o = {}) {
   if (used.length >= 2) {
     g.lep('Összegzem, amit tudok…');
     ossz = await Csepp.emlekFeldolgoz(kerdes, used.map(m => m.text), { m: w, zar: false, hossz: Csepp.mobil() ? 250 : 400, g, tilt, tiltFn: s => HM.tiltottSzoveg(s, tilt), megall: o.megall || (() => kisStop) });
-    if (ossz && tilt.length) ossz += `\n(A felhasználó kérésére ezekről ne essen szó: ${tilt.join(', ')}.)`;
+    if (ossz && tilt.length) ossz = HM.tiltMondatSzur(ossz, tilt).text + `\n(A felhasználó kérésére ezekről ne essen szó: ${tilt.join(', ')}.)`;
     g.kesz(ossz ? 'Összegeztem: „' + (ossz.length > 110 ? ossz.slice(0, 108) + '…' : ossz) + '”' : 'Nincs közös következtetés');
   }
   // témalapok: a közös, hiteles összefoglalók a klaszterek / emlékek MELLÉ kerülnek (nem helyettük – az emlékeket továbbra is átnézi)
   let lapBl = '';
   try { const L = HM.lapBlokk(await Promise.race([api.lapokKerdeshez(kerdes), new Promise(r => setTimeout(() => r([]), 4000))]), kerdes, Csepp.mobil() ? 2500 : 8000);
-    if (L.blokk && !tilt.some(x => HM.tiltottSzoveg(L.nevek.join(' '), [x]))) { lapBl = L.blokk; g.info(`Témalap: ${L.nevek.join(', ')}`); } } catch (e) { console.warn('témalap:', e); }
+    if (L.blokk) { const sz = HM.tiltMondatSzur(L.blokk, tilt); lapBl = sz.text; g.info(`Témalap: ${L.nevek.join(', ')}${sz.db ? ` (${sz.db} mondat kihagyva)` : ''}`); } } catch (e) { console.warn('témalap:', e); }
   const szem = szemOf('csepp');
   const L = lapBl ? null : HM.lefedettseg(ml, kerdes), kit = !!HM.kitalalUtasitas(L); if (kit) g.info(HM.kitalalLepes(L));   // ha témalap fedi, nem talál ki
-  const sys = (szem ? szem + ' ' + Csepp.HOSSZ_SZABALY : HYDRA_PROMPT) + ' ' + HM.tudat(ml.length) + (tilt.length ? ` A felhasználó kérésére ezekről ne beszélj: ${tilt.join(', ')}.` : '') + lapBl + (ossz ? Csepp.osszBlokk(ossz) : Csepp.emlekBlokk(used.map(m => m.text))) + HM.kitalalUtasitas(L);
+  const sys = (szem ? szem + ' ' + Csepp.HOSSZ_SZABALY : HYDRA_PROMPT) + ' ' + HM.tudat(ml.length) + (tilt.length ? ` A felhasználó kérésére ezekről SEMMIT ne írj, a nevüket se említsd, akkor sem, ha az előzményben vagy a kérdésben szerepelnek: ${tilt.join(', ')}.` : '') + lapBl + (ossz ? Csepp.osszBlokk(ossz) : Csepp.emlekBlokk(used.map(m => m.text))) + HM.kitalalUtasitas(L);
   return { used, sys, kit };
 }
 async function kisGen(t) {
@@ -781,7 +782,7 @@ async function kisGen(t) {
   if (g.aktiv?.txt.startsWith('Felébredek')) { g.kesz(`Felébredtem (${Csepp.hol() || 'kész'})`); const mj = Csepp.megjegyzes(); if (mj) g.info(mj); }
   $('#wake')?.remove();
   if (cur === t && !$('#thinking')) showThinking();
-  const hist = all.filter(m => m.t === t && m.local).slice(-P.hist).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text.slice(0, 3000) }));
+  const hist = all.filter(m => m.t === t && m.local).slice(-P.hist).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: HM.tiltMondatSzur(m.text.slice(0, 3000)).text || '…' }));
   const kerdes = [...all].reverse().find(m => m.t === t && m.local && m.role === 'user')?.text || '';
   if (kisTiltMegj) { g.info(kisTiltMegj.replace(/\n/g, ' ')); kisTiltMegj = ''; }
   const { used, sys, kit } = await emlekElo(kerdes, g, w); kisUsed = used; kisKit = kit;
@@ -851,7 +852,7 @@ const kozosKell = async () => Csepp.eszkoz() === 'kozos' ? masGepek().length > 0
 async function kozosProbal(t) {
   if (!(await kozosKell())) return null;
   const g = kisGond; if (cur === t && !$('#thinking')) showThinking();
-  const hist = all.filter(m => m.t === t && m.local).slice(-12).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text.slice(0, 1500) }));
+  const hist = all.filter(m => m.t === t && m.local).slice(-12).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: HM.tiltMondatSzur(m.text.slice(0, 1500)).text || '…' }));
   const q = [...all].reverse().find(m => m.t === t && m.local && m.role === 'user')?.text || '';
   g.lep(`Közös gépet keresek (${gepek.filter(x => x.uid !== api.me.uid).length} online)…`);
   let r = null;
@@ -876,15 +877,17 @@ async function tavoliGen(req) {
     const g = new Csepp.Gondolat(null), kerdes = String(req.q || '');
     const { used, sys, kit } = await emlekElo(kerdes, g, w, { mely: !!req.mely, tilt: req.tilt || [], melyB: req.melyB || {}, nev: req.nev, elo: req.melyB?.elo });
     const alap = Csepp.hosszuKell(kerdes) ? 2400 : 750, sz = req.dupla === true ? 2 : Math.max(1, Math.min(16, +req.dupla || 1)), maxT0 = Math.min(Csepp.profil().max_tokens * Math.max(1, sz / Csepp.szorzo()), alap * sz);
-    w = await memBovit(w, sys, (req.hist || []).slice(-12), maxT0, g);
-    const messages = await Csepp.illeszt(w, sys, (req.hist || []).slice(-12), maxT0), maxT = messages.maxTok || maxT0;
+    w = await memBovit(w, sys, (req.hist || []).slice(-12).map(h => ({ ...h, content: HM.tiltMondatSzur(h.content, req.tilt || []).text || '…' })), maxT0, g);
+    const messages = await Csepp.illeszt(w, sys, (req.hist || []).slice(-12).map(h => ({ ...h, content: HM.tiltMondatSzur(h.content, req.tilt || []).text || '…' })), maxT0), maxT = messages.maxTok || maxT0;
     g.lep('Gondolkodom…');
+    const tiltK = req.tilt || [];
     const kerd = async (msgs, x = {}) => Csepp.gondolatNelkul((await w.createChatCompletion({ messages: msgs, max_tokens: maxT, temperature: kit ? 0.75 : used.length ? 0 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, ...x }))?.choices?.[0]?.message?.content || '').trim();
     let text = '';
     try { text = await kerd(messages); } catch (e) { console.warn('közös gép – válasz:', e); }
     if (!text) text = await kerd([messages[0], ...messages.slice(-1)], { temperature: 0.8, frequency_penalty: 0, presence_penalty: 0 });
     g.kesz('Megírtam a választ');
-    return { text: text.replace(/^\s*(?:Hydra|Neptun)\s*:\s*/i, ''), gond: g.ment(), mem: used.slice(0, 8).map(m => m.id) };
+    text = HM.tiltMondatSzur(text.replace(/^\s*(?:Hydra|Neptun)\s*:\s*/i, ''), tiltK).text || 'Erről a kérésedre nem beszélek.';
+    return { text, gond: g.ment(), mem: used.slice(0, 8).map(m => m.id) };
   });
 }
 function gepRajz() {
@@ -931,7 +934,8 @@ function showKisHiba(t, cim = 'Most nem sikerült elindulnom') {
   if (cur === t) { thread.appendChild(d); toBottom(); }
 }
 async function kisVege(t, out, d, valasz = true) {
-  out = String(out).replace(/^\s*(?:Hydra|Neptun)\s*:\s*/i, '');   // a kis modell néha a saját nevével kezdi
+  out = String(out).replace(/^\s*(?:Hydra|Neptun)\s*:\s*/i, '');
+  if (valasz) { const sz = HM.tiltMondatSzur(out); if (sz.db) { out = sz.text || 'Erről a kérésedre nem beszélek.'; kisGond?.info?.(`Kihagytam ${sz.db} mondatot (Pontosítás)`); } }   // a kis modell néha a saját nevével kezdi
   const a = { id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), role: 'ai', text: out, at: Date.now(), t, local: true };
   if (valasz && kisUsed.length) a.mem = kisUsed.map(m => m.id);
   if (valasz && kisKit) a.kit = true;
@@ -1290,9 +1294,9 @@ function aiSweep() {
   aiJelez(); aiPump(); aiqPump();
 }
 /* Neptun is a Hydra közös emlékeiből dolgozik: a kérdéshez illő néhány emlék a kérdés elé kerül */
-async function neptunEmlek(q, hol, nev = '') {
+async function neptunEmlek(q, hol, nev = '', tilt = []) {
   try {
-    const ml = await Promise.race([memek(), new Promise(r => setTimeout(() => r(mems), 3000))]);
+    const ml = HM.tiltSzur(await Promise.race([memek(), new Promise(r => setTimeout(() => r(mems), 3000))]), tilt);
     const l = HM.valaszhoz(ml, q, { hol, n: 5, nev });
     HM.hasznalt(l.map(m => m.id));
     // mindig tudja, hogy van emlékezete – akkor is, ha ehhez a kérdéshez egyik sem illik
@@ -1303,19 +1307,20 @@ async function neptunEmlek(q, hol, nev = '') {
 /* Bővített előhívás (ha a híd fogadja az „emlek” mezőt): ugyanazt kapja, amit a böngészőben futó Hydra –
    részletes / „mit tudsz róla” kérdésnél sok emléket (a keretig), egyébként a legjobb nyolcat, mellé a hiteles témalapokat.
    Vissza: { elo: a kérdés elé kerülő szöveg (régi híd), emlek: a híd „emlek” mezőjébe kerülő blokk (új híd) } */
-async function neptunEm(q, hol, nev = '') {
-  if (!hidEmlekMax) return { elo: await neptunEmlek(q, hol, nev), emlek: '' };
+async function neptunEm(q, hol, nev = '', tilt = []) {
+  const tiltU = tilt.length ? `\nA kérdező kérésére ezekről SEMMIT ne írj, a nevüket se említsd: ${tilt.join(', ')}.` : '';
+  if (!hidEmlekMax) { const e = await neptunEmlek(q, hol, nev, tilt); return { elo: e + (tiltU ? '[' + tiltU.trim() + ']\n\n' : ''), emlek: '' }; }
   try {
-    const ml = await Promise.race([memek(), new Promise(r => setTimeout(() => r(mems), 3000))]);
+    const ml = HM.tiltSzur(await Promise.race([memek(), new Promise(r => setTimeout(() => r(mems), 3000))]), tilt);
     const nagy = HM.sokKell(ml, q), l = HM.valaszhoz(ml, q, nagy ? { hol, nev, bov: true, max: 80 } : { hol, nev, n: 8 });
     let lap = '';
-    try { lap = HM.lapBlokk(await Promise.race([api.lapokKerdeshez(q), new Promise(r => setTimeout(() => r([]), 4000))]), q, Math.round(hidEmlekMax * 0.4)).blokk; } catch (e) { console.warn('Neptun témalap:', e); }
+    try { lap = HM.tiltMondatSzur(HM.lapBlokk(await Promise.race([api.lapokKerdeshez(q), new Promise(r => setTimeout(() => r([]), 4000))]), q, Math.round(hidEmlekMax * 0.4)).blokk, tilt).text; } catch (e) { console.warn('Neptun témalap:', e); }
     let blokk = '', maradt = hidEmlekMax - lap.length - 400; const be = [];
     for (const m of l) { const s = '- ' + String(m.text).slice(0, 600) + '\n'; if (s.length > maradt) break; blokk += s; maradt -= s.length; be.push(m.id); }
     HM.hasznalt(be);
     const L = lap ? null : HM.lefedettseg(ml, q), kit = HM.kitalalUtasitas(L);
     return { kit: !!kit, elo: '', emlek: HM.tudat(ml.length) + (blokk ? ' A mostani kérdéshez ezek az emlékek tartoznak:\n' + blokk : ' A mostani kérdéshez egyik emlék sem illik.\n') + lap
-      + (kit ? '\nAmi az emlékekben vagy a témalapokon áll, azt tényként kezeld.' + kit : '\nAmi az emlékekben vagy a témalapokon áll, azt tényként kezeld, és ezekből válaszolj; amit nem tudsz belőlük, azt ne találd ki, inkább mondd meg, hogy erről nincs emléked.') };
+      + (kit ? '\nAmi az emlékekben vagy a témalapokon áll, azt tényként kezeld.' + kit : '\nAmi az emlékekben vagy a témalapokon áll, azt tényként kezeld, és ezekből válaszolj; amit nem tudsz belőlük, azt ne találd ki, inkább mondd meg, hogy erről nincs emléked.') + tiltU };
   } catch (e) { console.warn('Neptun emlék:', e); return { elo: '', emlek: '' }; }
 }
 /* Neptun emlékformálása: a válasza után még egyszer megkérdezzük, alaposan gondolja át, mit érdemes megjegyezni
@@ -1367,13 +1372,13 @@ async function aiqPump() {
       if (Date.now() - ms(q.at) > 10 * 60e3) { api.aiqDone(q.id, { st: 'lejart' }).catch(() => {}); continue; }
       try {
         const ctx = (q.ctx || []).map(c => `${String(c.n || '?').slice(0, 40)}: ${String(c.t || '').slice(0, 600)}`).join('\n');
-        const E = await neptunEm(q.q, q.room, q.nev), em = E.elo, emB = E.emlek ? { emlek: E.emlek } : {};
+        const E = await neptunEm(q.q, q.room, q.nev, q.tilt || []), em = E.elo, emB = E.emlek ? { emlek: E.emlek } : {};
         const content = em + (ctx ? `A(z) ${q.kind === 'chan' ? '#' : ''}${q.rn || 'beszélgetés'} szobában az utolsó üzenetek:\n${ctx}\n\n` : '') + `${q.nev || 'Valaki'} ezt írta neked: ${String(q.q).slice(0, 2000)}`;
         // a Hydra oldal Csepp-jének tartaléka: beszélgetésként, a Hydra (Ultra) személyiségével
         const r = q.kind === 'lap'
           ? await hid('chat', { messages: [...(q.ctx || []).map(c => ({ role: c.n === 'a' ? 'assistant' : 'user', content: String(c.t || '').slice(0, 1500) })), { role: 'user', content: em + String(q.q).slice(0, 2000) }], persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}), ...emB })
           : await hid('chat', { messages: [{ role: 'user', content }], persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}), ...emB });
-        const text = r.ok ? String(r.data?.text || '').trim().slice(0, 8800) : '';
+        const nyT = r.ok ? String(r.data?.text || '').trim().slice(0, 8800) : '', text = nyT && (HM.tiltMondatSzur(nyT, q.tilt || []).text || 'Erről a kérésedre nem beszélek.');
         await api.aiqDone(q.id, text ? { st: 'kesz', answer: text } : { st: 'hiba' });
         if (text && (!E.kit || HM.kertEmlek(q.q))) neptunFormal(q.nev || 'Valaki', q.q, text, q.room);
       } catch (e) { console.warn('Neptun:', e); api.aiqDone(q.id, { st: 'hiba' }).catch(() => {}); }
@@ -1413,10 +1418,12 @@ async function aiAnswer(c) {
   const list = await mine();
   if (!list.length || list[list.length - 1].role !== 'user') return;
   const messages = list.slice(-12).map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: String(m.text).slice(0, 4000) }));
-  const last = messages[messages.length - 1], kerdes = last.content, E = await neptunEm(kerdes, 'hydra', c.name); last.content = E.elo + last.content;
+  const tiltC = list[list.length - 1].tilt || [];
+  for (const m of messages) m.content = HM.tiltMondatSzur(m.content, tiltC).text || '…';
+  const last = messages[messages.length - 1], kerdes = list[list.length - 1].text, E = await neptunEm(kerdes, 'hydra', c.name, tiltC); last.content = E.elo + last.content;
   const r = await hid('chat', { messages, persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}), ...(E.emlek ? { emlek: E.emlek } : {}) });
   if (!r.ok) throw new Error('híd: ' + r.status);
-  const text = String(r.data?.text || '').trim().slice(0, 4000);
+  const nyersT = String(r.data?.text || '').trim().slice(0, 4000), text = nyersT && (HM.tiltMondatSzur(nyersT, tiltC).text || 'Erről a kérésedre nem beszélek.');
   if (!text || !aiActive()) return;
   // közben válaszolhatott valaki kézzel
   const now = await mine(); if (!now.length || now[now.length - 1].role !== 'user') return;
