@@ -524,7 +524,7 @@ async function csetGen(hist, o) {
       await kizar(async () => {
         if (w !== m) throw new Error('modellcsere közben – újra');
         const B = await szukit(m, sys, tartalom, tokenKeret(kerdes.text));   // mindig férjen bele a kontextusba
-        const it = await m.createChatCompletion({ messages: [{ role: 'system', content: B.system }, { role: 'user', content: B.user }], max_tokens: B.maxTok, temperature: k ? 0.85 : (o.emlekek?.length || o.osszegzes ? 0 : 0.6), /* emlékekből: sorsolás nélkül (mindenkinek ugyanaz) */ top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
+        const it = await m.createChatCompletion({ messages: [{ role: 'system', content: B.system }, { role: 'user', content: B.user }], max_tokens: B.maxTok, temperature: k ? 0.85 : o.kitalal ? 0.75 : (o.emlekek?.length || o.osszegzes ? 0 : 0.6), /* emlékekből: sorsolás nélkül (mindenkinek ugyanaz) */ top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
         for await (const ch of it) {
           if (o.megall?.()) break;   // ⏹ megállítva
           const p = ch?.choices?.[0]?.delta?.content; if (!p) continue;
