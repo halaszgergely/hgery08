@@ -1,7 +1,7 @@
 // HGWS – Online eszközeink (#/eszkozok): a lista az eszkozok/lista.js-ből jön, az eszközök az eszkozok/<id>/ mappákban vannak.
 // Leírás és új eszköz felvétele: eszkozok/README.md
-import { $, esc } from './core.js?v=202612220431';
-import { ESZKOZOK } from '../eszkozok/lista.js?v=202612220431';
+import { $, esc } from './core.js?v=202612220442';
+import { ESZKOZOK } from '../eszkozok/lista.js?v=202612220442';
 
 const STATUSZ = { uj: 'ÚJ', frissitve: 'FRISSÍTVE', beta: 'BÉTA', hamarosan: 'HAMAROSAN' };
 const kulso = e => /^https?:/.test(e.link || '');
@@ -37,6 +37,9 @@ export function render(id, ctx = {}) {
     document.title = 'Online eszközeink · HGWS';
     $('#page').innerHTML = '<div class="full"><div><div class="big"><i class="ic ic-lock"></i></div><h2>Ez az eszköz most nem érhető el</h2><p><a href="#/eszkozok">Vissza az Online eszközeinkhez</a></p></div></div>';
     return;
+  }
+  if (e && e.id === 'hydra') {   // a Hydra önálló oldalon fut (csak így lehet többszálú – a főoldal nem lehet elszigetelt mód); a vissza gomb az előző oldalra visz
+    location.replace(cimOf(e) + (sub ? '#' + encodeURIComponent(sub) : '')); return;
   }
   if (e) {   // egy eszköz, az oldalba ágyazva
     document.title = e.cim + ' · HGWS';

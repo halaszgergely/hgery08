@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612220431';
-import * as HM from '../../js/hydramem.js?v=202612220431';
-import * as Kozos from '../../js/hydrakozos.js?v=202612220431';
-import { halo } from './halo.js?v=202612220431';
+import * as Csepp from '../../js/csepp.js?v=202612220442';
+import * as HM from '../../js/hydramem.js?v=202612220442';
+import * as Kozos from '../../js/hydrakozos.js?v=202612220442';
+import { halo } from './halo.js?v=202612220442';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612220431');
+  const core = await import('../../js/core.js?v=202612220442');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -396,7 +396,13 @@ $('#ctxSav').onclick = async e => {
   await kisLeall(); await Csepp.ctxKeziAllit(+b.dataset.c); ctxRajz();
   toast(+b.dataset.c ? `Kontextus: ${kMeret(+b.dataset.c)} – a következő válasznál töltődik be` : 'Kontextus: automatikus');
 };
-function tarNyit() { $('#tar').hidden = false; eszkozRajz(); ctxRajz(); tarRajz(); }
+$('#szalSav')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-s]'); if (!b || (b.dataset.s === '1') === szalBe()) return;
+  if (busyLocal) return toast('Várd meg, amíg befejezi a választ');
+  store.set('hgws_hydra_szal', b.dataset.s === '1' ? '1' : '0'); try { sessionStorage.removeItem('hgws_coi_ujra'); } catch (_) {}
+  toast('Újratöltöm az oldalt…'); setTimeout(() => location.reload(), 400);
+});
+function tarNyit() { $('#tar').hidden = false; eszkozRajz(); ctxRajz(); szalRajz(); tarRajz(); }
 $('#tarBezar').onclick = () => { $('#tar').hidden = true; };
 $('#tar').addEventListener('click', e => { if (e.target.id === 'tar') $('#tar').hidden = true; });
 $('#tarList').onclick = async e => {
@@ -1263,6 +1269,7 @@ async function hid(type, body) {
 }
 function openRele() {
   if (rele && !rele.closed) return true;
+  if (window.crossOriginIsolated) { store.set('hgws_hydra_szal', '0'); try { sessionStorage.removeItem('hgws_coi_ujra'); } catch (_) {} toast('A vezérlőpult hídjához kikapcsolom a többszálú futást – újratöltöm'); setTimeout(() => location.reload(), 1200); throw new Error('többszálú mód: a reléablak nem nyitható'); }
   rele = window.open(HID + '/rele', 'hydra-rele', 'popup,width=440,height=300');
   if (!rele) toast('Engedélyezd a felugró ablakot ennél az oldalnál, majd kapcsold be újra.');
   return !!rele;
@@ -1839,6 +1846,16 @@ function nyhRajz() {
 /* mini népszerűség-háló a jobb felső sarokban (kapcsolóval, a böngésző megjegyzi): mindig a teljes kört mutatja,
    a válaszhoz használt és az új emlékek felvillannak; rákattintva a nagy Háló nyílik meg */
 HM.irasHibaKezelo(e => { console.warn('emlék feltöltése:', e); toast('⚠️ Egy emlék feltöltése nem sikerült: ' + String(e?.code || e?.message || e).slice(0, 60)); });
+/* önálló oldalként (nem beágyazva): vissza a HGWS-re gomb */
+if (window.top === window) document.querySelectorAll('.vissza').forEach(a => { a.hidden = false; });
+/* ⚡ Többszálú futás (Modellek és futtatás): az oldal elszigetelt módban fut-e (crossOriginIsolated), hány szál; kikapcsolható */
+const szalBe = () => store.get('hgws_hydra_szal') !== '0';
+function szalRajz() {
+  const s = $('#szalSav'); if (!s) return;
+  const iz = !!window.crossOriginIsolated, n = navigator.hardwareConcurrency || 0;
+  $('#szalMost').textContent = iz ? `be · ${n} szál a gépen` : window.top !== window ? 'beágyazva nem lehet – nyisd meg önálló oldalként' : szalBe() ? 'ez a böngésző nem támogatja' : 'ki';
+  for (const b of s.querySelectorAll('[data-s]')) b.classList.toggle('on', (b.dataset.s === '1') === szalBe());
+}
 const MINI_K = 'hgws_hydra_mini';
 let MINI = null, miniKesz = false;
 const miniOn = () => store.get(MINI_K) === '1';
@@ -2098,7 +2115,8 @@ function autoOsszevon() {
 }
 function startAdmin() {
   view('admin'); if (adminStarted) return; adminStarted = true;
-  setTimeout(autoOsszevon, 2 * 60e3); setInterval(autoOsszevon, 15 * 60e3);
+  // automatikus összevonás KIKAPCSOLVA (a beolvasztott emlékek törlődtek) – emlék csak kézzel törölhető
+  // setTimeout(autoOsszevon, 2 * 60e3); setInterval(autoOsszevon, 15 * 60e3);
   api.watchChats(onChats); api.watchAiq?.(onAiq); setOnline(true);
   // a főkapcsoló állása a közös meta/hydra-ból jön (ha a másik válaszoló átállítja, itt is átvált)
   api.watchStatus(s => {
