@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612220446';
-import * as HM from '../../js/hydramem.js?v=202612220446';
-import * as Kozos from '../../js/hydrakozos.js?v=202612220446';
-import { halo } from './halo.js?v=202612220446';
+import * as Csepp from '../../js/csepp.js?v=202612220449';
+import * as HM from '../../js/hydramem.js?v=202612220449';
+import * as Kozos from '../../js/hydrakozos.js?v=202612220449';
+import { halo } from './halo.js?v=202612220449';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612220446');
+  const core = await import('../../js/core.js?v=202612220449');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1693,7 +1693,9 @@ async function adoLapok() {
   if (!ado || adoAll.fut || busyLocal || lapFut) return;
   try {
     await memek();
-    const [L, K] = await Promise.all([api.lapokMind(), new Promise(r => { let off = () => {}; off = api.lapKeresWatch(x => { r(x); setTimeout(() => off?.(), 0); }); })]);
+    // olvasás-takarékos: a lapokat és a kéréssort egy állandó figyelő tartja frissen (eddig percenként az egész gyűjteményt újraolvasta)
+    if (!lapWatchOff || !lapKeresOff) { lapFigyelIndit(); await new Promise(r => setTimeout(r, 2500)); }
+    const L = lapok, K = lapKeresek;
     const T = HM.temak(mems, { bontas: 'kozepes' }).filter(t => !t.egyeb && t.l.length >= 2);
     const tb = new Map(); const temaB = b => tb.get(b) || tb.set(b, b === 'kozepes' ? T : HM.temak(mems, { bontas: b }).filter(t => !t.egyeb && t.l.length >= 2)).get(b);
     let t = null, kert = false;
@@ -1712,7 +1714,7 @@ async function adoLapok() {
     lapFut = true; adoAll = { ...adoAll, lap: t.nev }; gepRajz();
     await lapKeszit(t, HM.lapTemahoz(L, t));
     adoLapUtolso = Date.now();
-    if (kert) { const most = await new Promise(r => { let off = () => {}; off = api.lapKeresWatch(x => { r(x); setTimeout(() => off?.(), 0); }); }); await api.lapKeresIr(most.filter(x => x.nev !== t.nev)); }
+    if (kert) { await api.lapKeresIr(lapKeresek.filter(x => x.nev !== t.nev)); }
     console.info('Közös gép – témalap kész:', t.nev);
   } catch (e) { console.warn('közös gép – témalap:', e); }
   finally { lapFut = false; if (adoAll.lap) { adoAll = { ...adoAll, lap: '' }; gepRajz(); } }
