@@ -1,7 +1,7 @@
 // Járművek: adatok és procedurális modellek (orr: −Z, fel: +Y). Karosszéria héjból (keresztmetszet-kulcsok), külön fényezés/üveg/lámpa/kerék hálóval.
 import * as THREE from 'three';
-import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612220425';
-import { MODELS, carParts, planeParts } from './models.js?v=202612220425';
+import { mergeGeometries } from '../lib/addons/utils/BufferGeometryUtils.js?v=202612220431';
+import { MODELS, carParts, planeParts } from './models.js?v=202612220431';
 
 /* ---------- anyagok ---------- */
 const MC = new Map(); const nmat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: .1, ...o });
