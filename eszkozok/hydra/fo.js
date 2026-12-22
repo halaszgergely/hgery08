@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612220156';
-import * as HM from '../../js/hydramem.js?v=202612220156';
-import * as Kozos from '../../js/hydrakozos.js?v=202612220156';
-import { halo } from './halo.js?v=202612220156';
+import * as Csepp from '../../js/csepp.js?v=202612220303';
+import * as HM from '../../js/hydramem.js?v=202612220303';
+import * as Kozos from '../../js/hydrakozos.js?v=202612220303';
+import { halo } from './halo.js?v=202612220303';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612220156');
+  const core = await import('../../js/core.js?v=202612220303');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -798,13 +798,14 @@ async function kisGen(t) {
     if (kisGond && kisGond.t === t) { gondCel = d; gondRajz(); }
     const stick = nearBottom(); d.querySelector('.szov').innerHTML = withCursor(Csepp.gondolatNelkul(text)) + tps; if (stick) toBottom();
   };
-  const darab = piece => { tok++; text += piece; if (!t0 && Csepp.gondolatNelkul(text).trim()) { t0 = performance.now(); g.kesz(`Gondolkodtam (${Csepp.mp(t0 - tg)})`); g.lep('Írom a választ…'); } if (t0 && !raf) raf = requestAnimationFrame(paint); };
+  let hurok = false;
+  const darab = piece => { tok++; text += piece; if (!hurok && tok % 24 === 0 && Csepp.ismetlesHurok(Csepp.gondolatNelkul(text))) { hurok = true; g.info('Ismételni kezdtem magam – leállítottam'); } if (!t0 && Csepp.gondolatNelkul(text).trim()) { t0 = performance.now(); g.kesz(`Gondolkodtam (${Csepp.mp(t0 - tg)})`); g.lep('Írom a választ…'); } if (t0 && !raf) raf = requestAnimationFrame(paint); };
   // a válaszadás hibája nem a modell betöltéséé: ilyenkor a modell marad, csak rövidebb előzménnyel próbáljuk újra
   try {
     // emlékekből válaszolva sorsolás nélkül (temperature 0): ugyanarra a kérdésre mindenkinek ugyanaz; csevegésnél élőbb
     const it = await w.createChatCompletion({ messages, max_tokens: maxT, temperature: kisKit ? 0.75 : kisUsed.length ? 0 : 0.6, top_p: 0.9,
       frequency_penalty: 0.5, presence_penalty: 0.3, stream: true, abortSignal: kisAC?.signal });   // a büntetések az önismétlés ellen kellenek
-    for await (const ch of it) { if (kisStop) break; const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
+    for await (const ch of it) { if (kisStop || hurok) break; const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
   } catch (e) {
     if (raf) cancelAnimationFrame(raf); raf = 0;
     if (kisStop) { g.kesz('Megállítva'); return { text: (Csepp.gondolatNelkul(text).trim() + '\n\n⏹ *megállítva*').trim(), d }; }
@@ -813,7 +814,7 @@ async function kisGen(t) {
     console.warn('Hydra – válasz rövidebb előzménnyel:', e);
     g.kesz('Elakadtam'); g.lep('Újra nekifutok rövidebb előzménnyel…');
     const it = await w.createChatCompletion({ messages: [messages[0], ...messages.slice(-1)], max_tokens: maxT, temperature: 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true, abortSignal: kisAC?.signal });
-    for await (const ch of it) { if (kisStop) break; const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
+    for await (const ch of it) { if (kisStop || hurok) break; const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
   }
   if (kisStop) { if (raf) cancelAnimationFrame(raf); g.kesz('Megállítva'); return { text: (Csepp.gondolatNelkul(text).trim() + '\n\n⏹ *megállítva*').trim(), d }; }
   // üres válasz (a modell rögtön befejezte): még egyszer, csak a legutolsó kérdéssel és büntetések nélkül
@@ -821,7 +822,7 @@ async function kisGen(t) {
     console.warn('Hydra – üres válasz, újra csak az utolsó kérdéssel');
     g.kesz('Üres lett a válaszom'); g.lep('Újragondolom csak a kérdéssel…');
     const it = await w.createChatCompletion({ messages: [messages[0], ...messages.slice(-1)], max_tokens: maxT, temperature: 0.8, top_p: 0.95, stream: true, abortSignal: kisAC?.signal });
-    for await (const ch of it) { if (kisStop) break; const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
+    for await (const ch of it) { if (kisStop || hurok) break; const piece = ch?.choices?.[0]?.delta?.content; if (piece) darab(piece); }
     if (!Csepp.gondolatNelkul(text).trim()) { let n = 0; try { n = w.getLoadedContextInfo()?.n_ctx || 0; } catch (_) {} kisUtolsoHiba = `üres válasz (szint ${Csepp.szint()}, kontextus ${n})`; }
   }
   if (raf) cancelAnimationFrame(raf);
@@ -881,7 +882,7 @@ async function tavoliGen(req) {
     const messages = await Csepp.illeszt(w, sys, (req.hist || []).slice(-12).map(h => ({ ...h, content: HM.tiltMondatSzur(h.content, req.tilt || []).text || '…' })), maxT0), maxT = messages.maxTok || maxT0;
     g.lep('Gondolkodom…');
     const tiltK = req.tilt || [];
-    const kerd = async (msgs, x = {}) => Csepp.gondolatNelkul((await w.createChatCompletion({ messages: msgs, max_tokens: maxT, temperature: kit ? 0.75 : used.length ? 0 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, ...x }))?.choices?.[0]?.message?.content || '').trim();
+    const kerd = async (msgs, x = {}) => HM.ismetlesVag(Csepp.gondolatNelkul((await w.createChatCompletion({ messages: msgs, max_tokens: maxT, temperature: kit ? 0.75 : used.length ? 0 : 0.6, top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, ...x }))?.choices?.[0]?.message?.content || '').trim());
     let text = '';
     try { text = await kerd(messages); } catch (e) { console.warn('közös gép – válasz:', e); }
     if (!text) text = await kerd([messages[0], ...messages.slice(-1)], { temperature: 0.8, frequency_penalty: 0, presence_penalty: 0 });
@@ -935,6 +936,7 @@ function showKisHiba(t, cim = 'Most nem sikerült elindulnom') {
 }
 async function kisVege(t, out, d, valasz = true) {
   out = String(out).replace(/^\s*(?:Hydra|Neptun)\s*:\s*/i, '');
+  if (valasz) { const ti = HM.ismetlesVag(out); if (ti && ti.length < out.length) out = ti; }   // beragadt ismétlés ki
   if (valasz) { const sz = HM.tiltMondatSzur(out); if (sz.db) { out = sz.text || 'Erről a kérésedre nem beszélek.'; kisGond?.info?.(`Kihagytam ${sz.db} mondatot (Pontosítás)`); } }   // a kis modell néha a saját nevével kezdi
   const a = { id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), role: 'ai', text: out, at: Date.now(), t, local: true };
   if (valasz && kisUsed.length) a.mem = kisUsed.map(m => m.id);
@@ -1378,7 +1380,7 @@ async function aiqPump() {
         const r = q.kind === 'lap'
           ? await hid('chat', { messages: [...(q.ctx || []).map(c => ({ role: c.n === 'a' ? 'assistant' : 'user', content: String(c.t || '').slice(0, 1500) })), { role: 'user', content: em + String(q.q).slice(0, 2000) }], persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}), ...emB })
           : await hid('chat', { messages: [{ role: 'user', content }], persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}), ...emB });
-        const nyT = r.ok ? String(r.data?.text || '').trim().slice(0, 8800) : '', text = nyT && (HM.tiltMondatSzur(nyT, q.tilt || []).text || 'Erről a kérésedre nem beszélek.');
+        const nyT = r.ok ? HM.ismetlesVag(String(r.data?.text || '').trim().slice(0, 8800)) : '', text = nyT && (HM.tiltMondatSzur(nyT, q.tilt || []).text || 'Erről a kérésedre nem beszélek.');
         await api.aiqDone(q.id, text ? { st: 'kesz', answer: text } : { st: 'hiba' });
         if (text && (!E.kit || HM.kertEmlek(q.q))) neptunFormal(q.nev || 'Valaki', q.q, text, q.room);
       } catch (e) { console.warn('Neptun:', e); api.aiqDone(q.id, { st: 'hiba' }).catch(() => {}); }
@@ -1423,7 +1425,7 @@ async function aiAnswer(c) {
   const last = messages[messages.length - 1], kerdes = list[list.length - 1].text, E = await neptunEm(kerdes, 'hydra', c.name, tiltC); last.content = E.elo + last.content;
   const r = await hid('chat', { messages, persona: 'neptun', ...(szemNeptun() ? { system: szemNeptun() } : {}), ...(E.emlek ? { emlek: E.emlek } : {}) });
   if (!r.ok) throw new Error('híd: ' + r.status);
-  const nyersT = String(r.data?.text || '').trim().slice(0, 4000), text = nyersT && (HM.tiltMondatSzur(nyersT, tiltC).text || 'Erről a kérésedre nem beszélek.');
+  const nyersT = HM.ismetlesVag(String(r.data?.text || '').trim().slice(0, 4000)), text = nyersT && (HM.tiltMondatSzur(nyersT, tiltC).text || 'Erről a kérésedre nem beszélek.');
   if (!text || !aiActive()) return;
   // közben válaszolhatott valaki kézzel
   const now = await mine(); if (!now.length || now[now.length - 1].role !== 'user') return;

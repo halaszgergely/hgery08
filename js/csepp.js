@@ -477,6 +477,15 @@ export async function emlekTisztaz(nev, kerdes, valasz, aiKerdes, felelet, m = n
     });
   } catch (e) { console.warn('Hydra emlék-tisztázás:', e); return ''; }
 }
+/* ismétlés-hurok felismerése írás közben: a szöveg vége ugyanazt a szakaszt (20–600 karakter) legalább 3-szor ismétli,
+   vagy egy legalább 15 karakteres mondat 3-szor is előfordult → a generálás leállítható (utána az ismétlés kitisztítható) */
+export function ismetlesHurok(text) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim(); if (s.length < 90) return false;
+  const v = s.slice(-1800);
+  for (let p = 20; p <= 600 && p * 3 <= v.length; p++) { const a = v.slice(-p); if (v.slice(-2 * p, -p) === a && v.slice(-3 * p, -2 * p) === a) return true; }
+  const db = new Map(); for (const m of s.split(/(?<=[.!?…])\s+/)) { const k = m.toLowerCase().replace(/[^\p{L}\d]+/gu, ' ').trim(); if (k.length < 15) continue; const n = (db.get(k) || 0) + 1; if (n >= 3) return true; db.set(k, n); }
+  return false;
+}
 const tisztit = s => String(s || '').replace(/@(?:Hydra|Harmat)\b/gi, '').replace(/\s+/g, ' ').trim();
 /* hist: [{ nev, text, ai }] – a csatorna utolsó néhány üzenete (a legutolsó a kérdés)
    o.letolthet: a felhasználó rábólintott az ~1 GB-os letöltésre · o.prog: letöltési állapot ({ loaded, total }) */
@@ -530,6 +539,7 @@ async function csetGen(hist, o) {
           const p = ch?.choices?.[0]?.delta?.content; if (!p) continue;
           if (!t1) { t1 = performance.now(); g.kesz(`${k ? 'Újragondoltam' : 'Gondolkodtam'} (${mp(t1 - t0)})`); g.lep('Írom a választ…'); }
           raw += p; tok++;
+          if (tok % 24 === 0 && ismetlesHurok(gondolatNelkul(raw))) { g.info('Ismételni kezdtem magam – leállítottam'); break; }   // beragadás: nem írja tovább
         }
       });
       if (o.megall?.()) { g.kesz('Megállítva'); const t = tisztitValasz(gondolatNelkul(raw), nevek); return t ? (t + '\n\n⏹ *megállítva*').slice(0, 20000) : ''; }
