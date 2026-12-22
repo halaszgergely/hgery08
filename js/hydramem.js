@@ -178,7 +178,10 @@ export function kezdoKotesek(mems, text, hasznaltIds = []) {
    hasznalt(ids): a válaszban együtt felhasznált emlékek – használat +1, egymás közti kötés +0,05
    erosit(ids, d): a válasz Like / Dislike-ja – a kötések ±d
    Feltöltéskor a módosított emlék minden kötése kicsit halványul (×0,98), a nagyon gyengék (< 0,05) elszakadnak. */
-const KOTEG_MS = 5 * 60e3;
+const KOTEG_MS = 10 * 60e3;
+/* írás-takarékosság (a Firebase napi írási kerete véges): egy válaszból csak a 8 legfontosabb emlék tanul (használat + kötések),
+   és egy feltöltésben legfeljebb 40 emlék íródik (a többi tanulás elmarad – a háló ettől csak lassabban tanul) */
+const TANUL_MAX = 8, IRAS_MAX = 40;
 /* szálkötési szabály (szigorított): egy kötés csak 0,1-től marad meg; a most erősített, még gyengébb kötés egy feltöltésnyi
    türelmi időt kap – ha addig nem erősödik meg újra (újabb közös használat / Like), a következő feltöltéskor elszakad.
    Új emléknél csak a legalább 25%-ban közös kulcsszavú emlékekhez jön kezdő kötés. */
@@ -196,12 +199,12 @@ export function beallit(ir, mems) {
 const kotSor = (a, b, d) => { if (a === b) return; const m = sor.k.get(a) || new Map(); m.set(b, (m.get(b) || 0) + d); sor.k.set(a, m); };
 export function kot(a, b, d) { kotSor(a, b, d); kotSor(b, a, d); }
 export function hasznalt(ids) {
-  ids = [...new Set(ids)];
+  ids = [...new Set(ids)].slice(0, TANUL_MAX);
   for (const id of ids) sor.uses.set(id, (sor.uses.get(id) || 0) + 1);
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) kot(ids[i], ids[j], 0.05);
 }
 export function erosit(ids, d) {
-  ids = [...new Set(ids)];
+  ids = [...new Set(ids)].slice(0, TANUL_MAX);
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) kot(ids[i], ids[j], d);
 }
 export const varakozik = () => sor.uses.size + sor.k.size;
@@ -209,7 +212,7 @@ let urul = false;
 export async function urit() {
   if (urul || !iro || !varakozik()) return; urul = true;
   try {
-    const mems = new Map(lista().map(m => [m.id, m])), ids = new Set([...sor.uses.keys(), ...sor.k.keys()]);
+    const mems = new Map(lista().map(m => [m.id, m])), ids = new Set([...[...sor.uses.keys(), ...sor.k.keys()].filter(id => mems.has(id))].sort((a, b) => (sor.uses.get(b) || 0) - (sor.uses.get(a) || 0)).slice(0, IRAS_MAX));
     const uses = new Map(sor.uses), kk = new Map(sor.k); sor.uses.clear(); sor.k.clear();
     for (const id of ids) {
       const m = mems.get(id); if (!m) continue;   // közben törölték
@@ -695,11 +698,11 @@ export function egyutt(ids) { ids = ids.filter(Boolean); for (let i = 0; i < ids
 /* írás a szerver visszaigazolására várva, de legfeljebb VARAS_MS-ig: a Firestore a helyi másolatba azonnal beírja (a lista rögtön mutatja),
    a felület viszont nem „gondolkodhat” percekig, ha a feltöltés lassú (sorban álló, nagy írások mögött). Ha később elutasítja, szól. */
 const VARAS_MS = 6000;
-let irasHiba = e => console.warn('Hydra emlék – feltöltés:', e);
-export const irasHibaKezelo = f => { irasHiba = f; };
+let irasHiba = e => console.warn('Hydra emlék – feltöltés:', e), irasLassu = () => {};
+export const irasHibaKezelo = (f, lassu) => { irasHiba = f; if (lassu) irasLassu = lassu; };
 async function gyorsIr(p) {
   let kesz = false; p.then(() => { kesz = true; }, e => { if (kesz) irasHiba(e); kesz = true; throw e; }).catch(() => {});
-  return Promise.race([p.then(() => { kesz = true; }), new Promise(r => setTimeout(() => { if (!kesz) { kesz = true; r(); } }, VARAS_MS))]);
+  return Promise.race([p.then(() => { kesz = true; }), new Promise(r => setTimeout(() => { if (!kesz) { kesz = true; irasLassu(); r(); } }, VARAS_MS))]);
 }
 export async function ment(FB, db, d) {
   const text = szoKorlat(d.text).slice(0, 2400);
@@ -728,7 +731,7 @@ export function szavaz(FB, db, id, uid, v) {
 }
 /* a kötegelt feltöltés Firebase-írója: kötések + használat */
 export const fbIro = (FB, db) => (id, d) => FB.updateDoc(FB.doc(db, COLL, id), { k: d.k, ...(d.uses ? { uses: FB.increment(d.uses), lastAt: FB.serverTimestamp() } : {}) });
-export const torol = (FB, db, id) => FB.deleteDoc(FB.doc(db, COLL, id));
+export const torol = (FB, db, id) => gyorsIr(FB.deleteDoc(FB.doc(db, COLL, id)));   // ha a szerver nem igazolja vissza, jelez (különben újratöltéskor „visszajönne”)
 /* kézi halmazok (hydrahalmaz): bárki olvassa, moderátor írja */
 const HCOLL = 'hydrahalmaz';
 export const halmazAdat = d => ({ nev: String(d.nev || '').trim().slice(0, 40), kw: [...new Set((d.kw || []).map(x => String(x).trim().slice(0, 40)).filter(Boolean))].slice(0, 30), prio: Math.max(1, Math.min(5, Math.round(+d.prio || 3))) });

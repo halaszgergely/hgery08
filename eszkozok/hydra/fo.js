@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612220442';
-import * as HM from '../../js/hydramem.js?v=202612220442';
-import * as Kozos from '../../js/hydrakozos.js?v=202612220442';
-import { halo } from './halo.js?v=202612220442';
+import * as Csepp from '../../js/csepp.js?v=202612220446';
+import * as HM from '../../js/hydramem.js?v=202612220446';
+import * as Kozos from '../../js/hydrakozos.js?v=202612220446';
+import { halo } from './halo.js?v=202612220446';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612220442');
+  const core = await import('../../js/core.js?v=202612220446');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1845,7 +1845,11 @@ function nyhRajz() {
 }
 /* mini népszerűség-háló a jobb felső sarokban (kapcsolóval, a böngésző megjegyzi): mindig a teljes kört mutatja,
    a válaszhoz használt és az új emlékek felvillannak; rákattintva a nagy Háló nyílik meg */
-HM.irasHibaKezelo(e => { console.warn('emlék feltöltése:', e); toast('⚠️ Egy emlék feltöltése nem sikerült: ' + String(e?.code || e?.message || e).slice(0, 60)); });
+/* írási hibák / beragadt írások jelzése: ha a szerver nem fogadja az írást (pl. elfogyott a Firebase napi írási kerete: resource-exhausted),
+   az emlék csak helyben látszik, és újratöltéskor eltűnik / a törölt visszajön */
+let irasJelzett = 0;
+HM.irasHibaKezelo(e => { console.warn('emlék írása:', e); toast(/resource-exhausted|quota/i.test(String(e?.code || e?.message)) ? '⚠️ Elfogyott a Firebase napi írási kerete – az emlékek most nem mentődnek' : '⚠️ Az emlék mentése / törlése nem sikerült: ' + String(e?.code || e?.message || e).slice(0, 60)); },
+  () => { if (Date.now() - irasJelzett < 60e3) return; irasJelzett = Date.now(); toast('⚠️ A szerver nem igazolja vissza a mentést / törlést – lehet, hogy elfogyott a Firebase napi kerete, vagy akadozik a net. Újratöltés előtt várj.'); });
 /* önálló oldalként (nem beágyazva): vissza a HGWS-re gomb */
 if (window.top === window) document.querySelectorAll('.vissza').forEach(a => { a.hidden = false; });
 /* ⚡ Többszálú futás (Modellek és futtatás): az oldal elszigetelt módban fut-e (crossOriginIsolated), hány szál; kikapcsolható */
