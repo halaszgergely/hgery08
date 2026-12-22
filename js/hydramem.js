@@ -265,7 +265,16 @@ export const elohivAllit = v => { try { localStorage.setItem(ELOHIV, v === 'tema
 export const TILT = 'hgws_hydra_tilt';
 export const tiltLista = () => { try { return String(localStorage.getItem(TILT) || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean).slice(0, 20); } catch (_) { return []; } };
 export const tiltBeallit = v => { try { localStorage.setItem(TILT, String(v || '').slice(0, 400)); } catch (_) {} };
-const tiltTovek = l => l.map(f => kulcsok(f)).filter(t => t.length);
+/* több szavas tiltásnál a „név” rész egyedül is elég (pl. „Garma birodalom” → a „garmai katonák” is kimarad): név = nagybetűs szó,
+   vagy ami nem általános kategóriaszó (birodalom, háború, csata, király, város…) és nem számnév */
+const TILT_ALT = /^(birod|habor|csata|kiral|varos|orsza|csopo|sereg|torte|szove|rend$|hadse|nemze|tarsa|klan|falu|hegy|foly|erdo|tenge|szige|eves|nagy|kicsi|regi|elso|masod|harma|negy|ot$|hat$|het$|nyol|kilen|tiz|husz|harmi|negyv|otve|hatva|hetve|nyolc|kilen|szaz|ezer)/;
+const tiltTovek = l => l.flatMap(f => {
+  const t = kulcsok(f); if (!t.length) return [];
+  if (t.length < 2) return [t];
+  const szo = String(f).match(/[\p{L}\d-]+/gu) || [], nagy = new Set(szo.filter(w => /^\p{Lu}/u.test(w)).map(w => kulcsok(w)[0]));
+  const nev = t.filter(k => nagy.has(k) || !TILT_ALT.test(k));
+  return [t, ...(nev.length && nev.length < t.length ? [nev] : [])];
+});
 /* automatikus kalibrálás: „ne beszélj X-ről”, „ne említsd X-et”, „kerüld X-et”, „hagyd ki X-et” → X a tiltólistára;
    „beszélhetsz újra X-ről”, „már említheted X-et”, „vedd le X-et a tiltásról” → le róla. Vissza: { add, del, marad } (marad: a kérés nélküli rész) */
 const TILT_IGE = '(?:besz[eé]lj(?:[uü]nk)?|[ií]rj|eml[ií]tsd?|hozd fel|haszn[aá]ld|haszn[aá]lj|t[eé]rj ki|foglalkozz|mes[eé]lj)';
@@ -315,6 +324,17 @@ export function tiltKalibral(k) {
 export function tiltottSzoveg(text, l = tiltLista()) {
   const T = tiltTovek(l); if (!T.length) return false;
   const kw = new Set(kulcsok(text)); return T.some(t => t.every(k => egyezik(k, kw)));
+}
+/* mondatszintű szűrés: a tiltólistás kifejezést tartalmazó mondatok kimaradnak (témalap, előzmény, kész válasz) – a többi szöveg marad */
+export function tiltMondatSzur(text, l = tiltLista()) {
+  const T = tiltTovek(l), s = String(text || ''); if (!T.length || !s) return { text: s, db: 0 };
+  let db = 0;
+  const ki = s.split('\n').map(sor => {
+    if (/^\s*#{1,4}\s/.test(sor)) return sor;
+    const r = sor.split(/(?<=[.!?…])\s+/).filter(m => { const kw = new Set(kulcsok(m)); const ok = !T.some(t => t.every(k => egyezik(k, kw))); if (!ok) db++; return ok; });
+    return r.join(' ');
+  }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return { text: ki, db };
 }
 export function tiltSzur(mems, l = tiltLista()) {
   const T = tiltTovek(l); if (!T.length) return mems;
