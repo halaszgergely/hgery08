@@ -678,12 +678,14 @@ export function forrasban(mem, forras) {
 /* új emlék mentése, mély gondolkodásban mérlegelve: ha van rokon meglévő, a Hydra dönt (új / felülír / összevon).
    Összevonás csak ha semmi nem vész el (osszefuzEllenoriz), felülírásnál az új emlék nevei / számai kötelezők.
    o: { mems, text, dont(uj, regiTextek) → {mit, idx, text}, add(text) → id, felulir(m, text), osszevon(cel, tobbi, text) } */
+/* mély gondolkodásban az automatikus összevonás (a beolvadt emlékek eltűntek) KIKAPCSOLVA: ilyenkor új emlék születik helyette */
+const OSSZEVON_AUTO = false;
 export async function mentDontve(o) {
   const rokon = o.dont ? hasonlok(o.mems, o.text, 3) : [];
   if (rokon.length) {
     const d = await o.dont(o.text, rokon.map(m => m.text));
     if (d.mit === 'felulir') { const m = rokon[d.idx[0]], t = osszefuzEllenoriz([o.text], d.text) || o.text; if (m && await o.felulir(m, t)) return { mit: 'felulir', id: m.id, text: t, regi: m.text }; }
-    if (d.mit === 'osszevon') { const l = d.idx.map(i => rokon[i]).filter(Boolean), t = osszefuzEllenoriz([...l.map(m => m.text), o.text], d.text);
+    if (d.mit === 'osszevon' && OSSZEVON_AUTO) { const l = d.idx.map(i => rokon[i]).filter(Boolean), t = osszefuzEllenoriz([...l.map(m => m.text), o.text], d.text);
       if (l.length && t) { const cel = [...l].sort((a, b) => (b.uses || 0) - (a.uses || 0))[0]; if (await o.osszevon(cel, l.filter(m => m !== cel), t)) return { mit: 'osszevon', id: cel.id, text: t, n: l.length }; } }
   }
   return { mit: 'uj', id: await o.add(o.text), text: o.text };
