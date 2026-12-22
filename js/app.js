@@ -1,30 +1,30 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612220449';
-import * as Tema from './tema.js?v=202612220449';
+import { lang as curLang, setLang } from './i18n.js?v=202612220517';
+import * as Tema from './tema.js?v=202612220517';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep } from './core.js?v=202612220449';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612220449';
-import * as Admin from './admin.js?v=202612220449';
-import * as Browse from './browse.js?v=202612220449';
-import * as Notif from './notif.js?v=202612220449';
-import * as Profile from './profile.js?v=202612220449';
-import * as Party from './party.js?v=202612220449';
-import * as Premier from './premier.js?v=202612220449';
-import * as Ideas from './ideas.js?v=202612220449';
-import * as Player from './player.js?v=202612220449';
-import * as Cmdk from './cmdk.js?v=202612220449';
-import * as Stk from './stickers.js?v=202612220449';
-import * as Csepp from './csepp.js?v=202612220449';
-import * as HM from './hydramem.js?v=202612220449';
-import * as Kozos from './hydrakozos.js?v=202612220449';
-import * as Friends from './friends.js?v=202612220449';
-import * as Bo from './bo-ui.js?v=202612220449';
-import * as Tabs from './tabs.js?v=202612220449';
-import * as Eszkozok from './eszkozok.js?v=202612220449';
-import { bootOut, pageIn, I } from './fx.js?v=202612220449';
-import * as Settings from './beallitasok.js?v=202612220449';
-import * as JB from './jatek-beall.js?v=202612220449';
-import * as EB from './eszkoz-beall.js?v=202612220449';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep, PING_MS, ONLINE_MS } from './core.js?v=202612220517';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612220517';
+import * as Admin from './admin.js?v=202612220517';
+import * as Browse from './browse.js?v=202612220517';
+import * as Notif from './notif.js?v=202612220517';
+import * as Profile from './profile.js?v=202612220517';
+import * as Party from './party.js?v=202612220517';
+import * as Premier from './premier.js?v=202612220517';
+import * as Ideas from './ideas.js?v=202612220517';
+import * as Player from './player.js?v=202612220517';
+import * as Cmdk from './cmdk.js?v=202612220517';
+import * as Stk from './stickers.js?v=202612220517';
+import * as Csepp from './csepp.js?v=202612220517';
+import * as HM from './hydramem.js?v=202612220517';
+import * as Kozos from './hydrakozos.js?v=202612220517';
+import * as Friends from './friends.js?v=202612220517';
+import * as Bo from './bo-ui.js?v=202612220517';
+import * as Tabs from './tabs.js?v=202612220517';
+import * as Eszkozok from './eszkozok.js?v=202612220517';
+import { bootOut, pageIn, I } from './fx.js?v=202612220517';
+import * as Settings from './beallitasok.js?v=202612220517';
+import * as JB from './jatek-beall.js?v=202612220517';
+import * as EB from './eszkoz-beall.js?v=202612220517';
 HM.irasHibaKezelo(e => { console.warn("emlék feltöltése:", e); try { toast("⚠️ Egy emlék feltöltése nem sikerült"); } catch (_) {} });
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
@@ -95,7 +95,7 @@ const HARMAT_PROMPT = 'Harmat vagy, a Hydra régi, kicsit szétszórt, de lelkes
 const HELYI = { hydra: { ai: null, re: null, tip: 'hydra' }, harmat: { ai: null, re: null, tip: 'harmat' } };
 const AIS = [HYDRA, HARMAT, NEPTUN], aiOf = m => m?.bot === 'neptun' ? NEPTUN : m?.bot === 'hydra' ? HYDRA : m?.bot === 'harmat' ? HARMAT : null;
 Object.assign(HELYI.hydra, { ai: HYDRA, re: HYDRA_RE }); Object.assign(HELYI.harmat, { ai: HARMAT, re: HARMAT_RE });
-const ultraOn = () => { const h = S.hydraMeta; if (!h || h.mod === 'ember' || !h.ai) return false; const t = toDate(h.aiAt || h.at); return !!t && Date.now() - t < 150e3; };
+const ultraOn = () => { const h = S.hydraMeta; if (!h || h.mod === 'ember' || !h.ai) return false; const t = toDate(h.aiAt || h.at); return !!t && Date.now() - t < ONLINE_MS; };
 /* tömeges megemlítés (mint Discordon): @everyone – mindenki, @here – aki most online, @<Rang> – az adott rang tagjai.
    Csak moderálási joggal (moderate) értesít; másnál sima szöveg marad. */
 const MASS = ['everyone', 'here'];
@@ -233,8 +233,8 @@ function start() {
 
   watchGuests();
   // jelenlét
-  const ping = () => { if (!document.hidden && !S.me?.banned) FB.updateDoc(me, { lastSeen: FB.serverTimestamp() }).catch(() => {}); };
-  ping(); setInterval(ping, 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) { ping(); S.chat?.markRead(); } });
+  let pingAt = 0; const ping = () => { if (document.hidden || S.me?.banned || Date.now() - pingAt < PING_MS / 2) return; pingAt = Date.now(); FB.updateDoc(me, { lastSeen: FB.serverTimestamp() }).catch(() => { pingAt = 0; }); };
+  ping(); setInterval(ping, PING_MS); addEventListener('pagehide', () => S.chat?.markFlush?.()); document.addEventListener('visibilitychange', () => { if (!document.hidden) { ping(); S.chat?.markRead(); } });
 
   // UI
   bootOut(); $('#shell').hidden = false; shellUi();
@@ -536,11 +536,13 @@ function badges() {
 /* vendégek jelenléte: guests/{uid} = { nick, lastSeen } – a vendég percenként frissíti, mindenki az utóbbi percek aktív vendégeit figyeli */
 function watchGuests() {
   S.guests = new Map();
-  FB.onSnapshot(FB.query(FB.collection(db, 'guests'), FB.where('lastSeen', '>', FB.Timestamp.fromMillis(Date.now() - 5 * 60e3))), s => {
+  FB.onSnapshot(FB.query(FB.collection(db, 'guests'), FB.where('lastSeen', '>', FB.Timestamp.fromMillis(Date.now() - ONLINE_MS))), s => {
     s.docs.forEach(d => S.guests.set(d.id, { id: d.id, ...d.data() })); s.docChanges().forEach(c => c.type === 'removed' && S.guests.delete(c.doc.id)); soon('guests', renderOnline); }, e => console.warn('vendégek', e));
   setInterval(renderOnline, 60e3);
 }
-function guestPing() { Browse.guestNames(); setTimeout(() => Browse.mergedNotice(), 4000); const ref = FB.doc(db, 'guests', S.user.uid), ping = () => { if (!document.hidden) FB.setDoc(ref, { nick: Browse.getNick(), lastSeen: FB.serverTimestamp() }).catch(e => console.warn('vendég-jelenlét', e)); }; ping(); setInterval(ping, 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); }); }
+let gPingAt = 0;
+const MARK_AT = new Map(), MARK_MS = 2 * 60e3;
+function guestPing() { Browse.guestNames(); setTimeout(() => Browse.mergedNotice(), 4000); const ref = FB.doc(db, 'guests', S.user.uid), ping = () => { if (document.hidden || Date.now() - gPingAt < PING_MS / 2) return; gPingAt = Date.now(); FB.setDoc(ref, { nick: Browse.getNick(), lastSeen: FB.serverTimestamp() }).catch(e => { gPingAt = 0; console.warn('vendég-jelenlét', e); }); }; ping(); setInterval(ping, PING_MS); document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); }); }
 function renderOnline() {
   const on = [...S.users.values()].filter(u => isOnline(u) && !u.banned).sort((a, b) => rankOfUser(b) - rankOfUser(a) || a.name.localeCompare(b.name, 'hu'));
   const gs = [...(S.guests?.values() || [])].filter(g => isOnline(g) && typeof g.nick === 'string').sort((a, b) => a.nick.localeCompare(b.nick, 'hu'));
@@ -1536,23 +1538,38 @@ class Chat {
     if (this.reply) { data.replyTo = { id: this.reply.id, uid: this.reply.uid, text: (this.reply.text || '').slice(0, 140) }; this.reply = null; this.renderComposer(); }
     try { await postTo(this.kind, this.id, data, this.conv); } catch (e) { toast(errText(e), true); }
   }
+  /* olvasottság: csatornánként legfeljebb 2 percenként 1 írás – élénk csetben különben minden új üzenet minden nézőnél írást jelentett */
   markRead() {
     if (document.hidden || !this.atBottom()) return;
+    const mk = this.kind + ':' + this.id, el = Date.now() - (MARK_AT.get(mk) || 0);
+    if (el < MARK_MS) {   // helyben olvasottnak látszik, a szerverre a 2 perc végén (vagy a szoba elhagyásakor) megy fel
+      const c = this.kind === 'chan' ? S.channels.find(x => x.id === this.id) : this.conv, most = FB.Timestamp.now();
+      const uj = this.kind === 'chan' ? c?.lastMessageAt && ms(c.lastMessageAt) > ms(S.reads.ch?.[c.id]) : c?.lastMessage && ms(c.updatedAt) > ms(c.reads?.[uid()]);
+      if (!uj) return;
+      if (this.kind === 'chan') S.reads.ch = { ...(S.reads.ch || {}), [c.id]: most }; else c.reads = { ...(c.reads || {}), [uid()]: most };
+      this.markPend = mk; if (!this.markT) this.markT = setTimeout(() => this.markFlush(), MARK_MS - el + 500);
+      return; }
     if (this.kind === 'chan') {
       const c = S.channels.find(x => x.id === this.id);
       if (c?.lastMessageAt && ms(c.lastMessageAt) > ms(S.reads.ch?.[c.id]) && !this.marking) {
-        this.marking = true;
+        this.marking = true; MARK_AT.set(mk, Date.now());
         FB.setDoc(FB.doc(db, 'users', uid(), 'private', 'reads'), { ch: { [c.id]: FB.serverTimestamp() } }, { merge: true }).catch(() => {}).finally(() => this.marking = false);
       }
     } else {
       const c = this.conv;
       if (c && c.lastMessage && ms(c.updatedAt) > ms(c.reads?.[uid()]) && !this.marking) {
-        this.marking = true;
+        this.marking = true; MARK_AT.set(mk, Date.now());
         FB.updateDoc(FB.doc(db, 'conversations', c.id), new FB.FieldPath('reads', uid()), FB.serverTimestamp()).catch(() => {}).finally(() => this.marking = false);
       }
     }
   }
-  destroy() { this.unsub && this.unsub(); this.mp?.remove(); this.ro?.disconnect(); }
+  markFlush() {
+    clearTimeout(this.markT); this.markT = 0; const mk = this.markPend; if (!mk) return; this.markPend = null; MARK_AT.set(mk, Date.now());
+    const [k, ...r] = mk.split(':'), id = r.join(':');
+    if (k === 'chan') FB.setDoc(FB.doc(db, 'users', uid(), 'private', 'reads'), { ch: { [id]: FB.serverTimestamp() } }, { merge: true }).catch(() => {});
+    else FB.updateDoc(FB.doc(db, 'conversations', id), new FB.FieldPath('reads', uid()), FB.serverTimestamp()).catch(() => {});
+  }
+  destroy() { this.markFlush(); this.unsub && this.unsub(); this.mp?.remove(); this.ro?.disconnect(); }
 }
 
 /* üzenet küldése egy csatornára / beszélgetésbe (a filmmegosztás is ezt használja) */
