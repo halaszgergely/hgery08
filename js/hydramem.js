@@ -652,7 +652,7 @@ export function hasonlok(mems, text, n = 3, min = 0.25) {
 }
 export async function felulir(FB, db, m, uj, uid) {
   const text = szoKorlat(uj).slice(0, 2400); if (text.length < 8) return false;
-  await FB.updateDoc(FB.doc(db, COLL, m.id), { text, kw: kulcsok(text), elozo: String(m.text).slice(0, 2400), atirta: uid, atirtaAt: FB.serverTimestamp() });
+  await gyorsIr(FB.updateDoc(FB.doc(db, COLL, m.id), { text, kw: kulcsok(text), elozo: String(m.text).slice(0, 2400), atirta: uid, atirtaAt: FB.serverTimestamp() }));
   return true;
 }
 export async function osszevonAI(FB, db, cel, tobbi, uj, uid) {
@@ -660,7 +660,7 @@ export async function osszevonAI(FB, db, cel, tobbi, uj, uid) {
   const { k } = osszevonAdat(cel, tobbi), b = FB.writeBatch(db);
   b.update(FB.doc(db, COLL, cel.id), { text, kw: kulcsok(text), k, elozo: String(cel.text).slice(0, 2400), atirta: uid, atirtaAt: FB.serverTimestamp() });
   for (const t of tobbi) b.update(FB.doc(db, COLL, t.id), { olvadt: cel.id, atirta: uid, atirtaAt: FB.serverTimestamp() });
-  await b.commit(); return true;
+  await gyorsIr(b.commit()); return true;
 }
 /* „ezekből alkoss emlékeket” – az előző üzenet fontos történéseiből több emlék (kérésre, a modell gyűjti ki) */
 const ALKOSS_RE = /(?:alkoss|csin[aá]lj|k[eé]sz[ií]ts|form[aá]lj|gy[uű]jts|vegy[eé]l fel)\s[^.!?\n]{0,40}eml[eé]k(?:ek|e)(?:et|t)?(?![a-zá-ű])|eml[eé]keket\s+(?:alkoss|csin[aá]lj|k[eé]sz[ií]ts|form[aá]lj)|jegyezd meg ezeket|ezekb[oő]l[^.!?\n]{0,20}eml[eé]k/i;
@@ -690,10 +690,20 @@ export async function mentDontve(o) {
 }
 /* az egyszerre (egy válaszból) született emlékek eleve összekötve: kötés +0,5 (a következő kötegelt feltöltéssel megy fel) */
 export function egyutt(ids) { ids = ids.filter(Boolean); for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) kot(ids[i], ids[j], 0.5); }
+/* írás a szerver visszaigazolására várva, de legfeljebb VARAS_MS-ig: a Firestore a helyi másolatba azonnal beírja (a lista rögtön mutatja),
+   a felület viszont nem „gondolkodhat” percekig, ha a feltöltés lassú (sorban álló, nagy írások mögött). Ha később elutasítja, szól. */
+const VARAS_MS = 6000;
+let irasHiba = e => console.warn('Hydra emlék – feltöltés:', e);
+export const irasHibaKezelo = f => { irasHiba = f; };
+async function gyorsIr(p) {
+  let kesz = false; p.then(() => { kesz = true; }, e => { if (kesz) irasHiba(e); kesz = true; throw e; }).catch(() => {});
+  return Promise.race([p.then(() => { kesz = true; }), new Promise(r => setTimeout(() => { if (!kesz) { kesz = true; r(); } }, VARAS_MS))]);
+}
 export async function ment(FB, db, d) {
   const text = szoKorlat(d.text).slice(0, 2400);
   if (text.length < 8) return null;
-  const ref = await FB.addDoc(FB.collection(db, COLL), adat(FB, d, text));
+  const ref = FB.doc(FB.collection(db, COLL));
+  await gyorsIr(FB.setDoc(ref, adat(FB, d, text)));
   return ref.id;
 }
 /* vendégfiók: legfeljebb VENDEG_MAX emléket készíttethet (a számláló a hydramemv/{uid}-ben, a szabályok ellenőrzik) */
@@ -707,7 +717,7 @@ export async function mentVendeg(FB, db, d) {
   const b = FB.writeBatch(db), ref = FB.doc(FB.collection(db, COLL));
   b.set(FB.doc(db, 'hydramemv', d.by), { n: n + 1 });
   b.set(ref, { ...adat(FB, d, text), vendeg: true });
-  await b.commit();
+  await gyorsIr(b.commit());
   return ref.id;
 }
 /* szavazat: 1 (like), -1 (dislike), 0 (visszavonás) */
