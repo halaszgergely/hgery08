@@ -322,6 +322,23 @@ export class Gondolat {
 }
 export const mp = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' mp';
 export const tokMp = (tok, ms) => (tok / Math.max(.3, ms / 1000)).toFixed(1).replace('.', ',') + ' token/mp';
+/* Köztes lépések (válogatás, kigyűjtés, összegzés) eredménytára: ezek sorsolás nélküliek (temperature 0), tehát ugyanaz a modell
+   ugyanarra a bemenetre ugyanazt írná – ha már egyszer kiszámolta, nem számolja újra (újrakérdezés, újratöltés, folytatás).
+   A kulcs a modell + a teljes bemenet, így egy módosított vagy törölt emlék magától új számítást jelent. Csak ebben a böngészőben. */
+const TAR_MAX = 300, TAR_NAP = 14; let tar = null, tarT = 0;
+const tarBe = async () => tar || (tar = new Map(await idbGet('koztes').catch(() => null) || []));
+async function koztes(m, sys, u, max_tokens) {
+  let k = '';
+  try {
+    const md = m.getLoadedContextInfo?.()?.metadata || {}, be = JSON.stringify([WLLAMA_VER, md['general.name'], md['general.file_type'], md['general.size_label'], holFut, sys, u, max_tokens]);
+    k = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(be)))].map(b => b.toString(16).padStart(2, '0')).join('');
+    const x = (await tarBe()).get(k); if (x && Date.now() - x.at < TAR_NAP * 864e5) { tar.delete(k); tar.set(k, x); return x.v; }
+  } catch (_) {}
+  const r = await m.createChatCompletion({ messages: [{ role: 'system', content: sys }, { role: 'user', content: u }], max_tokens, temperature: 0 });
+  const v = gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim();
+  if (v && k && tar) { tar.set(k, { v, at: Date.now() }); while (tar.size > TAR_MAX) tar.delete(tar.keys().next().value); clearTimeout(tarT); tarT = setTimeout(() => idbSet('koztes', [...tar]).catch(() => {}), 300); }
+  return v;
+}
 /* egyszerre csak egy generálás futhat a modellen (válasz és emlékformálás egymás után) */
 let foglalt = Promise.resolve();
 export function kizar(fn) { const p = foglalt.then(fn, fn); foglalt = p.catch(() => {}); return p; }
@@ -350,8 +367,7 @@ export async function emlekSzures(kerdes, lista, o = {}) {
     // o.zar === false: a hívó már a kizárt részben fut (különben holtpont lenne)
     const fut = async () => {
       const m = o.m || await modell(o.prog, o.tip || 'hydra');
-      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Emlékeket válogatsz egy kérdéshez. Csak sorszámokat írsz, vagy azt, hogy SEMMI.' }, { role: 'user', content: u }], max_tokens: 140, temperature: 0 });
-      const t = gondolatNelkul(r?.choices?.[0]?.message?.content || '');
+      const t = await koztes(m, 'Emlékeket válogatsz egy kérdéshez. Csak sorszámokat írsz, vagy azt, hogy SEMMI.', u, 140);
       if (/semmi/i.test(t)) return [];
       const l = [...new Set((t.match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= lista.length).map(n => n - 1))];
       return l.length ? l : null;
@@ -369,13 +385,14 @@ export const osszBlokk = t => '\nAmit a korábbi beszélgetésekből tudsz, öss
    Így 30–40 emlék is belefér, a kontextus nem telik be. o.g: gondolatmenet (lépések) · o.zar === false: a hívó már a kizárt részben fut */
 export async function emlekFeldolgoz(kerdes, lista, o = {}) {
   if (lista.length <= 6) return emlekOsszegzes(kerdes, lista, o);
-  const cx = (o.m || w) ? await kontextus(o.m || w) : 4096;   // kis kontextusnál (pl. visszalépés után) kisebb kötegek
+  let m0 = o.m || w; if (!m0 && o.zar !== false) try { m0 = await kizar(() => modell(o.prog, o.tip || 'hydra')); } catch (_) {}   // előbb a modell: az első kérdés is ugyanakkora kötegeket kapjon, mint a többi
+  const cx = m0 ? await kontextus(m0) : 4096;   // kis kontextusnál (pl. visszalépés után) kisebb kötegek
   const q = String(kerdes).replace(/@(?:Hydra|Harmat)\b/gi, '').slice(0, 500), keret = Math.min(mobil() ? 2000 : 5200, Math.floor(cx * 1.1)), egy = mobil() ? 300 : lista.length > 40 ? 400 : 600;
   const kotegek = []; let k = [], n = 0;
   for (const t of lista) { const s = String(t).replace(/\s+/g, ' ').slice(0, egy); if (k.length && n + s.length > keret) { kotegek.push(k); k = []; n = 0; } k.push(s); n += s.length; }
   if (k.length) kotegek.push(k);
   const hiv = async (sys, u, max_tokens) => {
-    const fut = async () => { const m = o.m || await modell(o.prog, o.tip || 'hydra'); const r = await m.createChatCompletion({ messages: [{ role: 'system', content: sys }, { role: 'user', content: u }], max_tokens, temperature: 0 }); return gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim(); };
+    const fut = async () => { const m = o.m || await modell(o.prog, o.tip || 'hydra'); return await koztes(m, sys, u, max_tokens); };
     return o.zar === false ? fut() : kizar(fut);
   };
   const jegyz = [];
@@ -418,8 +435,7 @@ export async function emlekOsszegzes(kerdes, lista, o = {}) {
   try {
     const fut = async () => {
       const m = o.m || await modell(o.prog, o.tip || 'hydra');
-      const r = await m.createChatCompletion({ messages: [{ role: 'system', content: 'Emlékekből egységes következtetést vonsz le egy kérdéshez.' }, { role: 'user', content: u }], max_tokens: 200, temperature: 0 });
-      const t = gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim();
+      const t = await koztes(m, 'Emlékekből egységes következtetést vonsz le egy kérdéshez.', u, 200);
       return /^semmi\b/i.test(t) || t.length < 10 ? '' : t;
     };
     return o.zar === false ? await fut() : await kizar(fut);
