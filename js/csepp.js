@@ -585,19 +585,23 @@ async function csetGen(hist, o) {
       { const most = await kontextus(m), kell = await igeny(m, sys, [{ content: tartalom }], tokenKeret(kerdes.text, o.kitalal)), n = kell > most ? ctxKovetkezo(kell, most) : null;
         if (n) { g.lep(`Bővítem a memóriámat (${n} token)…`); await kizar(() => bovitW(n)); m = await kizar(() => modell(o.prog, tip)); g.kesz(`Memória bővítve (${await kontextus(m)} token)`); const mj = megjegyzes(); if (mj) g.info(mj); } }
       g.lep(k ? 'Újragondolom – az előző válaszom nem volt jó…' : 'Gondolkodom…');
-      const t0 = performance.now(); let raw = '', t1 = 0, tok = 0;
+      const t0 = performance.now(); let raw = '', t1 = 0, tok = 0, maxT = 0, ujra = true;
+      while (ujra) { ujra = false; await o.varj?.(); if (o.megall?.()) break;   // ⏸ szünet: itt vár; ▶ után a megkezdett választ írja tovább
+      const ac = new AbortController(), elott = tok, eleje = raw.trimEnd(); raw = eleje;
       await kizar(async () => {
         if (w !== m) throw new Error('modellcsere közben – újra');
         const B = await szukit(m, sys, tartalom, tokenKeret(kerdes.text, o.kitalal));   // mindig férjen bele a kontextusba
-        const it = await m.createChatCompletion({ messages: [{ role: 'system', content: B.system }, { role: 'user', content: B.user }], max_tokens: B.maxTok, temperature: k ? 0.85 : o.kitalal === 'kert' ? 0.85 : o.kitalal ? 0.75 : (o.emlekek?.length || o.osszegzes ? 0 : 0.6), /* emlékekből: sorsolás nélkül (mindenkinek ugyanaz) */ top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
+        const it = await m.createChatCompletion({ messages: [{ role: 'system', content: B.system }, { role: 'user', content: B.user }, ...(eleje ? [{ role: 'assistant', content: eleje }] : [])], max_tokens: eleje ? Math.max(64, maxT - elott) : (maxT = B.maxTok), abortSignal: ac.signal, temperature: k ? 0.85 : o.kitalal === 'kert' ? 0.85 : o.kitalal ? 0.75 : (o.emlekek?.length || o.osszegzes ? 0 : 0.6), /* emlékekből: sorsolás nélkül (mindenkinek ugyanaz) */ top_p: 0.9, frequency_penalty: 0.5, presence_penalty: 0.3, stream: true });
         for await (const ch of it) {
-          if (o.megall?.()) break;   // ⏹ megállítva
+          if (o.megall?.()) { ac.abort(); break; }   // ⏹ megállítva
+          if (o.szunet?.()) { ujra = true; ac.abort(); break; }   // ⏸ a modell közben másnak szabad
           const p = ch?.choices?.[0]?.delta?.content; if (!p) continue;
           if (!t1) { t1 = performance.now(); g.kesz(`${k ? 'Újragondoltam' : 'Gondolkodtam'} (${mp(t1 - t0)})`); g.lep('Írom a választ…'); }
           raw += p; tok++;
-          if (tok % 24 === 0 && ismetlesHurok(gondolatNelkul(raw))) { g.info('Ismételni kezdtem magam – leállítottam'); break; }   // beragadás: nem írja tovább
+          if (tok % 24 === 0 && ismetlesHurok(gondolatNelkul(raw))) { g.info('Ismételni kezdtem magam – leállítottam'); ac.abort(); break; }   // beragadás: nem írja tovább
         }
       });
+      }
       if (o.megall?.()) { g.kesz('Megállítva'); const t = tisztitValasz(gondolatNelkul(raw), nevek); return t ? (t + '\n\n⏹ *megállítva*').slice(0, 20000) : ''; }
       if (t1) g.kesz(`Megírtam a választ (${tokMp(tok, performance.now() - t1)})`); else g.kesz('Nem jött válasz');
       const t = tisztitValasz(gondolatNelkul(raw), nevek);
