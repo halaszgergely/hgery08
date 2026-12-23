@@ -143,7 +143,7 @@ textarea{width:100%;border:0;outline:0;resize:none;background:none;color:var(--t
 .tool.mely .kap::after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#cfd8e3;transition:transform .2s}
 .tool.mely.on .kap{background:var(--accent)}.tool.mely.on .kap::after{transform:translateX(10px);background:#fff}.tool.mely.on{color:#dff3ff;border-color:var(--accent);background:rgba(58,167,255,.16);box-shadow:0 0 12px rgba(58,167,255,.25)}
 .tool:hover{background:var(--hover)}
-.stopbtn{width:36px;height:36px;border-radius:10px;background:#c0392b;display:grid;place-items:center;border:0;cursor:pointer;box-shadow:0 4px 16px rgba(192,57,43,.4)}.stopbtn[hidden]{display:none}#send[hidden]{display:none}
+.stopbtn{width:36px;height:36px;border-radius:10px;background:#c0392b;display:grid;place-items:center;border:0;cursor:pointer;box-shadow:0 4px 16px rgba(192,57,43,.4)}.stopbtn[hidden]{display:none}.folytbtn{margin-left:8px;background:#1f9d63;box-shadow:0 4px 16px rgba(31,157,99,.4)}.szunjel{display:inline-block;margin-top:6px;font-size:12px;opacity:.7}#send[hidden]{display:none}
 #send{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;transition:opacity .2s}
 #send:disabled{opacity:.3;cursor:default}
 .foot{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 0}
@@ -416,7 +416,7 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
           <div class="model"><button id="modelBtn" aria-label="Modell választása"><span id="modelName"></span>
             <svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 7.5l3-3 3 3" stroke="currentColor" fill="none" stroke-width="1.5"/></svg></button>
             <div class="menu" id="menu"></div></div>
-          <button id="stopBtn" class="stopbtn" hidden aria-label="Megállítás" title="Megállítás"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="2" y="2" width="10" height="10" rx="2" fill="#fff"/></svg></button><button id="send" disabled aria-label="Küldés"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+          <button id="stopBtn" class="stopbtn" hidden aria-label="Megállítás" title="Megállítás"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="2" y="2" width="10" height="10" rx="2" fill="#fff"/></svg></button><button id="folytBtn" class="stopbtn folytbtn" hidden aria-label="Folytatás" title="Folytatás"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3.5 1.8v10.4L12 7z" fill="#fff"/></svg></button><button id="send" disabled aria-label="Küldés"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       </div>
       <div class="foot">A Hydra tévedhet. A fontos információkat érdemes ellenőrizni.</div>
     </div>
@@ -515,5 +515,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612220518"></script>
+<script type="module" src="fo.js?v=202612231434"></script>
 </body></html>
