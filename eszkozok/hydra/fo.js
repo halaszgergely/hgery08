@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612231434';
-import * as HM from '../../js/hydramem.js?v=202612231434';
-import * as Kozos from '../../js/hydrakozos.js?v=202612231434';
-import { halo } from './halo.js?v=202612231434';
+import * as Csepp from '../../js/csepp.js?v=202612240054';
+import * as HM from '../../js/hydramem.js?v=202612240054';
+import * as Kozos from '../../js/hydrakozos.js?v=202612240054';
+import { halo } from './halo.js?v=202612240054';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612231434');
+  const core = await import('../../js/core.js?v=202612240054');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -676,6 +676,14 @@ function onMine(list, doc) {
 
 function autosize() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 220) + 'px'; sendBtn.disabled = !input.value.trim(); gombRajz(); }
 input.addEventListener('input', autosize);
+/* a már letöltött modell gépelés közben betöltődik, így küldéskor nem kell rá várni (közös gépnél és engedélyre váró mappánál nem) */
+let eloTolt = false;
+input.addEventListener('input', async () => {
+  if (eloTolt || kis || busyLocal || model !== 1 || input.value.trim().length < 3) return; eloTolt = true;
+  try { const mp = await Csepp.mappaAllapot(); if ((mp.van && mp.engedely !== 'granted') || await kozosKell() || !(await Csepp.letoltve()) || kis || busyLocal) return;
+    await loadKis(); } catch (e) { console.warn('Hydra – előtöltés:', e); if (!busyLocal) await kisLeall(); }
+  finally { eloTolt = false; }
+});
 input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
 sendBtn.onclick = send;
 $('#stopBtn').onclick = () => {
@@ -792,6 +800,7 @@ const gondMent = l => l.filter(x => x.a !== 'fut').slice(0, 14).map(x => ({ txt:
    o: { mely, tilt, melyB, nev } (a kérdező beállításai; alapból a sajátok) */
 async function emlekElo(kerdes, g, w, o = {}) {
   g.lep('Emlékeket keresek…');
+  const lapP = Promise.race([Promise.resolve().then(() => api.lapokKerdeshez(kerdes)), new Promise(r => setTimeout(() => r([]), 4000))]); lapP.catch(() => {});   // a témalapok letöltése az emlékek feldolgozása alatt fut, nem utána
   const mlMind = await Promise.race([memek(), new Promise(r => setTimeout(() => r(mems), 4000))]).catch(() => []);
   // pontosítás: a tiltólistás kulcsszavakat tartalmazó emlékek kimaradnak
   const tilt = o.tilt || HM.tiltLista(), ml = HM.tiltSzur(mlMind, tilt);
@@ -828,7 +837,7 @@ async function emlekElo(kerdes, g, w, o = {}) {
   }
   // témalapok: a közös, hiteles összefoglalók a klaszterek / emlékek MELLÉ kerülnek (nem helyettük – az emlékeket továbbra is átnézi)
   let lapBl = '';
-  try { const L = HM.lapBlokk(await Promise.race([api.lapokKerdeshez(kerdes), new Promise(r => setTimeout(() => r([]), 4000))]), kerdes, Csepp.mobil() ? 2500 : 8000);
+  try { const L = HM.lapBlokk(await lapP, kerdes, Csepp.mobil() ? 2500 : 8000);
     if (L.blokk) { const sz = HM.tiltMondatSzur(L.blokk, tilt); lapBl = sz.text; g.info(`Témalap: ${L.nevek.join(', ')}${sz.db ? ` (${sz.db} mondat kihagyva)` : ''}`); } } catch (e) { console.warn('témalap:', e); }
   const szem = szemOf('csepp');
   const L0 = HM.lefedettseg(ml, kerdes), L = lapBl && L0?.szint !== 'kert' ? null : L0;   // ha témalap fedi, magától nem talál ki (kérésre igen)
@@ -840,6 +849,7 @@ async function emlekElo(kerdes, g, w, o = {}) {
 async function kisGen(t, foly = null) {
   const g = kisGond?.t === t ? kisGond : (kisGond = Object.assign(new Csepp.Gondolat(gondRajz), { t }));
   if (!kisPeldany) g.lep('Felébredek – betöltöm a modellt…');
+  memek().catch(() => {});   // az emlékek a modell betöltésével párhuzamosan jönnek
   let w = await loadKis(); const P = Csepp.profil();
   if (g.aktiv?.txt.startsWith('Felébredek')) { g.kesz(`Felébredtem (${Csepp.hol() || 'kész'})`); const mj = Csepp.megjegyzes(); if (mj) g.info(mj); }
   $('#wake')?.remove();
