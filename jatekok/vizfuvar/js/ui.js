@@ -1,9 +1,9 @@
 /* Menük: főmenü, új játék (Babettó vagy Rigó-13), cég / garázs, fuvarpiac, ranglista, beállítások, irányítás, készítők, titkos dev menü.
    Felugró böngészőablak helyett minden megerősítés a játékon belül jelenik meg. */
-import { KIOSZTAS_NEV, ALAP_KIOSZTAS } from './iranyitas.js?v=202612242045';
+import { KIOSZTAS_NEV, ALAP_KIOSZTAS } from './iranyitas.js?v=202612242321';
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ft = n => Math.round(n).toLocaleString('hu-HU') + ' Ft';
-import { celIkon } from './gazdasag.js?v=202612242045';
+import { celIkon } from './gazdasag.js?v=202612242321';
 const STAT = { babetto: [40, 1, .55, 2.0, .3], rigo: [38, 2, .62, 2.2, .35] };   // mopedek: végsebesség, kapacitás, kezelhetőség, fogyasztás, terepjárás
 const lit = n => Math.round(n).toLocaleString('hu-HU') + ' l', kapT = J => J.tartaly ? lit(J.tartaly) + ' víz' : J.ballon + ' ballon';
 export function createUI(app) {
@@ -46,7 +46,7 @@ export function createUI(app) {
         html += `<div class="card on det"><h3>${titok ? '???' : esc(K.nev)} <small class="mut">${titok ? '' : esc(K.tipus)} · ${K.ag === 'modern' ? 'modern' : 'retró'}</small></h3>
           <div class="meta">${titok ? 'Titkos jármű. Keresd Miskolc környékén a hét Arany Locsolófejet – messziről aranyló fényoszlop jelzi őket.' : esc(K.leiras)}</div>
           ${titok ? `<div class="meta y">${s.arany?.length || 0} / 7 Arany Locsolófej</div>` : `<div class="meta">${kapT(K)} · ${Math.round(K.vmax * 3.6)} km/h · ${K.tomeg?.toLocaleString('hu-HU') || '–'} kg · ${K.uzem === 'villany' ? 'elektromos' : K.uzem === 'diesel' ? 'dízel' : K.uzem === 'keverek' ? 'kétütemű' : 'benzin'}${K.motor ? ' · ' + (K.motor.hajt === 'ossz' ? 'összkerék' : K.motor.hajt === 'elso' ? 'elsőkerék' : 'hátsókerék') : ''}${K.potkocsi ? ' · ' + (K.potkocsi.tip === 'lajt' ? 'lajttal' : 'tartálypótkocsival') : ''}${K.keteltu ? ' · kétéltű' : ''}${K.vizagyu ? ' · vízágyú' : ''} · ${E[K.engedely]?.nev.split(' – ')[0] || 'B'} kat.</div>${bars(K.id)}`}
-          ${own && !titok ? `<div class="sw">${K.szinek.map((c, i) => `<button title="${esc(c[0])}" data-c="${i}" class="${(s.szin[K.id] ?? 0) === i ? 'on' : ''}" style="background:#${c[1].toString(16).padStart(6, '0')}"></button>`).join('')}</div>
+          ${own && !titok ? `<div class="sw">${K.szinek.map((c, i) => `<button title="${esc(c[0])}" data-c="${i}" class="${(s.szin[K.id] ?? Math.max(0, K.szinek.findIndex(x => x[0] === 'HGWS'))) === i ? 'on' : ''}" style="background:#${c[1].toString(16).padStart(6, '0')}"></button>`).join('')}</div>
             <div class="meta">${app.DG.peldany(s, K.id)} db a flottában${app.DG.foglalt(s, K.id) ? ' · ' + app.DG.foglalt(s, K.id) + ' sofőrnél' : ''}${ser > .01 ? ` · <span class="r">sérülés ${Math.round(ser * 100)} %</span>` : ' · ép'}</div>` : ''}
           <div class="act">${act ? '<button class="btn" disabled>Ezt használod</button>' : own ? `<button class="btn pri" data-v="${K.id}">Kiválaszt</button>` : f.ok || app.DEV.on ? `<button class="btn pri" data-b="${K.id}" ${app.penz() < K.ar ? 'disabled' : ''}>${K.ar ? 'Megvesz · ' + ft(K.ar) : 'Elviszem'}</button>` : `<button class="btn" disabled>🔒 ${esc(f.miert)}</button>`}
             ${own && K.kat !== 'titkos' ? `<button class="btn sm" data-m="${K.id}" ${app.penz() < (K.ar || 8000) ? 'disabled' : ''}>Még egy a sofőröknek · ${ft(K.ar || 8000)}</button><button class="btn sm" data-el="${K.id}">Eladás · ${ft((K.ar || 0) * .6 * (1 - ser * .5))}</button>` : ''}</div>
@@ -129,7 +129,7 @@ export function createUI(app) {
   async function keszitok() { const st = app.radio.list();
     sheet('Készítők', `<p><b>HGWS Vízfuvar</b> – a Halász Gergely Watering Solutions játéka a HGWS Arcade-ban.</p>
       <h3>Térkép és domborzat</h3><p class="mut">Úthálózat, épületek, vizek, helynevek: © OpenStreetMap-közreműködők (ODbL), a Holtváros vármegyei térképeiből. Domborzat: Viewfinder Panoramas (J. de Ferranti) 3"-es adatai; az országhatáron túl: AWS Terrain Tiles (Mapzen, SRTM és mások).</p>
-      <h3>3D modellek</h3><p class="mut">Motoros figura: Quaternius – Ultimate Modular Men (CC0). A telephely épületei: Kenney – City Kit Industrial (CC0). A 33 jármű, a pótkocsik, a ballon és a benzinkút a játék saját, kódból épített modelljei; a valódi járművekre csak a formájuk és a műszaki adataik utalnak.</p>
+      <h3>3D modellek</h3><p class="mut">Motoros figura: Quaternius – Ultimate Modular Men (CC0). A telephely épületei: Kenney – City Kit Industrial (CC0). A járművek, a pótkocsik, a ballon és a benzinkút a játék saját modelljei; a valódi járművekre csak a formájuk és a műszaki adataik utalnak. BRDM-Úszó és Öntözőtank: 42manako – BRDM-2, T-55AM (Sketchfab, CC BY 4.0).</p>
       <h3>Rádió</h3><p class="mut">${st.map(s => `${esc(s.nev)}: ${s.stream ? 'élő adás – forrás: ' + esc(s.forras) + ' (' + esc(s.honlap) + ')' : s.mufaj === 'beszelgetos' ? 'saját, kitalált műsor (felolvasás: a böngésző magyar hangja)' : 'saját, a játékban generált zene (' + esc(s.mufaj) + ')'}`).join('<br>')}</p>
       <h3>Hangok</h3><p class="mut">A motorok, a duda, a víz és a többi hang a böngészőben, Web Audióval készül, felvett minta nélkül.</p>
       <p class="mut">Minden jármű, cég és szereplő kitalált; a valódi járművekre csak a formájuk és a hangulatuk utal.</p>`); }

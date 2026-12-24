@@ -90,9 +90,9 @@ class Gep:
     def lap(s, a, b, w, h, node='test', kind='metal', name='lap', p=6, share=None):  # áramvonalas / szögletes rúd két pont között (w: hosszirány)
         a, b = np.array(a, float), np.array(b, float); th = np.linspace(0, 2 * np.pi, 13); c, sn = np.cos(th), np.sin(th); d = (b - a) / np.linalg.norm(b - a); f = np.array([0, 0, 1.]) if abs(d[2]) < .95 else np.array([0, 1., 0]); f -= d * (f @ d); f /= np.linalg.norm(f); g = np.cross(d, f)
         P = np.array([[q + f * (c[i] * w / 2 * k) + g * (sn[i] * h / 2 * k) for i in range(13)] for q, k in ((a, 0), (a, 1), (b, 1), (b, 0))]); L = np.linalg.norm(b - a); return s.grid(name, node, P, L, 2 * (w + h), us=[0, .01, .99, 1], kind=kind, pan=None, share=share or (f'cso_{kind}' if kind != 'paint' else None), flip=False)
-    def kerek(s, x, y, z, r, w=None, node='gear'):
-        w = w or r * .55; p = [(-w * .5, 0), (-w * .42, r * .18), (-w * .30, r * .5), (-w * .46, r * .58), (-w * .5, r * .74), (-w * .4, r * .93), (-w * .16, r), (w * .16, r), (w * .4, r * .93), (w * .5, r * .74), (w * .46, r * .58), (w * .30, r * .5), (w * .42, r * .18), (w * .5, 0)]
-        q = s.forg('kerek', p, x, y, z, node=node, axis='x', kind='kerek', seg=20, share='kerek', dens=min(3, .5 / r)); q['rr'] = r; return q
+    def kerek(s, x, y, z, r, w=None, node='gear', felni=.575):   # felni: a felni sugara a kerékéhez képest
+        w = w or r * .55; h = [(.5, 0), (.42, .18), (.30, felni - .075), (.46, felni), (.5, (1.9 * felni + 1.15) / 3), (.4, .93), (.16, 1)]; p = [(-a * w, b * r) for a, b in h] + [(a * w, b * r) for a, b in h[::-1]]
+        q = s.forg('kerek', p, x, y, z, node=node, axis='x', kind='kerek', seg=20, share='kerek', dens=min(3, .5 / r)); q['rr'] = r; q['felni'] = felni; return q
     def legcsavar(s, x, y, z, r, n=3, ch=.16, sp=(.22, .5), szin='dark', hegy='#f0b91e', name=None, spk='paint', hatra=0):
         nd = name or f'prop_{len(s.meta["prop"])}'; s.node[nd] = (x, y, z); s.meta['prop'].append(dict(n=nd, r=r, hatra=hatra)); dz = -1 if not hatra else 1
         if sp: R, L = sp; s.forg('orrkup', [(-dz * -.12 * L, 0), (.12 * L * dz * -1, R * .98), (0, R), (dz * L * .35, R * .9), (dz * L * .7, R * .6), (dz * L * .92, R * .27), (dz * L, 0)][::(1 if dz > 0 else 1)], x, y, z, node=nd, kind=spk, pan=None, share='orrkup', flip=dz < 0)
@@ -142,7 +142,9 @@ def logo(szoveges=True, sz='#15181c', csepp='#ffffff', kor='#1f97cf', alj='#1f7d
     a = np.asarray(im).astype(np.float32) / 255; return a
 def noise(h, w, sx, sy, rs):
     q = max(1, int(min(sx, sy) / 2.5)); a = rs.randn(max(4, h // q + 2), max(4, w // q + 2)).astype(np.float32); a = cv2.GaussianBlur(a, (0, 0), sigmaX=max(sx / q, .5), sigmaY=max(sy / q, .5)); a = (a - a.mean()) / (a.std() + 1e-6); return cv2.resize(a, (w, h), interpolation=cv2.INTER_CUBIC)
-SIMA = dict(metal=('#9aa1a7', .35, .85), dark=('#16181b', .7, .1), kekfem=('#2a7fa8', .4, .3), sargafem=('#dba81c', .4, .1), gumi=('#1a1b1c', .9, 0), beles=('#0c0d0f', .9, 0), fuvo=('#55504a', .42, .9), feherfem=('#dcdedb', .4, .1), ules=('#3b3f36', .85, 0), narancs=('#e0702a', .5, .1), piros=('#b8322a', .4, .1), arany=('#d9a93c', .3, .75), fekete=('#101214', .35, .1), szurke=('#7e868c', .5, .2), uszo=('#c9cdd0', .35, .5))
+SIMA = dict(metal=('#9aa1a7', .35, .85), dark=('#16181b', .7, .1), kekfem=('#2a7fa8', .4, .3), sargafem=('#dba81c', .4, .1), gumi=('#1a1b1c', .9, 0), beles=('#0c0d0f', .9, 0), fuvo=('#55504a', .42, .9), feherfem=('#dcdedb', .4, .1), ules=('#3b3f36', .85, 0), narancs=('#e0702a', .5, .1), piros=('#b8322a', .4, .1), arany=('#d9a93c', .3, .75), fekete=('#101214', .35, .1), szurke=('#7e868c', .5, .2), uszo=('#c9cdd0', .35, .5), lencse=('#dde5ea', .08, .45), pirosl=('#a01418', .14, .15), sargal=('#e0861a', .18, .1), krom=('#d3d7da', .13, .95), muanyag=('#1d1f21', .62, .03), acel=('#b9bec2', .28, .8), fa=('#7a5a36', .8, 0))
+def arny_maszk(c, q):   # mennyire a q szín árnyalata (világosságtól függetlenül), hogy a koszos, árnyékos rész is átfesthető legyen
+    q = np.asarray(q, np.float32); s = (c * q).sum(2) / (q * q).sum(); return np.clip(1.7 - np.abs(c / np.maximum(s, .05)[..., None] - q).sum(2) / .25, 0, 1) * np.clip((s - .18) * 6, 0, 1)
 def fest(g, liv, SS=4096, koszt=1., kopas=1.):
     """szigetek elhelyezése és festése; liv(X, Y, Z, NX, NY, NZ, nev) → (szín, érdesség|None, fém|None)"""
     rs = np.random.RandomState(g.seed); isl = {}
@@ -175,7 +177,7 @@ def fest(g, liv, SS=4096, koszt=1., kopas=1.):
     for _ in range(34):
         m = math.sqrt(lo * hi); lo, hi = (m, hi) if pack(m) else (lo, m)
     pack(lo); g.sc = lo
-    col = np.zeros((SS, SS, 3), np.uint8); orm = np.zeros((SS, SS, 3), np.uint8); nrm = np.zeros((SS, SS, 3), np.uint8); nrm[:] = (128, 128, 255)
+    col = np.zeros((SS, SS, 3), np.uint8); orm = np.zeros((SS, SS, 3), np.uint8); nrm = np.zeros((SS, SS, 3), np.uint8); nrm[:] = (128, 128, 255); msk = np.zeros((SS, SS, 3), np.uint8)
     # környezeti árnyék forrása: az álló részek
     T = []
     for r in g.R:
@@ -186,14 +188,16 @@ def fest(g, liv, SS=4096, koszt=1., kopas=1.):
     for q in L:
         r = q['r']; x0, y0, w, h = q['at']; W, H = w + 2 * G, h + 2 * G; u = np.clip((np.arange(W) - G + .5) / w, 0, 1); v = np.clip((np.arange(H) - G + .5) / h, 0, 1)
         fi = np.interp(u, r['us'], np.arange(len(r['us']))).astype(np.float32); fj = np.interp(v, r['vs'], np.arange(len(r['vs']))).astype(np.float32)
-        samp = lambda A, a=fi, b=fj: cv2.remap(A.astype(np.float32).transpose(1, 0, 2), np.tile(a[None], (len(b), 1)), np.tile(b[:, None], (1, len(a))), cv2.INTER_LINEAR)
+        mk = None; samp = lambda A, a=fi, b=fj: cv2.remap(A.astype(np.float32).transpose(1, 0, 2), np.tile(a[None], (len(b), 1)), np.tile(b[:, None], (1, len(a))), cv2.INTER_LINEAR)
         X = samp(r['P']); N = samp(r['N']); N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-6); K = r['kind']; ppm = w / q['su']
         n1, n2, n3 = noise(H, W, 70, 70, rs), noise(H, W, 14, 14, rs), noise(H, W, 2.2, 2.2, rs)
         s_, t_ = u * q['su'], v * q['sv']; ln = np.zeros((H, W), np.float32); fs_ = np.zeros((H, W), np.float32); ton = np.zeros((H, W), np.float32); vek = None
         if K in ('paint', 'uveg'):
+            if 'Q' in r: g.q = samp(np.repeat(r['Q'][..., None], 3, -1))[..., 0]
             c, ro, me = liv(X[..., 0], X[..., 1], X[..., 2], N[..., 0], N[..., 1], N[..., 2], r['name']) if K == 'paint' else (None, None, None)
             if K == 'uveg': c = np.empty((H, W, 3), np.float32); c[:] = hx('#0d1a21'); c *= (1 + .5 * np.clip(N[..., 1:2], 0, 1)); ro = np.full((H, W), .07, np.float32); me = np.full((H, W), .55, np.float32)
-            c = np.array(c, np.float32); ro = np.full((H, W), .36, np.float32) if ro is None else ro.astype(np.float32); me = np.full((H, W), .06, np.float32) if me is None else me.astype(np.float32)
+            if K == 'paint' and getattr(g, 'ln_', None) is not None: ln = np.maximum(ln, g.ln_.astype(np.float32)); g.ln_ = None
+            c = np.array(c, np.float32); mk = np.stack([arny_maszk(c, q_) for q_ in (SARGA, ZOLD)] + [np.zeros((H, W), np.float32)], -1); ro = np.full((H, W), .36, np.float32) if ro is None else ro.astype(np.float32); me = np.full((H, W), .06, np.float32) if me is None else me.astype(np.float32)
             # matricák
             for d in g.dec:
                 if d['parts'] and not any(r['name'].startswith(p) for p in d['parts']): continue
@@ -204,7 +208,7 @@ def fest(g, liv, SS=4096, koszt=1., kopas=1.):
                 U_ = U_ / ww + .5; V_ = V_ / hh + .5; m &= (U_ > 0) & (U_ < 1) & (V_ > 0) & (V_ < 1)
                 if not m.any(): continue
                 f = max(1, int(a.shape[1] / (ww * ppm) * .8)); aa = cv2.resize(a, (max(2, a.shape[1] // f), max(2, a.shape[0] // f)), interpolation=cv2.INTER_AREA) if f > 1 else a
-                o = cv2.remap(aa, (U_ * aa.shape[1] - .5).astype(np.float32), (V_ * aa.shape[0] - .5).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); al = (o[..., 3] * m)[..., None]; c = c * (1 - al) + o[..., :3] * al; ro = ro * (1 - al[..., 0]) + .32 * al[..., 0]
+                o = cv2.remap(aa, (U_ * aa.shape[1] - .5).astype(np.float32), (V_ * aa.shape[0] - .5).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); al = (o[..., 3] * m)[..., None]; c = c * (1 - al) + o[..., :3] * al; fk = al[..., 0] * np.clip(1.6 - o[..., :3].sum(2) / .3, 0, 1) * np.clip(mk[..., 0] + mk[..., 1], 0, 1); mk = mk * (1 - al); mk[..., 2] += fk; ro = ro * (1 - al[..., 0]) + .32 * al[..., 0]
             uv_ = ro < .1  # üveg: a festésben megadott ablakok
             if r['pan'] and K == 'paint':
                 du, dv = r['pan']; px = lambda s0, t0: (int(round(s0 / q['su'] * w)) + G, int(round(t0 / q['sv'] * h)) + G); wing = 'wing' in r
@@ -238,31 +242,37 @@ def fest(g, liv, SS=4096, koszt=1., kopas=1.):
                 al_ = np.clip(-N[..., 1], 0, 1) * np.clip(.35 + n1 * .3, 0, 1) * .16 * koszt * nu; c = c * (1 - al_[..., None]) + hx('#5a5144') * al_[..., None]
                 ch = sm(n3 * .55 + n2 * .5 + np.clip(gr, 0, 1) * 1.1, 2.55, 2.9) * nu * kopas; c = c * (1 - .7 * ch[..., None]) + hx('#b4b8ba') * .7 * ch[..., None]; me += ch * .5; ro = np.where(nu, np.clip(ro + n2 * .02 + n1 * .02 + st * .25 + l_ * .15, .2, .95), ro)
         elif K == 'kerek':
-            rr = np.hypot(X[..., 1] - g_c(r)[1], X[..., 2] - g_c(r)[2]) / r['rr']; an = np.arctan2(X[..., 1] - g_c(r)[1], X[..., 2] - g_c(r)[2]); ty = sm(rr, .56, .59); hub = np.empty((H, W, 3), np.float32); hub[:] = hx('#c3c7c5'); hub *= (1 - .45 * sm(rr, .3, .55))[..., None]
-            hole = (np.abs(rr - .38) < .06) & (np.abs((an / (2 * np.pi) * 7) % 1 - .5) < .25); hub[hole] = .05; tr = np.empty((H, W, 3), np.float32); tr[:] = hx('#1e1f20'); tr *= (1 + n2 * .1 + .4 * np.exp(-((rr - .78) / .02) ** 2) - .4 * ((np.abs(((u * 40) % 1) - .5) < .12)[None] * (rr > .97)))[..., None]
+            rr = np.hypot(X[..., 1] - g_c(r)[1], X[..., 2] - g_c(r)[2]) / r['rr']; f_ = r.get('felni', .575); rr = np.where(rr < f_, rr * .575 / f_, .575 + (rr - f_) * .425 / (1 - f_)); an = np.arctan2(X[..., 1] - g_c(r)[1], X[..., 2] - g_c(r)[2]); ty = sm(rr, .56, .59); stil = r.get('stil'); hub = np.empty((H, W, 3), np.float32); hub[:] = hx({'acel': '#b9bcba', 'alu': '#c9cdd0', 'teher': '#c4c7c5', 'krom': '#d9dcdd', 'traktor': r.get('szin', '#c33')}.get(stil, '#c3c7c5')); hub *= (1 - .45 * sm(rr, .3, .55))[..., None]
+            if stil == 'alu': sp = np.abs(((an / (2 * np.pi) * 5) % 1) - .5); hole = (rr > .16) & (rr < .53) & (sp < .5 - .055 / np.maximum(rr, .1))
+            elif stil == 'teher': hole = (np.abs(rr - .43) < .05) & (np.abs(((an / (2 * np.pi) * 10) % 1) - .5) < .24); b_ = np.hypot(rr - .27, (((an / (2 * np.pi) * 10) % 1) - .5) * 2 * np.pi / 10 * .27) < .02; hub[b_] = hx('#55595b'); hub[rr < .17] = hx('#8b9093')
+            elif stil in ('acel', 'krom'): hole = (np.abs(rr - .45) < .035) & (np.abs(((an / (2 * np.pi) * 12) % 1) - .5) < .2); hub[(rr > .3) & (rr < .33)] *= .6; hub[(rr > .515) & (rr < .53)] *= .7; dt = rr < (.27 if stil == 'krom' else .15); hub[dt] = hx('#e6eaec' if stil == 'krom' else '#33373a')
+            elif stil == 'traktor': hole = np.zeros_like(rr, bool); b_ = np.hypot(rr - .3, (((an / (2 * np.pi) * 8) % 1) - .5) * 2 * np.pi / 8 * .3) < .022; hub[b_] = hx('#8f9496'); hub[(rr > .4) & (rr < .42)] *= .6
+            else: hole = (np.abs(rr - .38) < .06) & (np.abs((an / (2 * np.pi) * 7) % 1 - .5) < .25)
+            hub[hole] = .05; tr = np.empty((H, W, 3), np.float32); tr[:] = hx('#1e1f20'); tr *= (1 + n2 * .1 + .4 * np.exp(-((rr - .78) / .02) ** 2) - .4 * ((np.abs(((u * 40) % 1) - .5) < .12)[None] * (rr > .97)))[..., None]
             c = hub * (1 - ty[..., None]) + tr * ty[..., None]; ro = .45 + .45 * ty; me = .4 * (1 - ty)
         elif K == 'lapat':
             c = np.empty((H, W, 3), np.float32); c[:] = hx(SIMA[r['szin']][0]) if r['szin'] in SIMA else hx(r['szin']); c[:, u > .92] = hx(r['hegy']); c[:, (u > .84) & (u < .88)] = hx('#e8e6df') if r['rr'] < 3 else c[:, (u > .84) & (u < .88)]
             e = np.exp(-(np.abs(v - .5) / .04) ** 2)[:, None] * (u > .3); c = c * (1 - .5 * e[..., None]) + .55 * .5 * e[..., None]; c *= (1 + n2 * .04 + n3 * .02)[..., None]; ro = np.full((H, W), .42, np.float32); me = .1 + .5 * e
         else:
-            f = SIMA[K]; c = np.empty((H, W, 3), np.float32); c[:] = hx(f[0]); c *= (1 + n2 * .05 + n3 * .03 - np.clip(n1, 0, 2) * .05)[..., None]; ro = np.clip(np.full((H, W), f[1], np.float32) + n2 * .04, .05, 1); me = np.full((H, W), f[2], np.float32)
+            f = SIMA[K]; c = np.empty((H, W, 3), np.float32); c[:] = hx(f[0]); c *= ((.74 + .30 * sm(u, .30, .75))[None, :] * (1 + .10 * np.sign(np.sin(v * 2 * np.pi * 26)))[:, None])[..., None] if K == 'lencse' else 1; c *= (1 + n2 * .05 + n3 * .03 - np.clip(n1, 0, 2) * .05)[..., None]; ro = np.clip(np.full((H, W), f[1], np.float32) + n2 * .04, .05, 1); me = np.full((H, W), f[2], np.float32)
             if K == 'fuvo': c *= (1 - .25 * (np.abs((v * 14) % 1 - .5) > .46))[:, None, None]; c = c * (1 - .4 * u[None, :, None]) + hx('#2a2624') * .4 * u[None, :, None]
         # környezeti árnyék
-        if not r['node'].startswith(('prop', 'rotor', 'tail')) and w * h > 900 and not (r['share'] or '').startswith(('cso', 'kerek', 'agy')):
+        if not r['node'].startswith(('prop', 'rotor', 'tail')) and w * h > 900 and not (r['share'] or '').startswith(('cso', 'kerek', 'agy', 'rendsz')):
             a, b = min(W, max(8, int(q['su'] / meret * 150) + 6)), min(H, max(8, int(q['sv'] / meret * 150) + 6)); fa = np.interp((np.arange(a) + .5) / a * W - .5, np.arange(W), fi).astype(np.float32); fb = np.interp((np.arange(b) + .5) / b * H - .5, np.arange(H), fj).astype(np.float32)
             Pp = samp(r['P'], fa, fb).reshape(-1, 3); Nn = samp(r['N'], fa, fb).reshape(-1, 3); Nn /= np.maximum(np.linalg.norm(Nn, axis=1, keepdims=True), 1e-6); D = meret * .11; o = np.zeros(len(Pp)); wt = np.zeros(len(Pp))
             for d in hd:
                 k_ = Nn @ d; dd = np.sign(k_)[:, None] * d; dd = np.where(np.abs(k_)[:, None] < 1e-6, d, dd); og = Pp + Nn * meret * .0025; hit = RI.intersects_first(og, dd); ok = hit >= 0; t = np.full(len(Pp), D)
                 if ok.any(): f0 = occ.triangles[hit[ok]][:, 0]; nn = occ.face_normals[hit[ok]]; de = (dd[ok] * nn).sum(1); t[ok] = np.abs(((f0 - og[ok]) * nn).sum(1) / np.where(np.abs(de) < 1e-9, 1e-9, de))
                 o += np.abs(k_) * np.clip(t / D, 0, 1) ** .55; wt += np.abs(k_)
-            ao = cv2.resize(cv2.GaussianBlur((o / wt).reshape(b, a).astype(np.float32), (0, 0), .8), (W, H), interpolation=cv2.INTER_CUBIC); ao = np.clip(ao, .15, 1)
+            ao = cv2.resize(cv2.GaussianBlur((o / np.maximum(wt, 1e-6)).reshape(b, a).astype(np.float32), (0, 0), .8), (W, H), interpolation=cv2.INTER_CUBIC); ao = np.clip(ao, .15, 1)
         else: ao = np.ones((H, W), np.float32)
         c = c * (.42 + .58 * ao)[..., None]
         hm = -cv2.GaussianBlur(ln, (0, 0), .8) * 1. - fs_ * .5 + n2 * .035; dx = cv2.Sobel(hm.astype(np.float32), cv2.CV_32F, 1, 0, ksize=3) / 4; dy = cv2.Sobel(hm.astype(np.float32), cv2.CV_32F, 0, 1, ksize=3) / 4; nn = np.stack([-dx, dy, np.ones_like(dx)], -1); nn /= np.linalg.norm(nn, axis=2, keepdims=True)
         g8 = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8); sl = (slice(y0 - G, y0 + h + G), slice(x0 - G, x0 + w + G)); col[sl] = g8(c); orm[sl] = g8(np.stack([ao, np.broadcast_to(ro, ao.shape), np.broadcast_to(me, ao.shape)], -1)); nrm[sl] = g8(nn * .5 + .5)
-    return col, orm, nrm
+        if mk is not None: msk[sl] = g8(mk)
+    g.maszk = msk; return col, orm, nrm
 def g_c(r): return r['P'].reshape(-1, 3).min(0) / 2 + r['P'].reshape(-1, 3).max(0) / 2
-def glb(g, tex, ki, SS=4096, q=2048, extra=None):
+def glb(g, tex, ki, SS=4096, q=2048, extra=None, maszk=None):
     J = dict(asset=dict(version='2.0', generator='HGWS legigep'), scene=0, scenes=[dict(nodes=[0])], nodes=[], meshes=[], accessors=[], bufferViews=[], materials=[], textures=[], images=[], samplers=[dict(magFilter=9729, minFilter=9987, wrapS=33071, wrapT=33071)]); B = bytearray()
     def bv(b, t=None):
         while len(B) % 4: B.append(0)
@@ -273,8 +283,9 @@ def glb(g, tex, ki, SS=4096, q=2048, extra=None):
         J['accessors'].append(d); return len(J['accessors']) - 1
     for a, sz, ql in ((tex[0], q, 88), (tex[1], q // 2, 84), (tex[2], q // 2 if q < 3000 else 2048, 86)):
         by = io.BytesIO(); Image.fromarray(cv2.resize(a, (sz, sz), interpolation=cv2.INTER_AREA)).save(by, 'JPEG', quality=ql, subsampling=0 if ql == 88 else 2); J['images'].append(dict(mimeType='image/jpeg', bufferView=bv(by.getvalue()))); J['textures'].append(dict(sampler=0, source=len(J['images']) - 1))
-    J['materials'].append(dict(name='festek', pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicRoughnessTexture=dict(index=1)), normalTexture=dict(index=2), occlusionTexture=dict(index=1)))
-    J['nodes'].append(dict(name=g.nev, children=[])); tot = 0
+    if maszk is not None: by = io.BytesIO(); Image.fromarray(cv2.resize(maszk, (min(q, 1024),) * 2, interpolation=cv2.INTER_AREA)).save(by, 'JPEG', quality=80); J['images'].append(dict(mimeType='image/jpeg', bufferView=bv(by.getvalue()))); J['textures'].append(dict(sampler=0, source=3))
+    J['materials'].append(dict(name='festek', pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicRoughnessTexture=dict(index=1)), normalTexture=dict(index=2), occlusionTexture=dict(index=1), **({'emissiveTexture': dict(index=3)} if maszk is not None else {})))
+    J['nodes'].append(dict(name=g.nev, children=[], **({'extras': extra} if extra else {}))); tot = 0
     for nd, pv in g.node.items():
         V, N, U, I = [], [], [], []; n0 = 0
         for r in g.R:

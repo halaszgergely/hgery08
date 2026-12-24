@@ -1,30 +1,30 @@
 /* HGWS Vízfuvar – főprogram: betöltés (a Légi Öntözés domborzata, terepe, égboltja és OSM-világa), játékhurok rögzített 120 Hz-es fizikával,
    kamerák, fuvarok, töltés és lerakás, tankolás, rádió, mentés, ranglista, dev mód. */
 import * as THREE from 'three';
-import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612242045';
-import { epitJarmu, salAnim, poseModel, loadChars } from './jarmuvek.js?v=202612242045';
-import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612242045';
-import { createPlaces } from './helyszinek.js?v=202612242045';
-import { createStreetScene } from './utcakep.js?v=202612242045';
-import { createAudio } from './hang.js?v=202612242045';
-import { createRadio } from './radio.js?v=202612242045';
-import { createHud } from './hud.js?v=202612242045';
-import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612242045';
-import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612242045';
-import { createUI } from './ui.js?v=202612242045';
-import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon, migral, kapacitas, ballonAr, literAr, toltoSeb, hangolas, feltetel, garazsHely, maxSofor, javitasAr, tuningAr, tuningSzint, engedelyFelt, szint as fSzint } from './gazdasag.js?v=202612242045';
-import { FEJLESZTESEK, ENGEDELYEK, TUNING, KATEGORIAK } from './config.js?v=202612242045';
-import { epitPotkocsi } from './jarmuvek.js?v=202612242045';
-import { modellFigyelo } from './glbmodell.js?v=202612242045';
-import { createTrailer, stepTrailer } from './potkocsi.js?v=202612242045';
-import { createGold } from './arany.js?v=202612242045';
-import { createSpray } from './vizfx.js?v=202612242045';
-import { mergeGeometries } from '../../../eszkozok/lib/three-addons/utils/BufferGeometryUtils.js?v=202612242045';
-import { ballon as ballonMesh } from './modellkit.js?v=202612242045';
-import * as RL from './ranglista.js?v=202612242045';
-import { createStreetLights } from './kozvilagitas.js?v=202612242045';
-import * as DG from './dolgozok.js?v=202612242045';
-import { createRouter } from './utvonal.js?v=202612242045';
+import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612242321';
+import { epitJarmu, salAnim, poseModel, loadChars } from './jarmuvek.js?v=202612242321';
+import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612242321';
+import { createPlaces } from './helyszinek.js?v=202612242321';
+import { createStreetScene } from './utcakep.js?v=202612242321';
+import { createAudio } from './hang.js?v=202612242321';
+import { createRadio } from './radio.js?v=202612242321';
+import { createHud } from './hud.js?v=202612242321';
+import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612242321';
+import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612242321';
+import { createUI } from './ui.js?v=202612242321';
+import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon, migral, kapacitas, ballonAr, literAr, toltoSeb, hangolas, feltetel, garazsHely, maxSofor, javitasAr, tuningAr, tuningSzint, engedelyFelt, szint as fSzint } from './gazdasag.js?v=202612242321';
+import { FEJLESZTESEK, ENGEDELYEK, TUNING, KATEGORIAK } from './config.js?v=202612242321';
+import { epitPotkocsi } from './jarmuvek.js?v=202612242321';
+import { modellFigyelo } from './glbmodell.js?v=202612242321';
+import { createTrailer, stepTrailer } from './potkocsi.js?v=202612242321';
+import { createGold } from './arany.js?v=202612242321';
+import { createSpray } from './vizfx.js?v=202612242321';
+import { mergeGeometries } from '../../../eszkozok/lib/three-addons/utils/BufferGeometryUtils.js?v=202612242321';
+import { ballon as ballonMesh } from './modellkit.js?v=202612242321';
+import * as RL from './ranglista.js?v=202612242321';
+import { createStreetLights } from './kozvilagitas.js?v=202612242321';
+import * as DG from './dolgozok.js?v=202612242321';
+import { createRouter } from './utvonal.js?v=202612242321';
 
 // a Légi Öntözés világa egyetlen, verziózott belépési ponton át (így a modulok mindig összetartoznak)
 const K = await import(new URL('../../legiontozes/js/vilagkit.js', import.meta.url).href); const GEO = K.GEO; setGeo(GEO);
@@ -100,7 +100,8 @@ function applySettings(k) { const Q = QUAL[SET.q] || QUAL.kozepes; pr = Math.min
   $('#tc').hidden = !TOUCH || state !== 'drive'; resize(true); }
 
 /* ---------- jármű ---------- */
-function szinOf(id) { const J = JARMU[id], i = save.szin[id] ?? 0; return J.szinek[i] || J.szinek[0]; }
+const alapSzin = J => Math.max(0, J.szinek.findIndex(s => s[0] === 'HGWS'));   // amíg nem választott színt: HGWS
+function szinOf(id) { const J = JARMU[id], i = save.szin[id] ?? alapSzin(J); return J.szinek[i] || J.szinek[0]; }
 function spawn(id, x, z, yaw) { if (mdl) scene.remove(mdl.g); if (trailer) { scene.remove(trailer.mdl.g); trailer = null; } muvelet = null; const J = JARMU[id]; mdl = epitJarmu(id, szinOf(id)); scene.add(mdl.g); belsoNezet();
   v = J.fiz === 'moped' ? createMoped(J) : createCar(J); refreshEnv(x, z, true); const y = env.h(x, z);
   if (v.kind === 'moped') placeMoped(v, x, y, z, yaw); else placeCar(v, x, y, z, yaw);
@@ -156,7 +157,7 @@ function statikus(o) { const csop = new Map(); o.g.updateMatrixWorld(true); cons
     const key = m.material.uuid; if (!csop.has(key)) csop.set(key, [m.material, []]); csop.get(key)[1].push(gm); });
   const g = new THREE.Group(); for (const [, [mat, gs]] of csop) { try { const mg = mergeGeometries(gs, false); if (!mg) continue; const mesh = new THREE.Mesh(mg, mat.emissiveIntensity > 0 ? mat.clone() : mat); if (mesh.material !== mat) mesh.material.emissiveIntensity = mat.emissive?.r > .5 && mat.color?.r > .5 && mat.color.g < .3 ? .15 : 0; mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); } catch (e) { console.warn(e); } } return g; }
 function parkolo() { if (!places || !D) return; const lista = []; for (const J of JARMUVEK) { if (J.fiz === 'moped') continue; let db = DG.peldany(save, J.id) - DG.foglalt(save, J.id) - (save.aktiv === J.id && (state === 'drive' || state === 'pause') ? 1 : 0); while (db-- > 0 && lista.length < 9) lista.push(J.id); }
-  const kulcs = lista.join() + ':' + lista.map(id => save.szin[id] ?? 0).join(); if (kulcs === parkKulcs) return; parkKulcs = kulcs; if (parkCsop) { scene.remove(parkCsop); parkCsop.traverse(m => m.geometry?.dispose()); } parkCsop = new THREE.Group(); scene.add(parkCsop);
+  const kulcs = lista.join() + ':' + lista.map(id => save.szin[id] ?? alapSzin(JARMU[id])).join(); if (kulcs === parkKulcs) return; parkKulcs = kulcs; if (parkCsop) { scene.remove(parkCsop); parkCsop.traverse(m => m.geometry?.dispose()); } parkCsop = new THREE.Group(); scene.add(parkCsop);
   lista.forEach((id, i) => { const o = epitJarmu(id, szinOf(id), true), s = statikus(o), [x, z] = places.toW(-28, -4 + i * 3.4); s.position.set(x, GEO.ground(x, z) + .02, z); s.rotation.y = places.rot - Math.PI / 2; parkCsop.add(s); }); }
 function savePos() { if (v) { save.poz = [v.pos.x, v.pos.z, yawOf()]; save.uzemanyag[save.aktiv] = v.fuel; if (v.kind === 'auto') save.serules[save.aktiv] = Math.round(v.damage * 1000) / 1000; } }
 

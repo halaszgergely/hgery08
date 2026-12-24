@@ -2,15 +2,15 @@
    Közös felület: { g, kerek[], kormany, szem, kulso, ballonHely[], ballonok[], fenyek{elso, hatso, fek, index[]}, lovas?, sal? }.
    A modell origója a talajon, a jármű közepén; orr −Z. */
 import * as THREE from 'three';
-import { modellKesz, modellKer, epitGlb } from './glbmodell.js?v=202612242045';
-import { epitFulke } from './fulke.js?v=202612242045';
-import { FULKE, modellSzem } from './jarmumodell.js?v=202612242045';
-import { MODELS, makeHuman, poseModel, loadChars } from '../../locsolovaros/src/models.js?v=202612242045';
+import { modellKesz, modellKer, epitGlb, potkocsiGlb } from './glbmodell.js?v=202612242321';
+import { epitFulke } from './fulke.js?v=202612242321';
+import { FULKE, modellSzem } from './jarmumodell.js?v=202612242321';
+import { MODELS, makeHuman, poseModel, loadChars } from '../../locsolovaros/src/models.js?v=202612242321';
 export { poseModel, loadChars };
-import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, ballon } from './modellkit.js?v=202612242045';
-import { SZIN, JARMU } from './config.js?v=202612242045';
-import { epit2, epitPotkocsi } from './jarmuvek2.js?v=202612242045';
-export { epitPotkocsi };
+import { M, FEST, KROM, GUMI, UVEG, LAMPA, hull, lathe, add, tube, rbox, kerek, logo, ballon } from './modellkit.js?v=202612242321';
+import { SZIN, JARMU } from './config.js?v=202612242321';
+import { epit2, epitPotkocsi as kodPotkocsi } from './jarmuvek2.js?v=202612242321';
+export const epitPotkocsi = (J, sz) => potkocsiGlb(kodPotkocsi(J, sz), J, sz);
 
 /* ---- motoros figura: bukósisak, kabát, sál ---- */
 function lovas(par, kabat = SZIN.zold, sisak = SZIN.sarga) { const g = new THREE.Group(); par.add(g);
@@ -111,7 +111,7 @@ export function epitJarmu(id, szin, kicsi) { let o = B[id] ? B[id](szin) : epit2
   if (!kicsi && FULKE[id] && o.szem) { const ms = glb ? modellSzem(J) : null, E = ms ? ms.E : o.szem, W = ms ? ms.W : (o.belsoW || J.meret[0] * .9) * 1.02;   /* vezetőfülke belülről */
     epitFulke(o, J, E, W, FULKE[id], { nagy: J.meret[1] > 2.15 || FULKE[id] === 'teher', kozep: o.belsoKozep || (J.modell && J.modell.kozep), szin: szin[1] });
     if (o.fulkeDoboz) kivag(o, o.fulkeDoboz); }   /* letöltött modell, ha már betöltődött */ o.g.traverse(m => { if (m.isMesh) m.receiveShadow = !m.material.transparent; });
-  if (glb && !kicsi && o.ballonHely.length) {   /* letöltött karosszéria: a rakomány a test belsejében maradjon (a tetőn ne lógjon ki) */
+  if (glb && !kicsi && o.ballonHely.length && J.meret) {   /* letöltött karosszéria: a rakomány a test belsejében maradjon (a tetőn ne lógjon ki) */
     const ms = modellSzem(J), W = J.meret[0], plafon = ms ? ms.E[1] + (J.meret[1] < 2.2 ? .12 : .25) : J.meret[1] - .3, BH = .5, ys = o.ballonHely.map(h => h[1]), y0 = Math.min(...ys), y1 = Math.max(...ys) + BH;
     if (y1 > plafon && plafon - y0 > BH) { const k = (plafon - BH - y0) / Math.max(.01, y1 - BH - y0); o.ballonHely = o.ballonHely.map(h => [h[0], y0 + (h[1] - y0) * Math.max(0, k), h[2], h[3]]); }
     o.ballonHely = o.ballonHely.map(h => [Math.max(-W / 2 + .2, Math.min(W / 2 - .2, h[0])), h[1], h[2], h[3]]); }
