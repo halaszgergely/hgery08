@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612241925';
-import * as HM from '../../js/hydramem.js?v=202612241925';
-import * as Kozos from '../../js/hydrakozos.js?v=202612241925';
-import { halo } from './halo.js?v=202612241925';
+import * as Csepp from '../../js/csepp.js?v=202612241939';
+import * as HM from '../../js/hydramem.js?v=202612241939';
+import * as Kozos from '../../js/hydrakozos.js?v=202612241939';
+import { halo } from './halo.js?v=202612241939';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -160,7 +160,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612241925');
+  const core = await import('../../js/core.js?v=202612241939');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -1682,7 +1682,7 @@ const rovid = (t, n = 60) => t.length > n ? t.slice(0, n - 2) + '…' : t;
 function szovesFigy() {
   if (szovesOk) return Promise.resolve(true);
   figyVar?.(false); const el = $('#memFig'); el.hidden = false;
-  el.innerHTML = `<b>⚠️ Az emlékek manipulálása</b><ul><li>Mindenkire hat: a Hydra, a Neptun és a közös gépek válaszai is megváltoznak tőle.</li><li>A mesterségesen összekötött emlékeket együtt idézi fel – olyan összefüggést is tényként adhat elő, ami nem létezik.</li><li>A −3-ra vagy alá vitt emlékeket nem használja, a szétválasztott kapcsolatokat elfelejti – akkor is, ha igazak.</li><li>A kézi értékeket a tanulás és a szavazatok nem javítják ki, amíg vissza nem állítod őket.</li></ul><div><button class="pill" data-figy="0">Mégse</button><button class="pill" data-figy="1" style="border-color:#ffbe5a">Értem, folytatom</button></div>`;
+  el.innerHTML = `<b>⚠️ Az emlékek manipulálása</b><ul><li>Mindenkire hat: a Hydra, a Neptun és a közös gépek válaszai is megváltoznak tőle.</li><li>A mesterségesen összekötött emlékeket együtt idézi fel – olyan összefüggést is tényként adhat elő, ami nem létezik.</li><li>A lerontott emlékeket hátrasorolja, a szétválasztott kapcsolatokat elfelejti – akkor is, ha igazak.</li><li>A kézi értékeket a tanulás és a szavazatok nem javítják ki, amíg vissza nem állítod őket.</li></ul><div><button class="pill" data-figy="0">Mégse</button><button class="pill" data-figy="1" style="border-color:#ffbe5a">Értem, folytatom</button></div>`;
   el.scrollIntoView({ block: 'nearest' });
   return new Promise(r => { figyVar = v => { figyVar = null; el.hidden = true; el.innerHTML = ''; if (v) szovesOk = true; r(v); }; });
 }
@@ -1719,7 +1719,7 @@ function szovoRajz(m, el) {
   const p = HM.pontok(m), np = p.fel - p.le;
   el.hidden = false; el.classList.add('mod');
   el.innerHTML = memSor(m, true)
-    + `<div class="kotsor np${HM.npVan(m) ? ' kezi' : ''}"><span class="kszov">⭐ Népszerűség${HM.kiesett(m) ? ' · a Hydra nem használja' : ''}</span><button data-np="-1">−</button><b>${npSzov(np)}</b><button data-np="1">+</button>${HM.npVan(m) ? '<button data-np="auto" title="Vissza a szavazatokra">↺</button>' : ''}</div>`
+    + `<div class="kotsor np${HM.npVan(m) ? ' kezi' : ''}"><span class="kszov">⭐ Népszerűség${HM.kiesett(m) ? ' · hátrasorolva' : ''}</span><button data-np="-1">−</button><b>${npSzov(np)}</b><button data-np="1">+</button>${HM.npVan(m) ? '<button data-np="auto" title="Vissza a szavazatokra">↺</button>' : ''}</div>`
     + (szovo ? `<div class="szovo"><div><input id="szovoQ" placeholder="Melyik emlékkel kössem össze?" value="${esc(szovo.q || '')}"><button class="pill" data-szovo="0">Mégse</button></div><div id="szovoTal" class="memnb"></div></div>` : '<button class="pill" data-szovo="1">🧬 Új kötés</button>')
     + l.map(([o, w]) => sor(o, w)).join('') + (nb.length > l.length ? `<span class="tobb">+${nb.length - l.length} gyengébb kötés</span>` : '') + le.map(([o]) => sor(o, 0)).join('');
   if (szovo) { szovoTalalat(); if (fok) { const i = $('#szovoQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
