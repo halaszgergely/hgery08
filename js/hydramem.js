@@ -12,14 +12,18 @@ const STOP = new Set(('a az egy es is de hogy nem igen van volt lesz lett meg ma
   + 'emlekezz megjegyezni amit ami aki ahol amikor ugy igy olyan ilyen azert ezert minden semmi valami valaki barki akarki the and you').split(' '));
 const ekezet = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 /* kulcsszavak: ékezet nélkül, a szavak első 5 betűje (így a ragozás nagyrészt nem számít: „Kohóvárban” = „Kohóvár”) */
-export function kulcsok(text) {
+export function kulcsok(text) { return kulcsokMind(text).slice(0, 60); }   // tárolt / kérdésbeli kulcsszavak: legfeljebb 60
+export function kulcsokMind(text) {
   const out = new Set();
   for (const w of ekezet(text).replace(/https?:\/\/\S+/g, ' ').split(/[^a-z0-9]+/)) {
     if (w.length < 3 || STOP.has(w) || /^\d{1,2}$/.test(w)) continue;
     out.add(w.slice(0, 5));
   }
-  return [...out].slice(0, 60);
+  return [...out];
 }
+/* egy emlék összes kulcsszava: a tárolt lista 60-nál megáll, a hosszú emlékek végét a szövegből pótoljuk */
+const teljesKw = new WeakMap();
+const emKw = m => { if (m.kw?.length && m.kw.length < 60) return m.kw; let x = teljesKw.get(m); if (!x || x.t !== m.text) teljesKw.set(m, x = { t: m.text, l: [...new Set([...(m.kw || []), ...kulcsokMind(m.text)])] }); return x.l; };
 export const pontok = m => { let fel = 0, le = 0; for (const x of Object.values(m.v || {})) x > 0 ? fel++ : le++; return { fel, le }; };
 /* a szavazatok súlya: szavazat nélkül 1, csupa like ~1,6, csupa dislike ~0,4; erősen leszavazott emlék nem kerül elő */
 const suly = m => { const { fel, le } = pontok(m); return 0.4 + 1.2 * (fel + 1) / (fel + le + 2); };
@@ -63,16 +67,16 @@ function egyezik(k, kw) {
       (így előjön az is, ami nem tartalmazza a kérdés szavait, de szorosan kapcsolódik egy találathoz) */
 export function rangsor(mems, text, o = {}) {
   const q = kulcsok(text), N = mems.length || 1, df = new Map();
-  for (const m of mems) for (const k of new Set(m.kw || kulcsok(m.text))) df.set(k, (df.get(k) || 0) + 1);
+  for (const m of mems) for (const k of new Set(emKw(m))) df.set(k, (df.get(k) || 0) + 1);
   const kozv = new Map(), byId = new Map(mems.map(m => [m.id, m]));
   // ha csak gyakori szóra van találat (pl. egy név, ami az emlékek harmadában szerepel), akkor azokat is beengedjük
   for (let laza = 0; laza < 2 && !kozv.size; laza++) for (const m of mems) {
     if (!o.mind && kiesett(m)) continue;
-    const kw = new Set(m.kw || kulcsok(m.text));
+    const kw = new Set(emKw(m));
     let egyezes = 0, ritka = 0;
     for (const k of q) { const s = egyezik(k, kw); if (!s) continue; const d = df.get(s) || 1; egyezes += Math.log(1 + N / d); if (N < 12 || d / N < 0.3) ritka++; }
     if (q.length && !ritka && !(laza && egyezes)) continue;
-    let p = (q.length ? egyezes / Math.sqrt(Math.max(3, kw.size)) : 1) * suly(m);
+    let p = (q.length ? egyezes / Math.sqrt(Math.max(3, Math.min(60, kw.size))) : 1) * suly(m);
     if (m.src === 'kert') p *= 1.1;
     if (m.ai === 'neptun') p *= 1.15;   // Neptun (a legerősebb modell) emlékei kicsit többet érnek
     if (o.hol && m.hol === o.hol) p *= 1.1;
@@ -341,7 +345,7 @@ export function tiltMondatSzur(text, l = tiltLista()) {
 }
 export function tiltSzur(mems, l = tiltLista()) {
   const T = tiltTovek(l); if (!T.length) return mems;
-  return mems.filter(m => { const kw = new Set(m.kw?.length ? m.kw : kulcsok(m.text)); const kw2 = new Set(kulcsok(m.text)); return !T.some(t => t.every(k => egyezik(k, kw) || egyezik(k, kw2))); });
+  return mems.filter(m => { const kw = new Set(m.kw?.length ? m.kw : kulcsok(m.text)); const kw2 = new Set(kulcsokMind(m.text)); return !T.some(t => t.every(k => egyezik(k, kw) || egyezik(k, kw2))); });
 }
 
 /* Klaszteres előhívás (összefoglalókhoz): nem egyenként keresi az emlékeket, hanem kiválasztja azokat a témákat (klasztereket),
@@ -350,7 +354,7 @@ export function tiltSzur(mems, l = tiltLista()) {
 export const klaszterUzenet = K => K.temak.length ? `${K.temak.length} témát vettem elő: ${K.temak.slice(0, 5).map(t => `${t.nev} (${t.n})`).join(', ')}${K.temak.length > 5 ? ', …' : ''}${K.extra ? ` + ${K.extra} hozzájuk kötődő emlék` : ''}` : `${K.lista.length} ide tartozó emléket találtam`;
 export function klaszterekhez(mems, text, o = {}) {
   // itt a gyakori szavak is számítanak (a „háború” lehet az emlékek fele is) – csak a szinte mindenhol szereplők nem; ritkább szó többet ér
-  const max = o.max ?? 100, Q = kulcsok(text), N = mems.length || 1, kw = new Map(mems.map(m => [m.id, new Set(m.kw?.length ? m.kw : kulcsok(m.text))]));
+  const max = o.max ?? 100, Q = kulcsok(text), N = mems.length || 1, kw = new Map(mems.map(m => [m.id, new Set(emKw(m))]));
   const df = new Map(Q.map(q => [q, mems.filter(m => egyezik(q, kw.get(m.id))).length]));
   const Qj = Q.filter(q => df.get(q) && df.get(q) <= N * 0.8), pont = new Map();
   for (const m of mems) { let p = 0; for (const q of Qj) if (egyezik(q, kw.get(m.id))) p += Math.log(1 + N / df.get(q)); if (p > 0) pont.set(m.id, p * suly(m)); }
@@ -388,7 +392,7 @@ export const halmazBeallit = l => { HALMAZOK = Array.isArray(l) ? l : []; };
 export const halmazok = () => HALMAZOK;
 export const PRIO_SULY = { 1: 0.6, 2: 0.8, 3: 1, 4: 1.3, 5: 1.7 };
 export function halmazPont(m, h) {
-  const kw = new Set(m.kw?.length ? m.kw : kulcsok(m.text)); let db = 0;
+  const kw = new Set(emKw(m)); let db = 0;
   for (const f of h.kw || []) { const t = kulcsok(f); if (t.length && t.every(k => egyezik(k, kw))) db++; }
   return db * (PRIO_SULY[h.prio] || 1);
 }
@@ -525,7 +529,7 @@ export function osszevonAdat(a, tobbi, text) {
 let ismertKw = { n: -1, s: null };
 const UJ_STOP = /^(ismer|tudo|tudsz|hall|lat[ao]|mond|megy|mentu|csin|szer[ae]|akar|holna|tegna|valam|minde|szeri|tenyl|nagyo|lenne|lehet|kelle|amugy|mosta|aztan|utana|elott|kerde|valas|beszel|gondo|eszer)/;
 export function ujdonsag(mems, text) {
-  if (ismertKw.n !== mems.length || !ismertKw.s) { const s = new Set(); for (const m of mems) for (const w of (m.kw || kulcsok(m.text))) s.add(w); ismertKw = { n: mems.length, s }; }
+  if (ismertKw.n !== mems.length || !ismertKw.s) { const s = new Set(); for (const m of mems) for (const w of emKw(m)) s.add(w); ismertKw = { n: mems.length, s }; }
   // csak tartalmas szavak: legalább 6 betűs, vagy nagybetűs (név); a gyakori igék, időszavak nem számítanak újnak
   const szavak = (String(text || '').replace(/@\S+/g, ' ').match(/[\p{L}\d-]+/gu) || []).filter(w => w.length >= 6 || /^\p{Lu}/u.test(w));
   const K = [...new Set(szavak.flatMap(w => kulcsok(w)))].filter(w => w.length >= 4 && !UJ_STOP.test(w));
@@ -639,7 +643,7 @@ export function frissitTartalom(t) {
   const i = s.search(/[:：]/);
   if (i >= 0 && s.slice(i + 1).trim().length >= 3) s = s.slice(i + 1);
   else s = s.replace(FRISSIT_RE, ' ').replace(/\b(k[eé]rlek|l[eé]gyszi|pls)\b/gi, ' ');
-  return s.replace(/\s+/g, ' ').replace(/^[\s,–—-]+/, '').replace(/^((az?|hogy|erre|arra|r[oó]la)\s+)+/i, '').replace(/^["„“']+|["”“'\s]+$/g, '').trim().slice(0, 1200);
+  return s.replace(/\s+/g, ' ').replace(/^[\s,–—-]+/, '').replace(/^((az?|hogy|erre|arra|r[oó]la)\s+)+/i, '').replace(/^["„“']+|["”“'\s]+$/g, '').trim().slice(0, 2400);
 }
 /* a felhasználó saját emlékei közül a tartalomhoz leginkább illő (közvetlen kulcsszó-egyezés) */
 export function sajatEmlek(mems, uid, tartalom) {
@@ -760,7 +764,8 @@ export function lapKw(lap) {
   return [...db].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 200).map(x => x[0]);
 }
 /* a lap forrásának „ujjlenyomata”: ha a téma emlékei változnak, a lap elavult */
-export const lapHash = l => String(hasit(l.map(m => m.id + ':' + String(m.text).length).sort().join('|')));
+// a 1200 karakternél hosszabb emlékeket a régi lapírás levágta: az ilyet tartalmazó lapok (csak azok) egyszer újraíródnak
+export const lapHash = l => String(hasit(l.map(m => m.id + ':' + String(m.text).length).sort().join('|') + (l.some(m => String(m.text).length > 1200) ? '|teljes' : '')));
 /* melyik laphoz tartozik egy téma (a forrás-emlékek átfedése alapján; a kézi halmaznál az azonosító dönt) */
 export function lapTemahoz(lapok, t) {
   if (t.kezi && t.id) { const x = lapok.find(l => l.halmaz === t.id); if (x) return x; }
@@ -885,6 +890,21 @@ export async function lapokKerdeshez(FB, db, kerdes) {
   catch (e) { console.warn('hydralap – lekérés:', e); }
   lapGyors.set(k, { t: Date.now(), l }); return l;
 }
+/* egy hosszú fejezetből a kérdéshez leginkább illő részek (eredeti sorrendben, a kihagyást „[…]” jelzi), legfeljebb max karakter */
+export function kivonat(text, Q, max) {
+  text = String(text || ''); if (text.length <= max) return text; if (max < 80) return '';
+  const db = []; let cur = '';
+  for (const bek of text.split(/\n+/)) {
+    for (const m of bek.split(/(?<=[.!?…])\s+/)) { if (cur && cur.length + m.length > 350) { db.push(cur); cur = ''; } cur += (cur ? ' ' : '') + m; }
+    if (cur) { db.push(cur); cur = ''; }
+  }
+  const P = db.map((t, i) => { const kw = new Set(kulcsok(t)); return { t, i, p: Q.filter(q => kw.has(q)).length }; });
+  let n = 0; const kell = new Set();
+  for (const x of [...P].sort((a, b) => b.p - a.p || a.i - b.i)) if (n + x.t.length + 7 <= max) { kell.add(x.i); n += x.t.length + 7; }
+  if (!kell.size) return P.sort((a, b) => b.p - a.p || a.i - b.i)[0].t.slice(0, max - 1) + '…';
+  let ki = '', el = -1; for (const x of P) if (kell.has(x.i)) { ki += (x.i > el + 1 ? (ki ? ' […] ' : '[…] ') : ki ? ' ' : '') + x.t; el = x.i; }
+  return ki.slice(0, max);
+}
 /* a válaszhoz: a legjobban illő lapok fejezetei (összefoglaló kérdésnél a teljes lap sorrendben), a megadott karakterkeretig.
    Vissza: { blokk, fedett: Set(emlékazonosítók, amiket a lapok már tartalmaznak), nevek } */
 export function lapBlokk(lapok, kerdes, keret = 6000) {
@@ -895,12 +915,20 @@ export function lapBlokk(lapok, kerdes, keret = 6000) {
   if (!jo.length) return { blokk: '', fedett: new Set(), nevek: [] };
   const mind = osszefoglaloE(kerdes); let blokk = '', maradt = keret; const fedett = new Set(), nevek = [];
   for (const { l } of jo) {
-    const rp = r => { const kw = new Set(kulcsok(r.cim + ' ' + r.text)); return Q.filter(q => kw.has(q)).length; };
+    const rp = r => { const kw = new Set(kulcsokMind(r.cim + ' ' + r.text)); return Q.filter(q => kw.has(q)).length; };
     const reszek = mind ? l.reszek || [] : (l.reszek || []).map((r, i) => ({ r, i, p: rp(r) })).filter(x => x.p > 0).sort((a, b) => b.p - a.p || a.i - b.i).map(x => x.r);
-    const lista = reszek.length ? reszek : (l.reszek || []).slice(0, 2);
-    let resz = `\n[Témalap: ${l.nev}]\n`;
-    for (const r of lista) { const s = `## ${r.cim}\n${r.text}\n`; if (resz.length + s.length > maradt) { if (resz.length < 200) resz += s.slice(0, maradt - resz.length); break; } resz += s; }
-    if (resz.length > 30) { blokk += resz; maradt -= resz.length; nevek.push(l.nev); for (const id of l.forras || []) fedett.add(id); }
+    const lista = reszek.length ? reszek : (l.reszek || []).slice(0, 2), fej = `\n[Témalap: ${l.nev}]\n`, hossz = r => r.cim.length + r.text.length + 5;
+    let hely = maradt - fej.length, resz = '';
+    const tesz = (r, max) => { const t = kivonat(r.text, Q, max - r.cim.length - 5); if (!t) return; const s = `## ${r.cim}\n${t}\n`; resz += s; hely -= s.length; };
+    if (mind) {   // összefoglaló: minden fejezet jusson szóhoz – a rövidek egészben, a maradék hely a hosszúak közt oszlik el
+      let h = hely, n = lista.length; const jut = new Map();
+      for (const r of [...lista].sort((a, b) => hossz(a) - hossz(b))) { const x = Math.min(hossz(r), Math.floor(h / n--)); jut.set(r, x); h -= x; }
+      for (const r of lista) if (jut.get(r) >= 120 || jut.get(r) === hossz(r)) tesz(r, Math.min(jut.get(r), hely));
+    } else for (const [i, r] of lista.entries()) {   // célzott kérdés: a legjobban illők elöl; ami nem fér be egészben, abból a kérdéshez illő részek
+      if (hely < 300) break;
+      tesz(r, hossz(r) <= hely ? hossz(r) : Math.floor(hely * (i < lista.length - 1 ? 0.7 : 1)));
+    }
+    if (resz.length > 30) { blokk += fej + resz; maradt -= fej.length + resz.length; nevek.push(l.nev); for (const id of l.forras || []) fedett.add(id); }
     if (maradt < 300) break;
   }
   return { blokk: blokk ? '\nA közösség közös témalapjai (ezek a hiteles, ellenőrzött összefoglalók – ezekre támaszkodj elsősorban):' + blokk : '', fedett, nevek };
