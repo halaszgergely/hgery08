@@ -31,26 +31,55 @@ export function gepekFigyel(FB, db, cb) {
 
 /* kérdező: elküldi a kérést, és megvárja a kész választ. null, ha 20 mp alatt senki nem vállalta, vagy hiba / időtúllépés volt
    d: { uid, nev, q, hist: [{ role, content }], mely, tilt, dupla, melyB } · o.felvette(nev): egy gép elvállalta */
+// o.id: egy korábban feladott kérés (újratöltés előttről) – azt várja tovább; o.feladva(id): a kérés azonosítója
 export async function ker(FB, db, d, o = {}) {
-  const ref = await FB.addDoc(FB.collection(db, KER), {
+  const ref = o.id ? FB.doc(db, KER, o.id) : await FB.addDoc(FB.collection(db, KER), {
     uid: d.uid, nev: String(d.nev || '').slice(0, 40), q: String(d.q).slice(0, 4000),
     hist: (d.hist || []).slice(-12).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 1500) })),
     mely: !!d.mely, tilt: (d.tilt || []).slice(0, 20).map(x => String(x).slice(0, 60)), dupla: d.dupla === true ? 2 : Math.max(1, Math.min(16, +d.dupla || 1)), melyB: d.melyB || {}, v: d.v === '1.2' ? '1.2' : '1.1', st: 'var', at: FB.serverTimestamp() });
+  if (!o.id) o.feladva?.(ref.id);
   return new Promise(res => {
     let felvett = false, kesz = false, off = () => {};
     const vege = x => { if (kesz) return; kesz = true; clearTimeout(t1); clearTimeout(t2); off(); FB.deleteDoc(ref).catch(() => {}); res(x); };
-    const t1 = setTimeout(() => { if (!felvett) vege(null); }, o.varMs || VAR_MS);
-    const t2 = setTimeout(() => vege(null), o.maxMs || MAX_MS);
+    // időtúllépéskor előbb megnézi a kérés valódi állapotát: háttérbe tett telefonon az óra lejárhat, mielőtt a kész válasz megérkezne
+    const lejart = async veg => {
+      if (kesz) return; let x = null; try { const s = await FB.getDoc(ref); x = s.exists() ? s.data() : null; } catch (_) {}
+      if (kesz) return; if (x?.st === 'kesz') return jott(x); if (veg || x?.st !== 'fut') return vege(null);
+      if (!felvett) { felvett = true; o.felvette?.(x.hostNev || 'egy közös gép'); }
+    };
+    const t1 = setTimeout(() => { if (!felvett) lejart(false); }, o.varMs || VAR_MS);
+    const t2 = setTimeout(() => lejart(true), o.maxMs || MAX_MS);
+    const jott = x => vege({ text: x.answer || '', gond: x.gond || [], mem: x.mem || [], host: x.hostNev || '' });
     o.jel?.addEventListener?.('abort', () => vege({ megallitva: true, text: '', gond: [], mem: [] }));   // ⏹ a kérdező megállította
     off = FB.onSnapshot(ref, s => {
-      const x = s.data(); if (!x) return;
+      const x = s.data(); if (!x) { if (o.id && !s.metadata?.fromCache) vege(null); return; }
+      if (o.id && x.st === 'var' && Date.now() - (x.at?.toMillis?.() || Date.now()) > ELAVULT_MS - 20e3) return vege(null);   // ezt már senki nem veszi fel: új kérés kell
       if (x.st === 'fut' && !felvett) { felvett = true; o.felvette?.(x.hostNev || 'egy közös gép'); }
-      if (x.st === 'kesz') vege({ text: x.answer || '', gond: x.gond || [], mem: x.mem || [], host: x.hostNev || '' });
+      if (x.st === 'kesz') jott(x);
       if (x.st === 'hiba') vege(null);
     }, () => vege(null));
   });
 }
 
+/* szigorú „Közös gép” (telefon): addig vár, amíg egy közös gép meg nem válaszolja – sosem ad vissza null-t, hogy „akkor itt”.
+   o: { online() → hány gép elérhető, ker({ id, varMs, maxMs, felvette }) → mint a ker(), lep(szöveg), allj() → leállították, id, szunet(), ritmus }
+   Vissza: a válasz | { megallitva } | { hiba } (3 sikertelen próbálkozás után) */
+export async function kerVarva(o) {
+  let hibak = 0, id = o.id || null, irt = ''; const lep = s => { if (s !== irt) { irt = s; o.lep?.(s); } }, alszik = async ms => { for (const v = Date.now() + ms; Date.now() < v && !o.allj(); ) await new Promise(r => setTimeout(r, 400)); };
+  while (!o.allj()) {
+    await o.szunet?.(); if (o.allj()) break;
+    const n = id ? 1 : await o.online(); if (o.allj()) break;
+    if (!n) { lep('Várok, hogy legyen online közös gép…'); await alszik(o.ritmus || 2000); continue; }
+    lep(id ? 'Visszacsatlakozom a sorhoz…' : `Sorban állok a közös gépnél (${n} online)…`);
+    let felvett = false, r = null;
+    try { r = await o.ker({ id, varMs: ELAVULT_MS - 10e3, maxMs: 12 * 60e3, felvette: nev => { felvett = true; irt = ''; o.felvette?.(nev); } }); } catch (e) { console.warn('közös gép:', e); felvett = true; }
+    if (r?.text || r?.megallitva) return r;
+    const volt = id; id = null;
+    if (felvett) { if (++hibak >= 3) return { hiba: true }; irt = ''; }   // elvállalta, de nem sikerült – újra, legfeljebb háromszor
+    if (!volt) await alszik(felvett ? 5000 : 1000);
+  }
+  return { megallitva: true };
+}
 /* megosztó: szívverés + a várakozó kérések felvétele, egyszerre egy. gen(kérés) → { text, gond, mem }
    onAllapot({ n, fut }) – hány kérést válaszolt meg, épp dolgozik-e. Vissza: leállító függvény */
 /* ver(): melyik Hydra fut ezen a gépen ('1.1' | '1.2') – az 1.2-es gép az 1.1-es kéréseket is vállalja, fordítva nem */
