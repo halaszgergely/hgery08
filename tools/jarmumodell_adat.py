@@ -2,7 +2,7 @@
 """A játékokba másolt járműmodellek (GLB) méreteiből JS-táblázat: python3 tools/jarmumodell_adat.py <mappa> <kimenet.js>"""
 import sys, os, json, struct
 import numpy as np
-mappa, ki = sys.argv[1], sys.argv[2]; T = {}
+mappa, ki = sys.argv[1], sys.argv[2]; T = {}   # több mappa vesszővel: a későbbi felülírja a korábbit
 def fulke(j, B, ex):
     """a vezető szeme a karosszéria tetővonalából: a tető eleje (ahol a felülnézeti magasság eléri a tetőt) mögött, a tető alatt, bal oldalt"""
     n = next((n for n in j['nodes'] if n.get('name') == 'test'), None)
@@ -21,10 +21,10 @@ def fulke(j, B, ex):
     return [round(-W * .22, 3), round(ey, 3), round(float(ez), 3), round(W, 3), round(float(zr), 3)]
 
 
-for f in sorted(os.listdir(mappa)):
+for mp, f in [(m, f) for m in mappa.split(',') for f in sorted(os.listdir(m))]:
     if not f.endswith('.glb'): continue
-    b = open(os.path.join(mappa, f), 'rb').read(); l = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + l])
-    ex = j['nodes'][0].get('extras', {}); T[f[:-4]] = {k: ex[k] for k in ('hossz', 'szel', 'mag', 'eleje', 'vege', 'tengelyek', 'kerekek', 'tengelytav', 'nyomtav', 'kerekR', 'torol') if k in ex}
-    T[f[:-4]]['fulke'] = fulke(j, b[20 + l + 8:], ex)
+    b = open(os.path.join(mp, f), 'rb').read(); l = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + l])
+    ex = j['nodes'][0].get('extras', {}); T[f[:-4]] = {k: ex[k] for k in ('hossz', 'szel', 'mag', 'eleje', 'vege', 'tengelyek', 'kerekek', 'tengelytav', 'nyomtav', 'kerekR', 'torol', 'lampak') if k in ex}
+    if ex.get('hossz', 0) > 2 and f[:-4] not in ('potkocsi', 'lajt', 'nagylajt'): T[f[:-4]]['fulke'] = fulke(j, b[20 + l + 8:], ex)
 open(ki, 'w').write('/* a járműmodellek (modell/…/*.glb) mért adatai – a tools/jarmumodell_adat.py készíti, kézzel ne írd át */\nexport const MERET = ' + json.dumps(T, separators=(',', ':'), ensure_ascii=False) + ';\n')
 print(len(T), 'modell →', ki)
