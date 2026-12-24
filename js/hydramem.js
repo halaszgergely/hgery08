@@ -31,6 +31,7 @@ export const pontok = m => npVan(m) ? { fel: Math.max(0, m.np), le: Math.max(0, 
 export const szavazatok = m => { let fel = 0, le = 0; for (const x of Object.values(m.v || {})) x > 0 ? fel++ : le++; return { fel, le }; };
 /* a szavazatok súlya: szavazat nélkül 1, csupa like ~1,6, csupa dislike ~0,4; erősen leszavazott emlék nem kerül elő */
 const suly = m => { const { fel, le } = pontok(m); return 0.4 + 1.2 * (fel + 1) / (fel + le + 2); };
+/* népszerűtlen (−3 vagy kevesebb): hátrébb sorolódik (suly) és halványabb, de nem tűnik el – ha a kérdéshez illik, a Hydra használja */
 export const kiesett = m => { const { fel, le } = pontok(m); return le - fel >= 3; };
 
 /* ---------- emlékháló ----------
@@ -91,7 +92,6 @@ export function rangsor(mems, text, o = {}) {
   const kozv = new Map(), byId = new Map(mems.map(m => [m.id, m]));
   // ha csak gyakori szóra van találat (pl. egy név, ami az emlékek harmadában szerepel), akkor azokat is beengedjük
   for (let laza = 0; laza < 2 && !kozv.size; laza++) for (const m of mems) {
-    if (!o.mind && kiesett(m)) continue;
     const kw = new Set(emKw(m));
     let egyezes = 0, ritka = 0;
     for (const k of q) { const s = egyezik(k, kw); if (!s) continue; const d = df.get(s) || 1; egyezes += Math.log(1 + N / d); if (N < 12 || d / N < 0.3) ritka++; }
@@ -110,7 +110,7 @@ export function rangsor(mems, text, o = {}) {
     for (let lep = 1; lep <= 2; lep++) {
       const kov = new Map();
       for (const [id, x] of front) for (const [nb, w] of adj.get(id) || []) {
-        const m = byId.get(nb); if (!m || (!o.mind && kiesett(m))) continue;
+        const m = byId.get(nb); if (!m) continue;
         const d = x * w * 0.55 * suly(m); if (d < 0.05) continue;
         kov.set(nb, (kov.get(nb) || 0) + d);
       }
@@ -138,7 +138,7 @@ export function melyJeloltek(mems, text, o = {}) {
   const N = o.atnez || 20, aligN = Math.min(5, Math.max(2, Math.round(N * 0.12)));
   const r = rangsor(mems, text, o).filter(m => m.pont >= 0.1);
   const fo = r.slice(0, N - aligN), bent = new Set(fo.map(m => m.id));
-  const ritka = m => (m.uses || 0) <= 1 && !kiesett(m) && !bent.has(m.id);
+  const ritka = m => (m.uses || 0) <= 1 && !bent.has(m.id);
   const alig = r.filter(ritka).slice(0, aligN);
   if (alig.length < aligN) {
     // nem sorsolás: a kérdésből és az emlék azonosítójából számolt „keverés” – ugyanarra a kérdésre mindenkinél ugyanazok
@@ -147,7 +147,7 @@ export function melyJeloltek(mems, text, o = {}) {
   }
   // ha kevés illik a kérdéshez, a maradék helyet a legjobb (nem ritka) emlékek töltik ki – így tényleg N-et néz át
   const lista = [...fo, ...alig], benne = new Set(lista.map(m => m.id)), netto = m => { const { fel, le } = pontok(m); return fel - le; };
-  if (lista.length < N) lista.push(...mems.filter(m => !benne.has(m.id) && !kiesett(m)).sort((a, b) => netto(b) - netto(a) || (b.uses || 0) - (a.uses || 0)).slice(0, N - lista.length));
+  if (lista.length < N) lista.push(...mems.filter(m => !benne.has(m.id)).sort((a, b) => netto(b) - netto(a) || (b.uses || 0) - (a.uses || 0)).slice(0, N - lista.length));
   return { lista: lista.slice(0, N), alig: new Set(alig.map(m => m.id)) };
 }
 /* a kiválasztottak legalább min darabra kiegészítve (a jelöltek sorrendjében), legfeljebb max */
@@ -163,8 +163,8 @@ export function rola(mems, nev, n = 6) {
   const N = ekezet(nev).trim(), elso = N.split(/\s+/)[0] || '', netto = m => { const { fel, le } = pontok(m); return fel - le; };
   // a kérdező neve (vagy a keresztneve / beceneve, ha legalább 3 betű) az emlék szövegében, vagy ő mondta
   const ezt = m => { const t = ekezet(m.text); return ekezet(m.nev) === N || t.includes(N) || (elso.length >= 3 && new RegExp('\\b' + elso.replace(/[^a-z0-9]/g, '') + '\\b').test(t)); };
-  const l = N.length >= 2 && N !== 'vendeg' ? mems.filter(m => !kiesett(m) && ezt(m)) : [];
-  return (l.length ? l : mems.filter(m => !kiesett(m))).sort((a, b) => netto(b) - netto(a) || (b.uses || 0) - (a.uses || 0) || (b.atMs || 0) - (a.atMs || 0)).slice(0, n);
+  const l = N.length >= 2 && N !== 'vendeg' ? mems.filter(ezt) : [];
+  return (l.length ? l : [...mems]).sort((a, b) => netto(b) - netto(a) || (b.uses || 0) - (a.uses || 0) || (b.atMs || 0) - (a.atMs || 0)).slice(0, n);
 }
 /* kell-e sok emlék? ha a kérdés részletes leírást kér (o.hosszu), az emlékekről / a kérdezőről szól, vagy sok erős találat van.
    Ilyenkor a bővített keret (o.max, alap 40) – a sok emléket a válaszadó kötegekben dolgozza fel (Csepp.emlekFeldolgoz) */
@@ -179,7 +179,9 @@ export function valaszhoz(mems, text, o = {}) {
   // csak töltelékszavas kérdésnél (nincs kulcsszó) nincs találat – a kulcsszó nélküli rangsor csak a vezérlőpulti listához való
   // bővítve (o.bov): minden elég erős találat (a legjobb negyede fölött), legfeljebb o.max
   const r0 = kulcsok(text).length ? rangsor(mems, text, o) : [];
-  const l = o.bov ? r0.filter(m => m.pont >= Math.max(0.25, (r0[0]?.pont || 0) * 0.25)).slice(0, o.max ?? 40) : r0.filter(m => m.pont >= (o.min ?? 0.35)).slice(0, o.n ?? 5);
+  // a népszerűtlen, de közvetlenül ide illő emléket csak hátrébb sorolja, nem ejti ki a küszöbbel
+  const eleg = (m, k) => m.pont >= k || (m.kozvetlen && kiesett(m) && m.pont / suly(m) >= k);
+  const l = o.bov ? r0.filter(m => eleg(m, Math.max(0.25, (r0[0]?.pont || 0) * 0.25))).slice(0, o.max ?? 40) : r0.filter(m => eleg(m, o.min ?? 0.35)).slice(0, o.n ?? 5);
   if (o.bov && emlekKerdes(text)) { const ki = new Set(l.map(m => m.id)); return [...l, ...rola(mems, o.nev || '', o.max ?? 40).filter(m => !ki.has(m.id))].slice(0, o.max ?? 40); }
   if (!emlekKerdes(text)) return l;
   const ki = new Set(l.map(m => m.id));
@@ -514,7 +516,7 @@ export const OSSZE_MAX = 450;   // karakter: ennél hosszabb együttes szöveget
 export function osszevonJeloltek(mems, o = {}) {
   const max = o.max || OSSZE_MAX, adj = szomszedsag(mems), volt = new Set(), out = [];
   const netto = m => { const { fel, le } = pontok(m); return fel - le; };
-  const l = mems.filter(m => !kiesett(m)).sort((a, b) => netto(b) - netto(a) || (b.uses || 0) - (a.uses || 0));
+  const l = [...mems].sort((a, b) => netto(b) - netto(a) || (b.uses || 0) - (a.uses || 0));
   for (const a of l) {
     if (volt.has(a.id)) continue;
     const cs = [a];
