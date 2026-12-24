@@ -229,6 +229,8 @@ const lepcsok = () => { const p = profil(), alap = meretek()[0]; return [{ n_ctx
 export const ESZKOZ = 'hgws_hydra_eszkoz';
 // 'kozos': ha van online közös gép, mindig oda megy a kérdés (helyben ilyenkor úgy fut, mint az Auto)
 export const eszkoz = () => { try { const v = localStorage.getItem(ESZKOZ); return v === 'gpu' || v === 'cpu' || v === 'kozos' ? v : 'auto'; } catch (_) { return 'auto'; } };
+/* telefonon a „Közös gép” szigorú: sosem vált a telefon saját modelljére, inkább megvárja a közös gépet */
+export const szigoruKozos = () => eszkoz() === 'kozos' && mobil() && !regi();
 export async function eszkozAllit(v) { try { localStorage.setItem(ESZKOZ, v === 'gpu' || v === 'cpu' || v === 'kozos' ? v : 'auto'); } catch (_) {} szintNullaz(); const r = w; w = null; wTip = null; try { await r?.exit(); } catch (_) {} }
 export const szint = () => szintGet();
 // a visszalépés nem örök: 6 óránként egy szinttel bátrabban próbálkozik újra (pl. egy régi összeomlás miatt ne ragadjon 512-es kontextuson)
