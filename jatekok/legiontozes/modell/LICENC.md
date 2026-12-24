@@ -1,21 +1,29 @@
 # A `modell/` mappa gépmodelljei
 
-Minden modell **közkincs (CC0 1.0)**: szabadon felhasználható, módosítható és terjeszthető, a szerző megnevezése nem kötelező. A szerzőket ettől függetlenül megnevezzük.
+Minden modell és textúra **saját készítésű**, külső forrásból származó elemet nem tartalmaz. A formák a valódi típusok nyilvános méretei és arányai alapján készültek, HGWS-festésben, fegyverzet nélkül.
 
-| Fájl | Gép a játékban | Forrás | Szerző |
-|---|---|---|---|
-| `../../locsolovaros/modell/kisgep.glb` | HGWS Permetező | Airplane Pack (2017): SmallPlane | Quaternius |
-| `utasszallito.glb` | HGWS 747 Öntöző Óriás | Airplane Pack (2017): Commercial Airplane | Quaternius |
-| `vadasz.glb` | HGWS Vadászöntöző | Airplane Pack (2017): Military Airplane | Quaternius |
-| `helikopter.glb` | HGWS Locsolókopter | „Helicopter” – https://poly.pizza/m/EQJ2MECUbx | kazuma |
-| `an2.glb` | HGWS Ancsa | „an-2 airplane lowpoly” – OpenGameArt.org, saját textúrával | OpenGameArt-közreműködő |
+| Fájl | Gép a játékban | Mintája |
+|---|---|---|
+| `permetezo.glb` | HGWS Permetező | Air Tractor AT-502 |
+| `ancsa.glb` | HGWS Ancsa | Antonov An-2 |
+| `vadasz.glb` | HGWS Vadászöntöző | JAS 39 Gripen |
+| `f14.glb` | HGWS F-14 Vízimacska | F-14 Tomcat |
+| `concorde.glb` | HGWS Szuperszonikus Locsoló | Concorde |
+| `jumbo.glb` | HGWS 747 Öntöző Óriás | Boeing 747-400 |
+| `herkules.glb` | HGWS Teherszállító Öntöző | C-130 Hercules |
+| `ketelt.glb` | HGWS Kétéltű | Canadair CL-415 |
+| `hidro.glb` | HGWS Hidroplán | Cessna 172 úszótalpon |
+| `vitorlazo.glb` | HGWS Vitorlázó Locsoló | Schleicher ASK 21 |
+| `kopter.glb` | HGWS Locsolókopter | AS350 Écureuil |
+| `kamov.glb` | HGWS Ka-26 „Kamov” | Kamov Ka-26 |
+| `chinook.glb` | HGWS Duplarotoros Vízhordó | CH-47 Chinook |
+| `giro.glb` | HGWS Autogiró | Magni M16 |
+| `dron.glb` | HGWS Locsolódrón | DJI Agras |
+| `leghajo.glb` | HGWS Öntözőléghajó | Zeppelin NT |
+| `zero.glb` | Zero különgépe | Mitsubishi A6M Zero |
 
-- Quaternius: https://quaternius.com (CC0 1.0)
-- CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+Előállítás: `python3 tools/legigep/gepek.py <kimeneti mappa> [gép…]` (numpy, opencv, trimesh, embreex, Pillow); a gépek adatai a kimeneti mappa `adat.json`-jából kerülnek a `js/gepadat.js`-be. Az F-14 külön készült, a többinél részletesebb modellből.
 
-A fájlok GitHubon tükrözött példányokból származnak (`preetanshmgohil-sketch/open-world-3d`, `alexbieber/GTA-mini`, `anshaneja5/skyline-run`), a licencet a tükrök forrásjegyzéke rögzíti.
-Átalakítás: `tools/legimodell.py` (méteres lépték, orr −Z, a textúra nélküli modelleken csúcsszínnel festett HGWS-színek, hegesztett, normálok nélküli hálók; a forgó légcsavart és rotort a játék rajzolja). Az An–2 a three.js FBXLoader + GLTFExporter párosával lett GLB.
+Letölteni csak a kiválasztott és a közelben parkoló gépek modelljét kell. Ha egy fájl nem érhető el, a kódból épített tartalékmodell jelenik meg.
 
-A többi gép (Concorde, Herkules, kétfedelű, hidroplán, vitorlázó, Kamov, Chinook, giroplán, drón, léghajó és társaik) a játék saját, kódból épített modellje: ezekhez nem találtunk szabadon felhasználható modellt.
-
-A repülőterek előterén parkoló gépek a fenti modellek és a játék saját gépei; a földi járművek (tartálykocsi, tűzoltó, furgon, platós) a Locsoló Város autómodelljei (Rgsdev – Free Low Poly Vehicles Pack, Quaternius; lásd `jatekok/locsolovaros/CREDITS.md`). Elhelyezés: `js/eloter.js`.
+A repülőterek földi járművei a Locsoló Város autómodelljei (lásd `jatekok/locsolovaros/CREDITS.md`). Elhelyezés: `js/eloter.js`.

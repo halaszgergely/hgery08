@@ -1,23 +1,23 @@
 /* HGWS Légi Öntözés – főprogram: betöltés, renderelés, játékhurok, kamerák, töltés, küldetések, feloldások. */
 import * as THREE from 'three';
-import { GEPEK, GEP, REPTER, REPTEREK, KULDETESEK, FORGO, ZERO_HELY, GAME, W_MAX, H_MAX } from './config.js?v=202612241939';
-import * as GEO from './geo.js?v=202612241939';
-import { createTerrain } from './terep.js?v=202612241939';
-import { createWorld } from './vilag.js?v=202612241939';
-import { createOSM } from './osm.js?v=202612241939';
-import { createRocket } from './titok.js?v=202612241939';
-import { buildModel, animate, betoltValodi } from './modellek.js?v=202612241939';
-import { createBody, placeOn, step } from './fizika.js?v=202612241939';
-import { createSpray } from './permet.js?v=202612241939';
-import { createMission } from './kuldetes.js?v=202612241939';
-import { createAudio } from './hang.js?v=202612241939';
-import { createControls } from './iranyitas.js?v=202612241939';
-import { createHud, setMapImage, drawMap } from './hud.js?v=202612241939';
-import * as HUDM from './hud.js?v=202612241939';
-import { createUI } from './ui.js?v=202612241939';
-import * as RL from './ranglista.js?v=202612241939';
-import { createPost } from './utofeldolgozas.js?v=202612241939';
-import { createApronLife } from './eloter.js?v=202612241939';
+import { GEPEK, GEP, REPTER, REPTEREK, KULDETESEK, FORGO, ZERO_HELY, GAME, W_MAX, H_MAX } from './config.js?v=202612242045';
+import * as GEO from './geo.js?v=202612242045';
+import { createTerrain } from './terep.js?v=202612242045';
+import { createWorld } from './vilag.js?v=202612242045';
+import { createOSM } from './osm.js?v=202612242045';
+import { createRocket } from './titok.js?v=202612242045';
+import { buildModel, animate, elenged } from './modellek.js?v=202612242045';
+import { createBody, placeOn, step } from './fizika.js?v=202612242045';
+import { createSpray } from './permet.js?v=202612242045';
+import { createMission } from './kuldetes.js?v=202612242045';
+import { createAudio } from './hang.js?v=202612242045';
+import { createControls } from './iranyitas.js?v=202612242045';
+import { createHud, setMapImage, drawMap } from './hud.js?v=202612242045';
+import * as HUDM from './hud.js?v=202612242045';
+import { createUI } from './ui.js?v=202612242045';
+import * as RL from './ranglista.js?v=202612242045';
+import { createPost } from './utofeldolgozas.js?v=202612242045';
+import { createApronLife } from './eloter.js?v=202612242045';
 let eloter = null;   // parkoló gépek és járművek a repülőtereken
 
 const $ = s => document.querySelector(s);
@@ -106,18 +106,20 @@ const applyAll = () => applySettings();
 /* ---------- menü-háttér: a kiválasztott gép a miskolci hangár előtt ---------- */
 const BASE = REPTER.miskolc;
 function hangarSpot() { const h = BASE.group.userData.hangar; BASE.group.updateMatrixWorld(true); return h.localToWorld(new THREE.Vector3(-20, 0, -135)); }
-function preview(id) { if (previewModel) { scene.remove(previewModel.g); previewModel = null; } previewId = id; const m = buildModel(id); const bb = new THREE.Box3().setFromObject(m.g); m.gearH = -bb.min.y;
-  const p = hangarSpot(), all = GEP[id].kind === 'launcher'; m.g.position.set(p.x, GEO.ground(p.x, p.z) + (all ? m.talp : m.gearH) + (GEP[id].kind === 'airship' ? 2 : 0), p.z); if (all) m.g.rotation.x = Math.PI / 2; else m.g.rotation.y = -BASE.hdg * Math.PI / 180 + Math.PI * .85; scene.add(m.g); previewModel = m; orbit.dist = Math.max(13, m.len * 1.25);
+function preview(id) { if (previewModel) { scene.remove(previewModel.g); previewModel = null; if (previewId && previewId !== id) elenged(previewId); } previewId = id; const m = buildModel(id); m.gearH = m.alja;
+  const p = hangarSpot(), all = GEP[id].kind === 'launcher'; m.g.position.set(p.x, GEO.ground(p.x, p.z) + (all ? m.talp : m.gearH) + (GEP[id].kind === 'airship' ? 2 : 0), p.z); if (all) m.g.rotation.x = Math.PI / 2; else m.g.rotation.y = -BASE.hdg * Math.PI / 180 + Math.PI * .85; scene.add(m.g); previewModel = m; orbit.dist = Math.max(13, m.len * 1.25) * (kepTol ? 1.55 : 1);
   const far = BASE.group.userData.hangar.localToWorld(new THREE.Vector3(0, 0, -300)); orbit.yaw = Math.atan2(far.x - p.x, far.z - p.z) + .5; orbit.pitch = .16; }
 function toMenu() { state = 'menu'; endFlight(); hud.show(false); $('#tc').hidden = true; $('#mapS').hidden = true; mapOpen = false; preview(save.gep); audio.setType(''); }
 function endFlight() { rocket?.setPlayer(false); if (urAktiv) magassag(0); if (model) { scene.remove(model.g); model = null; } if (mission) { mission.dispose(); mission = null; } if (debris) { scene.remove(debris.g); debris = null; } removeBucket(); b = null; spray?.clear(); timeK = 1; }
 
+// álló telefonon a hangár adatlapja fölé tolja a gépet
+let kepTol = false; function hangarKep() { const w = innerWidth, h = innerHeight, kell = h > w && !$('#hangar').hidden && state === 'menu'; if (kell) cam.setViewOffset(w * 1.0, h, 0, h * .27, w, h); else if (kepTol) cam.clearViewOffset(); if (kell !== kepTol) { kepTol = kell; orbit.dist *= kell ? 1.55 : 1 / 1.55; } }
 /* ---------- repülés indítása ---------- */
-function start(o) { audio.init(); audio.resume(); endFlight(); if (previewModel) { scene.remove(previewModel.g); previewModel = null; }
+function start(o) { if (kepTol) { cam.clearViewOffset(); kepTol = false; } audio.init(); audio.resume(); endFlight(); if (previewModel) { scene.remove(previewModel.g); previewModel = null; }
   mode = o.mode; missionDef = o.mission ? KULDETESEK.find(k => k.id === o.mission) : null; const gep = GEP[save.gep];
   let r = REPTER[missionDef ? missionDef.repter : o.repter || 'miskolc'];
   if (gep.indito) r = REPTER.gyor; else if (!canUse(gep, r)) { const alt = GEO.nearestAirport(r.x, r.z, x => canUse(gep, x)); if (alt) { hud.say(`${gep.nev}: ${alt.nev} a legközelebbi alkalmas reptér.`, '', 4000); r = alt; } }
-  startRepter = r.id; model = buildModel(gep.id); const bb = new THREE.Box3().setFromObject(model.g); model.gearH = -bb.min.y; scene.add(model.g);
+  startRepter = r.id; model = buildModel(gep.id); model.gearH = model.alja; scene.add(model.g);
   if (gep.kind === 'launcher') model.gearH = model.talp; rocket.setPlayer(!!gep.indito);
   b = createBody(gep); b.real = !!SET.real; b.gearH = model.gearH; b.model = model; if (gep.indito) spawnPad(); else spawnAt(r);
   if (missionDef) { world.setWind(Math.max([0, 4, 9, 15][SET.wind] ?? 4, missionDef.szel ? 10 : 0)); mission = createMission(missionDef, scene, gep, rng(missionDef.id)); mission.used = 0; }
@@ -266,7 +268,7 @@ function fly(rdt) { const gep = b.gep; wpStep(); const rs = rocket.update(rdt, b
   if (!save.raketa && !raketaSeen && rocket.state === 'fire' && rocket.alt > 150) { raketaSeen = true; if (!DEV.on) { save.raketa = 1; persist(); } audio.fx.ok(); hud.say('Végignézted a kilövést – a HGWS Hordozórakéta mostantól a hangárban vár!', 'big', 7000); }
   if (!save.zero && !zeroSeen && Math.hypot(b.pos.x - ZERO_HELY[0], b.pos.z - ZERO_HELY[1]) < 1300 && b.agl < 1800) { zeroSeen = true; if (!DEV.on) { save.zero = 1; persist(); } audio.fx.ok(); hud.say('ZERO – feloldottad Zero különgépét!', 'big', 6000); }
   // modell és animáció
-  model.g.position.copy(b.pos); model.g.quaternion.copy(b.q); animate(model, { rpm: b.rpm, rotor: b.rotor, gear: b.gear, flaps: b.flaps, burner: b.burner, ramp: b.ramp, droop: b.spd < 90 ? 1 : 0, nyit: b.nyit, ritka: Math.min(1, b.pos.y / 40000) }, rdt);
+  model.g.position.copy(b.pos); model.g.quaternion.copy(b.q); animate(model, { rpm: b.rpm, rotor: b.rotor, gear: b.gear, flaps: b.flaps, burner: b.burner, spd: b.spd, w: b.w, ramp: b.ramp, droop: b.spd < 90 ? 1 : 0, nyit: b.nyit, ritka: Math.min(1, b.pos.y / 40000) }, rdt);
   if (b.pos.y > 3000 || urAktiv) magassag(b.pos.y);
   if (bucketMesh) { bucketMesh.position.copy(b.bucket.p); const p = rope.geometry.attributes.position; TMP.set(0, -1, 0).applyQuaternion(b.q).add(b.pos); p.setXYZ(0, TMP.x, TMP.y, TMP.z); p.setXYZ(1, b.bucket.p.x, b.bucket.p.y + 1.1, b.bucket.p.z); p.needsUpdate = true; }
   if (b.stall && !b.onGround && Math.random() < rdt * 4) audio.fx.stall();
@@ -328,7 +330,7 @@ let last = performance.now(), fpsA = 0, fpsN = 0, fpsT = 0, slow = 0;
 function frame(now) { requestAnimationFrame(frame); const rdt = Math.min(.1, (now - last) / 1000); last = now;
   if (state === 'load') return;
   if (state === 'fly') fly(rdt);
-  else if (state === 'menu') { if (!drag) orbit.yaw += rdt * .08; if (previewModel) { const p = previewModel.g.position; orbitCam(rdt, TMP.set(p.x, p.y + previewModel.len * .08, p.z), orbit.dist); animate(previewModel, { rpm: .25, rotor: .3, gear: 1 }, rdt); } }
+  else if (state === 'menu') { hangarKep(); if (!drag) orbit.yaw += rdt * .08; if (previewModel) { const p = previewModel.g.position; orbitCam(rdt, TMP.set(p.x, p.y + previewModel.len * .08, p.z), orbit.dist); animate(previewModel, { rpm: .25, rotor: .3, gear: 1 }, rdt); } }
   else if (state === 'pause' || state === 'map' || state === 'end') { for (const e of ctl.events()) if (e === 'pause' && state === 'pause') { ui.hideAll(); resume(); } else if (e === 'map' && state === 'map') toggleMap(); if (state === 'pause') orbitCam(rdt, b.pos, orbit.dist); }
   else if (state === 'crash') { crashT += rdt; debrisStep(rdt); spray.update(rdt, world.wind(b.pos, null), () => {}, cam); orbitCam(rdt, b.pos, Math.max(30, (model.len || 10) * 3)); orbit.yaw += rdt * .3; if (crashT > 1.8 && crashT - rdt <= 1.8) { ui.crash(b.crashWhy, () => respawn(), () => ui.menu()); $('#tc').hidden = true; } }
   eloter?.update(cam.position, rdt); terrain.update(cam, rdt); osm.update(cam, rdt); world.update(cam, rdt, cam.far, b && (state === 'fly' || state === 'pause' || state === 'map') ? b.pos : previewModel?.g.position); world.updateEnv(renderer);
@@ -349,6 +351,6 @@ let devBuf = '', devTaps = []; addEventListener('keydown', e => { if (state !== 
 document.querySelector('#menu .logo').addEventListener('pointerdown', () => { const t = performance.now(); devTaps = devTaps.filter(x => t - x < 2500); devTaps.push(t); if (devTaps.length >= 7) { devTaps = []; if (!DEV.on) setDev(1); ui.dev(); } });
 const app = { get save() { return save; }, SET, audio, touch: TOUCH, canUse, unlocked, persist, start, preview, applySettings, restart, respawn, resume, toMenu, get mode() { return mode; }, get indito() { return !!(b && b.gep.indito); }, get DEV() { return DEV; }, setDev, persistDev };
 window.__legi = { get b() { return b; }, get state() { return state; }, get mission() { return mission; }, app, GEO, get world() { return world; }, get osm() { return osm; }, cam, scene, renderer, start, setState: s => state = s, GAME };
-betoltValodi().then(ok => { if (ok && state === 'menu') preview(previewId || save.gep); if (!new URLSearchParams(location.search).has('rajzolt')) eloter = createApronLife(); });   // a valódi modellek megérkeztével a hangárban álló gép is lecserélődik
+if (!new URLSearchParams(location.search).has('rajzolt')) setTimeout(() => { eloter = createApronLife(); }, 1500);   // a parkoló gépek a kiválasztott gép után töltődnek
 if (DEBUG) window.__legi = { app, get b() { return b; }, get save() { return save; }, get rocket() { return rocket; }, get state() { return state; }, get cam() { return cam; }, GEO, get model() { return model; }, get orbit() { return orbit; }, get pm() { return previewModel; }, get ur() { return [urSik, urKorul]; } };
 boot();
