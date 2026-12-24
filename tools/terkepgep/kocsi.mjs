@@ -1,0 +1,5 @@
+/* Parkoló autók egyszerűsítve. Előbb: PARKOLO=1 python3 tools/jarmugep/gyart.py <munka> <név…>, majd
+   node tools/terkepgep/kocsi.mjs <kimenet> <munka>/kis <név…> */
+import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';import {flatten,join,weld,simplify,dedup,prune,clearNodeTransform} from '@gltf-transform/functions';import {MeshoptSimplifier} from 'meshoptimizer';import fs from 'fs';
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS);await MeshoptSimplifier.ready;
+for(const n of process.argv.slice(4)){const d=await io.read(process.argv[3]+'/'+n+'.glb');await d.transform(dedup(),flatten(),join({keepNamed:false,keepMeshes:false}),weld());for(const [r,e] of [[.10,.02]])await d.transform(simplify({simplifier:MeshoptSimplifier,ratio:r,error:e,lockBorder:false}),prune());let t=0;for(const m of d.getRoot().listMeshes())for(const p of m.listPrimitives())t+=p.getIndices().getCount()/3;await io.write(process.argv[2]+'/kocsi_'+n+'.glb',d);console.log(n,t,d.getRoot().listMeshes().length,fs.statSync(process.argv[2]+'/kocsi_'+n+'.glb').size/1024|0);}

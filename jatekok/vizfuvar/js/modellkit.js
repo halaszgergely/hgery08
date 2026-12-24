@@ -1,7 +1,7 @@
 /* Modellező segédek: PBR anyagok, simított keresztmetszetű héjak (karosszéria, tartály, ballon), csövek, lekerekített dobozok, HGWS logó.
    Egység: méter; orr −Z, fel +Y, jobb +X. */
 import * as THREE from 'three';
-import { mergeGeometries } from '../../../eszkozok/lib/three-addons/utils/BufferGeometryUtils.js?v=202612242321';
+import { mergeGeometries } from '../../../eszkozok/lib/three-addons/utils/BufferGeometryUtils.js?v=202612250012';
 
 const MC = new Map();
 export function M(c, o = {}) { const k = c + JSON.stringify(o); if (!MC.has(k)) MC.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: .42, metalness: .08, ...o })); return MC.get(k); }
@@ -61,7 +61,7 @@ export function logo(par, x, y, z, ry, w = 1) { if (!LOGO) { const c = document.
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * .375), LOGO); m.position.set(x, y, z); m.rotation.y = ry; par.add(m); return m; }
 // felirat-tábla (cégtábla, kijelző)
 export function tabla(par, text, w, h, bg = '#15181c', fg = '#f2c230', x = 0, y = 0, z = 0, ry = 0, emis = 0) { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const x2 = c.getContext('2d');
-  x2.fillStyle = bg; x2.fillRect(0, 0, c.width, c.height); x2.fillStyle = fg; x2.font = `900 ${Math.round(c.height * .62)}px Inter, Arial, sans-serif`; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText(text, 256, c.height * .54);
+  x2.fillStyle = bg; x2.fillRect(0, 0, c.width, c.height); x2.fillStyle = fg; x2.font = `900 ${Math.round(c.height * .62)}px Inter, Arial, sans-serif`; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText(text, 256, c.height * .54, 480);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: .5, emissive: emis ? 0xffffff : 0, emissiveMap: emis ? t : null, emissiveIntensity: emis }));
   m.position.set(x, y, z); m.rotation.y = ry; par.add(m); return m; }
 // 20 literes vizesballon (kék, áttetsző, nyakkal)

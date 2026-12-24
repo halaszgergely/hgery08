@@ -6,8 +6,8 @@
    - Csonkcsere atomian: a régi csonkok láthatók maradnak, amíg az újak mind fel nem épültek (időkorláttal), így nincs lyuk / villanás.
    - Közeli erdőcsonkokon kétféle (tűlevelű, lombos) instancolt fa, szélben hajladozva. */
 import * as THREE from 'three';
-import { ground, cls, hash2, onTile, clearGridCache, inAirport } from './geo.js?v=202612242321';
-import { SU, withWorld, LOGV_PARS, LOGV, LOGF_PARS, LOGF, HASH } from './kozos.js?v=202612242321';
+import { ground, cls, hash2, onTile, clearGridCache, inAirport } from './geo.js?v=202612250012';
+import { SU, withWorld, LOGV_PARS, LOGV, LOGF_PARS, LOGF, HASH } from './kozos.js?v=202612250012';
 
 const LEAF = 2000, ROOT = 32000, N = 16;
 
@@ -41,13 +41,20 @@ vec3 terrainColor(vec3 wpos, vec3 nrm, vec4 w, float ap, float dist){
   return pow(c, vec3(2.2));   // a paletta sRGB-ben van megadva, a fényezés lineáris térben történik
 }`;
 
-function makeTerrainMat() {
+function makeTerrainMat(tex) {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
   m.onBeforeCompile = s => { withWorld(s);
     s.vertexShader = 'attribute vec4 aW; attribute float aAp; varying vec4 vW; varying float vAp; varying vec3 vN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = aW; vAp = aAp; vN = normal;');
     s.fragmentShader = 'varying vec4 vW; varying float vAp; varying vec3 vN;\n' + s.fragmentShader.replace('void main() {', TERRAIN_FRAG + '\nvoid main() {')
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( terrainColor(vWPos, normalize(vN), vW, vAp, length(vWPos - cameraPosition)), opacity );'); m.userData.ok = s.fragmentShader.includes('terrainColor(vWPos'); };
-  m.customProgramCacheKey = () => 'terep';
+  /* textúrázott közeltér (tex: tömbtextúra, földön járó játéknak): fű, rögös föld, avar; a messzeségben elhalványul */
+  if (tex) { const alap = m.onBeforeCompile; m.onBeforeCompile = s => { alap(s); s.uniforms.uFel = tex.fel; s.fragmentShader = 'uniform highp sampler2DArray uFel;\n' + s.fragmentShader
+      .replace('vec3 lawn = mix(vec3(.25,.38,.17), vec3(.34,.45,.21), vn(p / 6.)) * (.9 + .2 * vn(p / 1.1));', 'vec3 lawn = mix(vec3(.30,.37,.18), vec3(.41,.45,.25), vn(p / 9.)) * (.92 + .16 * vn(p / 2.1));')
+      .replace('  c = mix(c, vec3(.2,.32,.36), smoothstep(.3, .7, w.z));', `  { float kt = 1. - smoothstep(90., 520., dist); c = mix(vec3(dot(c, vec3(.33))), c, .76); if (kt > .001) { c = mix(c, vec3(.32, .30, .22) * (.9 + .25 * n2), fm * kt * .7); c = mix(c, mix(vec3(dot(c, vec3(.33))), c, .86), kt); float barna = (1. - bm) * (1. - fm) * smoothstep(-.02, .07, c.r - c.g + .02);
+    vec3 fu = texture(uFel, vec3(p / 2.6, 2.)).rgb * 2., fu2 = texture(uFel, vec3(p.yx / 9.3, 2.)).rgb * 2., fo = texture(uFel, vec3(p / 3.4, 3.)).rgb * 2., av = texture(uFel, vec3(p / 3., 10.)).rgb * 2.;
+    vec3 t = mix(mix(vec3(dot(fu, vec3(.33))), fu, .3) * mix(1., dot(fu2, vec3(.33)), .55), fo, barna); t = mix(t, mix(vec3(dot(av, vec3(.33))), av, .45) * mix(1., .72, vn(p / 7.)), fm * .9); c *= pow(mix(vec3(1.), t, kt), vec3(.4545)); } }
+  c = mix(c, vec3(.2,.32,.36), smoothstep(.3, .7, w.z));`); }; }
+  m.customProgramCacheKey = () => tex ? 'terep-tex' : 'terep';
   return m;
 }
 function makeWaterMat() {
@@ -75,7 +82,7 @@ const CONIFER = () => geoMerge([[new THREE.CylinderGeometry(.3, .45, 3, 5).trans
 const DECID = () => geoMerge([[new THREE.CylinderGeometry(.3, .5, 4, 5).translate(0, 2, 0), 0x5e4630], [new THREE.IcosahedronGeometry(3.4, 0).scale(1, .85, 1).translate(0, 6.4, 0), 0x4a7a32], [new THREE.IcosahedronGeometry(2.4, 0).translate(1.6, 7.6, .8), 0x568a3a], [new THREE.IcosahedronGeometry(2.2, 0).translate(-1.4, 7.2, -1), 0x3f6e2c]]);
 
 export function createTerrain(scene, opt) {
-  const mat = makeTerrainMat(), wMat = makeWaterMat();
+  const mat = makeTerrainMat(opt.tex), wMat = makeWaterMat();
   const tMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   tMat.onBeforeCompile = s => { s.uniforms.uTime = SU.uTime; s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>',
     `#include <begin_vertex>
@@ -119,13 +126,13 @@ export function createTerrain(scene, opt) {
   }
   const IM = new THREE.Matrix4(), IQ = new THREE.Quaternion(), IS = new THREE.Vector3(), IP = new THREE.Vector3(), IY = new THREE.Vector3(0, 1, 0), IC = new THREE.Color();
   function addTrees(e) { const u = e.mesh.userData; if (!u.forest.length || e.trees) return;
-    const step = u.size / N, lam = 4 * treeDens * (step / 125) ** 2, per = Math.ceil(lam), cnt = Math.min(1800, Math.ceil(u.forest.length / 2 * lam) + 8); if (cnt <= 0 || lam <= 0) return;   /* a fák sűrűsége csonkmérettől független */
-    const ims = [new THREE.InstancedMesh(geoC, tMat, cnt), new THREE.InstancedMesh(geoD, tMat, cnt)], k = [0, 0];
+    const FK = opt.fak, step = u.size / N, lam = 4 * treeDens * (step / 125) ** 2 * (FK ? (u.size <= 250 ? 12 : u.size <= 500 ? 7 : 3) : 1), per = Math.ceil(lam), cnt = Math.min(1800, Math.ceil(u.forest.length / 2 * lam) + 8); if (cnt <= 0 || lam <= 0) return;   /* a fák sűrűsége csonkmérettől független */
+    const ims = FK ? [3, 0, 1, 2].map(i => new THREE.InstancedMesh(FK.geo[i], FK.mat, i === 3 ? cnt : Math.ceil(cnt * .6))) : [new THREE.InstancedMesh(geoC, tMat, cnt), new THREE.InstancedMesh(geoD, tMat, cnt)], k = ims.map(() => 0);
     for (let f = 0; f < u.forest.length; f += 2) { const i = u.forest[f], j = u.forest[f + 1];
       for (let t = 0; t < per; t++) { if (t >= lam && hash2(i * 13 + t * 7 + u.x0, j * 11 + u.z0) > lam - Math.floor(lam)) continue; const rx = hash2(i * 31 + t, j * 17 + u.x0), rz = hash2(j * 29 + t, i * 13 + u.z0), lx = (i + rx) * step, lz = (j + rz) * step, wx = u.x0 + lx, wz = u.z0 + lz;
-        if (inAirport(wx, wz)) continue; const h = ground(wx, wz), sp = h > 420 ? (hash2(lx, t) < .7 ? 0 : 1) : (hash2(lx, t) < .3 ? 0 : 1), im = ims[sp]; if (k[sp] >= cnt) continue;
-        const s = .65 + hash2(lx, lz) * .9; IQ.setFromAxisAngle(IY, rx * 6.28); IS.set(s, s * (.75 + rz * .6), s); IP.set(lx, h - .3, lz); IM.compose(IP, IQ, IS); im.setMatrixAt(k[sp], IM);
-        IC.setHSL(.24 + (hash2(t, lz) - .5) * .08, .35 + hash2(lz, t) * .2, .75 + hash2(i, t) * .5); im.setColorAt(k[sp], IC); k[sp]++; } }
+        if (inAirport(wx, wz)) continue; const h = ground(wx, wz), sp = h > 420 ? (hash2(lx, t) < .7 ? 0 : 1) : (hash2(lx, t) < .3 ? 0 : 1), sp2 = FK && sp ? 1 + Math.min(2, Math.floor(hash2(lz * 3.1, lx) * 3)) : sp, im = ims[sp2]; if (k[sp2] >= im.instanceMatrix.count) continue;
+        const s = .65 + hash2(lx, lz) * .9; IQ.setFromAxisAngle(IY, rx * 6.28); IS.set(s, s * (.75 + rz * .6), s); IP.set(lx, h - .3, lz); IM.compose(IP, IQ, IS); im.setMatrixAt(k[sp2], IM);
+        if (FK) { const v = .72 + hash2(lz, t) * .45; IC.setRGB(v * (.92 + hash2(t, lz) * .2), v, v * .9); } else IC.setHSL(.24 + (hash2(t, lz) - .5) * .08, .35 + hash2(lz, t) * .2, .75 + hash2(i, t) * .5); im.setColorAt(k[sp2], IC); k[sp2]++; } }
     e.trees = []; ims.forEach((im, n) => { im.count = k[n]; if (!k[n]) return; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); im.position.copy(e.mesh.position); im.matrixAutoUpdate = false; im.updateMatrix(); im.visible = e.mesh.visible; root.add(im); e.trees.push(im); }); }
   function dropTrees(e) { if (!e.trees) return; for (const t of e.trees) { root.remove(t); t.dispose(); } e.trees = null; }
   function setVis(e, on) { e.mesh.visible = on; if (e.water) e.water.visible = on; if (e.trees) for (const t of e.trees) t.visible = on; }

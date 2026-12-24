@@ -1,11 +1,11 @@
 /* HGWS LOCSOLÓLIGA – megjelenítés (Three.js): stadion, aréna, autók, labda, turbóláng, robbanások, kamera. A szimulációt csak olvassa. */
 import * as THREE from 'three';
-import { EffectComposer } from '../atemelotelep/lib/addons/postprocessing/EffectComposer.js?v=202612242321';
-import { RenderPass } from '../atemelotelep/lib/addons/postprocessing/RenderPass.js?v=202612242321';
-import { UnrealBloomPass } from '../atemelotelep/lib/addons/postprocessing/UnrealBloomPass.js?v=202612242321';
-import { ShaderPass } from '../atemelotelep/lib/addons/postprocessing/ShaderPass.js?v=202612242321';
-import { L, WD, H, R, GW, GH, GD, BR, PADS, MAXV, SUPER, CUT, arena } from './sim.js?v=202612242321';
-import { loadCars, makeCar } from '../locsolovaros/src/models.js?v=202612242321';
+import { EffectComposer } from '../atemelotelep/lib/addons/postprocessing/EffectComposer.js?v=202612250012';
+import { RenderPass } from '../atemelotelep/lib/addons/postprocessing/RenderPass.js?v=202612250012';
+import { UnrealBloomPass } from '../atemelotelep/lib/addons/postprocessing/UnrealBloomPass.js?v=202612250012';
+import { ShaderPass } from '../atemelotelep/lib/addons/postprocessing/ShaderPass.js?v=202612250012';
+import { L, WD, H, R, GW, GH, GD, BR, PADS, MAXV, SUPER, CUT, arena } from './sim.js?v=202612250012';
+import { loadCars, makeCar } from '../locsolovaros/src/models.js?v=202612250012';
 
 /* valódi autómodellek (a Locsoló Város készletéből); amíg nem jönnek le – vagy ?rajzolt mellett – a kódból rajzolt kocsi marad */
 const KOCSIK = ['sport', 'sport2', 'izomauto', 'sport3', 'kupe', 'izomauto2'], kocsikKesz = loadCars(KOCSIK).catch(() => false);
