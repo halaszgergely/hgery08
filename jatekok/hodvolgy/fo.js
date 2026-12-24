@@ -1,7 +1,7 @@
 /* HGWS Hódvölgy – vezérlés: kamera, építés, felület, mentés, ranglista. */
-import * as V from './sim.js?v=202612241703';
-import { CAM, rajzol, mezoAt, kozepre } from './rajz.js?v=202612241703';
-import { initCloud, changed as cloudChanged, flush as cloudFlush, push as cloudPush } from './felho.js?v=202612241703';
+import * as V from './sim.js?v=202612241924';
+import { CAM, rajzol, mezoAt, kozepre } from './rajz.js?v=202612241924';
+import { initCloud, changed as cloudChanged, flush as cloudFlush, push as cloudPush } from './felho.js?v=202612241924';
 
 const GAME = 'hodvolgy', MENT = 'hgws_hodvolgy', LEGJ = 'hgws_hodvolgy_legjobb';
 const $ = s => document.querySelector(s);

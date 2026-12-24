@@ -2,7 +2,7 @@
    Erőtér-elrendezés: az emlékek taszítják egymást, a kötések rugóként húznak (az erősebb kötés rövidebb és erősebb rugó).
    Csomópont: méret = használat + like-ok, szín = szavazatok (zöld: kedvelt, piros: leszavazott, kék: semleges).
    Keresésnél a felgyúlt emlékek világítanak, a kötéseiken impulzusok futnak (ahogy a válaszadás terjedő aktivációja). */
-import { pontok, kiesett } from '../../js/hydramem.js?v=202612241703';
+import { pontok, kiesett } from '../../js/hydramem.js?v=202612241924';
 
 export function halo(cv, o = {}) {
   const ctx = cv.getContext('2d');
@@ -100,7 +100,8 @@ export function halo(cv, o = {}) {
   /* kötések megjelenítése (a kiválasztott emlék és a villanó kötések mindig látszanak):
      vaz = emlékenként a 3 legerősebb · eros = 0,5 feletti · mind = 0,25 feletti · nincs */
   let kotMod = 'vaz', kotHalv = 1;
-  const kotLatszik = e => kotMod === 'nincs' ? false : kotMod === 'vaz' ? e.vaz && e.w >= .15 : kotMod === 'eros' ? e.w >= .5 : e.w >= .25;
+  const kezi_ = e => e.a.m.kez?.[e.b.id] > 0;   // moderátor által szőtt kötés: borostyán, szaggatott
+  const kotLatszik = e => kotMod === 'nincs' ? false : kezi_(e) ? true : kotMod === 'vaz' ? e.vaz && e.w >= .15 : kotMod === 'eros' ? e.w >= .5 : e.w >= .25;
   function kotSzamol() { let n = 0; for (const e of edges) if (kotLatszik(e)) n++; kotHalv = Math.min(1, Math.sqrt(350 / Math.max(1, n))); }   // sok vonalnál halványabbak, hogy ne legyen „köd”
   function kotValt(m) { kotMod = m; kotSzamol(); }
   /* erőtér egy lépése */
@@ -196,11 +197,12 @@ export function halo(cv, o = {}) {
       if (!kiv && !ae && !kotLatszik(e)) continue;
       if (halk && !kiv && !(fokusz && e.a.t?.nev === fokusz && e.b.t?.nev === fokusz)) { if (!ae) continue; }
       ctx.strokeStyle = ae > 0 || kiv ? `rgba(120,230,255,${.25 + .6 * e.w})` : e.a.t !== e.b.t ? `rgba(150,160,190,${(.05 + .15 * e.w) * kotHalv})` : `rgba(${(e.a.t?.rgb || [110, 170, 230]).join(',')},${((vanAkt ? .05 : .12) + .4 * e.w * (vanAkt ? .4 : 1)) * kotHalv})`;
+      const kz = kezi_(e); if (kz) { ctx.strokeStyle = `rgba(255,190,90,${halk && !kiv ? .3 : .35 + .55 * e.w})`; ctx.setLineDash([7 / cam.z, 4 / cam.z]); }
       ctx.lineWidth = (.6 + 2.4 * e.w) / Math.sqrt(cam.z);
       ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y);
       if (mod === 'kor') ctx.quadraticCurveTo((e.a.x + e.b.x) * .2, (e.a.y + e.b.y) * .2, e.b.x, e.b.y);   // kör: ívek a belsejében
       else ctx.lineTo(e.b.x, e.b.y);
-      ctx.stroke();
+      ctx.stroke(); if (kz) ctx.setLineDash([]);
     }
     // impulzusok a kötéseken
     impulzus = impulzus.filter(p => t - p.t0 < p.ido);

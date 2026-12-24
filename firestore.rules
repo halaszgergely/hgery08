@@ -598,6 +598,12 @@ service cloud.firestore {
         && request.resource.data.noteBy == request.auth.uid
         && (((perm('moderate') || hydraAdmin()) && request.resource.data.get('noteKezi', false) is bool)
           || (betaGep() && resource.data.get('noteKezi', false) == false && request.resource.data.get('noteKezi', false) == false));
+      // kézi háló-szövés (moderátorok): kk = { másik emlék: erősség 0–1, 0 = szétválasztva }, np = kézi népszerűség (-20…20); ki és mikor módosította
+      allow update: if (perm('moderate') || hydraAdmin()) && changed().hasOnly(['kk', 'np', 'keziBy', 'keziNev', 'keziAt'])
+        && request.resource.data.get('kk', {}) is map && request.resource.data.get('kk', {}).size() <= 200
+        && request.resource.data.get('np', 0) is int && request.resource.data.get('np', 0) >= -20 && request.resource.data.get('np', 0) <= 20
+        && request.resource.data.keziBy == request.auth.uid && request.resource.data.keziAt == request.time
+        && request.resource.data.keziNev is string && request.resource.data.keziNev.size() <= 40;
       allow delete: if perm('moderate') || hydraAdmin();
     }
     // közös gépek (js/hydrakozos.js): a béta tesztelők megoszthatják a gépüket – jelenlét (hydragep) + kérés-sor (hydrareq).
