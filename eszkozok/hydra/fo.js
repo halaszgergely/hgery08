@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612240054';
-import * as HM from '../../js/hydramem.js?v=202612240054';
-import * as Kozos from '../../js/hydrakozos.js?v=202612240054';
-import { halo } from './halo.js?v=202612240054';
+import * as Csepp from '../../js/csepp.js?v=202612241517';
+import * as HM from '../../js/hydramem.js?v=202612241517';
+import * as Kozos from '../../js/hydrakozos.js?v=202612241517';
+import { halo } from './halo.js?v=202612241517';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -158,7 +158,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612240054');
+  const core = await import('../../js/core.js?v=202612241517');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -831,13 +831,13 @@ async function emlekElo(kerdes, g, w, o = {}) {
   let ossz = '';
   if (used.length >= 2) {
     g.lep('Összegzem, amit tudok…');
-    ossz = await Csepp.emlekFeldolgoz(kerdes, used.map(m => m.text), { m: w, zar: false, hossz: Csepp.mobil() ? 250 : 400, g, tilt, tiltFn: s => HM.tiltottSzoveg(s, tilt), megall: o.megall || (() => kisStop) });
+    ossz = await Csepp.emlekFeldolgoz(kerdes, used.map(m => m.text), { m: w, zar: false, g, tilt, tiltFn: s => HM.tiltottSzoveg(s, tilt), megall: o.megall || (() => kisStop) });
     if (ossz && tilt.length) ossz = HM.tiltMondatSzur(ossz, tilt).text + `\n(A felhasználó kérésére ezekről ne essen szó: ${tilt.join(', ')}.)`;
     g.kesz(ossz ? 'Összegeztem: „' + (ossz.length > 110 ? ossz.slice(0, 108) + '…' : ossz) + '”' : 'Nincs közös következtetés');
   }
   // témalapok: a közös, hiteles összefoglalók a klaszterek / emlékek MELLÉ kerülnek (nem helyettük – az emlékeket továbbra is átnézi)
   let lapBl = '';
-  try { const L = HM.lapBlokk(await lapP, kerdes, Csepp.mobil() ? 2500 : 8000);
+  try { const L = HM.lapBlokk(await lapP, kerdes, Csepp.lapKeret(HM.osszefoglaloE(kerdes)));
     if (L.blokk) { const sz = HM.tiltMondatSzur(L.blokk, tilt); lapBl = sz.text; g.info(`Témalap: ${L.nevek.join(', ')}${sz.db ? ` (${sz.db} mondat kihagyva)` : ''}`); } } catch (e) { console.warn('témalap:', e); }
   const szem = szemOf('csepp');
   const L0 = HM.lefedettseg(ml, kerdes), L = lapBl && L0?.szint !== 'kert' ? null : L0;   // ha témalap fedi, magától nem talál ki (kérésre igen)
@@ -1448,7 +1448,7 @@ async function neptunEm(q, hol, nev = '', tilt = []) {
     let lap = '';
     try { lap = HM.tiltMondatSzur(HM.lapBlokk(await Promise.race([api.lapokKerdeshez(q), new Promise(r => setTimeout(() => r([]), 4000))]), q, Math.round(hidEmlekMax * 0.4)).blokk, tilt).text; } catch (e) { console.warn('Neptun témalap:', e); }
     let blokk = '', maradt = hidEmlekMax - lap.length - 400; const be = [];
-    for (const m of l) { const s = '- ' + String(m.text).slice(0, 600) + '\n'; if (s.length > maradt) break; blokk += s; maradt -= s.length; be.push(m.id); }
+    for (const m of l) { const s = '- ' + String(m.text) + '\n'; if (s.length > maradt) continue; blokk += s; maradt -= s.length; be.push(m.id); }
     HM.hasznalt(be);
     const L0 = HM.lefedettseg(ml, q), L = lap && L0?.szint !== 'kert' ? null : L0, kit = HM.kitalalUtasitas(L, Csepp.kepzeletSzo());
     return { kit: !!kit, elo: '', emlek: HM.tudat(ml.length) + (blokk ? ' A mostani kérdéshez ezek az emlékek tartoznak:\n' + blokk : ' A mostani kérdéshez egyik emlék sem illik.\n') + lap
