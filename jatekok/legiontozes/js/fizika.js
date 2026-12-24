@@ -5,7 +5,7 @@
    - drone: sebességtartó robotpilóta, akkumulátor. airship: felhajtóerő ≈ súly, ballaszt, erősen sodorja a szél.
    A víz tömege beleszámít: tele tartállyal nehezebb és lomhább. */
 import * as THREE from 'three';
-import { FORGO } from './config.js?v=202612241939';
+import { FORGO } from './config.js?v=202612242045';
 
 const g0 = 9.81, V3 = () => new THREE.Vector3();
 const _f = V3(), _u = V3(), _r = V3(), _va = V3(), _F = V3(), _t = V3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _n = V3();
@@ -23,7 +23,7 @@ export function createBody(gep) {
 }
 export function placeOn(b, x, y, z, hdg, airborne, speed = 0) {
   b.pos.set(x, y, z); b.q.setFromEuler(new THREE.Euler(b.kind === 'launcher' ? Math.PI / 2 : 0, -hdg * Math.PI / 180, 0, 'YXZ')); /* a hordozórakéta orral felfelé áll */ b.w.set(0, 0, 0); b.crashed = false; b.onGround = !airborne; b.moored = false;
-  _f.set(0, 0, -1).applyQuaternion(b.q); b.vel.copy(_f).multiplyScalar(speed); b.thr = airborne ? .7 : 0; b.gear = airborne && !FORGO(b.kind) ? 0 : 1; b.gearT = b.gear;
+  _f.set(0, 0, -1).applyQuaternion(b.q); b.vel.copy(_f).multiplyScalar(speed); b.thr = airborne ? .7 : 0; b.gear = airborne && !FORGO(b.kind) && !b.model?.noGear ? 0 : 1; b.gearT = b.gear;
   b.col = airborne && FORGO(b.kind) ? hoverCol(b) : 0; b.rotor = FORGO(b.kind) || b.kind === 'gyro' ? (airborne ? 1 : .0) : 0; b.rpm = airborne ? .8 : 0;
   if (b.bucket) { b.bucket.p.set(x, y - b.gep.zsak, z); b.bucket.v.set(0, 0, 0); }
 }
