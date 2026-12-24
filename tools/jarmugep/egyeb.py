@@ -18,7 +18,7 @@ def traktor(id, wb, r0, w0, r1, w1, n0, n1, sz_felni, uj):
             K = (b - 1.30, b + .50); g.kasztni('fulke', K[0], K[1], 3.16, 1.72, [(K[0], 1.35), (b - .7, 1.25), (b + .50, 1.95)], [(K[0], .72), (b - .4, .92), (b + .50, .86)], [(K[0], .74), (b + .50, .84)], rr=.08, crown=.03, rc=.08, rh=.07, step=.09, lag=.03, dud=.0, vall=.01, zf=[(1.7, 0), (3.16, .10)], zh=[(1.9, 0), (3.16, .06)], D=.8); g.dob([0, 3.24, b - .38], [1.92, .16, 2.12], 'paint', name='teto', p=7, e=.45); g.dob([.62, 1.05, b - 1.35], [.45, .75, .9], 'dark', p=5); g.dob([-.62, 1.05, b - 1.35], [.45, .75, .9], 'dark', p=5)
             for s in (1, -1): g.cs([[s * n1 / 2, r1 + math.sin(t) * r1 * 1.1, b - math.cos(t) * r1 * 1.1] for t in np.radians(np.linspace(20, 158, 14))], .72, .06, 'paint', name='sarvf', p=6); g.cs([[s * n0 / 2, r0 + math.sin(t) * r0 * 1.12, a - math.cos(t) * r0 * 1.12] for t in np.radians(np.linspace(40, 160, 10))], .52, .04, 'muanyag', p=6); [g.dob([s * .92, .55 + i * .28, b - 1.35], [.3, .03, .4], 'szurke') for i in range(3)]
             g.cso([.62, 1.6, b - 1.42], [.62, 3.05, b - 1.42], .075, kind='metal', seg=12); [g.lampa(x, 3.24, .13, h=.08, keret='muanyag', z=b - 1.46) for x in (.45, .75)]; g.lampa(.78, 3.24, .13, h=.08, elol=0, keret='muanyag', z=b + .70); g.lampa(.72, 1.98, .2, h=.1, elol=0, kind='pirosl', z=K[1] + .03, jel='hatso'); g.forg('sargal', [(0, .06), (.14, .06), (.17, 0)], -.7, 3.32, b + .4, axis='y', kind='sargal', pan=None, share='cso_sargal'); g.tukor(K[0] + .05, 2.75, .74, nagy=1); g.cs([[0, .82, b + .5], [0, .78, b + 1.0]], .1, .08, 'dark')
-            abl = [[(K[0] + .10, 1.62), (K[0] + .18, 3.02), (b - .36, 3.04), (b - .36, 1.62)], [(b - .28, 1.80), (b - .28, 3.04), (b + .36, 3.0), (b + .36, 2.05)]]; szv = [[(-.62, 1.70), (-.64, 3.0), (.64, 3.0), (.62, 1.70)]]; aj = [[(K[0] + .05, 1.42), (K[0] + .1, 3.08), (b - .32, 3.08), (b - .32, 1.42)]]; rac = [([(-.22, 1.10), (-.28, 1.44), (.28, 1.44), (.22, 1.10)], .06, '#26292c')]; fl = [[(.10, 1.50), (.12, 1.62), (.36, 1.62), (.38, 1.46)]]; fe = [(a + .35, 1.68, 1.2, 'orr')]
+            abl = [[(K[0] + .10, 1.62), (K[0] + .18, 3.02), (b - .36, 3.04), (b - .36, 1.62)], [(b - .28, 1.80), (b - .28, 3.04), (b + .36, 3.0), (b + .36, 2.05)]]; szv = [[(-.62, 1.70), (-.64, 3.0), (.64, 3.0), (.62, 1.70)]]; aj = [[(K[0] + .05, 1.42), (K[0] + .1, 3.08), (b - .32, 3.08), (b - .32, 1.42)]]; rac = [([(-.22, 1.10), (-.28, 1.44), (.28, 1.44), (.22, 1.10)], .06, '#26292c')]; fl = [[(.10, 1.50), (.12, 1.62), (.36, 1.62), (.38, 1.46)]]; fe = [(a + .26, 1.66, 1.0, 'orr')]
         g.dob([0, .62 if not uj else .72, b + (.62 if not uj else 1.0)], [.3, .1, .3], 'dark'); [g.cs([[s * .28, r1 * .75, b + .1], [s * .42, .52, b + (.72 if not uj else 1.05)]], .06, .06, 'dark') for s in (1, -1)]
         for p in fl: c = np.mean(p, 0); [g.lampak['elso'].append([s * round(float(c[0]), 3), round(float(c[1]), 3), round(g.vet(c[0], c[1], 'z-', a) - .02, 3), .2, .1]) for s in (1, -1)]
         for z, y, w, n in fe: g.ketoldal(LG, z, y, w, [n], nmin=.4)
@@ -29,16 +29,16 @@ def traktor(id, wb, r0, w0, r1, w1, n0, n1, sz_felni, uj):
             elif n == 'teto': C[:] = ZOLD if uj else hx('#eeede6')
             elif n == 'orr':
                 y = 1.10 + .06 * (Z - a) if not uj else 1.36 + .12 * (Z - a); rag(el(y - Y), ZOLD, .28, .06); rag(sav(Y, y, y + .03), KEK, .28, .06)
-                for pts, st, col in rac: m = polim(X, Y, pts) * fr; f_ = np.abs((Y / st) % 1 - .5) < .24; rag(m, np.where(f_[..., None], hx(col), hx('#0d0f10')), .4, .05)
+                for pts, st, col in rac: rag(polim(X, Y, pts) * fr, hx('#0b0d0e'), .6, 0)
                 gz = sav(Z, a + (.75 if not uj else .95), a + (1.12 if not uj else 1.28)) * sav(Y, y + .08, y + (.30 if not uj else .50)) * o * (np.abs((Y / .035) % 1 - .5) < .26); rag(gz, hx('#17191b'), .5, 0); lampafest(fl, (), X, Y, NX, NZ, np.abs(X), rag)
             elif n == 'fulke':
                 rag(np.ones_like(X), hx('#22262a') if uj else SARGA, .4, .05)
-                def ab(p, A, B, o_): c_ = np.mean(p, 0); p2 = [tuple(c_ + (np.array(v) - c_) * (1 + .03 / np.maximum(np.abs(np.array(v) - c_), .15))) for v in p]; rag(polim(A, B, p2) * o_, hx('#17191b'), .55, 0); rag(polim(A, B, p) * o_, hx('#0e1a20'), .05, .5)
+                def ab(p, A, B, o_): c_ = np.mean(p, 0); p2 = [tuple(c_ + (np.array(v) - c_) * (1 + .03 / np.maximum(np.abs(np.array(v) - c_), .15))) for v in p]; rag(polim(A, B, p2) * o_, hx('#17191b'), .55, 0); uvegfest(rag, polim(A, B, p) * o_, A, B, p, 0)
                 for p in szv: ab(p, X, Y, fr); ab([(x * .95, y if y > 2 else y + .25) for x, y in p], X, Y, el(NZ - .3, .1))
                 for p in abl: ab(p, Z, Y, o)
                 for p in aj: ln = np.maximum(ln, vonalm(Z, Y, p, .006) * o)
             C = szin(C, (1 - sm(Y, .4, 1.4)) * .3 * (R > .1), hx('#6a5f50')); g.ln_ = ln; return C, R, M
-        g.testek = [r for r in g.R if r['name'] in ('orr', 'fulke', 'sarvf')]; g.kesz(L, mappa)
+        g.testek = [r for r in g.R if r['name'] in ('orr', 'fulke', 'sarvf')]; g.racsgeo(rac); g.kesz(L, mappa)
     JARMU[id] = f
 traktor('belarusz', 2.37, .48, .24, .78, .42, 1.38, 1.55, '#c0281f', 0)
 traktor('fendo', 2.98, .74, .46, .98, .66, 1.86, 1.90, '#b01f1f', 1)

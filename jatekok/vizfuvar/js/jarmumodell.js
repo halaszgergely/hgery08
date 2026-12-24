@@ -1,6 +1,6 @@
 /* a járműmodellek (saját flotta: modell/flotta/*.glb, letöltött: modell/jarmu/*.glb) beállításai – tiszta adat, a Node-tesztek is betöltik
    tartaly: [a tartály eleje (z), a felépítmény magassága (y)] a modell koordinátáiban; fest: a fényezés a modellre kerül; geo: 0 = a fizika a saját méreteit tartja */
-import { MERET } from './modellmeret.js?v=202612242202';
+import { MERET } from './modellmeret.js?v=202612242321';
 const U = o => ({ d: 'flotta', uj: 1, ...o });   // saját készítésű, textúrázott flotta (tools/jarmugep): a színváltás a festésmaszkkal
 /* a fizika nyomtávja, ahol a korábbi modellé szélesebb volt: így a borulékonyság nem változik (a látható kerék a modell helyén marad) */
 const NYOM = { trabo: 1.33, lado: 1.42, ife: 2.08, krasz: 2.61, kamasz: 2.48, men: 2.19, dali: 1.92, volvo: 2.35, daff: 2.1 };

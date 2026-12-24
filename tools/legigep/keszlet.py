@@ -90,9 +90,9 @@ class Gep:
     def lap(s, a, b, w, h, node='test', kind='metal', name='lap', p=6, share=None):  # áramvonalas / szögletes rúd két pont között (w: hosszirány)
         a, b = np.array(a, float), np.array(b, float); th = np.linspace(0, 2 * np.pi, 13); c, sn = np.cos(th), np.sin(th); d = (b - a) / np.linalg.norm(b - a); f = np.array([0, 0, 1.]) if abs(d[2]) < .95 else np.array([0, 1., 0]); f -= d * (f @ d); f /= np.linalg.norm(f); g = np.cross(d, f)
         P = np.array([[q + f * (c[i] * w / 2 * k) + g * (sn[i] * h / 2 * k) for i in range(13)] for q, k in ((a, 0), (a, 1), (b, 1), (b, 0))]); L = np.linalg.norm(b - a); return s.grid(name, node, P, L, 2 * (w + h), us=[0, .01, .99, 1], kind=kind, pan=None, share=share or (f'cso_{kind}' if kind != 'paint' else None), flip=False)
-    def kerek(s, x, y, z, r, w=None, node='gear'):
-        w = w or r * .55; p = [(-w * .5, 0), (-w * .42, r * .18), (-w * .30, r * .5), (-w * .46, r * .58), (-w * .5, r * .74), (-w * .4, r * .93), (-w * .16, r), (w * .16, r), (w * .4, r * .93), (w * .5, r * .74), (w * .46, r * .58), (w * .30, r * .5), (w * .42, r * .18), (w * .5, 0)]
-        q = s.forg('kerek', p, x, y, z, node=node, axis='x', kind='kerek', seg=20, share='kerek', dens=min(3, .5 / r)); q['rr'] = r; return q
+    def kerek(s, x, y, z, r, w=None, node='gear', felni=.575):   # felni: a felni sugara a kerékéhez képest
+        w = w or r * .55; h = [(.5, 0), (.42, .18), (.30, felni - .075), (.46, felni), (.5, (1.9 * felni + 1.15) / 3), (.4, .93), (.16, 1)]; p = [(-a * w, b * r) for a, b in h] + [(a * w, b * r) for a, b in h[::-1]]
+        q = s.forg('kerek', p, x, y, z, node=node, axis='x', kind='kerek', seg=20, share='kerek', dens=min(3, .5 / r)); q['rr'] = r; q['felni'] = felni; return q
     def legcsavar(s, x, y, z, r, n=3, ch=.16, sp=(.22, .5), szin='dark', hegy='#f0b91e', name=None, spk='paint', hatra=0):
         nd = name or f'prop_{len(s.meta["prop"])}'; s.node[nd] = (x, y, z); s.meta['prop'].append(dict(n=nd, r=r, hatra=hatra)); dz = -1 if not hatra else 1
         if sp: R, L = sp; s.forg('orrkup', [(-dz * -.12 * L, 0), (.12 * L * dz * -1, R * .98), (0, R), (dz * L * .35, R * .9), (dz * L * .7, R * .6), (dz * L * .92, R * .27), (dz * L, 0)][::(1 if dz > 0 else 1)], x, y, z, node=nd, kind=spk, pan=None, share='orrkup', flip=dz < 0)
@@ -242,10 +242,10 @@ def fest(g, liv, SS=4096, koszt=1., kopas=1.):
                 al_ = np.clip(-N[..., 1], 0, 1) * np.clip(.35 + n1 * .3, 0, 1) * .16 * koszt * nu; c = c * (1 - al_[..., None]) + hx('#5a5144') * al_[..., None]
                 ch = sm(n3 * .55 + n2 * .5 + np.clip(gr, 0, 1) * 1.1, 2.55, 2.9) * nu * kopas; c = c * (1 - .7 * ch[..., None]) + hx('#b4b8ba') * .7 * ch[..., None]; me += ch * .5; ro = np.where(nu, np.clip(ro + n2 * .02 + n1 * .02 + st * .25 + l_ * .15, .2, .95), ro)
         elif K == 'kerek':
-            rr = np.hypot(X[..., 1] - g_c(r)[1], X[..., 2] - g_c(r)[2]) / r['rr']; an = np.arctan2(X[..., 1] - g_c(r)[1], X[..., 2] - g_c(r)[2]); ty = sm(rr, .56, .59); stil = r.get('stil'); hub = np.empty((H, W, 3), np.float32); hub[:] = hx({'acel': '#b9bcba', 'alu': '#c9cdd0', 'teher': '#c4c7c5', 'krom': '#d9dcdd', 'traktor': r.get('szin', '#c33')}.get(stil, '#c3c7c5')); hub *= (1 - .45 * sm(rr, .3, .55))[..., None]
+            rr = np.hypot(X[..., 1] - g_c(r)[1], X[..., 2] - g_c(r)[2]) / r['rr']; f_ = r.get('felni', .575); rr = np.where(rr < f_, rr * .575 / f_, .575 + (rr - f_) * .425 / (1 - f_)); an = np.arctan2(X[..., 1] - g_c(r)[1], X[..., 2] - g_c(r)[2]); ty = sm(rr, .56, .59); stil = r.get('stil'); hub = np.empty((H, W, 3), np.float32); hub[:] = hx({'acel': '#b9bcba', 'alu': '#c9cdd0', 'teher': '#c4c7c5', 'krom': '#d9dcdd', 'traktor': r.get('szin', '#c33')}.get(stil, '#c3c7c5')); hub *= (1 - .45 * sm(rr, .3, .55))[..., None]
             if stil == 'alu': sp = np.abs(((an / (2 * np.pi) * 5) % 1) - .5); hole = (rr > .16) & (rr < .53) & (sp < .5 - .055 / np.maximum(rr, .1))
             elif stil == 'teher': hole = (np.abs(rr - .43) < .05) & (np.abs(((an / (2 * np.pi) * 10) % 1) - .5) < .24); b_ = np.hypot(rr - .27, (((an / (2 * np.pi) * 10) % 1) - .5) * 2 * np.pi / 10 * .27) < .02; hub[b_] = hx('#55595b'); hub[rr < .17] = hx('#8b9093')
-            elif stil in ('acel', 'krom'): hole = (np.abs(rr - .45) < .035) & (np.abs(((an / (2 * np.pi) * 12) % 1) - .5) < .2); hub[(rr > .3) & (rr < .33)] *= .6
+            elif stil in ('acel', 'krom'): hole = (np.abs(rr - .45) < .035) & (np.abs(((an / (2 * np.pi) * 12) % 1) - .5) < .2); hub[(rr > .3) & (rr < .33)] *= .6; hub[(rr > .515) & (rr < .53)] *= .7; dt = rr < (.27 if stil == 'krom' else .15); hub[dt] = hx('#e6eaec' if stil == 'krom' else '#33373a')
             elif stil == 'traktor': hole = np.zeros_like(rr, bool); b_ = np.hypot(rr - .3, (((an / (2 * np.pi) * 8) % 1) - .5) * 2 * np.pi / 8 * .3) < .022; hub[b_] = hx('#8f9496'); hub[(rr > .4) & (rr < .42)] *= .6
             else: hole = (np.abs(rr - .38) < .06) & (np.abs((an / (2 * np.pi) * 7) % 1 - .5) < .25)
             hub[hole] = .05; tr = np.empty((H, W, 3), np.float32); tr[:] = hx('#1e1f20'); tr *= (1 + n2 * .1 + .4 * np.exp(-((rr - .78) / .02) ** 2) - .4 * ((np.abs(((u * 40) % 1) - .5) < .12)[None] * (rr > .97)))[..., None]
@@ -254,7 +254,7 @@ def fest(g, liv, SS=4096, koszt=1., kopas=1.):
             c = np.empty((H, W, 3), np.float32); c[:] = hx(SIMA[r['szin']][0]) if r['szin'] in SIMA else hx(r['szin']); c[:, u > .92] = hx(r['hegy']); c[:, (u > .84) & (u < .88)] = hx('#e8e6df') if r['rr'] < 3 else c[:, (u > .84) & (u < .88)]
             e = np.exp(-(np.abs(v - .5) / .04) ** 2)[:, None] * (u > .3); c = c * (1 - .5 * e[..., None]) + .55 * .5 * e[..., None]; c *= (1 + n2 * .04 + n3 * .02)[..., None]; ro = np.full((H, W), .42, np.float32); me = .1 + .5 * e
         else:
-            f = SIMA[K]; c = np.empty((H, W, 3), np.float32); c[:] = hx(f[0]); c *= (1 + n2 * .05 + n3 * .03 - np.clip(n1, 0, 2) * .05)[..., None]; ro = np.clip(np.full((H, W), f[1], np.float32) + n2 * .04, .05, 1); me = np.full((H, W), f[2], np.float32)
+            f = SIMA[K]; c = np.empty((H, W, 3), np.float32); c[:] = hx(f[0]); c *= ((.74 + .30 * sm(u, .30, .75))[None, :] * (1 + .10 * np.sign(np.sin(v * 2 * np.pi * 26)))[:, None])[..., None] if K == 'lencse' else 1; c *= (1 + n2 * .05 + n3 * .03 - np.clip(n1, 0, 2) * .05)[..., None]; ro = np.clip(np.full((H, W), f[1], np.float32) + n2 * .04, .05, 1); me = np.full((H, W), f[2], np.float32)
             if K == 'fuvo': c *= (1 - .25 * (np.abs((v * 14) % 1 - .5) > .46))[:, None, None]; c = c * (1 - .4 * u[None, :, None]) + hx('#2a2624') * .4 * u[None, :, None]
         # környezeti árnyék
         if not r['node'].startswith(('prop', 'rotor', 'tail')) and w * h > 900 and not (r['share'] or '').startswith(('cso', 'kerek', 'agy', 'rendsz')):

@@ -17,6 +17,14 @@ def vonalm(A, B, pts, w=.005):   # töröttvonal távolságmaszk
     m = np.zeros(A.shape, np.float32)
     for (a, b), (c, d) in zip(pts, pts[1:]): l2 = max((c - a) ** 2 + (d - b) ** 2, 1e-9); t = np.clip(((A - a) * (c - a) + (B - b) * (d - b)) / l2, 0, 1); m = np.maximum(m, np.clip(1.5 - np.hypot(A - a - t * (c - a), B - b - t * (d - b)) / w, 0, 1))
     return m
+def uvegfest(rag, m, A, B, p, elol=0):   # üveg: égbolt-tükröződés, mögötte sejthető ülések, kormány
+    P = np.array(p, float); a0, b0 = P.min(0); a1, b1 = P.max(0); h = b1 - b0; t = np.clip((B - b0) / h, 0, 1)[..., None]; c = hx('#0d1519') * (1 - t) + hx('#3d5663') * t; s = np.zeros(A.shape, np.float32)
+    lek = lambda x, y, w, l: np.clip((1 - np.maximum(np.abs(A - x) / w, np.abs(B - y) / l)) * 8, 0, 1)
+    if elol:
+        for x in (-.30 * (a1 - a0), .30 * (a1 - a0)) if a0 < 0 < a1 else ((a0 + a1) / 2,): s = np.maximum(s, np.maximum(lek(x, b0 + h * .22, (a1 - a0) * .14, h * .38), lek(x, b0 + h * .72, (a1 - a0) * .07, h * .12)))
+        if a0 < 0: x = -.30 * (a1 - a0) if a1 > 0 else (a0 + a1) / 2; d = np.hypot(A - x, (B - b0 - h * .02) * 1.25); s = np.maximum(s, np.clip(1.5 - np.abs(d - h * .36) / (h * .035), 0, 1))
+    elif a1 - a0 > .3: w = min(.12, (a1 - a0) * .2); x = a1 - w * 1.5; s = np.maximum(lek(x + (B - b0) * .15, b0 + h * .2, w, h * .42), lek(x + h * .15, b0 + h * .76, w * .6, h * .12))
+    c = c * (1 - s[..., None] * .8) + hx('#06090b') * s[..., None] * .8; f = np.clip(1 - np.abs((A - a0) - (B - b0) * .55 - (a1 - a0) * .42) / ((a1 - a0) * .09 + .01), 0, 1) * .16; c = c + hx('#a9c3d0') * f[..., None]; rag(m, c, .05, .2)
 class Auto(Gep):
     def __init__(s, nev, **k): super().__init__(nev, k); s.kk = []; s.testek = []; s.lampak = dict(elso=[], hatso=[], index=[])
     # keresztmetszetsor: a paraméterek (z, érték) töröttvonalak
@@ -92,7 +100,7 @@ class Auto(Gep):
             rr, ww, n = (r0 or r, w0 or w, nyt0 or nyt) if i == 0 else (r, w, nyt)
             for sd in (-1, 1):
                 for dx in ((-.54 * ww, .54 * ww) if i in iker else (0,)):
-                    nd = f'k{len(s.kk)}'; x = sd * (n / 2 - (dx if dx else 0) * -1); x = sd * n / 2 + dx; s.node[nd] = (x, rr, z); q = s.kerek(x, rr, z, rr, ww, node=nd); q['stil'] = stil; q['szin'] = szin; q['share'] = f'kerek{stil}{rr:.2f}'
+                    nd = f'k{len(s.kk)}'; x = sd * (n / 2 - (dx if dx else 0) * -1); x = sd * n / 2 + dx; s.node[nd] = (x, rr, z); q = s.kerek(x, rr, z, rr, ww, node=nd, felni=dict(acel=.64, krom=.64, alu=.70, teher=.60).get(stil, .575)); q['stil'] = stil; q['szin'] = szin; q['share'] = f'kerek{stil}{rr:.2f}'
                     if stil == 'traktor':
                         for k in range(22):
                             a = k / 22 * 2 * np.pi; b = a + .16
@@ -102,12 +110,39 @@ class Auto(Gep):
         q = s.forg('dark', [(-x1, 0), (-x1, ra * .985), (x1, ra * .985), (x1, 0)], 0, r, zw, axis='x', kind='dark', pan=None, share='cso_dark', seg=26); q['P'][..., 1] = np.maximum(q['P'][..., 1], y0)
     def sarvedo(s, z, r, x, w, a0=8, a1=172, ra=1.16, kind='muanyag', name=None, h=.03):
         for sd in (1, -1): s.cs([[sd * x, r + math.sin(a) * r * ra, z - math.cos(a) * r * ra] for a in np.radians(np.linspace(a0, a1, 15))], w, h, kind, name=name, seg=8, p=6)
+    def racsgeo(s, racs):   # valódi, térbeli hűtőrács: lamellák és keret a karosszéria felületén
+        KI = {'#c9cdd0': 'krom', '#d6dadc': 'krom', '#8a9196': 'acel', '#b9c0c5': 'acel', '#aab1b6': 'acel', '#6f777c': 'szurke', '#e5b21d': 'sargafem'}
+        for pts, st, col in racs:
+            kd = KI.get(col, 'muanyag'); P = np.array(pts, float); (x0, y0), (x1, y1) = P.min(0), P.max(0); E = list(zip(P, np.roll(P, -1, 0))); fz = lambda x, y: s.vet(float(x), float(y), 'z-', 0)
+            def met(t, ax):   # a sokszög metszéspontjai egy vízszintes / függőleges vonallal
+                r = [a[1 - ax] + (b[1 - ax] - a[1 - ax]) * (t - a[ax]) / (b[ax] - a[ax]) for a, b in E if (a[ax] - t) * (b[ax] - t) < 0]; return (min(r), max(r)) if len(r) > 1 else None
+            a = abs(st); lo, hi = (y0, y1) if st > 0 else (x0, x1); n = max(1, int(round((hi - lo) / a)))
+            for i in range(n):
+                t = lo + (i + .5) * (hi - lo) / n + 1e-5; m = met(t, 1 if st > 0 else 0)
+                if not m or m[1] - m[0] < .05: continue
+                Q = [(x, t) for x in np.linspace(*m, 5)] if st > 0 else [(t, y) for y in np.linspace(*m, 4)]; s.cs([[x, y, fz(x, y) - .010] for x, y in Q], .030 if st > 0 else a * .42, a * .40 if st > 0 else .030, kd, seg=6, p=4)
+            K = [tuple(lerp(p, q, t)) for p, q in E for t in (0, .25, .5, .75)]; K.append(K[0]); s.cs([[x, y, fz(x, y) - .006] for x, y in K], .022, .022, 'krom' if kd in ('krom', 'acel') else 'muanyag', seg=6)
+    def ivek(s, T, r, d=.022, name='ivl'):   # peremezett kerékív
+        for z in T:
+            for sd in (1, -1):
+                Q = []
+                for t in np.linspace(.14, math.pi - .14, 17):
+                    zz, y = z + math.cos(t) * (r + d * .45), s.kerekR + math.sin(t) * (r + d * .45); x = s.vet(zz, y, 'x+', 0); Q.append([sd * x, y, zz])
+                if min(abs(q[0]) for q in Q) > .3: s.cs(Q, d, d, 'paint', name=name, seg=6)
+    def hatlap(s, x, y0, y1, z=None, x1=None):   # sima, illesztett hátfal
+        z = s.vet(.2, (y0 + y1) / 2, 'z+', 0) + .012 if z is None else z; P = np.array([[[-x, lerp(y0, y1, t), z], [x, lerp(y0, y1, t), z]] for t in np.linspace(0, 1, 5)]); P[:, 0, 0] = -np.linspace(x, x1 or x, 5); P[:, 1, 0] = -P[:, 0, 0]; s.grid('hatlap', 'test', P, y1 - y0, 2 * x, kind='paint', N=np.tile([0, 0, 1.], (5, 2, 1)))
+    def terelo(s, z1, y0, y1, l=.34):   # a fülke síkját folytató oldalterelő
+        Y = np.linspace(y0, y1, 9)
+        for sd in (1, -1):
+            X = np.array([s.vet(z1 - .14, float(y), 'x+', 1.2) for y in Y])
+            s.cs([[sd * (x - .016), y, z1 + l / 2 - .07] for x, y in zip(X, Y)], .032, l + .12, 'paint', name='hatlap', seg=24, p=14)
+            s.cs([[sd * (x - .015), y, z1 + l] for x, y in zip(X, Y)], .035, .035, 'gumi', seg=6)
     def rendszam(s, t, y0, y1, z0=None, z1=None):
         k = szoveg(t, '#15181c', FB, 160); im = np.ones((200, 900, 4), np.float32); im[..., :3] = hx('#f1f0ea'); im[:, :70, :3] = hx('#2a4fa0'); kk = cv2.resize(k, (int(k.shape[1] * 150 / k.shape[0]), 150)); x = 70 + (830 - kk.shape[1]) // 2; x = max(x, 80); kk = kk[:, :900 - x]; a = kk[..., 3:]; im[25:175, x:x + kk.shape[1], :3] = im[25:175, x:x + kk.shape[1], :3] * (1 - a) + kk[..., :3] * a; im[:8, :, :3] = im[-8:, :, :3] = im[:, :8, :3] = im[:, -8:, :3] = .1
         s.rsz = im
         for y, sg, z in ((y0, -1, z0), (y1, 1, z1)):
             if y is None: continue
-            z = s.vet(0, y, 'z-' if sg < 0 else 'z+', 0) if z is None else z; x = np.array([-.26, .26]) * (-sg); Q = np.array([[[-x[0] * 1, y + .055, z + sg * .02], [-x[0], y - .055, z + sg * .02]], [[-x[1], y + .055, z + sg * .02], [-x[1], y - .055, z + sg * .02]]]); s.grid('rendszam', 'test', Q, .52 * 1.6, .11 * 1.6, kind='paint', N=np.tile([0, 0, float(sg)], (2, 2, 1)), share='rendszam')['kep'] = im
+            z = s.vet(0, y, 'z-' if sg < 0 else 'z+', 0) + sg * .04 if z is None else z; x = np.array([-.26, .26]) * (-sg); Q = np.array([[[-x[0] * 1, y + .055, z + sg * .02], [-x[0], y - .055, z + sg * .02]], [[-x[1], y + .055, z + sg * .02], [-x[1], y - .055, z + sg * .02]]]); s.grid('rendszam', 'test', Q, .52 * 1.6, .11 * 1.6, kind='paint', N=np.tile([0, 0, float(sg)], (2, 2, 1)), share='rendszam')['kep'] = im
     def tukor(s, z, y, x, nagy=0, kind='muanyag'):
         for sd in (1, -1):
             if nagy: s.cs([[sd * (x - .05), y + .3, z + .05], [sd * (x + .16), y + .28, z - .06], [sd * (x + .16), y - .28, z - .06], [sd * (x - .05), y - .3, z + .05]], .025, .025, 'muanyag'); s.dob([sd * (x + .17), y, z - .06], [.2, .5, .07], kind); s.dob([sd * (x + .17), y, z - .022], [.17, .45, .012], 'krom')
@@ -117,6 +152,7 @@ class Auto(Gep):
         def L(X, Y, Z, NX, NY, NZ, n):
             if n == 'rendszam':
                 im = s.rsz; h, w = X.shape; return cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA)[..., :3], None, None
+            if getattr(s, 'q', None) is not None and s.q.shape != X.shape: s.q = None
             return liv(X, Y, Z, NX, NY, NZ, n)
         tex = fest(s, L, koszt=s.koszt, kopas=.25); P = np.concatenate([r['P'].reshape(-1, 3) for r in s.R]); B = np.concatenate([r['P'].reshape(-1, 3) for r in s.R if r['node'] == 'test']); t = s.teng; mn, mx = P.min(0), P.max(0); kast = np.concatenate([r['P'].reshape(-1, 3) for r in s.testek]) if s.testek else B
         ex = dict(hossz=round(float(mx[2] - mn[2]), 3), szel=round(float(np.ptp(kast[:, 0])), 3), mag=round(float(mx[1]), 3), eleje=round(float(B[:, 2].min()), 3), vege=round(float(B[:, 2].max()), 3), tengelyek=[round(float(a), 3) for a in t], kerekek=s.kk, tengelytav=round(float((t[1] if len(t) == 2 else t[0] if len(t) < 2 else (t[1] + t[2]) / 2) - t[0]), 3), nyomtav=s.nyt, kerekR=s.kerekR, lampak=s.lampak)
