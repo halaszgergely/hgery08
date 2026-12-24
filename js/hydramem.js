@@ -24,7 +24,11 @@ export function kulcsokMind(text) {
 /* egy emlék összes kulcsszava: a tárolt lista 60-nál megáll, a hosszú emlékek végét a szövegből pótoljuk */
 const teljesKw = new WeakMap();
 const emKw = m => { if (m.kw?.length && m.kw.length < 60) return m.kw; let x = teljesKw.get(m); if (!x || x.t !== m.text) teljesKw.set(m, x = { t: m.text, l: [...new Set([...(m.kw || []), ...kulcsokMind(m.text)])] }); return x.l; };
-export const pontok = m => { let fel = 0, le = 0; for (const x of Object.values(m.v || {})) x > 0 ? fel++ : le++; return { fel, le }; };
+/* a valódi szavazatok; a pontok() a moderátor kézi népszerűségét (np) adja vissza, ha van – a rangsor és a Háló ezzel számol */
+export const NP_MAX = 20;
+export const npVan = m => Number.isInteger(m.np);
+export const pontok = m => npVan(m) ? { fel: Math.max(0, m.np), le: Math.max(0, -m.np) } : szavazatok(m);
+export const szavazatok = m => { let fel = 0, le = 0; for (const x of Object.values(m.v || {})) x > 0 ? fel++ : le++; return { fel, le }; };
 /* a szavazatok súlya: szavazat nélkül 1, csupa like ~1,6, csupa dislike ~0,4; erősen leszavazott emlék nem kerül elő */
 const suly = m => { const { fel, le } = pontok(m); return 0.4 + 1.2 * (fel + 1) / (fel + le + 2); };
 export const kiesett = m => { const { fel, le } = pontok(m); return le - fel >= 3; };
@@ -45,6 +49,22 @@ export function kotMax(n, m) {
   if ((m.uses || 0) >= 20) x *= 1.25;
   return Math.min(KOT_FELSO, Math.round(x));
 }
+/* ---------- kézi háló-szövés (moderátorok) ----------
+   kk: { másik emlék id: erősség } a két emlék közül a kisebb azonosítójún; 0 = szétválasztva. A tanult kötéseket (k) nem írja át, csak
+   felülírja: a tanulás nem erősíti, nem gyengíti és nem hozza vissza; „Auto”-ra állítva újra a tanult érték él.
+   Beolvasáskor kerül a k-ba (mindkét irányban), a tanult érték a kAuto-ban marad; kez: { másik id: kézi erősség } */
+export function keziKotesek(l) {
+  const ids = new Set(l.map(m => m.id)), K = new Map(), tesz = (a, b, w) => { (K.get(a) || K.set(a, {}).get(a))[b] = w; };
+  for (const m of l) for (const [o, w] of Object.entries(m.kk || {})) if (ids.has(o) && o !== m.id && typeof w === 'number') { const x = Math.max(0, Math.min(1, w)); tesz(m.id, o, x); tesz(o, m.id, x); }
+  return l.map(m => { const z = K.get(m.id); if (!z) return m.kez ? { ...m, k: m.kAuto || {}, kAuto: undefined, kez: undefined } : m; const auto = m.kAuto || m.k || {}, k = { ...auto }; for (const [o, w] of Object.entries(z)) if (w > 0) k[o] = w; else delete k[o]; return { ...m, k, kAuto: auto, kez: z }; });
+}
+/* a két emlék közül melyiken tároljuk: [hol, másik] */
+export const kotHely = (a, b) => a < b ? [a, b] : [b, a];
+const keziJel = (FB, me) => ['keziBy', me.uid, 'keziNev', String(me.name || '').slice(0, 40), 'keziAt', FB.serverTimestamp()];
+export function kotesIr(FB, db, a, b, w, me) {   // w: 0,1–1 erősség · 0 szétválasztás · null: vissza a tanultra
+  const [h, m] = kotHely(a, b); return gyorsIr(FB.updateDoc(FB.doc(db, COLL, h), new FB.FieldPath('kk', m), w == null ? FB.deleteField() : +w.toFixed(2), ...keziJel(FB, me)));
+}
+export function nepIr(FB, db, id, v, me) { return gyorsIr(FB.updateDoc(FB.doc(db, COLL, id), 'np', v == null ? FB.deleteField() : Math.max(-NP_MAX, Math.min(NP_MAX, Math.round(v))), ...keziJel(FB, me))); }
 export function szomszedsag(mems) {
   const ids = new Set(mems.map(m => m.id)), adj = new Map(mems.map(m => [m.id, new Map()]));
   for (const m of mems) for (const [o, w] of Object.entries(m.k || {})) {
@@ -222,11 +242,11 @@ export async function urit() {
     for (const id of ids) {
       const m = mems.get(id); if (!m) continue;   // közben törölték
       const k = {};
-      for (const [o, w] of Object.entries(m.k || {})) if (mems.has(o)) k[o] = w * 0.98;
+      for (const [o, w] of Object.entries(m.kAuto || m.k || {})) if (mems.has(o)) k[o] = w * 0.98;   // a kézi kötések nem számítanak bele a tanulásba
       for (const [o, d] of kk.get(id) || []) if (mems.has(o)) k[o] = Math.max(0, Math.min(1, (k[o] || 0) + d));
       const friss = kk.get(id) || new Map();
       const uj = Object.fromEntries(Object.entries(k).filter(([o, w]) => w >= KOT_MIN || (friss.get(o) > 0 && w >= 0.05)).sort((a, b) => b[1] - a[1]).slice(0, kotMax(mems.size, m)).map(([o, w]) => [o, +w.toFixed(3)]));
-      try { await iro(id, { k: uj, uses: Math.min(50, uses.get(id) || 0) }); m.k = uj; }
+      try { await iro(id, { k: uj, uses: Math.min(50, uses.get(id) || 0) }); if (m.kAuto) m.kAuto = uj; else m.k = uj; }
       catch (e) { console.warn('hydramem feltöltés', id, e); }
     }
   } finally { urul = false; }
@@ -645,10 +665,10 @@ export function tisztaSzoveg(text, nevek = null, szerzo = '') {
 const EN_RE = /(?<!\p{L})(?:én|nekem|engem|velem|tőlem|rólam|hozzám|nálam|szerintem|enyém|vagyok|voltam|leszek|szeretek|szeretem|imádom|utálom|lakom|élek|dolgozom|játszom|akarok|szeretnék|tudok|kedvencem|kedvenc \p{L}+m)(?!\p{L})/iu;
 export function tisztit(l) {
   const nevek = new Set(l.map(m => ekezet(m.nev || '').trim()).filter(Boolean));
-  return l.map(m => {
+  return keziKotesek(l.map(m => {
     const t = tisztaSzoveg(m.text, nevek, m.nev), sz = m.src === 'kert' && !!m.nev && EN_RE.test(t); if (t === m.text && !sz) return m;
     return { ...m, nyers: m.nyers ?? m.text, text: t, kw: [...new Set([...(sz ? kulcsok(m.nev) : []), ...kulcsok(t)])], ...(sz ? { szemelyes: true } : {}) };
-  });
+  }));
 }
 /* így olvassa az AI: csak az első személyű emléknél írja oda, ki mondta */
 export const aiSzoveg = m => m.szemelyes ? `${m.nev} mondta magáról: ${m.text}` : String(m.text);
