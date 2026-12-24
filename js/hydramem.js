@@ -169,6 +169,7 @@ export function valaszhoz(mems, text, o = {}) {
 export const tudat = n => `Van egy közös emlékezeted (a Hydra, a Harmat és Neptun közösen gyűjti; most ${n} emlék van benne).`;
 /* új emlék kezdő kötései: a hasonló kulcsszavú emlékekhez gyenge, az ugyanabban a beszélgetésben felhasználtakhoz erősebb */
 export function kezdoKotesek(mems, text, hasznaltIds = []) {
+  text = tisztaSzoveg(text);   // ugyanattól a felhasználótól jött emlékek ne kötődjenek össze pusztán a nevük miatt
   const a = new Set(kulcsok(text)), k = {};
   for (const m of mems) {
     const b = new Set(m.kw || kulcsok(m.text)); let x = 0; for (const s of a) if (b.has(s)) x++;
@@ -591,6 +592,7 @@ export function rovidit(s, max = 120) {
 export const kertCsak = (text, elozo) => !!kertEmlek(text, elozo) && !/\?/.test(String(text || ''));
 /* már van ilyen emlék? (a kulcsszavak nagyrészt egyeznek) */
 export function vanMar(mems, text) {
+  text = tisztaSzoveg(text);
   const a = new Set(kulcsok(text)); if (!a.size) return true;
   return mems.some(m => { const b = new Set(m.kw || kulcsok(m.text)); let k = 0; for (const x of a) if (b.has(x)) k++; return k / Math.max(a.size, b.size) >= 0.7; });
 }
@@ -625,9 +627,34 @@ const COLL = 'hydramem';
 // a máshová beolvadt (olvadt) emlékek nem látszanak és nem használódnak; a moderátorok a duplikátumkeresővel törölhetik őket
 let OLVADT = [];
 export const olvadtak = () => OLVADT;
+/* az emlék elejéről lekerül a „Név:” (aki mondta) és a „jegyezd meg:” – beolvasáskor, így se az AI, se a kereső, se a témák nem látják.
+   Az eredeti a „nyers” mezőben marad (a tárolt szöveg nem változik); hogy ki mondta, azt a nev mező őrzi. */
+const NEV_ELO = /^([^:„"“”\n]{1,40}):\s*/, IDEZ = /^[„"“]([\s\S]*)[”"“]\.?$/;
+export function tisztaSzoveg(text, nevek = null, szerzo = '') {
+  let t = elotagNelkul(String(text || '')).trim();
+  for (let i = 0; i < 3; i++) {
+    const m = t.match(NEV_ELO); if (!m) break;
+    const r = t.slice(m[0].length), q = r.match(IDEZ);
+    // aki mondta: a szerző neve, vagy „Név: „idézet””; más neve idézet nélkül a tartalom része („Levi: szereti a teát”), ahogy a „Helyszín: …” is
+    const n = ekezet(m[1]).trim(); if (!((szerzo && n === ekezet(szerzo).trim()) || (q && (!nevek || nevek.has(n))))) break;
+    const u = elotagNelkul(q ? q[1] : r).trim(); if (u.length < 3) break; t = u;
+  }
+  return t === String(text || '') ? t : t.charAt(0).toUpperCase() + t.slice(1);
+}
+/* első személyű, kérésre megjegyzett emlék („a kedvenc játékom…”): név nélkül nem derülne ki, kiről szól */
+const EN_RE = /(?<!\p{L})(?:én|nekem|engem|velem|tőlem|rólam|hozzám|nálam|szerintem|enyém|vagyok|voltam|leszek|szeretek|szeretem|imádom|utálom|lakom|élek|dolgozom|játszom|akarok|szeretnék|tudok|kedvencem|kedvenc \p{L}+m)(?!\p{L})/iu;
+export function tisztit(l) {
+  const nevek = new Set(l.map(m => ekezet(m.nev || '').trim()).filter(Boolean));
+  return l.map(m => {
+    const t = tisztaSzoveg(m.text, nevek, m.nev), sz = m.src === 'kert' && !!m.nev && EN_RE.test(t); if (t === m.text && !sz) return m;
+    return { ...m, nyers: m.nyers ?? m.text, text: t, kw: [...new Set([...(sz ? kulcsok(m.nev) : []), ...kulcsok(t)])], ...(sz ? { szemelyes: true } : {}) };
+  });
+}
+/* így olvassa az AI: csak az első személyű emléknél írja oda, ki mondta */
+export const aiSzoveg = m => m.szemelyes ? `${m.nev} mondta magáról: ${m.text}` : String(m.text);
 export function figyel(FB, db, cb) {
   return FB.onSnapshot(FB.query(FB.collection(db, COLL), FB.orderBy('at', 'desc'), FB.limit(1000)),
-    s => { const l = s.docs.map(d => { const x = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, ...x, atMs: x.at?.toMillis?.() || Date.now() }; }); OLVADT = l.filter(m => m.olvadt); cb(l.filter(m => !m.olvadt)); },
+    s => { const l = s.docs.map(d => { const x = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, ...x, atMs: x.at?.toMillis?.() || Date.now() }; }); OLVADT = l.filter(m => m.olvadt); cb(tisztit(l.filter(m => !m.olvadt))); },
     e => { console.warn('hydramem', e); cb(null); });
 }
 const adat = (FB, d, text) => ({ text, kw: kulcsok(text), by: d.by, nev: String(d.nev || '').slice(0, 40), src: d.src === 'kert' ? 'kert' : 'auto',
@@ -659,13 +686,13 @@ export function hasonlok(mems, text, n = 3, min = 0.25) {
 }
 export async function felulir(FB, db, m, uj, uid) {
   const text = szoKorlat(uj).slice(0, 2400); if (text.length < 8) return false;
-  await gyorsIr(FB.updateDoc(FB.doc(db, COLL, m.id), { text, kw: kulcsok(text), elozo: String(m.text).slice(0, 2400), atirta: uid, atirtaAt: FB.serverTimestamp() }));
+  await gyorsIr(FB.updateDoc(FB.doc(db, COLL, m.id), { text, kw: kulcsok(text), elozo: String(m.nyers ?? m.text).slice(0, 2400), atirta: uid, atirtaAt: FB.serverTimestamp() }));
   return true;
 }
 export async function osszevonAI(FB, db, cel, tobbi, uj, uid) {
   const text = szoKorlat(uj).slice(0, 2400); if (text.length < 8) return false;
   const { k } = osszevonAdat(cel, tobbi), b = FB.writeBatch(db);
-  b.update(FB.doc(db, COLL, cel.id), { text, kw: kulcsok(text), k, elozo: String(cel.text).slice(0, 2400), atirta: uid, atirtaAt: FB.serverTimestamp() });
+  b.update(FB.doc(db, COLL, cel.id), { text, kw: kulcsok(text), k, elozo: String(cel.nyers ?? cel.text).slice(0, 2400), atirta: uid, atirtaAt: FB.serverTimestamp() });
   for (const t of tobbi) b.update(FB.doc(db, COLL, t.id), { olvadt: cel.id, atirta: uid, atirtaAt: FB.serverTimestamp() });
   await gyorsIr(b.commit()); return true;
 }
@@ -765,7 +792,7 @@ export function lapKw(lap) {
 }
 /* a lap forrásának „ujjlenyomata”: ha a téma emlékei változnak, a lap elavult */
 // a 1200 karakternél hosszabb emlékeket a régi lapírás levágta: az ilyet tartalmazó lapok (csak azok) egyszer újraíródnak
-export const lapHash = l => String(hasit(l.map(m => m.id + ':' + String(m.text).length).sort().join('|') + (l.some(m => String(m.text).length > 1200) ? '|teljes' : '')));
+export const lapHash = l => String(hasit(l.map(m => m.id + ':' + String(m.nyers ?? m.text).length).sort().join('|') + (l.some(m => String(m.nyers ?? m.text).length > 1200) ? '|teljes' : '')));
 /* melyik laphoz tartozik egy téma (a forrás-emlékek átfedése alapján; a kézi halmaznál az azonosító dönt) */
 export function lapTemahoz(lapok, t) {
   if (t.kezi && t.id) { const x = lapok.find(l => l.halmaz === t.id); if (x) return x; }
@@ -904,6 +931,32 @@ export function kivonat(text, Q, max) {
   if (!kell.size) return P.sort((a, b) => b.p - a.p || a.i - b.i)[0].t.slice(0, max - 1) + '…';
   let ki = '', el = -1; for (const x of P) if (kell.has(x.i)) { ki += (x.i > el + 1 ? (ki ? ' […] ' : '[…] ') : ki ? ' ' : '') + x.t; el = x.i; }
   return ki.slice(0, max);
+}
+/* ---------- note: a hosszú emlékek rövid kivonata ----------
+   A közös gépek Hydrája írja (vagy kézzel a moderátor – azt a gép nem írja felül). noteH: a szöveg ujjlenyomata; ha a szöveg azóta
+   változott, a note elavult: válaszhoz nem használjuk, a gép által írtat a közös gépek újraírják. Az eredeti emlék sosem változik. */
+export const NOTE_MIN = 700, NOTE_MAX = 800;
+export const noteHash = t => hasit(String(t || '')).toString(36);
+export const noteFriss = m => !!m.note && m.noteH === noteHash(m.text);
+export const noteKell = m => !m.olvadt && String(m.text || '').length >= NOTE_MIN && !m.noteKezi && !noteFriss(m);
+/* a modell szövegéből: csak a forrással igazolható mondatok, legfeljebb ~500 karakter */
+export function noteSzur(raw, text) {
+  let ki = ''; for (const s of ismetlesVag(String(raw || '').replace(/^\s*(?:[-•#*]+|kivonat:)\s*/gim, '')).split(/(?<=[.!?])\s+|\n+/)) { const x = s.trim(); if (!x || !forrasban(x, text)) continue; if (ki && ki.length + x.length > 500) break; ki += (ki ? ' ' : '') + x; }
+  return ki.length >= 20 && ki.length <= NOTE_MAX && ki.length < String(text).length * 0.75 ? ki : '';
+}
+/* az olvasandó szövegek: kevés szövegnél, összefoglalónál és mély gondolkodásnál (teljes) minden emlék egészben; különben a hosszúakból
+   a note + a kérdéshez illő részletek (így ami a note-ból kimaradt, az is megvan, ha arról kérdeznek) */
+export function olvasnivalo(used, kerdes, o = {}) {
+  const T = used.map(aiSzoveg); if (o.teljes || T.reduce((s, t) => s + t.length, 0) <= (o.keves ?? 5200)) return { lista: T, rovid: 0 };
+  const Q = kulcsok(kerdes); let rovid = 0;
+  const lista = used.map((m, i) => {
+    if (T[i].length < NOTE_MIN || !noteFriss(m)) return T[i];
+    const db = T[i].split(/(?<=[.!?…])\s+/).filter(s => { const k = new Set(kulcsokMind(s)); return Q.some(q => egyezik(q, k)); }), v = [];
+    let n = 0; for (const s of db) { if (n + s.length > 700) return T[i]; if (!m.note.includes(s)) { v.push(s); n += s.length; } }   // ha túl sok része ide illik, inkább az egészet
+    const r = (m.szemelyes ? `${m.nev} mondta magáról: ` : '') + m.note + (v.length ? ' Részletek: ' + v.join(' […] ') : ''); if (r.length > T[i].length * 0.8) return T[i];
+    rovid++; return r;
+  });
+  return { lista, rovid };
 }
 /* a válaszhoz: a legjobban illő lapok fejezetei (összefoglaló kérdésnél a teljes lap sorrendben), a megadott karakterkeretig.
    Vissza: { blokk, fedett: Set(emlékazonosítók, amiket a lapok már tartalmaznak), nevek } */

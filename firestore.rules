@@ -591,6 +591,13 @@ service cloud.firestore {
         && request.resource.data.kw is list && request.resource.data.kw.size() <= 60
         && request.resource.data.get('k', {}) is map && request.resource.data.get('k', {}).size() <= 600
         && request.resource.data.get('v', {}) is map && request.resource.data.get('uses', 0) is int;
+      // note: a hosszú emlékek rövid kivonata – a közös gépek (béta) írják; a moderátor által írt (noteKezi) jegyzetet a gép nem írhatja felül
+      allow update: if changed().hasOnly(['note', 'noteH', 'noteBy', 'noteKezi'])
+        && request.resource.data.note is string && request.resource.data.note.size() <= 800
+        && request.resource.data.noteH is string && request.resource.data.noteH.size() <= 20
+        && request.resource.data.noteBy == request.auth.uid
+        && (((perm('moderate') || hydraAdmin()) && request.resource.data.get('noteKezi', false) is bool)
+          || (betaGep() && resource.data.get('noteKezi', false) == false && request.resource.data.get('noteKezi', false) == false));
       allow delete: if perm('moderate') || hydraAdmin();
     }
     // közös gépek (js/hydrakozos.js): a béta tesztelők megoszthatják a gépüket – jelenlét (hydragep) + kérés-sor (hydrareq).
