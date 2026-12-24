@@ -506,6 +506,12 @@ export async function emlekekSzovegbol(szoveg, o = {}) {
   };
   try { return o.zar === false ? await fut() : await kizar(fut); } catch (e) { console.warn('Hydra – emlékek szövegből:', e); return []; }
 }
+/* note: egy hosszú emlék rövid kivonata (a közös gépek írják) */
+export async function noteIr(text, o = {}) {
+  const u = `Emlék:\n${String(text).replace(/\s+/g, ' ')}\n\nÍrd le a lényegét 2–4 rövid mondatban, legfeljebb 60 szóban. A legfontosabb nevek, helyek, évszámok és események maradjanak benne, pontosan úgy, ahogy az emlékben szerepelnek. Csak a kivonatot írd, bevezető nélkül.`;
+  const fut = async () => koztes(o.m || await modell(o.prog, 'hydra'), 'Hosszú emlékek lényegét foglalod össze röviden. Csak azt írod le, ami az emlékben benne van – semmit nem találsz ki.', u, 220);
+  return o.zar === false ? fut() : kizar(fut);
+}
 /* témalap írása a téma emlékeiből, kötegekben (a Neptun hídja üzenetenként ~4000 karaktert fogad, ezért ~3000 karakteres kötegek).
    o.kuld(system, user) → szöveg: egyedi küldő (pl. Neptun); különben a helyi modell (o.m vagy a közös példány). Vissza: nyers „## Cím” szöveg */
 export async function lapIr(tema, emlekek, o = {}) {
