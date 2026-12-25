@@ -537,6 +537,30 @@ export async function lapIr(tema, emlekek, o = {}) {
   }
   return ki.join('\n\n');
 }
+/* 👥 adatlapok: nevek besorolása (ember / karakter / más). l: [{ nev, pelda }] → ['e' | 'k' | 'm' | ''] */
+export async function nevBesorol(l, o = {}) {
+  const u = `Nevek és egy-egy mondat, amiben szerepelnek:\n${l.map((x, i) => `${i + 1}. ${x.nev} – „${x.pelda}”`).join('\n')}\n\nMindegyikről döntsd el, mi ő:\nEMBER = valódi személy (például a közösség tagja)\nKARAKTER = kitalált vagy történelmi szereplő, uralkodó, hős, játékbeli alak, megszemélyesített lény\nMÁS = minden egyéb: hely, ország, nép, hajó, játék, oldal, szervezet, tárgy, esemény, köznév\nSoronként csak ennyit írj: sorszám: EMBER vagy KARAKTER vagy MÁS`;
+  const fut = async () => koztes(o.m || await modell(o.prog, 'hydra'), 'Neveket sorolsz be. Szigorúan a megadott formában válaszolsz.', u, 12 * l.length + 20);
+  const t = await (o.zar === false ? fut() : kizar(fut)), ki = l.map(() => '');
+  for (const m of t.matchAll(/^\D{0,3}(\d+)\D[^\n]*?(EMBER|KARAKTER|M[ÁA]S)/gimu)) { const i = +m[1] - 1; if (i in ki && !ki[i]) ki[i] = /^e/i.test(m[2]) ? 'e' : /^k/i.test(m[2]) ? 'k' : 'm'; }
+  return ki;
+}
+/* 👥 egy ember / karakter adatlapja az emlékeiből, kötegekben. Vissza: nyers „## Mező” szöveg */
+export async function adatIr(nev, fajta, emlekek, o = {}) {
+  const SYS = 'Egy közösségi tudásbázis személyi adatlapjait vezeted. Csak azt írod le, ami a kapott emlékekben ténylegesen benne van – semmit nem találsz ki. Magyarul, tömören, tárgyilagosan, harmadik személyben.';
+  const kotegek = [], ki = []; let k = [], n = 0;
+  for (const s of emlekek.flatMap(t => emlekDarabok(t, 2700))) { if (k.length && n + s.length > 2800) { kotegek.push(k); k = []; n = 0; } k.push(s); n += s.length; }
+  if (k.length) kotegek.push(k);
+  for (let i = 0; i < kotegek.length; i++) {
+    if (o.megall?.()) return '';
+    const u = `${fajta === 'karakter' ? 'Karakter' : 'Ember'}: ${nev}\nEmlékek:\n${kotegek[i].map(s => '- ' + s).join('\n')}\n\nTöltsd ki ${nev} adatlapját ezekből. Csak róla írj; ha egy mondat másról szól, hagyd ki, és ne tulajdoníts neki olyat, amit más tett. Használd ezeket a mezőket (amelyikhez nincs adat, azt hagyd el):\n`
+      + (i ? '' : `## Kicsoda\n(egy-két mondat: ki ő, mi a szerepe)\n`) + '## Kapcsolatok\n(kikhez hogyan kötődik)\n## Jellemzők\n(tulajdonságok, vélemények, kedvencek, képességek)\n## Történet\n(mi történt vele, időrendben)\n'
+      + 'Minden név, szám és dátum pontosan úgy maradjon, ahogy az emlékekben. Lakcímet, elérhetőséget és egészségügyi adatot ne írj. Ha két emlék ellentmond egymásnak, írd le mindkét változatot.';
+    const fut = async () => { const m = o.m || await modell(o.prog, 'hydra'); const r = await m.createChatCompletion({ messages: [{ role: 'system', content: SYS }, { role: 'user', content: u }], max_tokens: 900, temperature: 0, frequency_penalty: 0.4 }); return gondolatNelkul(r?.choices?.[0]?.message?.content || ''); };
+    ki.push(await (o.zar === false ? fut() : kizar(fut)));
+  }
+  return ki.join('\n\n');
+}
 export async function emlekKivon(nev, kerdes, valasz, m = null, o = {}) {
   if (!m && !w) return '';
   const u = `Beszélgetés:\n${nev}: ${String(kerdes).replace(/@Hydra\b/gi, '').slice(0, 600)}\nHydra: ${String(valasz).slice(0, 600)}\n\n`

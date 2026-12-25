@@ -613,7 +613,7 @@ service cloud.firestore {
     match /hydracfg/{id} {
       allow read: if signedIn();
       // lapkeres: a moderátorok által kért témalapok – a közös gépek (béta) veszik le, amit megírtak
-      allow write: if perm('moderate') || hydraAdmin() || (id == 'lapkeres' && betaGep());
+      allow write: if perm('moderate') || hydraAdmin() || (id in ['lapkeres', 'adatnev'] && betaGep());   // adatnev: a nevek besorolása (ember / karakter / más)
     }
     match /hydragep/{uid} {
       allow read: if signedIn();
@@ -640,6 +640,21 @@ service cloud.firestore {
     }
     // kézi emlékhalmazok: a moderátorok hozzák létre (név, kulcsszavak, prioritás 1–5); az emlékeket a kliens sorolja be
     // témalapok: témánként egy közös, fejezetekre bontott összefoglaló (csak a gépek Hydrája írja – a Neptun nem; kézzel szerkeszthető)
+    // 👥 adatlapok: egy ember / karakter – a közös gépek (béta) és a moderátorok írják, a Neptun nem
+    match /hydraadat/{id} {
+      allow read: if signedIn();
+      allow create, update: if (perm('moderate') || hydraAdmin() || betaGep())
+        && request.resource.data.keys().hasOnly(['nev', 'nevek', 'fajta', 'reszek', 'forras', 'hash', 'kw', 'by', 'at', 'ai'])
+        && request.resource.data.nev is string && request.resource.data.nev.size() >= 1 && request.resource.data.nev.size() <= 80
+        && request.resource.data.nevek is list && request.resource.data.nevek.size() <= 20
+        && request.resource.data.fajta in ['ember', 'karakter']
+        && request.resource.data.reszek is list && request.resource.data.reszek.size() <= 40
+        && request.resource.data.forras is list && request.resource.data.forras.size() <= 1000
+        && request.resource.data.kw is list && request.resource.data.kw.size() <= 60
+        && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time
+        && request.resource.data.ai in ['hydra', 'kezi'];
+      allow delete: if perm('moderate') || hydraAdmin();
+    }
     match /hydralap/{id} {
       allow read: if signedIn();
       // túlcsorduló darab („<id>~n”): a nagy lap további fejezetei (a lapnak nincs méretkorlátja)
