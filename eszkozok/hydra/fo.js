@@ -15,10 +15,10 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612242321';
-import * as HM from '../../js/hydramem.js?v=202612242321';
-import * as Kozos from '../../js/hydrakozos.js?v=202612242321';
-import { halo } from './halo.js?v=202612242321';
+import * as Csepp from '../../js/csepp.js?v=202612251335';
+import * as HM from '../../js/hydramem.js?v=202612251335';
+import * as Kozos from '../../js/hydrakozos.js?v=202612251335';
+import { halo } from './halo.js?v=202612251335';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -160,7 +160,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612242321');
+  const core = await import('../../js/core.js?v=202612251335');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -934,7 +934,8 @@ function kerdezLetolt(t) {
    Csak a kész válasz jön vissza (nincs szavankénti írás) – kérésenként 4 Firestore-írás ---------- */
 let gepek = [], ado = null, adoAll = { n: 0, fut: false };
 // gépen, ha az 1.2 a választott, csak 1.2-es közös gépre megyünk (különben inkább letöltjük); telefonon az 1.1-es gép is jó
-const masGepek = () => gepek.filter(x => x.uid !== api.me.uid);
+// a saját fiók gépe is számít (pl. telefonról a saját PC) – csak az nem, ha épp EZ a lap osztja meg magát
+const masGepek = () => gepek.filter(x => !(ado && x.uid === api.me.uid));
 const kozosKell = async () => Csepp.szigoruKozos() ? true : Csepp.eszkoz() === 'kozos' ? masGepek().length > 0 && !Csepp.regi() : masGepek().length && !Csepp.regi() && !kisKesz && (Csepp.mobil() || (!(await Csepp.letoltve('hydra')) && (!Csepp.v12() || masGepek().some(x => x.v === '1.2'))));
 async function kozosProbal(t) {
   if (!(await kozosKell())) return null;
@@ -987,11 +988,11 @@ async function tavoliGen(req) {
   });
 }
 function gepRajz() {
-  const masok = gepek.filter(x => x.uid !== api.me.uid), b = $('#gepBtn'), c = $('#gepDb');
+  const masok = masGepek(), b = $('#gepBtn'), c = $('#gepDb');
   const k12 = masok.filter(x => x.v === '1.2').length;
   c.hidden = !masok.length; c.textContent = `🖥️ ${masok.length} közös gép${k12 ? ` · ${k12}× 1.2` : ''}`;
   b.hidden = !api.me.beta; b.classList.toggle('on', !!ado);
-  b.textContent = ado ? `🖥️ Megosztva${adoAll.n ? ' · ' + adoAll.n : ''}${adoAll.fut ? ' · dolgozik' : adoAll.lap === 'note' ? ' · note-ot ír' : adoAll.lap ? ' · témalapot ír' : ''}` : '🖥️ Gépem megosztása';
+  b.textContent = ado && adoAll.hiba ? '⚠️ Megosztás: nem látszik' : ado ? `🖥️ Megosztva${adoAll.n ? ' · ' + adoAll.n : ''}${adoAll.fut ? ' · dolgozik' : adoAll.lap === 'note' ? ' · note-ot ír' : adoAll.lap ? ' · témalapot ír' : ''}` : '🖥️ Gépem megosztása';
 }
 let adoZar = null;
 async function adoValt() {
@@ -1000,12 +1001,13 @@ async function adoValt() {
   toast('Betöltöm a modellt a megosztáshoz…');
   try { await loadKis(); } catch (e) { console.warn(e); toast('Nem sikerült betölteni a modellt'); return; }
   adoZar = await Csepp.ebren();   // a képernyő ne aludjon el, amíg megosztasz
-  ado = api.adoIndit(api.me, tavoliGen, a => { adoAll = { ...adoAll, ...a }; gepRajz(); }, () => Csepp.v12() ? '1.2' : '1.1');
+  ado = api.adoIndit(api.me, tavoliGen, a => { if (a.hiba && a.hiba !== adoAll.hiba) toast(a.hiba === 'permission-denied' ? '⚠️ A géped nem látszik: a szerver nem engedi (béta címke vagy firestore.rules)' : a.hiba === 'resource-exhausted' ? '⚠️ A géped nem látszik: elfogyott a mai szerverkeret' : `⚠️ A géped nem látszik a többieknek (${a.hiba})`); adoAll = { ...adoAll, ...a }; gepRajz(); }, () => Csepp.v12() ? '1.2' : '1.1');
   clearInterval(adoLapIv); adoLapIv = setInterval(adoLapok, 60e3); setTimeout(adoLapok, 20e3);   // szabad idejében témalapot ír
   store.set('hgws_hydra_ado', '1'); gepRajz(); toast('🖥️ A géped megosztva – amíg ez a lap nyitva van, mások kérdéseire is válaszol');
 }
 $('#gepBtn').onclick = adoValt;
 addEventListener('pagehide', () => { if (ado) ado(); });
+addEventListener('pageshow', e => { if (e.persisted && ado) { ado = null; adoValt(); } });   // „vissza” gombbal visszatérve a megosztás újraindul
 /* egy kérdés megválaszolása elejétől a végéig (vagy a félbehagyott válasz folytatása: foly) */
 async function kisFut(t, foly = null) {
   const q = [...all].reverse().find(m => m.t === t && m.local && m.role === 'user'); if (!q) return;
