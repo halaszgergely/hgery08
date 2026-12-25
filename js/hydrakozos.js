@@ -85,8 +85,12 @@ export async function kerVarva(o) {
 /* ver(): melyik Hydra fut ezen a gépen ('1.1' | '1.2') – az 1.2-es gép az 1.1-es kéréseket is vállalja, fordítva nem */
 export function adoIndit(FB, db, me, gen, onAllapot = () => {}, ver = () => '1.1') {
   let all = false, fut = false, n = 0, var_ = [];
-  const sziv = on => FB.setDoc(FB.doc(db, GEP, me.uid), { nev: String(me.name || '').slice(0, 40), at: FB.serverTimestamp(), on, n, v: ver() }).catch(e => console.warn('hydragep', e));
-  sziv(true); const t = setInterval(() => sziv(true), SZIV_MS);
+  const sziv = on => FB.setDoc(FB.doc(db, GEP, me.uid), { nev: String(me.name || '').slice(0, 40), at: FB.serverTimestamp(), on, n, v: ver() })
+    .then(() => { szivOk = Date.now(); if (!all) onAllapot({ hiba: '' }); }, e => { console.warn('hydragep', e); if (!all) onAllapot({ hiba: e?.code || 'hiba' }); });   // ha a jelzés nem megy fel, a gépet senki nem látja – ezt a megosztó is tudja meg
+  let szivOk = 0; sziv(true); const t = setInterval(() => sziv(true), SZIV_MS);
+  // alvásból / hálózatkiesésből visszatérve azonnal jelez, nem csak a következő körben
+  const vissza = () => { if (!all && !document.hidden && Date.now() - szivOk > SZIV_MS) sziv(true); };
+  document.addEventListener('visibilitychange', vissza); addEventListener('online', vissza);
   const pump = async () => {
     if (all || fut) return;
     const x = var_.find(r => Date.now() - r.atMs < ELAVULT_MS && (r.v !== '1.2' || ver() === '1.2')); if (!x) return;
@@ -110,7 +114,7 @@ export function adoIndit(FB, db, me, gen, onAllapot = () => {}, ver = () => '1.1
     var_ = s.docs.map(d => { const x = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, ...x, atMs: x.at?.toMillis?.() || Date.now() }; }).sort((a, b) => a.atMs - b.atMs);
     pump();
   }, e => console.warn('hydrareq', e));
-  return () => { all = true; clearInterval(t); off(); sziv(false); };
+  return () => { all = true; clearInterval(t); off(); document.removeEventListener('visibilitychange', vissza); removeEventListener('online', vissza); sziv(false); };
 }
 /* egyszeri lekérdezés (a cset ezt használja – nem figyel folyamatosan, hogy kímélje az olvasási keretet), 60 mp-ig gyorsítótárazva */
 let gyors = { t: 0, l: [] };
