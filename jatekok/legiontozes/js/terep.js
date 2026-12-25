@@ -6,8 +6,8 @@
    - Csonkcsere atomian: a régi csonkok láthatók maradnak, amíg az újak mind fel nem épültek (időkorláttal), így nincs lyuk / villanás.
    - Közeli erdőcsonkokon kétféle (tűlevelű, lombos) instancolt fa, szélben hajladozva. */
 import * as THREE from 'three';
-import { ground, cls, hash2, onTile, clearGridCache, inAirport } from './geo.js?v=202612250012';
-import { SU, withWorld, LOGV_PARS, LOGV, LOGF_PARS, LOGF, HASH } from './kozos.js?v=202612250012';
+import { ground, cls, hash2, onTile, clearGridCache, inAirport } from './geo.js?v=202612250120';
+import { SU, withWorld, LOGV_PARS, LOGV, LOGF_PARS, LOGF, HASH } from './kozos.js?v=202612250120';
 
 const LEAF = 2000, ROOT = 32000, N = 16;
 
@@ -50,10 +50,10 @@ function makeTerrainMat(tex) {
   /* textúrázott közeltér (tex: tömbtextúra, földön járó játéknak): fű, rögös föld, avar; a messzeségben elhalványul */
   if (tex) { const alap = m.onBeforeCompile; m.onBeforeCompile = s => { alap(s); s.uniforms.uFel = tex.fel; s.fragmentShader = 'uniform highp sampler2DArray uFel;\n' + s.fragmentShader
       .replace('vec3 lawn = mix(vec3(.25,.38,.17), vec3(.34,.45,.21), vn(p / 6.)) * (.9 + .2 * vn(p / 1.1));', 'vec3 lawn = mix(vec3(.30,.37,.18), vec3(.41,.45,.25), vn(p / 9.)) * (.92 + .16 * vn(p / 2.1));')
-      .replace('  c = mix(c, vec3(.2,.32,.36), smoothstep(.3, .7, w.z));', `  { float kt = 1. - smoothstep(90., 520., dist); c = mix(vec3(dot(c, vec3(.33))), c, .76); if (kt > .001) { c = mix(c, vec3(.32, .30, .22) * (.9 + .25 * n2), fm * kt * .7); c = mix(c, mix(vec3(dot(c, vec3(.33))), c, .86), kt); float barna = (1. - bm) * (1. - fm) * smoothstep(-.02, .07, c.r - c.g + .02);
+      .replace('  c = mix(c, vec3(.2,.32,.36), smoothstep(.3, .7, w.z));', `  { float kt = 1. - smoothstep(90., 520., dist); c = mix(vec3(dot(c, vec3(.33))), c, .76); if (kt > .001) { c = mix(c, vec3(.32, .30, .22) * (.9 + .25 * n2), fm * kt * .7); c = mix(c, mix(vec3(dot(c, vec3(.33))), c, .86), kt); c = mix(c, vec3(.35, .38, .24) * (.85 + .25 * n2), smoothstep(.2, .6, w.z)); float barna = (1. - smoothstep(.2, .5, w.z)) * (1. - bm) * (1. - fm) * smoothstep(-.02, .07, c.r - c.g + .02);
     vec3 fu = texture(uFel, vec3(p / 2.6, 2.)).rgb * 2., fu2 = texture(uFel, vec3(p.yx / 9.3, 2.)).rgb * 2., fo = texture(uFel, vec3(p / 3.4, 3.)).rgb * 2., av = texture(uFel, vec3(p / 3., 10.)).rgb * 2.;
     vec3 t = mix(mix(vec3(dot(fu, vec3(.33))), fu, .3) * mix(1., dot(fu2, vec3(.33)), .55), fo, barna); t = mix(t, mix(vec3(dot(av, vec3(.33))), av, .45) * mix(1., .72, vn(p / 7.)), fm * .9); c *= pow(mix(vec3(1.), t, kt), vec3(.4545)); } }
-  c = mix(c, vec3(.2,.32,.36), smoothstep(.3, .7, w.z));`); }; }
+  c = mix(c, vec3(.2,.32,.36), smoothstep(.3, .7, w.z) * smoothstep(900., 2600., dist));   /* közelben a pontos OSM-vízfelület látszik, körülötte rét */`); }; }
   m.customProgramCacheKey = () => tex ? 'terep-tex' : 'terep';
   return m;
 }

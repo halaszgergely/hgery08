@@ -1,32 +1,32 @@
 /* HGWS Vízfuvar – főprogram: betöltés (a Légi Öntözés domborzata, terepe, égboltja és OSM-világa), játékhurok rögzített 120 Hz-es fizikával,
    kamerák, fuvarok, töltés és lerakás, tankolás, rádió, mentés, ranglista, dev mód. */
 import * as THREE from 'three';
-import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612250012';
-import { epitJarmu, salAnim, poseModel, loadChars } from './jarmuvek.js?v=202612250012';
-import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612250012';
-import { createPlaces } from './helyszinek.js?v=202612250012';
-import { createStreetScene } from './utcakep.js?v=202612250012';
-import { createAudio } from './hang.js?v=202612250012';
-import { createRadio } from './radio.js?v=202612250012';
-import { createHud } from './hud.js?v=202612250012';
-import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612250012';
-import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612250012';
-import { createUI } from './ui.js?v=202612250012';
-import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon, migral, kapacitas, ballonAr, literAr, toltoSeb, hangolas, feltetel, garazsHely, maxSofor, javitasAr, tuningAr, tuningSzint, engedelyFelt, szint as fSzint } from './gazdasag.js?v=202612250012';
-import { FEJLESZTESEK, ENGEDELYEK, TUNING, KATEGORIAK } from './config.js?v=202612250012';
-import { epitPotkocsi } from './jarmuvek.js?v=202612250012';
-import { modellFigyelo } from './glbmodell.js?v=202612250012';
-import { createTrailer, stepTrailer } from './potkocsi.js?v=202612250012';
-import { createGold } from './arany.js?v=202612250012';
-import { createSpray } from './vizfx.js?v=202612250012';
-import { mergeGeometries } from '../../../eszkozok/lib/three-addons/utils/BufferGeometryUtils.js?v=202612250012';
-import { ballon as ballonMesh } from './modellkit.js?v=202612250012';
-import * as RL from './ranglista.js?v=202612250012';
-import { createStreetLights } from './kozvilagitas.js?v=202612250012';
-import * as DG from './dolgozok.js?v=202612250012';
-import { toltFelulet } from './felulet.js?v=202612250012';
-import { toltModellek } from './modelltar.js?v=202612250012';
-import { createRouter } from './utvonal.js?v=202612250012';
+import { JARMU, JARMUVEK, GAZD, DT, BALLON_KG, GAME } from './config.js?v=202612250120';
+import { epitJarmu, salAnim, poseModel, loadChars } from './jarmuvek.js?v=202612250120';
+import { createCar, placeCar, stepCar, setLoad, createMoped, placeMoped, stepMoped, createProp, stepProp } from './fizika.js?v=202612250120';
+import { createPlaces } from './helyszinek.js?v=202612250120';
+import { createStreetScene } from './utcakep.js?v=202612250120';
+import { createAudio } from './hang.js?v=202612250120';
+import { createRadio } from './radio.js?v=202612250120';
+import { createHud } from './hud.js?v=202612250120';
+import { drawMap, setMapImage, setGeo } from './terkep.js?v=202612250120';
+import { createControls, ALAP_KIOSZTAS } from './iranyitas.js?v=202612250120';
+import { createUI } from './ui.js?v=202612250120';
+import { UJ_MENTES, ujPiac, elszamol, tankolasAr, vagyon, migral, kapacitas, ballonAr, literAr, toltoSeb, hangolas, feltetel, garazsHely, maxSofor, javitasAr, tuningAr, tuningSzint, engedelyFelt, szint as fSzint } from './gazdasag.js?v=202612250120';
+import { FEJLESZTESEK, ENGEDELYEK, TUNING, KATEGORIAK } from './config.js?v=202612250120';
+import { epitPotkocsi } from './jarmuvek.js?v=202612250120';
+import { modellFigyelo } from './glbmodell.js?v=202612250120';
+import { createTrailer, stepTrailer } from './potkocsi.js?v=202612250120';
+import { createGold } from './arany.js?v=202612250120';
+import { createSpray } from './vizfx.js?v=202612250120';
+import { mergeGeometries } from '../../../eszkozok/lib/three-addons/utils/BufferGeometryUtils.js?v=202612250120';
+import { ballon as ballonMesh } from './modellkit.js?v=202612250120';
+import * as RL from './ranglista.js?v=202612250120';
+import { createStreetLights } from './kozvilagitas.js?v=202612250120';
+import * as DG from './dolgozok.js?v=202612250120';
+import { toltFelulet } from './felulet.js?v=202612250120';
+import { toltModellek } from './modelltar.js?v=202612250120';
+import { createRouter } from './utvonal.js?v=202612250120';
 
 // a Légi Öntözés világa egyetlen, verziózott belépési ponton át (így a modulok mindig összetartoznak)
 const K = await import(new URL('../../legiontozes/js/vilagkit.js', import.meta.url).href); const GEO = K.GEO; setGeo(GEO);
@@ -71,11 +71,11 @@ let dolgT = 0, router = null, lampak = null, utca = null, headL = null, previewM
 let segCache = [], segAt = [1e9, 1e9], bldCache = [], bldAt = [1e9, 1e9];
 const SURF = { aszfalt: { mu: 1, crr: .014, ut: 1, tipus: 'aszfalt' }, foldut: { mu: .7, crr: .03, ut: 0, tipus: 'fold' }, fu: { mu: .6, crr: .05, ut: 0, tipus: 'fu' }, viz: { mu: .3, crr: .2, ut: 0, tipus: 'viz' } };
 function roadHere(x, z) { let best = null; const s = segCache; for (let i = 0; i < s.length; i += 8) { const ax = s[i], az = s[i + 1], dx = s[i + 2] - ax, dz = s[i + 3] - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)), d = Math.hypot(x - ax - dx * t, z - az - dz * t) - s[i + 4] / 2;
-    if (d < .4 && (!best || d < best.d)) { const h = s[i + 7]; if (h > -1e8 && v && (v.pos.y - h > 2.5 || h - v.pos.y > 1.2)) continue; best = { d, cl: s[i + 5], f: s[i + 6], h }; } } return best; }   /* hídra csak a közelében lévő magasságból lehet felhajtani (felüljáró alatt nem ugrik fel) */
+    if (d < .4 && (!best || d < best.d)) { let h = s[i + 7], lj = 0; if (h > -1e8) { const h1 = s.h2?.[i / 8] ?? h, l = Math.sqrt(L); lj = (h1 - h) / l; h += (h1 - h) * t; if (!(s[i + 6] & 8)) h += GEO.ground(x, z); lj = [lj * dx / l, lj * dz / l]; } if (h > -1e8 && v && (v.pos.y - h > 2.5 || h - v.pos.y > 1.2)) continue; best = { d, cl: s[i + 5], f: s[i + 6], h, lj }; } } return best; }   /* hídra csak a közelében lévő magasságból lehet felhajtani (felüljáró alatt nem ugrik fel) */
 const env = {
-  h(x, z) { const g = GEO.ground(x, z), r = roadHere(x, z); if (!r) return places.isPaved(x, z) ? g + .1 : g; if (r.h > -1e8) return r.h + .05; return g + (r.f & 8 ? 0 : osm.roadLift(r.cl)); },
-  n(x, z, out) { return GEO.groundNormal(x, z, out); },
-  surf(x, z) { const r = roadHere(x, z); if (r) return (r.cl || (r.f & 32)) ? SURF.aszfalt : SURF.foldut; if (places.isPaved(x, z)) return SURF.aszfalt; return GEO.isWater(x, z) ? SURF.viz : SURF.fu; },
+  h(x, z) { const g = GEO.ground(x, z), r = roadHere(x, z); if (!r) return places.isPaved(x, z) ? g + .1 : g; if (r.h > -1e8) return r.h; return g + (r.f & 8 ? 0 : osm.roadLift(r.cl)); },
+  n(x, z, out) { GEO.groundNormal(x, z, out); const r = roadHere(x, z); if (r?.lj) { if (r.f & 8) out.set(0, 1, 0); out.set(out.x / out.y - r.lj[0], 1, out.z / out.y - r.lj[1]).normalize(); } return out; },
+  surf(x, z) { const r = roadHere(x, z); if (r) return (r.cl || (r.f & 32)) ? SURF.aszfalt : SURF.foldut; if (places.isPaved(x, z)) return SURF.aszfalt; return osm.vizE(x, z) ? SURF.viz : SURF.fu; },
   blds(x, z, r) { if (Math.hypot(x - bldAt[0], z - bldAt[1]) > 25) { bldAt = [x, z]; bldCache = osm.buildingsNear(x, z, 60).concat(places.rings.filter(rg => Math.abs(rg[0][0] - x) < 120 && Math.abs(rg[0][1] - z) < 120), utca ? utca.rings(x, z) : []); } return bldCache; } };
 let envRT = 0, miniSegs = [], miniT = 0;
 function refreshEnv(x, z, force, dt = 0) { envRT -= dt; if (force || envRT <= 0 || Math.hypot(x - segAt[0], z - segAt[1]) > 20) { envRT = 1; segAt = [x, z]; segCache = osm.segsNear(x, z, 70); bldAt = [1e9, 1e9]; } }
@@ -86,7 +86,7 @@ async function boot() { const bar = $('#loadB'), txt = $('#loadT'), prog = (p, t
     prog(35, 'Térkép, fuvarcélok…'); const img = new Image(); img.src = '../vasut/taj.jpg'; await img.decode().catch(() => {}); setMapImage(img); D = await (await fetch('adat/celok.json')).json(); try { D.tcelok = (await (await fetch('adat/tcelok.json')).json()).tcelok; } catch (_) { D.tcelok = []; }
     prog(55, 'Táj, utak, épületek…');
     const tex = await toltFelulet(renderer, SET.q === 'alacsony'), tar = await toltModellek(K.SU, tex, renderer);
-    terrain = K.createTerrain(scene, { viewR: SET.view * 1000, leaf: 250, tex, fak: tar.fak }); world = K.createWorld(scene, {}); osm = K.createOSM(scene, { waterMat: terrain.waterMat, lift: .1, step: 8, marks: true, roadR: 1500, bldR: 900, lamps: false, leaf: 1000, waterR: 3500, reszletes: true, tex }); router = createRouter(osm); lampak = createStreetLights(scene, osm, GEO.ground, K.SU, tar); utca = createStreetScene(scene, osm, GEO.ground, tar, (x, z) => GEO.cls(x, z) === 2 && Math.hypot(x - D.telephely.x, z - D.telephely.z) > 52 && !D.kutak.some(k => Math.hypot(x - k.x, z - k.z) < 24));
+    terrain = K.createTerrain(scene, { viewR: SET.view * 1000, leaf: 250, tex, fak: tar.fak }); world = K.createWorld(scene, {}); osm = K.createOSM(scene, { waterMat: terrain.waterMat, lift: .1, step: 8, marks: true, roadR: 1500, bldR: 900, lamps: false, leaf: 1000, waterR: 3500, reszletes: true, tex, pontok: [...D.celok, ...(D.tcelok || []), ...(D.kutak || [])].filter(c => c.px !== undefined).map(c => [c.px, c.pz]), tiltott: [{ x: D.telephely.x, z: D.telephely.z, hw: 36, hd: 29, rot: Math.atan2(D.telephely.kapu[0] - D.telephely.x, D.telephely.kapu[1] - D.telephely.z) }, ...(D.kutak || []).map(k => ({ x: k.x, z: k.z, hw: 13, hd: 11, rot: k.rot }))] }); router = createRouter(osm); lampak = createStreetLights(scene, osm, GEO.ground, K.SU, tar); utca = createStreetScene(scene, osm, GEO.ground, tar, (x, z) => GEO.cls(x, z) === 2 && Math.hypot(x - D.telephely.x, z - D.telephely.z) > 52 && !D.kutak.some(k => Math.hypot(x - k.x, z - k.z) < 24));
     places = createPlaces(scene, GEO.ground, D, tar); gold = createGold(scene, GEO.ground, osm); spray = createSpray(scene, GEO.ground); for (const [lx, lz, h, r] of [[-14, -8, 5.5, 13], [14, -4, 5.5, 13], [4, 14, 5, 13]]) lampak.hozzaad(...places.toW(lx, lz), h, r); for (const k of D.kutak || []) lampak.hozzaad(k.x, k.z, 3.8, 13);
     GEO.onTile(bd => { world.fixGround?.(bd); places.fixGround(bd); lampak.igazit(); gold.fix(); segAt = [1e9, 1e9]; if (parkCsop) for (const p of parkCsop.children) p.position.y = GEO.ground(p.position.x, p.position.z) + .02; });   /* új domborzati csempe: a parkoló kocsik csak a magasságukat igazítják (az újraépítés akasztott) */
     world.setWind?.(2); ui = createUI(app); applySettings(); devBadge(); await radio.ready;

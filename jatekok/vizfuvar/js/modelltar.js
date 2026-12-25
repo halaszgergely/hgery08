@@ -1,7 +1,7 @@
 /* A térkép modelljei (modell/terkep/*.glb, a tools/terkepgep készíti): épületek, utcabútor, fák, parkoló autók.
    Az épületek és a bútorok közös anyagot használnak: csúcsonkénti felületfajta (_faj) választja ki a csempét, a fémességet és az érdességet, ezért egy épület egyetlen rajzolás. */
 import * as THREE from 'three';
-import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612250012';
+import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612250120';
 const GL = new GLTFLoader(), U = n => new URL(n, import.meta.url).href;
 export const EPULET = ['iroda', 'csarnok', 'hidroglobusz', 'szivattyuhaz', 'kut', 'ballontolto', 'raklap', 'tartalytolto', 'keverek', 'porta', 'benzinkut'], BUTOR = ['lampaoszlop', 'villanyoszlop', 'buszmegallo', 'pad', 'kuka', 'postalada', 'tabla_zebra', 'tabla_elsobbseg'],
   FAK = ['fa_hars', 'fa_juhar', 'fa_nyir', 'fa_fenyo', 'bokor'], KOCSIK = ['trabo', 'kispolszki', 'lado', 'skodo', 'szvift', 'asztra', 'tranzit', 'vartburg'];

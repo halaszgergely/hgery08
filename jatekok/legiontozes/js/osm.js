@@ -7,9 +7,10 @@
    A megyék határán kettőzés elkerülése: minden elem csak annál a megyénél jelenik meg, amelyiknek a körvonalán belül van a közepe (256 m-es maszk).
    A réteg a terep közeli (2 km-es) csonkjaihoz épül, időkerettel, és csak ha az alatta lévő domborzati csempe már betöltődött. */
 import * as THREE from 'three';
-import { ground, megyek, onTile, tileReady, inAirport, G } from './geo.js?v=202612250012';
-import { SU, withWorld } from './kozos.js?v=202612250012';
-import { NEVEZETES, P } from './config.js?v=202612250012';
+import { ground, megyek, onTile, tileReady, inAirport, G } from './geo.js?v=202612250120';
+import { SU, withWorld } from './kozos.js?v=202612250120';
+import { NEVEZETES, P } from './config.js?v=202612250120';
+import { createRendez } from './rendez.js?v=202612250120';
 
 const BASE = '../holtvaros/terkep/', T = 2048, MASK = 256; let LEAF = 2000;   // a csonkméret: földközeli játékban kisebb (opt.leaf), hogy egy csonk felépítése ne akassza meg a képet
 const ROADW = [5.5, 7, 9, 12, 16, 24], ROADC = [[.4, .4, .39], [.33, .33, .33], [.31, .31, .32], [.29, .29, .3], [.27, .27, .28], [.25, .25, .27]];
@@ -62,9 +63,9 @@ export function createOSM(scene, opt = {}) { if (opt.leaf) LEAF = opt.leaf;
       sh.fragmentShader = mag('uFel') + 'varying float vK;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
     { vec2 p = mod(vWPos.xz, 7680.); float k = floor(vK + .5), folt = smoothstep(.6, .78, vn(p * .06 + 3.)), kop = smoothstep(.55, .8, vn(p * .35)), nagy = vn(p * .11);
       vec2 s = k == 1. ? vec2(1. / 2.56) : k == 4. ? vec2(1. / 3.2) : k == 5. ? vec2(1. / 2.) : vec2(1. / 3.); float lay = k == 1. ? 1. : k == 3. ? 5. : k == 4. ? 3. : k == 5. ? 9. : 0.;
-      vec3 t = texture(uFel, vec3(p * s, lay)).rgb * 2.;
+      if (k == 8.) lay = 5.; if (k == 6.) { p = vec2(p.x + p.y, -vWPos.y); s = vec2(.5); lay = 5.; } vec3 t = texture(uFel, vec3(p * s, lay)).rgb * 2.;
       if (k == 0.) { vec3 t2 = texture(uFel, vec3(p.yx / 7.7, 0.)).rgb * 2.; t *= mix(vec3(1.), t2, .6); diffuseColor.rgb *= t * (1.18 + .3 * nagy); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .66, folt * .6); diffuseColor.rgb *= 1. + kop * .16; }
-      else if (k == 2.) { float v = smoothstep(.75, 1.25, t.g + vn(p * 2.3) * .5 - .1); diffuseColor.rgb = mix(vec3(.10, .10, .10), diffuseColor.rgb * .86, .35 + .65 * v); }
+      else if (k == 7.) diffuseColor.rgb *= .95; else if (k == 2.) { float v = smoothstep(.75, 1.25, t.g + vn(p * 2.3) * .5 - .1); diffuseColor.rgb = mix(vec3(.10, .10, .10), diffuseColor.rgb * .86, .35 + .65 * v); }
       else diffuseColor.rgb *= t * (.86 + .28 * nagy); }`); }; roadMat.customProgramCacheKey = () => 'osm-ut-tex';
     bMat.onBeforeCompile = sh => { withWorld(sh, { uFel: TEX.fel, uHom: TEX.hom, uSkyHor: SU.uSkyHor, uSkyTop: SU.uSkyTop }); sh.vertexShader = 'attribute vec4 aF; varying vec4 vF;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vF = aF;');
       sh.fragmentShader = mag('uFel') + mag('uHom') + 'uniform vec3 uSkyHor, uSkyTop; varying vec4 vF;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -107,6 +108,7 @@ export function createOSM(scene, opt = {}) { if (opt.leaf) LEAF = opt.leaf;
     // vasút: szakaszok 2 km-es rácscellákba (országos koordináták)
     c.rails = new Map(); for (const f of md.rails) for (let i = 0; i + 3 < f.length; i += 2) { const mx = (f[i] + f[i + 2]) / 2, my = (f[i + 1] + f[i + 3]) / 2; if (!owns(c, mx, my)) continue;
       const [ax, az] = toN(c, f[i], f[i + 1]), [bx, bz] = toN(c, f[i + 2], f[i + 3]), k = Math.floor((ax + bx) / 2 / LEAF) + ':' + Math.floor((az + bz) / 2 / LEAF); let a = c.rails.get(k); if (!a) c.rails.set(k, a = []); a.push(ax, az, bx, bz); }
+    if (opt.reszletes) { c.foly = new Map(); for (const [w, f] of md.water) for (let i = 0; i + 3 < f.length; i += 2) { const mx = (f[i] + f[i + 2]) / 2, my = (f[i + 1] + f[i + 3]) / 2; if (!owns(c, mx, my)) continue; const [ax, az] = toN(c, f[i], f[i + 1]), [bx, bz] = toN(c, f[i + 2], f[i + 3]), k = Math.floor((ax + bx) / 2 / LEAF) + ':' + Math.floor((az + bz) / 2 / LEAF); let a = c.foly.get(k); if (!a) c.foly.set(k, a = []); a.push(ax, az, bx, bz, w); } }
     c.md = { wpoly: md.wpoly, water: md.water }; buildWater(c); }
 
   /* ---- vízfelületek (tavak, folyópartok, folyók) ---- */
@@ -144,7 +146,30 @@ export function createOSM(scene, opt = {}) { if (opt.leaf) LEAF = opt.leaf;
   const countiesAt = (x0, z0) => { const out = []; for (const id in megyek()) { const m = megyek()[id]; if (m[3] - 50 > x0 + LEAF || m[5] + 50 < x0 || m[4] - 50 > z0 + LEAF || m[6] + 50 < z0) continue; out.push(county(id)); } return out; };
 
   /* ---- utak, sínek, lámpák egy 2 km-es csonkhoz ---- */
-  function buildRoads(x0, z0) { const cs = countiesAt(x0, z0); if (cs.some(c => c.st === 0 || c.bst < 2 && c.bst !== -1 && (loadBig(c), true))) return null;
+  const varj = cs => cs.some(c => c.st === 0 || c.bst < 2 && c.bst !== -1 && (loadBig(c), true));
+  function nyersUt(x0, z0) { const cs = countiesAt(x0, z0); if (varj(cs)) return null; const EL = [];
+    for (const c of cs) { if (c.bst !== 2) continue; const [tx0, tx1, ty0, ty1] = tileRange(c, x0, z0, LEAF), DV = c.bin;
+      for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) { const t = tx * c.TYN + ty, io = 8 + 12 * t, off = DV.getUint32(io, true); if (!off) continue; const nn = DV.getUint16(io + 4, true), ne = DV.getUint32(io + 8, true), A = nodes(c, t), nb = new Map();
+        for (let i = 0, o = off + nn * 4; i < ne; i++, o += 6) { const a = DV.getUint16(o, true), b = DV.getUint16(o + 2, true), cc = DV.getUint8(o + 4), f = DV.getUint8(o + 5); if (f & 16) continue;
+          const t2 = t + (Math.floor(cc / 3) - 1) * c.TYN + (cc % 3 - 1); let B = t2 === t ? A : nb.get(t2); if (!B) { B = nodes(c, t2); nb.set(t2, B); }
+          const lx = (A[2 * a] + B[2 * b]) / 2, ly = (A[2 * a + 1] + B[2 * b + 1]) / 2, [mx, mz] = toN(c, lx, ly); if (!inLeaf(mx, mz, x0, z0) || !owns(c, lx, ly) || inAirport(mx, mz) || Math.hypot(mx - PAD[0], mz - PAD[1]) < 32) continue;
+          EL.push(...toN(c, A[2 * a], A[2 * a + 1]), ...toN(c, B[2 * b], B[2 * b + 1]), f); } } }
+    return EL; }
+  const cella = (x0, z0, mi) => { const k = Math.round(x0 / LEAF) + ':' + Math.round(z0 / LEAF), out = []; for (const c of C.values()) { const a = c[mi]?.get(k); if (a) for (const v of a) out.push(v); } return out; };
+  let REND = null;
+  /* pontos víz: tópoligonban vagy folyószalagon van-e a pont (2 m-es gyorstár) */
+  const VZ = new Map(); function vizE(x, z) { const k = Math.round(x / 2) * 4194304 + Math.round(z / 2); let v = VZ.get(k); if (v !== undefined) return v; v = false; let var_ = false;
+    for (const c of C.values()) { if (c.st !== 1) { if (c.st === 0) var_ = true; continue; } if (x < c.m[3] - 50 || x > c.m[5] + 50 || z < c.m[4] - 50 || z > c.m[6] + 50) continue;
+      if (!c.wb) c.wb = c.md.wpoly.filter(r => r[0]?.length >= 6).map(r => { let a = 1e9, b = -1e9, d = 1e9, e = -1e9; for (let i = 0; i < r[0].length; i += 2) { a = Math.min(a, r[0][i]); b = Math.max(b, r[0][i]); d = Math.min(d, r[0][i + 1]); e = Math.max(e, r[0][i + 1]); } return [a, d, b, e, r]; });
+      const lx = (x - c.ax) / c.sx, lz = z - c.ay; for (const [a, d, b, e, r] of c.wb) { if (lx < a || lx > b || lz < d || lz > e) continue; let be = false; for (const g of r) for (let i = 0, j = g.length - 2; i < g.length; j = i, i += 2) if ((g[i + 1] > lz) !== (g[j + 1] > lz) && lx < (g[j] - g[i]) * (lz - g[i + 1]) / (g[j + 1] - g[i + 1]) + g[i]) be = !be; if (be) { v = true; break; } }
+      if (!v && c.foly) for (let a = -1; a <= 1 && !v; a++) for (let b = -1; b <= 1 && !v; b++) { const f = c.foly.get((Math.floor(x / LEAF) + a) + ':' + (Math.floor(z / LEAF) + b)); if (f) for (let i = 0; i < f.length; i += 5) { const dx = f[i + 2] - f[i], dz = f[i + 3] - f[i + 1], t = Math.max(0, Math.min(1, ((x - f[i]) * dx + (z - f[i + 1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - f[i] - dx * t, z - f[i + 1] - dz * t) < f[i + 4] / 2) { v = true; break; } } }
+      if (v) break; }
+    if (var_ && !v) return v; if (VZ.size > 40000) VZ.clear(); VZ.set(k, v); return v; }
+  function utHalo(r, x0, z0) { const g = new THREE.Group(); g.position.set(x0, 0, z0); g.userData.segs = new Float32Array(r.segs); g.userData.h2 = r.h2; g.userData.falak = r.falak; g.userData.sin = r.sin; if (!r.pos.length) return g;
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(r.pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(r.col, 3)); if (TEX) geo.setAttribute('aK', new THREE.Uint8BufferAttribute(r.faj, 1));
+    const nrm = new Float32Array(r.pos.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1; geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); geo.computeBoundingSphere(); const m = new THREE.Mesh(geo, roadMat); m.receiveShadow = true; m.renderOrder = 1; g.add(m); return g; }
+  function buildRoads(x0, z0) { if (REND) { const r = REND.epit(Math.round(x0 / LEAF), Math.round(z0 / LEAF)); return r && utHalo(r, x0, z0); }
+    const cs = countiesAt(x0, z0); if (cs.some(c => c.st === 0 || c.bst < 2 && c.bst !== -1 && (loadBig(c), true))) return null;
     const pos = [], col = [], lamps = [], segs = [], faj = []; let curK = 0;   // faj: 0 aszfalt, 1 járda, 2 útburkolati jel, 3 szegély, 4 földút, 5 zúzottkő
     const quad = (ax, az, ha, bx, bz, hb, w, c0) => { const rgb = lin(c0); const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1, nx = -dz / l * w / 2, nz = dx / l * w / 2;
       pos.push(ax + nx - x0, ha, az + nz - z0, bx + nx - x0, hb, bz + nz - z0, ax - nx - x0, ha, az - nz - z0, bx + nx - x0, hb, bz + nz - z0, bx - nx - x0, hb, bz - nz - z0, ax - nx - x0, ha, az - nz - z0); for (let k = 0; k < 6; k++) { col.push(rgb[0], rgb[1], rgb[2]); faj.push(curK); } };
@@ -204,7 +229,20 @@ export function createOSM(scene, opt = {}) { if (opt.leaf) LEAF = opt.leaf;
 
   /* ---- épületek egy 2 km-es csonkhoz ---- */
   const CC = new THREE.Color();
-  function buildBuildings(x0, z0) { const cs = countiesAt(x0, z0); if (cs.some(c => c.st === 0 || c.bst < 2 && c.bst !== -1 && (loadBig(c), true))) return null;
+  function nyersHaz(x0, z0) { const cs = countiesAt(x0, z0); if (varj(cs)) return null; const out = [];
+    const near = (X, Z) => inAirport(X, Z) || Math.hypot(X - PAD[0], Z - PAD[1]) < 50 || LANDMARKS.some(([lx, lz]) => Math.hypot(X - lx, Z - lz) < 170);
+    for (const c of cs) { if (c.bst !== 2) continue; const [tx0, tx1, ty0, ty1] = tileRange(c, x0, z0, LEAF), HV = c.haz;
+      for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) { const t = tx * c.TYN + ty, io = 8 + 12 * t, off = HV.getUint32(io, true); if (!off) continue; const nr = HV.getUint32(io + 4, true), pb = HV.getUint32(io + 8, true), bx = tx * T, by = ty * T;
+        for (let i = 0, o = off; i < nr; i++, o += 8) { const lx = bx + HV.getUint16(o, true) / 32, ly = by + HV.getUint16(o + 2, true) / 32; if (!owns(c, lx, ly)) continue; const [X, Z] = toN(c, lx, ly); if (!inLeaf(X, Z, x0, z0) || near(X, Z)) continue;
+          const hw = HV.getUint8(o + 4) / 2, hd = HV.getUint8(o + 5) / 2, a = HV.getUint8(o + 6) / 256 * Math.PI, h = HV.getUint8(o + 7), cs2 = Math.cos(a), sn = Math.sin(a);
+          out.push({ ring: [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([u, v]) => [X + (cs2 * u - sn * v) * c.sx, Z + sn * u + cs2 * v]), h, X, Z, rect: true }); }
+        for (let o = off + nr * 8, end = off + nr * 8 + pb; o < end;) { const lx = bx + HV.getUint16(o, true) / 32, ly = by + HV.getUint16(o + 2, true) / 32, n = HV.getUint8(o + 4), h = HV.getUint8(o + 5); o += 6; const st = o; o += n * 4;
+          if (!owns(c, lx, ly)) continue; const [X, Z] = toN(c, lx, ly); if (!inLeaf(X, Z, x0, z0) || near(X, Z) || n < 3) continue; const ring = [];
+          for (let i = 0; i < n; i++) ring.push([X + HV.getInt16(st + i * 4, true) / 4 * c.sx, Z + HV.getInt16(st + i * 4 + 2, true) / 4]);
+          if (ring.length > 3 && Math.hypot(ring[0][0] - ring[ring.length - 1][0], ring[0][1] - ring[ring.length - 1][1]) < .5) ring.pop(); if (ring.length >= 3) out.push({ ring, h, X, Z, rect: false }); } } }
+    return out; }
+  if (opt.reszletes) REND = createRendez({ LEAF, ground, viz: vizE, pontok: opt.pontok, nyersUt, nyersHaz, folyok: (x, z) => cella(x, z, 'foly'), sinek: (x, z) => cella(x, z, 'rails'), lin, ROADC, lift: LIFT, tiltott: opt.tiltott });
+  function buildBuildings(x0, z0) { const lista = REND ? REND.hazak(Math.round(x0 / LEAF), Math.round(z0 / LEAF)) : nyersHaz(x0, z0); if (!lista) return null;
     const pos = [], col = [], fps = [], bas = [], typ = [], hom = []; let curB = 0, curT = 1, curE = 3, curF = 1; const SIMA = [-1000, -1000, -1000];   // hom: talpmagasság, emeletmagasság, homlokzatfajta + véletlen, cella a fal mentén (−1000: ablaktalan)
        // bas: az épület talpmagassága csúcsonként (a részletes homlokzathoz)
     const tri = (a, b, cc, rgb, u = SIMA) => { if (TEX) hom.push(curB, curE, curF, u[0], curB, curE, curF, u[1], curB, curE, curF, u[2]); pos.push(a[0], a[1], a[2], b[0], b[1], b[2], cc[0], cc[1], cc[2]); for (let k = 0; k < 3; k++) col.push(rgb[0], rgb[1], rgb[2]); if (opt.reszletes && !TEX) { bas.push(curB, curB, curB); typ.push(curT, curT, curT); } };
@@ -213,7 +251,6 @@ export function createOSM(scene, opt = {}) { if (opt.leaf) LEAF = opt.leaf;
       for (const [i0, j0, i1, j1] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) { const a = P(i0, j0, y), b = P(i1, j1, y), c = P(i1, j1, T), d = P(i0, j0, T), mx = (i0 + i1) / 2, mz = (j0 + j1) / 2, nx = ex[0] * mx + ez[0] * mz, nz = ex[1] * mx + ez[1] * mz; face(a, b, c, rgb, nx, 0, nz); face(a, c, d, rgb, nx, 0, nz); }
       const t = [P(-1, -1, T), P(1, -1, T), P(1, 1, T), P(-1, 1, T)], tc = [rgb[0] * .8, rgb[1] * .8, rgb[2] * .8]; face(t[0], t[1], t[2], tc, 0, 1, 0); face(t[0], t[2], t[3], tc, 0, 1, 0); };
     const hsh = (x, z) => { let h = Math.imul(Math.round(x * 7) | 0, 374761393) + Math.imul(Math.round(z * 7) | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-    const near = (X, Z) => inAirport(X, Z) || Math.hypot(X - PAD[0], Z - PAD[1]) < 50 || LANDMARKS.some(([lx, lz]) => Math.hypot(X - lx, Z - lz) < 170);
     const inPoly = (ring, x, z) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
     /* családi ház teteje: túlnyúló eresz, alsó (eresz alatti) lap, nyereg-, kontyolt vagy sátortető, kémény */
     function hazTeto(ring, top, wall, roofC, r) { const [a, b, c2] = ring, l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c2[0] - b[0], c2[1] - b[1]), cx = (a[0] + c2[0]) / 2 - x0, cz = (a[1] + c2[1]) / 2 - z0;
@@ -227,8 +264,9 @@ export function createOSM(scene, opt = {}) { if (opt.leaf) LEAF = opt.leaf;
       if (tip === 0) { for (const sg of [-1, 1]) { const n = [ex[0] * sg, ex[1] * sg]; face(P(sg * hl, -hs, top), P(sg * hl, hs, top), P(sg * hl, 0, top + rh - .05), wall, n[0], 0, n[1]); } }
       else { lap(E[1], E[2], K2, nx1); lap(E[3], E[0], K1, nx0); }
       if (r * 7 % 1 > .25) { const ki = (r * 13 % 1 - .5) * hl, kj = (r * 3 % 1 > .5 ? 1 : -1) * hs * .4, kh = top + rh * (1 - Math.abs(kj) / hs) - .3; doboz(...(() => { const q = P(ki, kj, 0); return [q[0], kh, q[2]]; })(), ex, ez, .32, .32, rh * Math.abs(kj) / hs + 1.1, r > .7 ? [.55, .3, .24] : [wall[0] * .92, wall[1] * .92, wall[2] * .92]); } }
-    function building(ring, h, cx, cz, rect) { // ring: [[x,z], …] országos koordinátákban, óramutató szerint vagy ellene
-      let base = 1e9; for (let i = 0; i < ring.length; i += Math.max(1, ring.length / 6 | 0)) base = Math.min(base, ground(ring[i][0], ring[i][1])); curB = base; base -= .6; const gc = ground(cx, cz), r = hsh(cx, cz), small = rect && h <= 9;
+    function building(ring, h, cx, cz, rect, m0) { // ring: [[x,z], …] országos koordinátákban, óramutató szerint vagy ellene
+      let base = 1e9; for (let i = 0; i < ring.length; i += Math.max(1, ring.length / 6 | 0)) base = Math.min(base, ground(ring[i][0], ring[i][1])); let gc = ground(cx, cz), r = m0 ? hsh(m0[0], m0[1]) : hsh(cx, cz);
+      /* lejtőn a padló a ház felső sarkához igazodik, lefelé lábazat fut a talajig: semmi sem kerül a föld alá */ if (opt.reszletes) { let mx = gc; for (const p of ring) { const g = ground(p[0], p[1]); mx = Math.max(mx, g); base = Math.min(base, g); } const sp = mx - base; curB = gc = sp <= 4 ? mx + .05 : base + 4 + (sp - 4) * .7; } else curB = base; base -= .6; const small = rect && h <= 9;
       /* részletes módban a kis házak valós falmagassága: földszintes (3,3 m) vagy emeletes (6,2 m) */ const hz = opt.reszletes && small, top = hz ? curB + (h >= 7.5 && r > .45 ? 6.2 : 3.3) : gc + Math.max(3, h); curT = (hz ? 0 : 1) + r * .9;
       if (TEX) { const H = top - curB - .35, r2 = hsh(cx * 1.7 + 5, cz * 2.3 - 9), fm = hz ? 0 : h >= 14 ? (r2 < .85 ? 1 : 2) : h >= 9 ? (r2 < .3 ? 1 : r2 < .7 ? 2 : 3) : (r2 < .7 ? 2 : 3); curE = H / Math.max(1, Math.round(H / (fm === 3 ? 3.6 : 3))); curF = fm + Math.round((.04 + r * .9) * 512) / 512; }
       const wall = CC.setHex(hz ? HAZFAL[(r * HAZFAL.length) | 0] : WALL[(r * WALL.length) | 0]).toArray(), roofC = CC.setHex(small ? ROOF[(hsh(cz * 1.37 + 11, cx * .71 - 5) * ROOF.length) | 0] : FLAT[(hsh(cz, cx) * FLAT.length) | 0]).toArray();
@@ -256,15 +294,7 @@ export function createOSM(scene, opt = {}) { if (opt.leaf) LEAF = opt.leaf;
       let ta = 0; for (const [i, j, k] of t2) ta += Math.abs((ring[j][0] - ring[i][0]) * (ring[k][1] - ring[i][1]) - (ring[k][0] - ring[i][0]) * (ring[j][1] - ring[i][1])) / 2;
       if (t2.length && ta > pa * .9) for (const [i, j, k] of t2) up(U(ring[i]), U(ring[j]), U(ring[k]));
       else { let mx = 0, mz = 0; for (const p of ring) { mx += p[0]; mz += p[1]; } const C = U([mx / ring.length, mz / ring.length]); for (let i = 0; i < ring.length; i++) up(C, U(ring[i]), U(ring[(i + 1) % ring.length])); } }
-    for (const c of cs) { if (c.bst !== 2) continue; const [tx0, tx1, ty0, ty1] = tileRange(c, x0, z0, LEAF), HV = c.haz;
-      for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) { const t = tx * c.TYN + ty, io = 8 + 12 * t, off = HV.getUint32(io, true); if (!off) continue; const nr = HV.getUint32(io + 4, true), pb = HV.getUint32(io + 8, true), bx = tx * T, by = ty * T;
-        for (let i = 0, o = off; i < nr; i++, o += 8) { const lx = bx + HV.getUint16(o, true) / 32, ly = by + HV.getUint16(o + 2, true) / 32; if (!owns(c, lx, ly)) continue; const [X, Z] = toN(c, lx, ly); if (!inLeaf(X, Z, x0, z0) || near(X, Z)) continue;
-          const hw = HV.getUint8(o + 4) / 2, hd = HV.getUint8(o + 5) / 2, a = HV.getUint8(o + 6) / 256 * Math.PI, h = HV.getUint8(o + 7), cs2 = Math.cos(a), sn = Math.sin(a);
-          building([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([u, v]) => [X + (cs2 * u - sn * v) * c.sx, Z + sn * u + cs2 * v]), h, X, Z, true); }
-        for (let o = off + nr * 8, end = off + nr * 8 + pb; o < end;) { const lx = bx + HV.getUint16(o, true) / 32, ly = by + HV.getUint16(o + 2, true) / 32, n = HV.getUint8(o + 4), h = HV.getUint8(o + 5); o += 6; const st = o; o += n * 4;
-          if (!owns(c, lx, ly)) continue; const [X, Z] = toN(c, lx, ly); if (!inLeaf(X, Z, x0, z0) || near(X, Z) || n < 3) continue; const ring = [];
-          for (let i = 0; i < n; i++) ring.push([X + HV.getInt16(st + i * 4, true) / 4 * c.sx, Z + HV.getInt16(st + i * 4 + 2, true) / 4]);
-          if (ring.length > 3 && Math.hypot(ring[0][0] - ring[ring.length - 1][0], ring[0][1] - ring[ring.length - 1][1]) < .5) ring.pop(); if (ring.length >= 3) building(ring, h, X, Z, false); } } }
+    for (const h of lista) building(h.ring, h.h, h.X, h.Z, h.rect, h.m);
     if (!pos.length) { const e = new THREE.Group(); e.userData.fps = fps; return e; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); if (opt.reszletes && !TEX) { geo.setAttribute('aB', new THREE.Float32BufferAttribute(bas, 1)); geo.setAttribute('aT', new THREE.Float32BufferAttribute(typ, 1)); } if (TEX) geo.setAttribute('aF', new THREE.Float32BufferAttribute(hom, 4)); geo.computeVertexNormals(); geo.computeBoundingSphere();
     const m = new THREE.Mesh(geo, bMat); m.position.set(x0, 0, z0); m.castShadow = true; m.receiveShadow = true; m.userData.fps = fps; return m; }
@@ -287,22 +317,26 @@ export function createOSM(scene, opt = {}) { if (opt.leaf) LEAF = opt.leaf;
     const wantR = new Map(), wantB = new Map(); for (const [x0, z0, d] of leaves) { const k = x0 + ':' + z0; if (d < roadR) wantR.set(k, [x0, z0, d]); if (d < bldR) wantB.set(k, [x0, z0, d]); }
     for (const [map, want] of [[roadOv, wantR], [bldOv, wantB]]) { for (const k of [...map.keys()]) if (!want.has(k)) { const e = map.get(k); if (e.far === undefined) e.far = 0; e.far += dt; if (e.far > 3) drop(map, k); else if (e.o) e.o.visible = false; } }
     const todo = []; for (const [map, want, fn] of [[roadOv, wantR, buildRoads], [bldOv, wantB, buildBuildings]]) for (const [k, v] of want) { const e = map.get(k); if (e) { e.far = 0; if (e.o) e.o.visible = true; } if (!e || e.dirty) todo.push([v[2], map, k, v, fn]); }
-    todo.sort((a, b) => a[0] - b[0]); const t0 = performance.now();
-    for (const [, map, k, [x0, z0], fn] of todo) { if (performance.now() - t0 > 4) break; if (!tileReady(x0 + LEAF / 2, z0 + LEAF / 2)) continue; const o = fn(x0, z0); if (!o) continue; const old = map.get(k); if (old?.o) { root.remove(old.o); old.o.traverse(x => { if (x.geometry) x.geometry.dispose(); }); }
+    todo.sort((a, b) => a[0] - b[0]); const t0 = performance.now(); let keret = 4;
+    if (REND) { const el = Math.min(500, t0 - (REND.elozo || t0)); REND.elozo = t0; keret = todo.length && todo[0][0] < 160 && !todo[0][1].has(todo[0][2]) ? Math.max(30, el * .4) : Math.max(4, el * .16); REND.szelet = keret; }   /* a jármű alatti, még hiányzó négyzet sürgős; a többi a képkockaidőhöz mérten */
+    for (const [, map, k, [x0, z0], fn] of todo) { if (performance.now() - t0 > keret) break; if (!tileReady(x0 + LEAF / 2, z0 + LEAF / 2)) continue; const o = fn(x0, z0); if (!o) continue; const old = map.get(k); if (old?.o) { root.remove(old.o); old.o.traverse(x => { if (x.geometry) x.geometry.dispose(); }); }
       root.add(o); map.set(k, { o, xz: [x0, z0], dirty: false, far: 0 }); }
   }
   /* lekérdezések a járműfizikához: közeli épület-alaprajzok és útszakaszok (a már felépült 2 km-es csonkokból) */
   const leafAround = (map, x, z, r, fn) => { const i0 = Math.floor((x - r) / LEAF), i1 = Math.floor((x + r) / LEAF), j0 = Math.floor((z - r) / LEAF), j1 = Math.floor((z + r) / LEAF);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const e = map.get(i * LEAF + ':' + j * LEAF); if (e?.o) fn(e.o); } };
-  function buildingsNear(x, z, r) { const out = []; leafAround(bldOv, x, z, r, o => { for (const ring of o.userData.fps || []) { const p = ring[0]; if (Math.abs(p[0] - x) < r + 60 && Math.abs(p[1] - z) < r + 60) out.push(ring); } }); return out; }
+  function buildingsNear(x, z, r) { const out = []; leafAround(bldOv, x, z, r, o => { for (const ring of o.userData.fps || []) { const p = ring[0]; if (Math.abs(p[0] - x) < r + 60 && Math.abs(p[1] - z) < r + 60) out.push(ring); } }); if (REND) leafAround(roadOv, x, z, r, o => { for (const ring of o.userData.falak || []) if (Math.abs(ring[0][0] - x) < r + 10 && Math.abs(ring[0][1] - z) < r + 10) out.push(ring); }); return out; }
   // a legközelebbi útszakasz: { d (m a középvonaltól), w (szélesség), cl (osztály), f (jelzők), h (híd magassága vagy −1e9), ax, az, bx, bz }
   function roadAt(x, z, r = 30) { let best = null; leafAround(roadOv, x, z, r, o => { const s = o.userData.segs; if (!s) return;
       for (let i = 0; i < s.length; i += 8) { const ax = s[i], az = s[i + 1], bx = s[i + 2], bz = s[i + 3]; if (Math.max(ax, bx) < x - r || Math.min(ax, bx) > x + r || Math.max(az, bz) < z - r || Math.min(az, bz) > z + r) continue;
         const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)), d = Math.hypot(x - ax - dx * t, z - az - dz * t);
         if (!best || d - s[i + 4] / 2 < best.d - best.w / 2) best = { d, w: s[i + 4], cl: s[i + 5], f: s[i + 6], h: s[i + 7], ax, az, bx, bz, t }; } }); return best; }
   // útszakaszok egy körön belül (lapos tömb, 8 érték szakaszonként: ax, az, bx, bz, szélesség, osztály, jelzők, hídmagasság)
-  function segsNear(x, z, r) { const out = []; leafAround(roadOv, x, z, r, o => { const s = o.userData.segs; if (!s) return;
-      for (let i = 0; i < s.length; i += 8) { if (Math.max(s[i], s[i + 2]) < x - r || Math.min(s[i], s[i + 2]) > x + r || Math.max(s[i + 1], s[i + 3]) < z - r || Math.min(s[i + 1], s[i + 3]) > z + r) continue; for (let k = 0; k < 8; k++) out.push(s[i + k]); } }); return out; }
+  function segsNear(x, z, r) { const out = []; out.h2 = []; leafAround(roadOv, x, z, r, o => { const s = o.userData.segs; if (!s) return;
+      for (let i = 0; i < s.length; i += 8) { if (Math.max(s[i], s[i + 2]) < x - r || Math.min(s[i], s[i + 2]) > x + r || Math.max(s[i + 1], s[i + 3]) < z - r || Math.min(s[i + 1], s[i + 3]) > z + r) continue; for (let k = 0; k < 8; k++) out.push(s[i + k]); if (o.userData.h2) out.h2.push(o.userData.h2[i / 8]); } }); return out; }
+  // foglalt-e a hely sín vagy hídpálya miatt (fák, lámpák, utcabútorok helyéhez)
+  function foglalt(x, z, m = 1) { let v = false; const kozel = (a, b, c, d, r) => { const dx = c - a, dz = d - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a - dx * t, z - b - dz * t) < r; };
+    leafAround(roadOv, x, z, 40, o => { if (v) return; const q = o.userData.sin, s = o.userData.segs; if (q) for (let i = 0; i < q.length && !v; i += 4) v = kozel(q[i], q[i + 1], q[i + 2], q[i + 3], 3.2 + m); if (s) for (let i = 0; i < s.length && !v; i += 8) if (s[i + 7] > -1e8) v = kozel(s[i], s[i + 1], s[i + 2], s[i + 3], s[i + 4] / 2 + .4 + m); }); return v; }
   const roadLift = cl => LIFT + cl * .01;
   // útgráf egy téglalapra (útvonaltervezéshez): { x, z: csúcskoordináták, e: [a, b, osztály, jelzők, …] } – null, ha a megyei fájlok még töltődnek
   function roadGraph(x0, z0, x1, z1) { const S = Math.max(x1 - x0, z1 - z0), cs = []; let wait = false;
@@ -317,5 +351,5 @@ export function createOSM(scene, opt = {}) { if (opt.leaf) LEAF = opt.leaf;
           const [ax, az] = toN(c, A[2 * a], A[2 * a + 1]), [bx, bz] = toN(c, B[2 * b], B[2 * b + 1]); if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(az, bz) < z0 || Math.min(az, bz) > z1) continue;
           E.push(nid(ax, az), nid(bx, bz), f & 7, f); } } }
     return { x: X, z: Z, e: E }; }
-  return { update, root, buildingsNear, roadAt, segsNear, roadLift, roadGraph, set(o) { if (o.roadR) roadR = o.roadR; if (o.bldR) bldR = o.bldR; }, stats: () => ({ counties: C.size, roads: roadOv.size, bld: bldOv.size, big: [...C.values()].filter(c => c.bst === 2).length, list: [...C.values()].map(c => c.id + ':' + c.st + '/' + c.bst).join(' ') }) };
+  return { update, root, rend: REND, vizE, buildingsNear, foglalt, roadAt, segsNear, roadLift, roadGraph, set(o) { if (o.roadR) roadR = o.roadR; if (o.bldR) bldR = o.bldR; }, stats: () => ({ counties: C.size, roads: roadOv.size, bld: bldOv.size, big: [...C.values()].filter(c => c.bst === 2).length, list: [...C.values()].map(c => c.id + ':' + c.st + '/' + c.bst).join(' ') }) };
 }
