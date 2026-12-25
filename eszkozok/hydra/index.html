@@ -83,6 +83,7 @@ header{display:flex;align-items:center;gap:8px;padding:10px 16px;min-height:54px
 .lapreszl{max-height:70vh;overflow:auto;padding-right:4px;min-width:0}
 .lapfej{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
 .lapfej input{flex:1 1 200px;min-width:0;padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:inherit;font:inherit;font-weight:700}
+.lapfej select{padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:#0c1626;color:inherit;font:inherit}.lapsor.var{opacity:.6;cursor:default}@media (max-width:760px){#adlLista{max-height:38vh}#adl .lapgrid{min-height:0}}
 .lapfej .pill{padding:4px 11px}.lapfej .pill.bad{color:#ffb3a6;border-color:rgba(255,120,100,.5)}
 .fejezet{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:rgba(0,0,0,.14)}
 .fejezet h4{margin:0 0 6px;font-size:14px;display:flex;gap:6px;align-items:center}.fejezet h4 i{font-style:normal;font-size:11px;color:#9fd0ff}
@@ -476,7 +477,7 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 <!-- ===== a Hydra emlékei (vezérlőpult / moderátorok) ===== -->
 <div class="szem" id="mem" hidden>
   <div class="szbox" role="dialog" aria-label="A Hydra emlékei">
-    <div class="amh"><span class="logo"></span><b>🧠 Emlékek</b><i id="memDb" style="margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)"></i><button class="pill" id="memVendeg" hidden style="margin-left:8px;padding:4px 11px"></button><button class="pill" id="memRend" hidden style="margin-left:6px;padding:4px 11px">⚖️ Ellentmondások</button><button class="pill" id="memDup" hidden style="margin-left:6px;padding:4px 11px">🔁 Duplikátumok</button><button class="pill" id="memLap" hidden style="margin-left:6px;padding:4px 11px">📚 Témalapok</button></div>
+    <div class="amh"><span class="logo"></span><b>🧠 Emlékek</b><i id="memDb" style="margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)"></i><button class="pill" id="memVendeg" hidden style="margin-left:8px;padding:4px 11px"></button><button class="pill" id="memRend" hidden style="margin-left:6px;padding:4px 11px">⚖️ Ellentmondások</button><button class="pill" id="memDup" hidden style="margin-left:6px;padding:4px 11px">🔁 Duplikátumok</button><button class="pill" id="memLap" hidden style="margin-left:6px;padding:4px 11px">📚 Témalapok</button><button class="pill" id="memAdl" hidden style="margin-left:6px;padding:4px 11px">👥 Adatlapok</button></div>
     <div class="memtop"><div class="seg" id="memSeg"><button data-n="lista" class="on">Lista</button><button data-n="halo">Háló</button></div>
       <input id="memQ" class="memq" placeholder="Keresés témára…" autocomplete="off"></div>
     <div class="bontas" id="memBontas"><span>Bontás</span><button data-b="osszevont">Összevont</button><button data-b="kozepes">Közepes</button><button data-b="reszletes">Részletes</button><button id="halmazUj" class="huj" hidden>＋ Halmaz</button></div>
@@ -512,6 +513,18 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
   </div>
 </div>
 
+<!-- ===== adatlapok (moderátorok) ===== -->
+<div class="szem" id="adl" hidden>
+  <div class="szbox lapbox" role="dialog" aria-label="Adatlapok">
+    <div class="amh"><span class="logo"></span><b>👥 Adatlapok</b><i id="adlDb" style="margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)"></i><button class="pill" id="adlBezar" style="margin-left:8px;padding:4px 11px">✕</button></div>
+    <div class="lapfej" style="margin:10px 0 0"><input id="adlQ" placeholder="Név keresése" maxlength="80" style="font-weight:400"><button class="pill" id="adlUj">＋ Új</button></div>
+    <div class="lapgrid">
+      <div id="adlLista" class="laplista"></div>
+      <div id="adlReszl" class="lapreszl"></div>
+    </div>
+  </div>
+</div>
+
 <!-- ===== témalapok (moderátorok) ===== -->
 <div class="szem" id="lapok" hidden>
   <div class="szbox lapbox" role="dialog" aria-label="Témalapok">
@@ -524,5 +537,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612251335"></script>
+<script type="module" src="fo.js?v=202612252123"></script>
 </body></html>

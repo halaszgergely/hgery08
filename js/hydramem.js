@@ -5,12 +5,12 @@
      msg: az az üzenet (a Hydra válasza), amelyből az emlék formálódott
    Válaszadáskor nem mind megy a modellnek: kulcsszó-egyezés (ritka szó többet ér) × a szavazatok aránya alapján a legjobb néhány. */
 
-const STOP = new Set(('a az egy es is de hogy nem igen van volt lesz lett meg mar csak mint ha akkor mert vagy sem se ez azt ezt itt ott most '
+export const STOP = new Set(('a az egy es is de hogy nem igen van volt lesz lett meg mar csak mint ha akkor mert vagy sem se ez azt ezt itt ott most '
   + 'mi mit mik ki kit kik hol hova honnan mikor miert hogyan milyen mennyi melyik nekem neked neki nekunk nektek nekik en te o mi ti ok '
   + 'engem teged ot minket titeket oket enyem tied ove vele velem veled rola rolam rolad tole tolem toled kell lehet tud tudsz tudod '
   + 'jo jol nagyon meg mar meg sok kicsit szia hello hali koszi kosz koszonom kerlek legyszi pls hydra neptun hydrat neptunt jegyezd jegyezzem kerte felejtsd '
   + 'emlekezz megjegyezni amit ami aki ahol amikor ugy igy olyan ilyen azert ezert minden semmi valami valaki barki akarki the and you').split(' '));
-const ekezet = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export const ekezet = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 /* kulcsszavak: ékezet nélkül, a szavak első 5 betűje (így a ragozás nagyrészt nem számít: „Kohóvárban” = „Kohóvár”) */
 export function kulcsok(text) { return kulcsokMind(text).slice(0, 60); }   // tárolt / kérdésbeli kulcsszavak: legfeljebb 60
 export function kulcsokMind(text) {
@@ -753,7 +753,7 @@ export function egyutt(ids) { ids = ids.filter(Boolean); for (let i = 0; i < ids
 const VARAS_MS = 6000;
 let irasHiba = e => console.warn('Hydra emlék – feltöltés:', e), irasLassu = () => {};
 export const irasHibaKezelo = (f, lassu) => { irasHiba = f; if (lassu) irasLassu = lassu; };
-async function gyorsIr(p) {
+export async function gyorsIr(p) {
   let kesz = false; p.then(() => { kesz = true; }, e => { if (kesz) irasHiba(e); kesz = true; throw e; }).catch(() => {});
   return Promise.race([p.then(() => { kesz = true; }), new Promise(r => setTimeout(() => { if (!kesz) { kesz = true; irasLassu(); r(); } }, VARAS_MS))]);
 }
