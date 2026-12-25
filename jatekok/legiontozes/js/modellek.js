@@ -1,9 +1,9 @@
 /* A gépek modelljei: a textúrázott GLB-k betöltése (lent), és a kódból épített tartalékmodellek (HGWS sárga–zöld–vízkék). Orr: −Z, fel: +Y, jobb: +X, méterben.
    Minden modell { g, prop[], rotor[], gear, flap[], burner, ramp, eye, spray[], hook, len } – a fizika és a kamera ezeket használja. */
 import * as THREE from 'three';
-import { SZIN } from './config.js?v=202612242321';
-import { ADAT } from './gepadat.js?v=202612242321';
-import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612242321';
+import { SZIN } from './config.js?v=202612250120';
+import { ADAT } from './gepadat.js?v=202612250120';
+import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612250120';
 
 const MC = new Map();
 // fényes festék (PBR), a környezeti térkép az égboltból jön (scene.environment)

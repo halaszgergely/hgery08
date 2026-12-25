@@ -1,67 +1,60 @@
 /* Helyszínek: a miskolci HGWS telephely (iroda, garázs, kút és víztöltő, víztorony, ballonraklapok, benzinkút, cégtábla),
-   benzinkutak a főutak mellett, a fuvarcél jelölője és a HGWS iroda. Minden a talajhoz igazítva, a domborzati csempék betöltésekor újraigazítva. */
-import { GLTFLoader } from '../../../eszkozok/lib/three-addons/loaders/GLTFLoader.js?v=202612242321';
+   benzinkutak a főutak mellett, a fuvarcél jelölője és a HGWS iroda. Az épületek saját modellek (modelltar.js). Minden a talajhoz igazítva, a domborzati csempék betöltésekor újraigazítva. */
 import * as THREE from 'three';
-import { M, FEST, KROM, UVEG, LAMPA, add, tube, rbox, lathe, logo, tabla, ballon, hull } from './modellkit.js?v=202612242321';
-import { SZIN } from './config.js?v=202612242321';
+import { M, add, tube, logo, tabla, ballon } from './modellkit.js?v=202612250120';
 
-/* Valódi épületmodellek (Kenney – City Kit Industrial, CC0): betöltés után a kódból épített doboz helyére kerülnek, az alaprajzhoz méretezve. */
-const GL = new GLTFLoader(), MOD = n => new URL(`../assets/modell/${n}.glb`, import.meta.url).href, RAJZOLT = new URLSearchParams(location.search).has('rajzolt');
-function csere(par, nev, w, d, x, z, ry, regi, utana) { if (RAJZOLT) return; GL.loadAsync(MOD(nev)).then(g => { const o = g.scene, bb = new THREE.Box3().setFromObject(o), s = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3()), h = new THREE.Group();
-  o.position.set(-c.x, -bb.min.y, -c.z); h.add(o); const kx = w / s.x, kz = d / s.z; h.scale.set(kx, (kx + kz) / 2, kz); h.rotation.y = ry; h.position.set(x, 0, z); o.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.material.roughness = .85; m.material.metalness = 0; } });
-  par.add(h); for (const m of regi) m.visible = false; utana?.(s.y * (kx + kz) / 2); }).catch(e => console.warn('Vízfuvar: nem töltődött be az épületmodell:', nev, e)); }
-export function createPlaces(scene, ground, D) { const root = new THREE.Group(); scene.add(root); const fix = [];
+export function createPlaces(scene, ground, D, T3) {   /* T3: modelltár (modelltar.js) */ const root = new THREE.Group(); scene.add(root); const fix = [];
   const place = (o, x, z, off = 0) => { o.position.set(x, ground(x, z) + off, z); o.userData.fy = [x, z, off]; fix.push(o); root.add(o); return o; };
   // talajra simuló betonlap (rácsosan mintavételezve)
   const paved = [];
-  function slab(cx, cz, w, d, rot, col, step = 6) { paved.push([cx, cz, w / 2, d / 2, Math.cos(rot), Math.sin(rot)]); const nx = Math.max(1, Math.ceil(w / step)), nz = Math.max(1, Math.ceil(d / step)), g = new THREE.PlaneGeometry(w, d, nx, nz).rotateX(-Math.PI / 2), p = g.attributes.position, c = Math.cos(rot), s = Math.sin(rot);
-    const upd = () => { for (let i = 0; i < p.count; i++) { const lx = p.getX(i), lz = p.getZ(i), wx = cx + lx * c + lz * s, wz = cz - lx * s + lz * c; p.setY(i, ground(wx, wz) + .1); } p.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); };
-    upd(); const m = new THREE.Mesh(g, M(col, { roughness: .9 })); m.position.set(cx, 0, cz); m.rotation.y = rot; m.receiveShadow = true; m.userData.upd = upd; root.add(m); fix.push(m); return m; }
+  function slab(cx, cz, w, d, rot, col, step = 6, faj = 0, off = .1) { if (off < .11) paved.push([cx, cz, w / 2, d / 2, Math.cos(rot), Math.sin(rot)]); const nx = Math.max(1, Math.ceil(w / step)), nz = Math.max(1, Math.ceil(d / step)), g = new THREE.PlaneGeometry(w, d, nx, nz).rotateX(-Math.PI / 2), p = g.attributes.position, c = Math.cos(rot), s = Math.sin(rot);
+    const upd = () => { for (let i = 0; i < p.count; i++) { const lx = p.getX(i), lz = p.getZ(i), wx = cx + lx * c + lz * s, wz = cz - lx * s + lz * c; p.setY(i, ground(wx, wz) + off); } p.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); };
+    upd(); const cl = new THREE.Color(col), n = p.count, uv = g.attributes.uv, cs = [3, 2.56, 2.6][faj] || 3; g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [cl.r, cl.g, cl.b]).flat(), 3)); g.setAttribute('_faj', new THREE.Float32BufferAttribute(new Float32Array(n).fill(faj), 1)); for (let i = 0; i < n; i++) uv.setXY(i, p.getX(i) / cs, p.getZ(i) / cs);
+    const m = new THREE.Mesh(g, T3.mat); m.position.set(cx, 0, cz); m.rotation.y = rot; m.receiveShadow = true; m.userData.upd = upd; root.add(m); fix.push(m); return m; }
   // ---- a telephely ----
   const T = D.telephely, dx = T.kapu[0] - T.x, dz = T.kapu[1] - T.z, rot = Math.atan2(dx, dz);   // a kapu felé néz (+Z helyi tengely)
   const base = new THREE.Group(); base.rotation.y = rot; place(base, T.x, T.z);
-  slab(T.x, T.z, 70, 56, rot, 0x6b6c69); const toW = (lx, lz) => [T.x + lx * Math.cos(rot) + lz * Math.sin(rot), T.z - lx * Math.sin(rot) + lz * Math.cos(rot)];
+  slab(T.x, T.z, 70, 56, rot, 0x7f7b72); const toW = (lx, lz) => [T.x + lx * Math.cos(rot) + lz * Math.sin(rot), T.z - lx * Math.sin(rot) + lz * Math.cos(rot)];
   // bekötőút a kapuig
-  { const [gx, gz] = toW(0, 28), L = Math.hypot(T.kapu[0] - gx, T.kapu[1] - gz); if (L > 2) slab((gx + T.kapu[0]) / 2, (gz + T.kapu[1]) / 2, 8, L + 6, Math.atan2(T.kapu[0] - gx, T.kapu[1] - gz), 0x5b5c5e, 4); }
-  const wall = M(0xe8e1cf, { roughness: .8 }), roofM = M(0x6d6a66, { roughness: .7 }), steel = M(0x9aa3ad, { metalness: .6, roughness: .4 });
-  // iroda (kétszintes) – a telephely hátsó részén
-  { const n0 = base.children.length; add(base, rbox(18, 7, 10, .3), wall, -18, 3.5, -18); add(base, new THREE.BoxGeometry(18.4, .4, 10.4), roofM, -18, 7.2, -18);
-    for (let i = 0; i < 6; i++) for (const y of [2, 5]) add(base, new THREE.BoxGeometry(1.6, 1.3, .1), UVEG(), -25.5 + i * 3, y, -12.96);
-    const jel = tabla(base, 'HGWS', 9, 2.2, '#15181c', '#f2c230', -18, 8.6, -13.05, 0, .6), regi = base.children.slice(n0).filter(m => m !== jel); csere(base, 'building-b', 18, 10, -18, -18, 0, regi, h => { if (jel) jel.position.y = h + 1.4; }); } logo(base, -27.25, 4.2, -18, -Math.PI / 2, 4);
-  // garázs (nagy kapuval)
-  { const n0 = base.children.length; add(base, rbox(20, 7.5, 14, .2), M(0xd9d2bf, { roughness: .85 }), 14, 3.75, -16); add(base, new THREE.BoxGeometry(20.6, .5, 14.6), roofM, 14, 7.7, -16); csere(base, 'building-a', 20, 14, 14, -16.2, 0, base.children.slice(n0)); }
-  for (const x of [8, 20]) add(base, new THREE.BoxGeometry(5.5, 5, .12), M(SZIN.zold, { roughness: .5, metalness: .3 }), x, 2.5, -8.94);
-  tabla(base, 'GARÁZS', 6, 1.2, '#2f9e4f', '#ffffff', 14, 6.3, -8.9);
-  // kút, szivattyúház, víztorony, töltőcsőr
-  add(base, new THREE.CylinderGeometry(1.4, 1.5, 1, 20), M(0x8e8a82), 24, .5, 10); add(base, new THREE.CylinderGeometry(1.55, 1.55, .15, 20), KROM(), 24, 1.05, 10);
-  { const n0 = base.children.length; add(base, rbox(3, 2.6, 3, .1), wall, 19.5, 1.3, 10); add(base, new THREE.BoxGeometry(3.2, .2, 3.2), roofM, 19.5, 2.7, 10); csere(base, 'building-k', 4.2, 3.2, 19.5, 10, 0, base.children.slice(n0)); csere(base, 'detail-tank', 2.2, 4.4, 30, 8, 0, []); }
-  const tw = new THREE.Group(); tw.position.set(27, 0, -2); base.add(tw); for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) tube(tw, [x, 0, z], [x * .55, 13, z * .55], .14, steel);
-  lathe(tw, [[0, 0], [0, 2.4], [.4, 2.6], [3.4, 2.7], [3.8, 2.4], [4.4, 1.2], [4.6, 0]], M(SZIN.kek, { roughness: .35, metalness: .3 }), 28, 0, 13, 0); logo(tw, 0, 15, 2.75, 0, 3.4);
-  // ballontöltő állás és raklapok
-  const toltes = new THREE.Group(); toltes.position.set(6, 0, 10); base.add(toltes); add(toltes, new THREE.BoxGeometry(6, 3.4, .2), steel, 0, 1.7, 2.5); add(toltes, new THREE.BoxGeometry(6.4, .2, 4), M(SZIN.sarga, { metalness: .3 }), 0, 3.5, 1);
-  for (const x of [-2, 2]) tube(toltes, [x, 0, -.8], [x, 3.4, -.8], .08, steel); tabla(toltes, 'BALLONTÖLTŐ', 5.4, .8, '#2aa7d9', '#ffffff', 0, 3.1, 2.38, Math.PI);
-  for (let p = 0; p < 4; p++) { const rp = new THREE.Group(); rp.position.set(-10 + p * 3.2, 0, 14); base.add(rp); add(rp, new THREE.BoxGeometry(1.2, .14, 1), M(0xb48a52, { roughness: .9 }), 0, .07, 0);
-    for (let i = 0; i < 6; i++) { const b = ballon(rp); b.position.set(-.38 + (i % 3) * .38, .14 + Math.floor(i / 3) * .58, -.2 + (i % 2) * .4); } }
-  // tartálytöltő: kapuszerű állvány, a gémről lelógó töltőcsővel (a tartálykocsik ide állnak be)
-  { const tt = new THREE.Group(); tt.position.set(-2, 0, -9); base.add(tt); for (const x of [-4, 4]) tube(tt, [x, 0, 0], [x, 5.6, 0], .14, steel);
-    add(tt, new THREE.BoxGeometry(8.6, .4, .5), M(SZIN.kek, { roughness: .35, metalness: .3 }), 0, 5.6, 0); tube(tt, [0, 5.4, 0], [0, 5.4, 3.2], .12, steel); tube(tt, [0, 5.4, 3.2], [0, 3.6, 3.4], .09, M(0x2a2e33, { roughness: .6 }));
-    lathe(tt, [[0, 0], [0, .6], [.2, .7], [.6, .7], [.6, 0]], M(SZIN.kek, { roughness: .35 }), 16, -5.2, 0, -.6); tabla(tt, 'TARTÁLYTÖLTŐ', 5, .7, '#2aa7d9', '#ffffff', 0, 6.3, .26, 0); }
-  // benzinkút a telephelyen
-  add(base, new THREE.BoxGeometry(.8, 1.8, .5), M(SZIN.piros, { roughness: .4 }), -6, .9, 4); tabla(base, 'KEVERÉK', 1.6, .4, '#15181c', '#f2c230', -6, 2.1, 4.26, 0);
-  // kerítés
-  for (const [ax, az, bx, bz] of [[-35, -28, 35, -28], [-35, -28, -35, 28], [35, -28, 35, 28], [-35, 28, -6, 28], [6, 28, 35, 28]]) { const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 3);
-    for (let i = 0; i <= n; i++) { const t = i / n; add(base, new THREE.BoxGeometry(.08, 1.8, .08), steel, ax + (bx - ax) * t, .9, az + (bz - az) * t); }
-    const f = add(base, new THREE.BoxGeometry(Math.abs(bx - ax) + .05 || .05, 1.6, Math.abs(bz - az) + .05 || .05), M(0x6b7a6b, { transparent: true, opacity: .35, side: THREE.DoubleSide, depthWrite: false }), (ax + bx) / 2, .95, (az + bz) / 2); f.castShadow = false; }
-  tabla(base, 'HGWS VÍZFUVAR – MISKOLCI TELEPHELY', 10, 1.1, '#2f9e4f', '#ffffff', 10, 2.6, 28.2, 0); for (const x of [5.2, 14.8]) tube(base, [x, 0, 28.2], [x, 2.1, 28.2], .08, steel);
+  { const [gx, gz] = toW(0, 28), L = Math.hypot(T.kapu[0] - gx, T.kapu[1] - gz); if (L > 2) slab((gx + T.kapu[0]) / 2, (gz + T.kapu[1]) / 2, 8, L + 6, Math.atan2(T.kapu[0] - gx, T.kapu[1] - gz), 0x5b5c5e, 4, 0, .085); }
+  const mod = (par, n, x, z, ry, doboz) => { const m = T3.uj(n, doboz); m.position.set(x, 0, z); m.rotation.y = ry || 0; par.add(m); return m; }, steel = M(0x8d949a, { metalness: .6, roughness: .45 });
+  const helyiSlab = (lx, lz, w, d, col, faj, off) => { const [x, z] = toW(lx, lz); return slab(x, z, w, d, rot, col, 4, faj, off); };
+  // épületek
+  mod(base, 'iroda', -18, -18, 0, [18, 7, 10]); mod(base, 'csarnok', 14, -16, 0, [20, 7.5, 14]); mod(base, 'hidroglobusz', 27, -2, 0, [3, 19, 3]); mod(base, 'szivattyuhaz', 19.5, 10, 0, [4, 3, 3]); mod(base, 'kut', 24, 10, Math.PI, [3, 1, 3]);
+  mod(base, 'ballontolto', 6, 10, 0, [6, 3.4, .4]); mod(base, 'tartalytolto', -2, -9, 0, [8.6, .4, .4]); mod(base, 'keverek', -6, 4, 0, [.8, 1.8, .5]); mod(base, 'porta', -9.4, 25.2, 0, [2.4, 2.4, 2.2]);
+  // feliratok, emblémák
+  tabla(base, 'HGWS', 3.4, 1.15, '#f0b91e', '#15181c', -12.4, 6.75, -12.68, 0, .35); logo(base, -27.03, 5.4, -18.6, -Math.PI / 2, 4); tabla(base, 'VÍZFUVAR KFT.', 6.4, .8, '#1f7d3c', '#ffffff', -21.2, 7.18, -12.93, 0);
+  tabla(base, 'GARÁZS', 4.6, .72, '#1f7d3c', '#ffffff', 14, 6.02, -8.93, 0); logo(base, 24.04, 5.0, -16, Math.PI / 2, 4.4); for (const a of [0, Math.PI]) logo(base, 27 + Math.sin(a) * 3.6, 15.75, -2 + Math.cos(a) * 3.6, a, 3.6);
+  for (const [x, n] of [[8, '1'], [20, '2']]) tabla(base, n, .7, .7, '#f0b91e', '#15181c', x, 5.62, -8.86, 0);
+  tabla(base, 'BALLONTÖLTŐ', 5.2, .7, '#1f97cf', '#ffffff', 6, 2.75, 12.42, Math.PI); tabla(base, 'BALLONTÖLTŐ', 5.4, .7, '#1f97cf', '#ffffff', 6, 2.9, 12.56, 0); tabla(base, 'TARTÁLYTÖLTŐ', 4.4, .6, '#1f97cf', '#ffffff', -2, 5.35, -8.87, 0); tabla(base, 'KEVERÉK', .66, .16, '#c8261c', '#ffffff', -6, 1.32, 4.24, 0);
+  // raklapok, rajtuk két rétegben a ballonok
+  for (let p = 0; p < 4; p++) { const rp = mod(base, 'raklap', -10 + p * 2.3, 14, (p % 2) * .06 - .03, [1.2, .14, .8]); for (let i = 0; i < (p === 3 ? 6 : 12); i++) { const b = ballon(rp); b.position.set(-.42 + (i % 3) * .42, .145 + Math.floor(i / 6) * .565, (Math.floor(i / 3) % 2) * .36 - .18); } }
+  { const r1 = mod(base, 'raklap', -12.6, 13.9, 0, [1.2, .14, .8]); for (let k = 1; k < 6; k++) { const r2 = T3.uj('raklap', [1.2, .14, .8]); r2.position.y = k * .146; r2.rotation.y = Math.sin(k * 5) * .03; r1.add(r2); } }
+  // burkolati jelek: parkolóállások, haladási nyilak, járda az iroda előtt
+  helyiSlab(-18, -11.2, 18, 3, 0xb7b5af, 1, .16); for (let i = 0; i <= 6; i++) helyiSlab(-32 + i * 2.7, -1, .12, 5, 0xe8e8e2, 12, .13); helyiSlab(-23.9, -3.5, 16.3, .12, 0xe8e8e2, 12, .13);
+  for (const x of [5, 11, 17, 23]) helyiSlab(x, -5.6, .12, 6, 0xe0b21c, 12, .13); helyiSlab(-2, -5.4, .12, 5, 0xe0b21c, 12, .13); helyiSlab(0, 24, 10, .4, 0xe8e8e2, 12, .13);
+  // zászlórudak HGWS-zászlóval
+  for (let i = 0; i < 3; i++) { const x = -31 + i * 2.2; tube(base, [x, 0, 25], [x, 7.2, 25], .045, steel); const f = tabla(base, 'HGWS', 1.9, 1.15, ['#f0b91e', '#1f7d3c', '#1f97cf'][i], i ? '#ffffff' : '#15181c', x + .98, 6.5, 25); f.material.side = THREE.DoubleSide; const p = f.geometry = new THREE.PlaneGeometry(1.9, 1.15, 10, 1), q = p.attributes.position; for (let k = 0; k < q.count; k++) q.setZ(k, Math.sin((q.getX(k) + .95) * 3.4 + i) * .10 * (q.getX(k) + .95)); p.computeVertexNormals(); f.castShadow = true; }
+  // drótfonatos kerítés betonlábazaton
+  { const c = document.createElement('canvas'); c.width = c.height = 64; const x2 = c.getContext('2d'); x2.strokeStyle = '#a9b0b4'; x2.lineWidth = 5; x2.beginPath(); for (const o of [-64, 0, 64]) { x2.moveTo(o, 0); x2.lineTo(o + 64, 64); x2.moveTo(o + 64, 0); x2.lineTo(o, 64); } x2.stroke(); const ft = new THREE.CanvasTexture(c); ft.colorSpace = THREE.SRGBColorSpace; ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.anisotropy = 4;
+    const fm = new THREE.MeshStandardMaterial({ map: ft, transparent: true, alphaTest: .12, side: THREE.DoubleSide, roughness: .5, metalness: .4 }), oszl = [], lab = M(0x9d9b95, { roughness: .9 });
+    for (const [ax, az, bx, bz] of [[-35, -28, 35, -28], [-35, -28, -35, 28], [35, -28, 35, 28], [-35, 28, -6, 28], [6, 28, 35, 28]]) { const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 2.6), ry = Math.abs(bx - ax) > 1 ? 0 : Math.PI / 2; for (let i = 0; i <= n; i++) oszl.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);
+      const g = new THREE.PlaneGeometry(L, 1.7), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * L / .16, u.getY(i) * 1.7 / .16); const f = add(base, g, fm, (ax + bx) / 2, 1.1, (az + bz) / 2); f.rotation.y = ry; f.castShadow = false; const l = add(base, new THREE.BoxGeometry(L, .3, .14), lab, (ax + bx) / 2, .12, (az + bz) / 2); l.rotation.y = ry; }
+    const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(.035, .035, 2.05, 7).translate(0, 1.02, 0), steel, oszl.length), m4 = new THREE.Matrix4(); oszl.forEach(([x, z], i) => im.setMatrixAt(i, m4.makeTranslation(x, 0, z))); im.castShadow = true; base.add(im); }
+  // cégtábla a kapu mellett, tolókapu félrehúzva
+  tabla(base, 'HGWS VÍZFUVAR – MISKOLCI TELEPHELY', 8, .9, '#1f7d3c', '#ffffff', 12, 2.62, 28.12, 0); { const h = tabla(base, 'HGWS VÍZFUVAR', 8, .9, '#1f7d3c', '#ffffff', 12, 2.62, 28.04, Math.PI); void h; } for (const x of [8.1, 15.9]) tube(base, [x, 0, 28.08], [x, 3.1, 28.08], .06, steel);
+  { const kp = new THREE.Group(); kp.position.set(9.4, 0, 27.6); base.add(kp); const zm = M(0x1f7d3c, { roughness: .45, metalness: .3 }); for (const y of [.18, 1.0, 1.75]) add(kp, new THREE.BoxGeometry(6.4, .08, .06), zm, 0, y, 0); for (let i = 0; i <= 26; i++) add(kp, new THREE.BoxGeometry(.035, 1.6, .035), zm, -3.2 + i * .246, .96, 0); }
+  // fák és bokrok a telephely körül
+  if (T3.faMat) for (const [n, x, z, s, a] of [['fa_hars', -30, -30.5, 1, 1], ['fa_nyir', -22, -31, .9, 2], ['fa_juhar', -8, -31.5, .85, 3], ['fa_hars', 3, -31, .95, 4], ['fa_nyir', 26, -31, 1, 5], ['fa_juhar', -38.5, -16, .9, 6], ['fa_hars', -38.5, 2, 1, 7], ['fa_nyir', -38, 14, .9, 8], ['bokor', -28, -12.2, .8, 1], ['bokor', -29.5, -14, 1, 4], ['bokor', -8.2, -12.6, .7, 3], ['bokor', -26, 26.2, .9, 2], ['bokor', -23.6, 26.4, .8, 5], ['bokor', -20.8, 26.1, 1, 6], ['bokor', 20, 26.4, .9, 7], ['bokor', 22.6, 26.2, .8, 8], ['bokor', 25.4, 26.5, 1, 9]]) { if (!T3.geo[n]) continue; const m = new THREE.Mesh(T3.geo[n], T3.faMat); m.scale.setScalar(s); m.rotation.y = a * 1.7; m.castShadow = m.receiveShadow = true; const [wx, wz] = toW(x, z); place(m, wx, wz); }
   // ütközési alaprajzok (a járműfizika az OSM-épületekkel együtt kezeli)
   const rings = []; const rr = (tw2, lx, lz, w, d) => rings.push([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => tw2(lx + a, lz + b)));
-  for (const [lx, lz, w, d] of [[-18, -18, 18, 10], [14, -16, 20, 14], [19.5, 10, 3, 3], [24, 10, 3, 3], [27, -2, 3.6, 3.6], [-6, 4, .8, .5], [6, 12.5, 6.4, .5], [-6, -9, .4, .4], [2, -9, .4, .4], [-7.2, -9.6, 1.3, 1.3]]) rr(toW, lx, lz, w, d);
+  for (const [lx, lz, w, d] of [[-18, -18, 18, 10], [14, -16, 20, 14], [19.5, 10, 3, 3], [24, 10, 3, 3], [27, -2, 3.6, 3.6], [-6, 4, .8, .5], [6, 12.5, 6.4, .5], [-6, -9, .5, .5], [2, -9, .5, .5], [-7.2, -9.6, 1.3, 1.3], [30, 8, 2.2, 4.4], [-9.4, 25.2, 2.6, 2.4], [-7.5, 26.8, .4, .4], [8.1, 28.08, .2, .2], [15.9, 28.08, .2, .2]]) rr(toW, lx, lz, w, d);
   // ---- benzinkutak ----
-  for (const k of D.kutak || []) { const g = new THREE.Group(); g.rotation.y = k.rot; place(g, k.x, k.z); slab(k.x, k.z, 26, 22, k.rot, 0x5e5f61);
-    for (const [x, z] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) add(g, new THREE.CylinderGeometry(.18, .18, 5, 10), M(0xe8e8e8), x, 2.5, z);
-    add(g, rbox(11, .7, 11, .2), M(0xf3f1ea), 0, 5.2, 0); tabla(g, 'BENZIN · KEVERÉK', 8, .6, '#d9413a', '#ffffff', 0, 5.2, 5.52, 0, .4);
-    for (const x of [-1.8, 1.8]) add(g, rbox(.7, 1.7, .5, .08), M(SZIN.piros), x, .85, 0); add(g, rbox(6, 3.4, 5, .2), M(0xe8e1cf), 0, 1.7, -9);
-    const kw = (lx, lz) => [k.x + lx * Math.cos(k.rot) + lz * Math.sin(k.rot), k.z - lx * Math.sin(k.rot) + lz * Math.cos(k.rot)]; rr(kw, 0, -9, 6, 5); for (const x of [-1.8, 1.8]) rr(kw, x, 0, .7, .5); }
+  for (const k of D.kutak || []) { const g = new THREE.Group(); g.rotation.y = k.rot; place(g, k.x, k.z); slab(k.x, k.z, 26, 22, k.rot, 0x757168);
+    mod(g, 'benzinkut', 0, 0, 0, [11, 5.6, 11]); tabla(g, 'BENZIN · KEVERÉK', 6.4, .5, '#f1efe9', '#c92a20', 0, 5.58, 5.72, 0, .3); tabla(g, 'BENZIN · KEVERÉK', 6.4, .5, '#f1efe9', '#c92a20', 0, 5.58, -5.72, Math.PI, .3); tabla(g, 'BOLT', 2.2, .42, '#f1efe9', '#1f7d3c', 0, 3.44, -6.23, 0, .25);
+    for (const s of [0, Math.PI]) { const o = s ? -1 : 1; tabla(g, 'KÚT', 1.7, 1.0, '#c92a20', '#ffffff', 10.2, 6.15, 7.5 + o * .18, s, .5); for (const [i, q] of [['95-ös  619'], ['Dízel  638'], ['Keverék 655']].entries()) tabla(g, q[0], 1.7, .66, '#15181c', ['#8fe3a0', '#f2f0ea', '#f2c230'][i], 10.2, 4.68 - i * .88, 7.5 + o * .165, s, 1); }
+    { const bs = (lx, lz, w, d, c, f, o) => slab(k.x + lx * Math.cos(k.rot) + lz * Math.sin(k.rot), k.z - lx * Math.sin(k.rot) + lz * Math.cos(k.rot), w, d, k.rot, c, 4, f, o); for (let i = 0; i < 5; i++) bs(4.6 + i * 2.6, -9, .12, 4.6, 0xe8e8e2, 12, .13); }
+    const kw = (lx, lz) => [k.x + lx * Math.cos(k.rot) + lz * Math.sin(k.rot), k.z - lx * Math.sin(k.rot) + lz * Math.cos(k.rot)]; rr(kw, 0, -9, 6, 5); for (const x of [-1.8, 1.8]) rr(kw, x, 0, 1.3, 4.4); for (const x of [-4, 4]) for (const z of [-4, 4]) rr(kw, x, z, .6, .6); rr(kw, 10.2, 7.5, 2.2, .9); }
   // ---- HGWS iroda jelzése (az első fuvar célja) ----
   { const o = D.hgwsIroda, g = new THREE.Group(); place(g, o.px, o.pz); tabla(g, 'HGWS IRODA', 3.2, .8, '#f2c230', '#15181c', 0, 3.2, 0, Math.atan2(o.x - o.px, o.z - o.pz) + Math.PI, .3); tube(g, [0, 0, 0], [0, 2.8, 0], .06, steel); }
   // ---- fuvarcél jelölő: fénylő gyűrű és lebegő nyíl ----

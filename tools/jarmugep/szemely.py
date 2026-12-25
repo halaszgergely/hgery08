@@ -1,6 +1,6 @@
 """Személyautók és furgonok: egyetlen karosszériafüggvény, járművenkénti méretekkel."""
 from karosszeria import *
-JARMU = {}
+JARMU = {}; PARKOLO = bool(os.environ.get('PARKOLO'))   # PARKOLO=1: feliratok nélküli, egyszínű változat az utcán parkoló autókhoz
 def szemely(id, wb, z0, z1, top, ov, w, wr, r, nyt, also=.2, ablak=(), szv=None, hsz=None, szvf=None, hszf=None, ajto=(), felso=(), racs=None, lampa=(), hlampa=(), lokh=(.42, .12, 'krom'), lokhh=None, csik=None, fel=(), rsz=('HGW-001', .42, .5), tuk=None, stil='acel', gw=None, ki=1., extra=None, rajz=None, flampa=(), rlampa=(), kk_=0, hull=(), hvon=(), **k):
     def f(mappa):
         g = Auto(id); ra = k.pop('ra', r * 1.09) if 'ra' in k else r * 1.09; kk = dict(k); ivek = [(-wb / 2, r, ra), (wb / 2, r, ra)]; ii = kk.pop('ivek', 1); koszt = kk.pop('koszt', .35); g.koszt = koszt
@@ -19,9 +19,9 @@ def szemely(id, wb, z0, z1, top, ov, w, wr, r, nyt, also=.2, ablak=(), szv=None,
             for p in L_: c = np.mean(p, 0); m = np.ptp(p, axis=0); [g.lampak[je].append([round(float(s * c[0]), 3), round(float(c[1]), 3), round(g.vet(c[0], c[1], dr, 0) + (-.02 if je == 'elso' else .02), 3), round(float(m[0]) * .8, 3), round(float(m[1]) * .8, 3)]) for s in (1, -1)]
         if rsz: g.rendszam(rsz[0], rsz[1], rsz[2])
         if tuk: g.tukor(*tuk[:2], g.vet(tuk[0], tuk[1], 'x+', wmax) if len(tuk) < 3 else tuk[2])
-        for z, y, bw in fel: g.ketoldal(LG, z, y, bw, ['test'], nmin=.5)
+        for z, y, bw in (() if PARKOLO else fel): g.ketoldal(LG, z, y, bw, ['test'], nmin=.5)
         if extra: extra(g)
-        cz = [a for a, _ in csik] if csik else [z0, z1]; cy = [b for _, b in csik] if csik else [.4, .4]
+        cz = [a for a, _ in csik] if csik else [z0, z1]; cy = [b for _, b in csik] if csik else [.4, .4]; cy = [-9 for _ in cy] if PARKOLO else cy
         def liv(X, Y, Z, NX, NY, NZ, n):
             C = np.zeros(X.shape + (3,), np.float32); C[:] = SARGA; R = np.full(X.shape, .24, np.float32); M = np.full(X.shape, .06, np.float32); ln = np.zeros(X.shape, np.float32); a = np.abs(X); q = getattr(g, 'q', None)
             if n not in ('test', 'ivl'):

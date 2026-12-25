@@ -7,9 +7,9 @@
 
 ## 3D modellek
 - **Motoros figura:** [Quaternius – Ultimate Modular Men](https://quaternius.com/packs/ultimatemodularmen.html) (Worker), **CC0** – a Locsoló Város modellkészletéből (`jatekok/locsolovaros/modell`), ülő pózban.
-- **A telephely épületei** (iroda, garázs, szivattyúház, tartály): [Kenney – City Kit Industrial](https://kenney.nl/assets/city-kit-industrial), **CC0** – `assets/modell/`.
+- **A térkép modelljei** (`modell/terkep/*.glb`: telephely, benzinkút, lámpák, villanyoszlopok, buszmegállók, padok, kukák, táblák, fák, bokrok) és **felületei** (`assets/terkep`: aszfalt, járda, fű, vakolat, tégla, cserép, ablakok, lombok): a játék saját modelljei és textúrái, a `tools/terkepgep` készíti őket. Ha nem töltődnek be, egyszerű, rajzolt változat látszik.
 - **A járművek és a pótkocsik** (`modell/flotta/*.glb`): a játék saját modelljei, a `tools/jarmugep` készíti őket (geometria, festés, árnyékolás, színmaszk), valódi típusok arányai után, HGWS-festésben. A betöltésükig, illetve hiba esetén a kódból épített változat látszik (`js/jarmuvek.js`, `js/jarmuvek2.js`). Kivétel a BRDM-Úszó és az Öntözőtank, lásd lent.
-- A ballon, a víztorony, a töltőállások és a benzinkút is saját, kódból épített modell.
+- A ballon saját, kódból épített modell.
 - Az Arany Locsolófejek helye: Miskolc és környéke nevezetes pontjai (`js/jarmuadat.js`).
 - `?rajzolt` paraméterrel minden a kódból épített változatban jelenik meg.
 
@@ -27,7 +27,7 @@ Az állomáslista: `radio/allomasok.json`. Ha egy állomásnak van `stream` cím
 A Locsoló Info műsora (hírek, reklámok, Csöpi bácsi meséi) saját, kitalált szöveg; felolvasás a böngésző magyar beszédhangjával.
 
 ## Utcakép
-A fasorok és a parkoló autók (`js/utcakep.js`) a Locsoló Város modelljeiből épülnek: fa – Quaternius, Ultimate Stylized Nature (CC0); autók – Rgsdev, Free Low Poly Vehicles Pack és Quaternius (részletek: `jatekok/locsolovaros/CREDITS.md`). A gyep közeli részletei a közös terepárnyalóból jönnek (`legiontozes/js/terep.js`).
+A fák, a parkoló autók és az utcabútorok (`js/utcakep.js`) saját modellek; a parkoló autók a játék járműveinek egyszerűsített, felirat nélküli változatai (`modell/terkep/kocsi_*.glb`). Az utak, a házak és a gyep a közös `legiontozes/js/osm.js` és `terep.js` rajzolójából jönnek, a Vízfuvar saját felületeivel.
 
 ## Hangok
 Motor, duda, index, víz, csattanás: Web Audióval, a böngészőben előállítva.

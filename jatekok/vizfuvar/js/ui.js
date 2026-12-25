@@ -1,9 +1,9 @@
 /* Menük: főmenü, új játék (Babettó vagy Rigó-13), cég / garázs, fuvarpiac, ranglista, beállítások, irányítás, készítők, titkos dev menü.
    Felugró böngészőablak helyett minden megerősítés a játékon belül jelenik meg. */
-import { KIOSZTAS_NEV, ALAP_KIOSZTAS } from './iranyitas.js?v=202612242321';
+import { KIOSZTAS_NEV, ALAP_KIOSZTAS } from './iranyitas.js?v=202612250120';
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ft = n => Math.round(n).toLocaleString('hu-HU') + ' Ft';
-import { celIkon } from './gazdasag.js?v=202612242321';
+import { celIkon } from './gazdasag.js?v=202612250120';
 const STAT = { babetto: [40, 1, .55, 2.0, .3], rigo: [38, 2, .62, 2.2, .35] };   // mopedek: végsebesség, kapacitás, kezelhetőség, fogyasztás, terepjárás
 const lit = n => Math.round(n).toLocaleString('hu-HU') + ' l', kapT = J => J.tartaly ? lit(J.tartaly) + ' víz' : J.ballon + ' ballon';
 export function createUI(app) {
@@ -129,7 +129,7 @@ export function createUI(app) {
   async function keszitok() { const st = app.radio.list();
     sheet('Készítők', `<p><b>HGWS Vízfuvar</b> – a Halász Gergely Watering Solutions játéka a HGWS Arcade-ban.</p>
       <h3>Térkép és domborzat</h3><p class="mut">Úthálózat, épületek, vizek, helynevek: © OpenStreetMap-közreműködők (ODbL), a Holtváros vármegyei térképeiből. Domborzat: Viewfinder Panoramas (J. de Ferranti) 3"-es adatai; az országhatáron túl: AWS Terrain Tiles (Mapzen, SRTM és mások).</p>
-      <h3>3D modellek</h3><p class="mut">Motoros figura: Quaternius – Ultimate Modular Men (CC0). A telephely épületei: Kenney – City Kit Industrial (CC0). A járművek, a pótkocsik, a ballon és a benzinkút a játék saját modelljei; a valódi járművekre csak a formájuk és a műszaki adataik utalnak. BRDM-Úszó és Öntözőtank: 42manako – BRDM-2, T-55AM (Sketchfab, CC BY 4.0).</p>
+      <h3>3D modellek</h3><p class="mut">Motoros figura: Quaternius – Ultimate Modular Men (CC0). A járművek, a pótkocsik, az épületek, a fák és az utcabútorok a játék saját modelljei; a valódi járművekre csak a formájuk és a műszaki adataik utalnak. BRDM-Úszó és Öntözőtank: 42manako – BRDM-2, T-55AM (Sketchfab, CC BY 4.0).</p>
       <h3>Rádió</h3><p class="mut">${st.map(s => `${esc(s.nev)}: ${s.stream ? 'élő adás – forrás: ' + esc(s.forras) + ' (' + esc(s.honlap) + ')' : s.mufaj === 'beszelgetos' ? 'saját, kitalált műsor (felolvasás: a böngésző magyar hangja)' : 'saját, a játékban generált zene (' + esc(s.mufaj) + ')'}`).join('<br>')}</p>
       <h3>Hangok</h3><p class="mut">A motorok, a duda, a víz és a többi hang a böngészőben, Web Audióval készül, felvett minta nélkül.</p>
       <p class="mut">Minden jármű, cég és szereplő kitalált; a valódi járművekre csak a formájuk és a hangulatuk utal.</p>`); }
