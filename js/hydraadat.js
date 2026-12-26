@@ -5,7 +5,7 @@
    Menet (a közös gépek szabad idejében, magától): a neveket kód keresi ki az emlékekből (a ragozott alakokat egybe veszi), a Hydra besorolja
    őket (ember / karakter / más), majd megírja a hiányzó vagy elavult lapokat. A kézzel írt mező, név, álnév és fajta sosem íródik felül.
    A Neptun – mint a témalapoknál – csak olvassa, nem írhatja. */
-import { ekezet, STOP, kulcsok, fejezetek, lapSzur, lapFesul, lapHash, kivonat, aiSzoveg, gyorsIr, suly } from './hydramem.js?v=202612261741';
+import { ekezet, STOP, kulcsok, fejezetek, lapSzur, lapFesul, lapHash, kivonat, aiSzoveg, gyorsIr, suly } from './hydramem.js?v=202612261743';
 const COLL = 'hydraadat', CFG = 'hydracfg', NEVDOC = 'adatnev';
 export const MEZOK = ['Kicsoda', 'Kapcsolatok', 'Jellemzők', 'Történet'];
 export const FAJTA = { ember: '👤 Ember', karakter: '🎭 Karakter' };
