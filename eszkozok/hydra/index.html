@@ -83,6 +83,7 @@ header{display:flex;align-items:center;gap:8px;padding:10px 16px;min-height:54px
 .lapreszl{max-height:70vh;overflow:auto;padding-right:4px;min-width:0}
 .lapfej{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
 .lapfej input{flex:1 1 200px;min-width:0;padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:inherit;font:inherit;font-weight:700}
+.adlki{font-size:12.5px;color:var(--muted);padding:4px 2px}.adlki summary{cursor:pointer;padding:6px 0}.adlki .pill{margin:0 5px 5px 0;padding:4px 10px}
 .lapfej select{padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:#0c1626;color:inherit;font:inherit}.lapsor.var{opacity:.6;cursor:default}@media (max-width:760px){#adlLista{max-height:38vh}#adl .lapgrid{min-height:0}}
 .lapfej .pill{padding:4px 11px}.lapfej .pill.bad{color:#ffb3a6;border-color:rgba(255,120,100,.5)}
 .fejezet{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:rgba(0,0,0,.14)}
@@ -518,6 +519,7 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
   <div class="szbox lapbox" role="dialog" aria-label="Adatlapok">
     <div class="amh"><span class="logo"></span><b>👥 Adatlapok</b><i id="adlDb" style="margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)"></i><button class="pill" id="adlBezar" style="margin-left:8px;padding:4px 11px">✕</button></div>
     <div class="lapfej" style="margin:10px 0 0"><input id="adlQ" placeholder="Név keresése" maxlength="80" style="font-weight:400"><button class="pill" id="adlUj">＋ Új</button></div>
+    <div id="adlBaj" class="lapuzi" style="color:#ffbe5a" hidden></div>
     <div class="lapgrid">
       <div id="adlLista" class="laplista"></div>
       <div id="adlReszl" class="lapreszl"></div>
@@ -537,5 +539,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612252123"></script>
+<script type="module" src="fo.js?v=202612261743"></script>
 </body></html>

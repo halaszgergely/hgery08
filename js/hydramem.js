@@ -30,7 +30,7 @@ export const npVan = m => Number.isInteger(m.np);
 export const pontok = m => npVan(m) ? { fel: Math.max(0, m.np), le: Math.max(0, -m.np) } : szavazatok(m);
 export const szavazatok = m => { let fel = 0, le = 0; for (const x of Object.values(m.v || {})) x > 0 ? fel++ : le++; return { fel, le }; };
 /* a szavazatok súlya: szavazat nélkül 1, csupa like ~1,6, csupa dislike ~0,4; erősen leszavazott emlék nem kerül elő */
-const suly = m => { const { fel, le } = pontok(m); return 0.4 + 1.2 * (fel + 1) / (fel + le + 2); };
+export const suly = m => { const { fel, le } = pontok(m); return 0.4 + 1.2 * (fel + 1) / (fel + le + 2); };
 /* népszerűtlen (−3 vagy kevesebb): hátrébb sorolódik (suly) és halványabb, de nem tűnik el – ha a kérdéshez illik, a Hydra használja */
 export const kiesett = m => { const { fel, le } = pontok(m); return le - fel >= 3; };
 

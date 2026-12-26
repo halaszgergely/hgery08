@@ -329,14 +329,14 @@ export const tokMp = (tok, ms) => (tok / Math.max(.3, ms / 1000)).toFixed(1).rep
    A kulcs a modell + a teljes bemenet, így egy módosított vagy törölt emlék magától új számítást jelent. Csak ebben a böngészőben. */
 const TAR_MAX = 300, TAR_NAP = 14; let tar = null, tarT = 0;
 const tarBe = async () => tar || (tar = new Map(await idbGet('koztes').catch(() => null) || []));
-async function koztes(m, sys, u, max_tokens) {
+async function koztes(m, sys, u, max_tokens, plusz = {}) {
   let k = '';
   try {
-    const md = m.getLoadedContextInfo?.()?.metadata || {}, be = JSON.stringify([WLLAMA_VER, md['general.name'], md['general.file_type'], md['general.size_label'], holFut, sys, u, max_tokens]);
+    const md = m.getLoadedContextInfo?.()?.metadata || {}, be = JSON.stringify([WLLAMA_VER, md['general.name'], md['general.file_type'], md['general.size_label'], holFut, sys, u, max_tokens, ...Object.values(plusz)]);
     k = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(be)))].map(b => b.toString(16).padStart(2, '0')).join('');
     const x = (await tarBe()).get(k); if (x && Date.now() - x.at < TAR_NAP * 864e5) { tar.delete(k); tar.set(k, x); return x.v; }
   } catch (_) {}
-  const r = await m.createChatCompletion({ messages: [{ role: 'system', content: sys }, { role: 'user', content: u }], max_tokens, temperature: 0 });
+  const r = await m.createChatCompletion({ messages: [{ role: 'system', content: sys }, { role: 'user', content: u }], max_tokens, temperature: 0, ...plusz });
   const v = gondolatNelkul(r?.choices?.[0]?.message?.content || '').trim();
   if (v && k && tar) { tar.set(k, { v, at: Date.now() }); while (tar.size > TAR_MAX) tar.delete(tar.keys().next().value); clearTimeout(tarT); tarT = setTimeout(() => idbSet('koztes', [...tar]).catch(() => {}), 300); }
   return v;
@@ -537,12 +537,15 @@ export async function lapIr(tema, emlekek, o = {}) {
   }
   return ki.join('\n\n');
 }
-/* 👥 adatlapok: nevek besorolása (ember / karakter / más). l: [{ nev, pelda }] → ['e' | 'k' | 'm' | ''] */
+/* 👥 adatlapok: nevek besorolása (ember / karakter / más). l: [{ nev, pelda }] → ['e' | 'k' | 'x' | ''] */
 export async function nevBesorol(l, o = {}) {
-  const u = `Nevek és egy-egy mondat, amiben szerepelnek:\n${l.map((x, i) => `${i + 1}. ${x.nev} – „${x.pelda}”`).join('\n')}\n\nMindegyikről döntsd el, mi ő:\nEMBER = valódi személy (például a közösség tagja)\nKARAKTER = kitalált vagy történelmi szereplő, uralkodó, hős, játékbeli alak, megszemélyesített lény\nMÁS = minden egyéb: hely, ország, nép, hajó, játék, oldal, szervezet, tárgy, esemény, köznév\nSoronként csak ennyit írj: sorszám: EMBER vagy KARAKTER vagy MÁS`;
-  const fut = async () => koztes(o.m || await modell(o.prog, 'hydra'), 'Neveket sorolsz be. Szigorúan a megadott formában válaszolsz.', u, 12 * l.length + 20);
+  const u = `Nevek és egy-egy mondat, amiben szerepelnek:\n${l.map((x, i) => `${i + 1}. ${x.nev} – „${x.pelda}”`).join('\n')}\n\nMindegyikről döntsd el, mi ő:\nEMBER = valódi személy (például a közösség tagja)\nKARAKTER = kitalált vagy történelmi szereplő, uralkodó, vezér, katona, hős, családtag, játékbeli alak, megszemélyesített lény – bárki, aki cselekszik, beszél, születik vagy meghal\nMÁS = nem személy: hely, ország, birodalom, nép, hajó, játék, oldal, szervezet, tárgy, esemény, köznév\nHa valaki személynek tűnik, de nem tudod, valódi-e: KARAKTER.\nSoronként csak ennyit írj: sorszám: EMBER vagy KARAKTER vagy MÁS`;
+  const fut = async () => koztes(o.m || await modell(o.prog, 'hydra'), 'Neveket sorolsz be. Szigorúan a megadott formában válaszolsz.', u, 24 * l.length + 20);
   const t = await (o.zar === false ? fut() : kizar(fut)), ki = l.map(() => '');
-  for (const m of t.matchAll(/^\D{0,3}(\d+)\D[^\n]*?(EMBER|KARAKTER|M[ÁA]S)/gimu)) { const i = +m[1] - 1; if (i in ki && !ki[i]) ki[i] = /^e/i.test(m[2]) ? 'e' : /^k/i.test(m[2]) ? 'k' : 'm'; }
+  for (const sor of t.split('\n')) {   // a sor UTOLSÓ, önálló szava dönt (a névben is lehet „más” vagy „ember”: Tamás, Almás)
+    const s = sor.match(/^\D{0,3}(\d+)/), v = [...sor.matchAll(/(?<!\p{L})(EMBER|KARAKTER|M[ÁA]S)(?!\p{L})/giu)].pop(), i = s ? +s[1] - 1 : -1; if (!v || !(i in ki) || ki[i]) continue;
+    ki[i] = /^e/i.test(v[1]) ? 'e' : /^k/i.test(v[1]) ? 'k' : 'x';
+  }
   return ki;
 }
 /* 👥 egy ember / karakter adatlapja az emlékeiből, kötegekben. Vissza: nyers „## Mező” szöveg */
@@ -556,7 +559,7 @@ export async function adatIr(nev, fajta, emlekek, o = {}) {
     const u = `${fajta === 'karakter' ? 'Karakter' : 'Ember'}: ${nev}\nEmlékek:\n${kotegek[i].map(s => '- ' + s).join('\n')}\n\nTöltsd ki ${nev} adatlapját ezekből. Csak róla írj; ha egy mondat másról szól, hagyd ki, és ne tulajdoníts neki olyat, amit más tett. Használd ezeket a mezőket (amelyikhez nincs adat, azt hagyd el):\n`
       + (i ? '' : `## Kicsoda\n(egy-két mondat: ki ő, mi a szerepe)\n`) + '## Kapcsolatok\n(kikhez hogyan kötődik)\n## Jellemzők\n(tulajdonságok, vélemények, kedvencek, képességek)\n## Történet\n(mi történt vele, időrendben)\n'
       + 'Minden név, szám és dátum pontosan úgy maradjon, ahogy az emlékekben. Lakcímet, elérhetőséget és egészségügyi adatot ne írj. Ha két emlék ellentmond egymásnak, írd le mindkét változatot.';
-    const fut = async () => { const m = o.m || await modell(o.prog, 'hydra'); const r = await m.createChatCompletion({ messages: [{ role: 'system', content: SYS }, { role: 'user', content: u }], max_tokens: 900, temperature: 0, frequency_penalty: 0.4 }); return gondolatNelkul(r?.choices?.[0]?.message?.content || ''); };
+    const fut = async () => koztes(o.m || await modell(o.prog, 'hydra'), SYS, u, 600, { frequency_penalty: 0.4 });   // a kész kötegek megmaradnak: ha közben kérdés jön, onnan folytatja
     ki.push(await (o.zar === false ? fut() : kizar(fut)));
   }
   return ki.join('\n\n');
