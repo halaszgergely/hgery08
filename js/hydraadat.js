@@ -5,7 +5,7 @@
    Menet (a közös gépek szabad idejében, magától): a neveket kód keresi ki az emlékekből (a ragozott alakokat egybe veszi), a Hydra besorolja
    őket (ember / karakter / más), majd megírja a hiányzó vagy elavult lapokat. A kézzel írt mező, név, álnév és fajta sosem íródik felül.
    A Neptun – mint a témalapoknál – csak olvassa, nem írhatja. */
-import { ekezet, STOP, kulcsok, fejezetek, lapSzur, lapFesul, lapHash, kivonat, aiSzoveg, gyorsIr } from './hydramem.js?v=202612252123';
+import { ekezet, STOP, kulcsok, fejezetek, lapSzur, lapFesul, lapHash, kivonat, aiSzoveg, gyorsIr, suly } from './hydramem.js?v=202612261741';
 const COLL = 'hydraadat', CFG = 'hydracfg', NEVDOC = 'adatnev';
 export const MEZOK = ['Kicsoda', 'Kapcsolatok', 'Jellemzők', 'Történet'];
 export const FAJTA = { ember: '👤 Ember', karakter: '🎭 Karakter' };
@@ -90,16 +90,31 @@ export function emlekei(l, mems) {
   return mems.filter(m => ki.has(m));
 }
 export const allapot = (l, eml) => !l ? 'nincs' : l.hash === lapHash(eml) || (!l.hash && !eml.length) ? 'friss' : 'elavult';
+/* besorolás: 'e' ember, 'k' karakter, 'x' nem személy (a gép szerint), 'd' a moderátor szerint nem kell lap.
+   'm': az első, hibásan olvasó változat „más”-a – ezeket újra besorolja */
+const CIM = /^\s*(?:-?[a-záéíóöőúüű]{0,3}\s)?(?:kiraly|kiralyno|csaszar|csaszarno|herceg|hercegno|vezer|hadvezer|kapitany|admiralis|tabornok|grof|baro|lovag|kancellar|mester|uralkodo)(?![a-z])/;
+/* egyértelmű személy: a neve után cím áll („Oszkár király”) – ezt a modell sem minősítheti másnak */
+export const cimes = j => j.l.some(m => { const s = ekezet(aiSzoveg(m)); return j.alak.some(a => { const i = nevHely(s, a); return i >= 0 && CIM.test(s.slice(i + a.length)); }); });
+/* a nagyon sok emlékből legfeljebb ennyi szöveg kerül egy lapra: a legfontosabbak (népszerűség, használat), eredeti sorrendben */
+export const LAP_KAR = 14000;
+export function valogat(eml) {
+  const h = m => aiSzoveg(m).length; if (eml.reduce((s, m) => s + h(m), 0) <= LAP_KAR) return eml;
+  let n = 0; const be = new Set(); for (const m of [...eml].sort((a, b) => suly(b) - suly(a) || (b.uses || 0) - (a.uses || 0) || (a.id < b.id ? -1 : 1))) if (n + h(m) <= LAP_KAR) { be.add(m); n += h(m); }
+  return eml.filter(m => be.has(m));
+}
 /* a teendők: { besorol: jelöltek, ir: [{ l, j, nev, fajta, eml }] } · nevek: { kulcs: 'e' | 'k' | 'm' } (a közös besorolás) */
 export const FRISS_MS = 30 * 60e3;   // egy lap legfeljebb félóránként íródik újra (a sokat emlegetetteknél minden új emlék elavulást jelent)
 export function teendo(mems, lapok, nevek) {
   const J = nevJeloltek(mems), besorol = [], ir = [];
   for (const j of J) {
-    if (lapNevhez(lapok, j.alak)) continue; const f = nevek[j.kulcs] || (j.tag ? 'e' : '');
-    if (!f) besorol.push(j); else if (f !== 'm') ir.push({ l: null, j, nev: j.nev, fajta: f === 'k' ? 'karakter' : 'ember', eml: j.l, uj: true });
+    if (lapNevhez(lapok, j.alak)) continue; let f = nevek[j.kulcs]; if (!f || f === 'm') f = j.tag ? 'e' : cimes(j) ? 'k' : '';
+    if (!f) besorol.push(j); else if (f !== 'x' && f !== 'd') ir.push({ l: null, j, nev: j.nev, fajta: f === 'k' ? 'karakter' : 'ember', eml: j.l, uj: true });
   }
   for (const l of lapok) { const eml = emlekei(l, mems); if (!eml.length || allapot(l, eml) === 'friss' || Date.now() - (l.atMs || 0) < FRISS_MS && l.hash) continue; ir.push({ l, nev: l.nev, fajta: l.fajta || 'ember', eml }); }
-  return { besorol, ir };
+  // előbb a hiányzó lapok, a karakterek elöl; a kevés szövegűek hamar megvannak, ezért azok előbb
+  const hossz = x => Math.min(LAP_KAR, x.eml.reduce((s, m) => s + m.text.length, 0)) / 2800 | 0;
+  ir.sort((a, b) => !!b.uj - !!a.uj || (b.fajta === 'karakter') - (a.fajta === 'karakter') || hossz(a) - hossz(b) || b.eml.length - a.eml.length);
+  return { besorol, ir, kihagyva: J.filter(j => nevek[j.kulcs] === 'x' && !lapNevhez(lapok, j.alak)) };
 }
 /* a modell szövegéből a lap mezői: csak a forrással igazolható mondatok, egységes címekkel; elérhetőség sosem kerül rá */
 const URES = /\b(?:nincs(?:enek)? (?:adat|informacio|emlek|emlitve)|nem (?:ismert|derul ki|szerepel|tudni|all rendelkezesre)|ismeretlen\.?$)/;
@@ -144,7 +159,7 @@ export function blokk(lapok, kerdes, used = [], keret = 2500) {
 
 /* ---------- Firebase ---------- */
 const be = d => { const x = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, ...x, atMs: x.at?.toMillis?.() || 0 }; };
-export const figyel = (FB, db, cb) => FB.onSnapshot(FB.collection(db, COLL), s => cb(s.docs.map(be)), e => { console.warn('hydraadat', e); cb([]); });
+export const figyel = (FB, db, cb) => FB.onSnapshot(FB.collection(db, COLL), s => cb(s.docs.map(be)), e => { console.warn('hydraadat', e); cb([], e?.code || 'hiba'); });
 export const nevekFigyel = (FB, db, cb) => FB.onSnapshot(FB.doc(db, CFG, NEVDOC), s => cb(s.exists() ? s.data().n || {} : {}), e => { console.warn('adatnev', e); cb({}); });
 export const nevekIr = (FB, db, n) => gyorsIr(FB.setDoc(FB.doc(db, CFG, NEVDOC), { n }, { merge: true }));
 export async function ment(FB, db, id, d, uid, ai) { await gyorsIr(FB.setDoc(FB.doc(db, COLL, id), { ...adat(d), by: uid, at: FB.serverTimestamp(), ai: ai || 'kezi' })); return id; }
