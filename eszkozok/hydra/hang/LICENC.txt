@@ -2,3 +2,6 @@ kiejto.js / kiejto.wasm / kiejto.data: piper-phonemize + eSpeak NG (GPL-3.0), cs
 Forrás: https://github.com/wide-video/piper-phonemize · https://github.com/rhasspy/espeak-ng · csomag: @diffusionstudio/piper-wasm 1.0.0
 Hangok (futáskor töltődnek): rhasspy/piper-voices hu_HU anna és berta (medium), CC0 adatkészletből.
 dorombolas.mp3: „Cat Purring #3”, Joseph SARDIN – BigSoundBank.com #1010, CC0 (https://bigsoundbank.com/cat-purring-3-s1010.html), hangszínben kicsit kiemelve.
+grrr.mp3: macskamorgás, Zabuhailo (freesound.org/people/Zabuhailo/sounds/146968), CC0; a Nyanotrasen / Delta-v projektből.
+fujas.mp3: macskafújás, secondbody (freesound.org/people/secondbody/sounds/50357), CC BY 4.0; a Nyanotrasen / Delta-v projektből, felerősítve.
+hmpf.mp3: „female_sigh_exasperated”, Bubberstation projekt (github.com/Bubberstation/Bubberstation), CC BY-SA 3.0; rövidítve, magasabbra hangolva – ez a fájl is CC BY-SA 3.0.
