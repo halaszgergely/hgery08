@@ -17,7 +17,7 @@ async function tolt(nev) {
   if (ses && sesNev === nev) return;
   if (!ort) { ort = await import(ORT + 'ort.wasm.min.mjs'); ort.env.wasm.wasmPaths = ORT; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) >> 1)) : 1; }
   jelek ||= await (await fetch(new URL('hang/jelek.json' + V, import.meta.url))).json();
-  if (!kiejto) { const { default: f } = await import('./hang/kiejto.js?v=202612280309' + V), be = await Promise.all(['wasm', 'data'].map(async x => (await fetch(new URL(`hang/kiejto.${x}` + V, import.meta.url))).arrayBuffer()));
+  if (!kiejto) { const { default: f } = await import('./hang/kiejto.js?v=202612280321' + V), be = await Promise.all(['wasm', 'data'].map(async x => (await fetch(new URL(`hang/kiejto.${x}` + V, import.meta.url))).arrayBuffer()));
     kiejto = () => f({ noInitialRun: true, print: s => kiSor.push(s), printErr: s => { if (!/en_dict/.test(s)) console.warn('kiejtő:', s); }, locateFile: u => u, wasmBinary: be[0].slice(0), getPreloadedPackage: () => be[1].slice(0) }); }
   const b = await letolt(MODELL(nev)); try { await ses?.release?.(); } catch (_) {}
   ses = null; ses = await ort.InferenceSession.create(b, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }); sesNev = nev;
@@ -27,7 +27,7 @@ async function jelsor(text, nev) {
   const T = jelek[nev], id = [T['^'], T._]; for (const s of kiSor) { let j; try { j = JSON.parse(s); } catch (_) { continue; } for (const p of j.phonemes || []) if (T[p] != null) id.push(T[p], T._); } id.push(T.$); return id;
 }
 async function mond({ id, nev, text, hossz = 1 }) {
-  if (id <= eldob) return; await tolt(nev); if (id <= eldob) return;
+  if (id <= eldob) return; await tolt(nev); postMessage({ tipus: 'kesz' }); if (id <= eldob) return;
   const j = await jelsor(text, nev); if (j.length < 5) return postMessage({ tipus: 'hang', id, pcm: new Float32Array(0), rate: 22050 });
   const ki = await ses.run({ input: new ort.Tensor('int64', BigInt64Array.from(j, BigInt), [1, j.length]), input_lengths: new ort.Tensor('int64', BigInt64Array.of(BigInt(j.length)), [1]), scales: new ort.Tensor('float32', Float32Array.of(.6, hossz, .75), [3]) });
   const pcm = Float32Array.from(ki.output.data); let cs = 0; for (const x of pcm) if (Math.abs(x) > cs) cs = Math.abs(x); if (cs > .01) for (let i = 0, k = .85 / cs; i < pcm.length; i++) pcm[i] *= k;

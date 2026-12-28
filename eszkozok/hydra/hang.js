@@ -24,6 +24,14 @@ export function darabol(s, max = 200) {   // mondatok; a nagyon rövideket össz
   }
   return ki;
 }
+/* halk dorombolás simogatás közben */
+let dor = null;
+export function dorombol(be) {
+  if (!be) { if (dor) { const d = dor; dor = null; d.g.gain.setTargetAtTime(0, ctx.currentTime, .25); setTimeout(() => { for (const x of d.f) try { x.stop(); } catch (_) {} d.g.disconnect(); }, 1300); } return; }
+  if (dor) return; ebred(); const n = ctx.createBufferSource(), b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), a = b.getChannelData(0); for (let i = 0, s = 0; i < a.length; i++) { s = s * .97 + (Math.random() * 2 - 1) * .03; a[i] = s * 9; }
+  n.buffer = b; n.loop = true; const f = ctx.createBiquadFilter(), am = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain(); f.type = 'lowpass'; f.frequency.value = 420; am.gain.value = .5; l.type = 'sawtooth'; l.frequency.value = 25; lg.gain.value = .5; l.connect(lg); lg.connect(am.gain);
+  g.gain.value = 0; g.gain.setTargetAtTime(.32 * beall.ero, ctx.currentTime, .3); n.connect(f); f.connect(am); am.connect(g); g.connect(ctx.destination); n.start(); l.start(); dor = { g, f: [n, l] };
+}
 let w = null, ctx = null, ki = null, elemzo = null, idN = 0, most = null, figy = () => {}, puffer = null, idoA = null;
 export const figyel = fn => { figy = fn; };
 export const beszel = () => !!most;
