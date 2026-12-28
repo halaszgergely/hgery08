@@ -24,27 +24,13 @@ export function darabol(s, max = 200) {   // mondatok; a nagyon rövideket össz
   }
   return ki;
 }
-/* 🐈 dorombolás simogatás közben: kb. 25 rövid gége-rezzenés másodpercenként, kilégzés (erősebb, mélyebb) és belégzés (halkabb, világosabb)
-   váltakozva. Egyszer számolja ki, utána körbe játssza. */
-export function dorombHang(sr = 22050) {
-  let mag = 11; const v = () => (mag = (mag * 16807) % 2147483647) / 2147483647 * 2 - 1;
-  const SZ = [[1.25, 25.5, 1, 1], [.16, 0, 0, 0], [.95, 28, .62, 1.22], [.2, 0, 0, 0], [1.35, 24.5, .96, .97], [.15, 0, 0, 0], [1, 27.3, .66, 1.18], [.22, 0, 0, 0]];   // [mp, rezzenés/mp, erő, hangszín]
-  const n = Math.round(SZ.reduce((a, x) => a + x[0], 0) * sr), a = new Float32Array(n); let t0 = 0;
-  for (const [h, f, e, k] of SZ) {
-    for (let t = .01; f && t < h - .03; t += (1 + v() * .07) / f) {
-      const u = t / h, b = Math.min(1, u / .22) ** .8 * Math.min(1, (1 - u) / .3) ** .8 * e * (.88 + v() * .12), i0 = Math.round((t0 + t) * sr), H = Math.round(.05 * sr), R = [[72, .75, 42], [148, .8, 60], [255, .8, 80], [430, .8, 105], [690, .58, 130], [1080, .32, 170]].map(([hz, g, d]) => [hz * k * (1 + v() * .05), g * (1 + v() * .2), d]);
-      let z = 0; for (let i = 0; i < H && i0 + i < n; i++) { const s = i / sr, be = Math.min(1, s / .0022); let x = 0; for (const [hz, g, d] of R) x += g * Math.exp(-d * s) * Math.sin(2 * Math.PI * hz * s); z += (v() - z) * .16 * k; a[i0 + i] += (x * .5 + z * 1.5 * Math.exp(-75 * s)) * b * be; }
-    }
-    let l = 0; for (let i = 0, m = Math.round(h * sr), o = Math.round(t0 * sr); f && i < m && o + i < n; i++) { const u = i / m; l += (v() - l) * .22 * k; a[o + i] += l * .10 * e * Math.sin(Math.PI * u); }   // lélegzet
-    t0 += h;
-  }
-  let cs = 0; for (const x of a) cs = Math.max(cs, Math.abs(x)); for (let i = 0; i < n; i++) a[i] = Math.tanh(a[i] / cs * 1.7) / Math.tanh(1.7) * .9; return a;
-}
-let dor = null, dorB = null;
-export function dorombol(be) {
-  if (!be) { if (dor) { const d = dor; dor = null; d.g.gain.cancelScheduledValues(ctx.currentTime); d.g.gain.setTargetAtTime(0, ctx.currentTime, .3); setTimeout(() => { try { d.n.stop(); } catch (_) {} d.g.disconnect(); }, 1600); } return; }
-  if (dor) return; ebred(); if (!dorB) { const a = dorombHang(); dorB = ctx.createBuffer(1, a.length, 22050); dorB.copyToChannel(a, 0); }
-  const n = ctx.createBufferSource(), g = ctx.createGain(); n.buffer = dorB; n.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(.75 * beall.ero, ctx.currentTime, .12); n.connect(g); g.connect(ctx.destination); n.start(0, .12); dor = { g, n };
+/* 🐈 dorombolás simogatás közben: igazi macskafelvétel (CC0, Joseph SARDIN – BigSoundBank.com #1010), hézag nélkül körbejátszva */
+const DOR_L = 29.96767; let dor = null, dorB = null, dorKell = false;
+const dorTolt = () => dorB ||= fetch(new URL('hang/dorombolas.mp3' + V, import.meta.url)).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)).catch(e => { dorB = null; console.warn('dorombolás:', e); return null; });
+export async function dorombol(be) {
+  dorKell = be; if (!be) { if (dor) { const d = dor; dor = null; d.g.gain.cancelScheduledValues(ctx.currentTime); d.g.gain.setTargetAtTime(0, ctx.currentTime, .35); setTimeout(() => { try { d.n.stop(); } catch (_) {} d.g.disconnect(); }, 2000); } return; }
+  if (dor) return; ebred(); const b = await dorTolt(); if (!b || !dorKell || dor) return;
+  const n = ctx.createBufferSource(), g = ctx.createGain(); n.buffer = b; n.loop = true; n.loopStart = .3; n.loopEnd = .3 + DOR_L; g.gain.value = 0; g.gain.setTargetAtTime(beall.ero, ctx.currentTime, .2); n.connect(g); g.connect(ctx.destination); n.start(0, .3 + Math.random() * 25); dor = { g, n };
 }
 let w = null, ctx = null, ki = null, elemzo = null, idN = 0, most = null, figy = () => {}, puffer = null, idoA = null;
 export const figyel = fn => { figy = fn; };
