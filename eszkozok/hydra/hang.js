@@ -1,9 +1,13 @@
 /* 🔊 A Hydra hangja – vezérlés: a szöveg tisztítása, mondatokra bontása, lejátszás, szájmozgás. A beszédmodell: hang-szal.js (külön szál). */
 const V = new URL(import.meta.url).search, K = 'hgws_hydra_hang_', olv = (k, a) => { try { return localStorage.getItem(K + k) ?? a; } catch (_) { return a; } };
 export const HANGOK = [['anna', 'Anna'], ['berta', 'Berta']];
-export const beall = { nev: olv('nev', 'anna'), tempo: +olv('tempo', 1) || 1, magas: +olv('magas', 1.1) || 1.1, ero: +olv('ero', .9) };
+export const beall = { nev: olv('nev', 'anna'), tempo: +olv('tempo', 1) || 1, magas: +olv('magas', 1.1) || 1.1, ero: +olv('ero', .9), szin: +olv('szin', 0) || 0 };
+export const ALAP = { tempo: 1, magas: 1.1, szin: 0 };
 if (!HANGOK.some(h => h[0] === beall.nev)) beall.nev = 'anna';
-export const allit = (k, v) => { beall[k] = v; try { localStorage.setItem(K + k, String(v)); } catch (_) {} if (k === 'ero' && ki) ki.gain.value = v; };
+export const allit = (k, v) => { beall[k] = v; try { localStorage.setItem(K + k, String(v)); } catch (_) {} if (k === 'ero' && ki) ki.gain.value = v; if (k === 'szin') szinez(); };
+/* hangszín: −1 meleg, teltebb … +1 világos, csilingelőbb */
+let melyS = null, magasS = null;
+function szinez() { if (melyS) { melyS.gain.value = -7 * beall.szin; magasS.gain.value = 8 * beall.szin; } }
 const ROV = { 'pl.': 'például', 'kb.': 'körülbelül', 'stb.': 'satöbbi', 'ill.': 'illetve', 'ún.': 'úgynevezett', 'vmi': 'valami', 'vki': 'valaki', 'HGWS': 'há gé vé es', 'AI': 'éj áj' };
 export function tisztit(s) {
   s = String(s || '').replace(/```[\s\S]*?(```|$)/g, ' ').replace(/⏹ \*megállítva\*/g, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, ' ')
@@ -25,7 +29,7 @@ export const figyel = fn => { figy = fn; };
 export const beszel = () => !!most;
 export const cel = () => most?.cel ?? null;
 export function ebred() {   // kattintásból hívandó (a böngésző csak így enged hangot)
-  if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); ki = ctx.createGain(); ki.gain.value = beall.ero; elemzo = ctx.createAnalyser(); elemzo.fftSize = 1024; elemzo.smoothingTimeConstant = .45; ki.connect(elemzo); elemzo.connect(ctx.destination); puffer = new Uint8Array(elemzo.frequencyBinCount); idoA = new Uint8Array(1024); }
+  if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); ki = ctx.createGain(); ki.gain.value = beall.ero; elemzo = ctx.createAnalyser(); elemzo.fftSize = 1024; elemzo.smoothingTimeConstant = .45; melyS = ctx.createBiquadFilter(); melyS.type = 'lowshelf'; melyS.frequency.value = 320; magasS = ctx.createBiquadFilter(); magasS.type = 'highshelf'; magasS.frequency.value = 2600; szinez(); ki.connect(elemzo); ki.connect(melyS); melyS.connect(magasS); magasS.connect(ctx.destination); puffer = new Uint8Array(elemzo.frequencyBinCount); idoA = new Uint8Array(1024); }
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
 function szal() {
@@ -33,9 +37,10 @@ function szal() {
   w = new Worker(new URL('hang-szal.js' + V, import.meta.url), { type: 'module' });
   w.onmessage = ({ data: d }) => {
     if (d.tipus === 'prog') return figy({ tolt: d.p }); if (d.tipus === 'kesz') return figy({ kesz: true });
+    if (d.tipus === 'hang') figy({ kesz: true });
     if (!most) return; const x = most.sor.find(y => y.id === d.id); if (!x) return;
     if (d.tipus === 'hiba') { if (!most.szolt) tartalek(most); return; }
-    x.pcm = d.pcm; x.rate = d.rate; x.kesz = true; figy({ kesz: true }); utemez();
+    x.pcm = d.pcm; x.rate = d.rate; x.kesz = true; utemez();
   };
   w.onerror = e => { console.warn('hang szál:', e.message); w = null; if (most && !most.szolt) tartalek(most); else if (most) allj(); }; return w;
 }
@@ -57,8 +62,10 @@ function veg(m) { if (most === m) { most = null; figy({ vege: true, cel: m.cel }
 export function allj() {
   const m = most; if (!m) return; most = null; w?.postMessage({ tipus: 'eldob', eddig: idN }); for (const s of m.forr) { s.onended = null; try { s.stop(); } catch (_) {} } if (m.gepi) speechSynthesis.cancel(); figy({ vege: true, cel: m.cel });
 }
+/* beszéd közbeni állításnál: a mostani mondattól újrakezdi az új tempóval / magassággal */
+export function ujra() { const m = most; if (!m) return false; const l = m.sor.filter(x => !x.vege).map(x => x.text); return l.length ? mond(l, m.cel) : false; }
 export function mond(text, cel = null) {
-  allj(); const l = darabol(tisztit(text)); if (!l.length) return false; ebred();
+  allj(); const l = Array.isArray(text) ? text : darabol(tisztit(text)); if (!l.length) return false; ebred();
   most = { cel, nev: beall.nev, magas: beall.magas, tempo: beall.tempo, forr: [], ido: 0, szolt: false, sor: l.map(t => ({ id: ++idN, text: t })) }; figy({ keszul: true, cel }); try { kerj(); } catch (e) { console.warn(e); tartalek(most); } return true;
 }
 /* ha a saját hang nem tölthető be: a készülék magyar hangja */
