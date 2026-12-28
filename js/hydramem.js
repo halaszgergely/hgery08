@@ -21,6 +21,29 @@ export function kulcsokMind(text) {
   }
   return [...out];
 }
+/* a KÉRDÉS keresőszavai: a kérést kifejező és a viszonyító szavak („mondj egy random számot 1 és 10 között”) nem keresnek emléket –
+   a „között” önmagában száz emlékben benne van. Az emlékek tárolt kulcsszavait ez nem érinti. */
+const URES_SZO = new Set(('mondj mondjal mondd mondjad mondjatok mondanal mondani irj irjal ird irjad irnal adj adjal adnal kerek kernek kerem szeretnek szeretnem akarok akarom '
+  + 'random veletlen veletlenszeru veletlenszeruen szam szamot szamok szamokat betu betut kozott kozt kozotti kozotted koze kozul altal utan elott alatt felett mellett szerint miatt ellen nelkul helyett kozben ota '
+  + 'valamit valamilyen valamelyik egyet ket ketto kettot harom harmat negy tiz szaz egyszer egyik masik masikat megint ujra most ma holnap tegnap gyorsan roviden '
+  + 'segits segitsel segitesz segiteni segitseg tudnal tudnad lehetne kene kellene kerdes kerdest kerdesem valasz valaszt valaszolj valaszolni gondolsz gondolod szerinted hallo helo hey szevasz udv reggelt estet napot ejszakat igen nem oke okes rendben haha '
+  + 'legyen legyel csinalj csinald probald mutasd inkabb akar szoval tehat vicces').split(' '));
+export const kerdesKulcs = text => kulcsok(ekezet(text).split(/[^a-z0-9]+/).filter(w => !URES_SZO.has(w)).join(' '));
+/* egyszerű kérés, amihez biztosan nem kell az emlékezet: véletlen szám, kockadobás, számolás, köszönés, fordítás, vicc, idő */
+const EGYSZERU = [
+  /\b(?:random|veletlen\w*)\s+(?:\w+\s+)?(?:szam|betu|szin|datum|ora)\w*\b|\b(?:szam|betu)\w*\s+\d+\s*(?:es|-|–)\s*\d+\s+koz/,
+  /\b(?:dobj|dobjal|gurits|porgess)\b.*\b(?:kocka|kockaval|kockat|erme|ermet|ermevel|penzt?)\b|\bfej vagy iras\b|\b\d*[dk]\d{1,3}\b.*\bdob/,
+  /^(?:mennyi|szamold ki|szamitsd ki|mennyi az?|)\s*[\d\s+*x×/:,.()^%=-]*\d\s*[+*x×/:^%-]\s*\d[\d\s+*x×/:,.()^%=-]*\??$/,
+  /^(?:forditsd|forditsad|fordits)\s+(?:le|at)\b/, /^(?:\w+\s+)?(?:mondj|meselj|irj|tudsz)(?:\s+\w+){0,2}\s+vicc(?:et|eket)?\s*[.!?]*$/, /\b(?:hany ora van|mennyi az ido|milyen nap van|hanyadika van)\b/,
+];
+export function kell(text) {
+  const s = ekezet(String(text || '').replace(/@\S+/g, ' ')).replace(/\s+/g, ' ').trim();
+  if (emlekKerdes(text) || osszefoglaloE(text)) return true;
+  if (EGYSZERU.some(r => r.test(s))) return false;
+  return kerdesKulcs(s).length > 0;
+}
+/* nagy (sok emlékes) feldolgozás előtt érdemes-e megkérdezni a modellt, tényleg kellenek-e: ha senki nem kért részletes választ, és név sincs a kérdésben */
+export const bizonytalan = (text, temaNevek = []) => { const Q = new Set(kerdesKulcs(text)); return !temaNevek.some(n => kulcsok(n).some(k => Q.has(k))) && !BOV_RE.test(String(text || '')) && !emlekKerdes(text) && !osszefoglaloE(text) && !/(?<=[\p{L}\d,]\s)\p{Lu}\p{L}{2,}/u.test(String(text || '').replace(/@\S+/g, ' ').trim()); };
 /* egy emlék összes kulcsszava: a tárolt lista 60-nál megáll, a hosszú emlékek végét a szövegből pótoljuk */
 const teljesKw = new WeakMap();
 const emKw = m => { if (m.kw?.length && m.kw.length < 60) return m.kw; let x = teljesKw.get(m); if (!x || x.t !== m.text) teljesKw.set(m, x = { t: m.text, l: [...new Set([...(m.kw || []), ...kulcsokMind(m.text)])] }); return x.l; };
@@ -87,7 +110,7 @@ function egyezik(k, kw) {
    2. terjedő aktiváció: a felgyúlt emlékek a kötéseiken át két lépésig továbbadják az aktiváció egy részét
       (így előjön az is, ami nem tartalmazza a kérdés szavait, de szorosan kapcsolódik egy találathoz) */
 export function rangsor(mems, text, o = {}) {
-  const q = kulcsok(text), N = mems.length || 1, df = new Map();
+  const q = o.mind ? kulcsok(text) : kerdesKulcs(text), N = mems.length || 1, df = new Map();
   for (const m of mems) for (const k of new Set(emKw(m))) df.set(k, (df.get(k) || 0) + 1);
   const kozv = new Map(), byId = new Map(mems.map(m => [m.id, m]));
   // ha csak gyakori szóra van találat (pl. egy név, ami az emlékek harmadában szerepel), akkor azokat is beengedjük
@@ -170,7 +193,7 @@ export function rola(mems, nev, n = 6) {
    Ilyenkor a bővített keret (o.max, alap 40) – a sok emléket a válaszadó kötegekben dolgozza fel (Csepp.emlekFeldolgoz) */
 export const BOV_RE = /mindent|minden(?:r[oő]l|t)|[oö]sszes|r[eé]szletes|b[oő]vebb|mes[eé]lj|mit tudsz|foglald [oö]ssze|[oö]sszefoglal|ki (?:az|ez|volt)|mi(?:t|ről) tud|le[ií]r/i;
 export function sokKell(mems, text, o = {}) {
-  if (!kulcsok(text).length && !emlekKerdes(text)) return false;
+  if (!kell(text) || (!kerdesKulcs(text).length && !emlekKerdes(text))) return false;
   if (o.hosszu || BOV_RE.test(String(text || '')) || emlekKerdes(text)) return true;
   const r = rangsor(mems, text, o).filter(m => m.pont >= (o.min ?? 0.35));
   return r.length > (o.n ?? 5) && r.filter(m => m.pont >= r[0].pont * 0.5).length > (o.n ?? 5);
@@ -178,7 +201,7 @@ export function sokKell(mems, text, o = {}) {
 export function valaszhoz(mems, text, o = {}) {
   // csak töltelékszavas kérdésnél (nincs kulcsszó) nincs találat – a kulcsszó nélküli rangsor csak a vezérlőpulti listához való
   // bővítve (o.bov): minden elég erős találat (a legjobb negyede fölött), legfeljebb o.max
-  const r0 = kulcsok(text).length ? rangsor(mems, text, o) : [];
+  const r0 = kell(text) && kerdesKulcs(text).length ? rangsor(mems, text, o) : [];
   // a népszerűtlen, de közvetlenül ide illő emléket csak hátrébb sorolja, nem ejti ki a küszöbbel
   const eleg = (m, k) => m.pont >= k || (m.kozvetlen && kiesett(m) && m.pont / suly(m) >= k);
   const l = o.bov ? r0.filter(m => eleg(m, Math.max(0.25, (r0[0]?.pont || 0) * 0.25))).slice(0, o.max ?? 40) : r0.filter(m => eleg(m, o.min ?? 0.35)).slice(0, o.n ?? 5);
@@ -377,7 +400,7 @@ export function tiltSzur(mems, l = tiltLista()) {
 export const klaszterUzenet = K => K.temak.length ? `${K.temak.length} témát vettem elő: ${K.temak.slice(0, 5).map(t => `${t.nev} (${t.n})`).join(', ')}${K.temak.length > 5 ? ', …' : ''}${K.extra ? ` + ${K.extra} hozzájuk kötődő emlék` : ''}` : `${K.lista.length} ide tartozó emléket találtam`;
 export function klaszterekhez(mems, text, o = {}) {
   // itt a gyakori szavak is számítanak (a „háború” lehet az emlékek fele is) – csak a szinte mindenhol szereplők nem; ritkább szó többet ér
-  const max = o.max ?? 100, Q = kulcsok(text), N = mems.length || 1, kw = new Map(mems.map(m => [m.id, new Set(emKw(m))]));
+  const max = o.max ?? 100, Q = kerdesKulcs(text), N = mems.length || 1, kw = new Map(mems.map(m => [m.id, new Set(emKw(m))]));
   const df = new Map(Q.map(q => [q, mems.filter(m => egyezik(q, kw.get(m.id))).length]));
   const Qj = Q.filter(q => df.get(q) && df.get(q) <= N * 0.8), pont = new Map();
   for (const m of mems) { let p = 0; for (const q of Qj) if (egyezik(q, kw.get(m.id))) p += Math.log(1 + N / df.get(q)); if (p > 0) pont.set(m.id, p * suly(m)); }
@@ -560,12 +583,12 @@ export function ujdonsag(mems, text) {
   return { arany: K.length ? ujak.length / K.length : 0, ujak };
 }
 export function ujTema(mems, text) {
-  const s = String(text || '').replace(/@\S+/g, ' ').trim(); if (s.length < 12) return false;
+  const s = String(text || '').replace(/@\S+/g, ' ').trim(); if (s.length < 12 || !kell(s)) return false;
   const u = ujdonsag(mems, s); return u.ujak.length >= 2 && u.arany >= 0.5;
 }
 export function erdemes(kerdes) {
   const s = String(kerdes || '').replace(/@\S+/g, ' ').trim();
-  if (s.length < 25 || kulcsok(s).length < 3) return false;
+  if (s.length < 25 || kulcsok(s).length < 3 || !kell(s)) return false;
   return s.split(/(?<=[.!?])\s+/).some(m => !/\?\s*$/.test(m) && kulcsok(m).length >= 2);
 }
 
@@ -928,7 +951,7 @@ export async function lapokMind(FB, db) { return lapOsszerak((await FB.getDocs(F
 /* a kérdéshez tartozó lapok lekérése (csak a találók töltődnek le: array-contains-any a kérdés szótöveire) – 2 percig gyorsítótárazva */
 const lapGyors = new Map();
 export async function lapokKerdeshez(FB, db, kerdes) {
-  const q = kulcsok(kerdes).slice(0, 30); if (!q.length) return [];
+  const q = kell(kerdes) ? kerdesKulcs(kerdes).slice(0, 30) : []; if (!q.length) return [];
   const k = q.slice().sort().join(','), g = lapGyors.get(k); if (g && Date.now() - g.t < 120e3) return g.l;
   let l = [];
   try {
@@ -984,7 +1007,7 @@ export function olvasnivalo(used, kerdes, o = {}) {
    Vissza: { blokk, fedett: Set(emlékazonosítók, amiket a lapok már tartalmaznak), nevek } */
 export function lapBlokk(lapok, kerdes, keret = 6000) {
   lapok = lapok.filter(l => l.ai !== 'neptun');   // a Neptun írta (régi) lapokat nem használjuk
-  const Q = kulcsok(kerdes); if (!Q.length || !lapok.length) return { blokk: '', fedett: new Set(), nevek: [] };
+  const Q = kerdesKulcs(kerdes); if (!Q.length || !lapok.length) return { blokk: '', fedett: new Set(), nevek: [] };
   const pont = l => { const kw = new Set(l.kw || []); let p = 0; for (const q of Q) if (kw.has(q)) p++; for (const q of kulcsok(l.nev || '')) if (Q.includes(q)) p += 2; return p; };
   const jo = lapok.map(l => ({ l, p: pont(l) })).filter(x => x.p >= 1).sort((a, b) => b.p - a.p || (a.l.id < b.l.id ? -1 : 1)).slice(0, 3);
   if (!jo.length) return { blokk: '', fedett: new Set(), nevek: [] };

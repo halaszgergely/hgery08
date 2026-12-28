@@ -1,31 +1,31 @@
 // HGWS Közösség – csatornák, privát üzenetek, csoportok, filmtár
-import { lang as curLang, setLang } from './i18n.js?v=202612261743';
-import * as Tema from './tema.js?v=202612261743';
+import { lang as curLang, setLang } from './i18n.js?v=202612280141';
+import * as Tema from './tema.js?v=202612280141';
 import { FB, auth, db, notConfigured, $, $$, esc, ROLES, roleOf, applyRoles, OWNER_UID, notify, audit, COLORS, avatar, toDate, timeLabel, shortTime, huDate, isOnline,
-  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep, PING_MS, ONLINE_MS } from './core.js?v=202612261743';
-import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612261743';
-import * as Admin from './admin.js?v=202612261743';
-import * as Browse from './browse.js?v=202612261743';
-import * as Notif from './notif.js?v=202612261743';
-import * as Profile from './profile.js?v=202612261743';
-import * as Party from './party.js?v=202612261743';
-import * as Premier from './premier.js?v=202612261743';
-import * as Ideas from './ideas.js?v=202612261743';
-import * as Player from './player.js?v=202612261743';
-import * as Cmdk from './cmdk.js?v=202612261743';
-import * as Stk from './stickers.js?v=202612261743';
-import * as Csepp from './csepp.js?v=202612261743';
-import * as HM from './hydramem.js?v=202612261743';
-import * as ADL from './hydraadat.js?v=202612261743';
-import * as Kozos from './hydrakozos.js?v=202612261743';
-import * as Friends from './friends.js?v=202612261743';
-import * as Bo from './bo-ui.js?v=202612261743';
-import * as Tabs from './tabs.js?v=202612261743';
-import * as Eszkozok from './eszkozok.js?v=202612261743';
-import { bootOut, pageIn, I } from './fx.js?v=202612261743';
-import * as Settings from './beallitasok.js?v=202612261743';
-import * as JB from './jatek-beall.js?v=202612261743';
-import * as EB from './eszkoz-beall.js?v=202612261743';
+  ytId, toast, errText, ensureProfile, blip, reservedName, RESERVED_MSG, badName, BAD_MSG, badMsg, badReason, signOutKeep, PING_MS, ONLINE_MS } from './core.js?v=202612280141';
+import { modal, confirmBox, popover, closePop, QUICK, stageHtml } from './ui.js?v=202612280141';
+import * as Admin from './admin.js?v=202612280141';
+import * as Browse from './browse.js?v=202612280141';
+import * as Notif from './notif.js?v=202612280141';
+import * as Profile from './profile.js?v=202612280141';
+import * as Party from './party.js?v=202612280141';
+import * as Premier from './premier.js?v=202612280141';
+import * as Ideas from './ideas.js?v=202612280141';
+import * as Player from './player.js?v=202612280141';
+import * as Cmdk from './cmdk.js?v=202612280141';
+import * as Stk from './stickers.js?v=202612280141';
+import * as Csepp from './csepp.js?v=202612280141';
+import * as HM from './hydramem.js?v=202612280141';
+import * as ADL from './hydraadat.js?v=202612280141';
+import * as Kozos from './hydrakozos.js?v=202612280141';
+import * as Friends from './friends.js?v=202612280141';
+import * as Bo from './bo-ui.js?v=202612280141';
+import * as Tabs from './tabs.js?v=202612280141';
+import * as Eszkozok from './eszkozok.js?v=202612280141';
+import { bootOut, pageIn, I } from './fx.js?v=202612280141';
+import * as Settings from './beallitasok.js?v=202612280141';
+import * as JB from './jatek-beall.js?v=202612280141';
+import * as EB from './eszkoz-beall.js?v=202612280141';
 HM.irasHibaKezelo(e => { console.warn("emlék feltöltése:", e); try { toast("⚠️ Egy emlék feltöltése nem sikerült"); } catch (_) {} });
 try { EB.alkalmaz(JSON.parse(localStorage.getItem('hgws_eszkozok') || '{}')); } catch (_) {}
 try { JB.alkalmaz(JSON.parse(localStorage.getItem('hgws_jatekok') || '{}')); } catch (_) {}   // az utolsó ismert játék-beállítások azonnal, a friss a meta/jatekok figyelőjéből jön
@@ -1407,7 +1407,8 @@ class Chat {
           else { g.kesz('Nem jött válasz a közös gépről – itt válaszolok'); tav = null; }
         }
       }
-      if (!depth && !tav) {
+      const kellE = HM.kell(text); if (!depth && !tav && !kellE) g.kesz('Ehhez nem kellenek az emlékek');
+      if (!depth && !tav && kellE) {
         g.lep('Emlékeket keresek…');
         if (!depth) { lapP = Promise.race([HM.lapokKerdeshez(FB, db, text), new Promise(r => setTimeout(() => r([]), 4000))]); lapP.catch(() => {}); }   // az emlékek feldolgozása alatt töltődik
         const memMind = await Promise.race([this.memLista(), new Promise(r => setTimeout(() => r(S.hydraMem || []), 4000))]).catch(() => []);
@@ -1419,7 +1420,12 @@ class Chat {
         // sok emlék csak akkor, ha kell (összefoglaló, részletes leírás, „mit tudsz róla”, vagy sok erős találat) – ilyenkor a témákat
         // (klasztereket) veszi elő egészben, a hozzájuk kötődőkkel együtt, és kötegekben dolgozza fel
         const nagy = HM.sokKell(mems, text, { hosszu: Csepp.hosszuKell(text) }), BOVMAX = Csepp.mobil() ? 15 : 100, KLMAX = Csepp.mobil() ? 40 : 400;   // klaszteres (témánkénti) gyűjtésnél nagyobb keret
-        const elo = HM.elohiv(), K = elo === 'tema' || (elo === 'auto' && nagy) ? HM.klaszterekhez(mems, text, { max: KLMAX }) : null;   // előhívás: témák vagy egyes emlékek
+        const elo = HM.elohiv(); let K = elo === 'tema' || (elo === 'auto' && nagy) ? HM.klaszterekhez(mems, text, { max: KLMAX }) : null;   // előhívás: témák vagy egyes emlékek
+        let szuk = false;   // a modell szerint nem kell a sok emlék: csak a legjobb néhány
+        if (!HM.mely() && (K?.lista.length || 0) > 12 && HM.bizonytalan(text, K.temak.map(t => t.nev || '')) && Csepp.betoltve(H.tip)) {
+          g.lep('Megnézem, kellenek-e ehhez az emlékek…');
+          if (!await Csepp.emlekKell(text, K.temak.map(t => t.nev || t), { tip: H.tip })) { K = null; szuk = true; g.kesz('Nem kell hozzá a sok emlék'); }
+        }
         if (st === 'kesz' || (st === 'letoltes' && letolthet)) {
           // Mély gondolkodás: legfeljebb 20 emlék ellenőrzése (2–3 alig használttal), a modell válogat
           const B = HM.melyBeall(), N = nagy && !B.kezi ? Math.max(B.atnez, Csepp.mobil() ? 25 : 150) : B.atnez;   // kézzel beállítva: pontosan annyi
@@ -1433,7 +1439,7 @@ class Chat {
           used = HM.melyVegleg(J, v || [], { min: v === null ? Math.max(B.min, 3) : B.min, max: B.kezi ? Math.max(N, B.min) : K?.lista.length ? KLMAX : nagy ? BOVMAX : Csepp.mobil() ? 4 : 6 });   // legalább B.min emlék (kézzel állítható)
           g.kesz(v === null ? `Nem sikerült válogatni – a legjobb ${used.length} emlék` : used.length ? `${used.length} ide tartozót választottam` : 'Egyik sem tartozik ide');
         } else {
-          used = K?.lista.length ? K.lista : HM.valaszhoz(mems, text, { nev: S.me.name, bov: nagy, max: BOVMAX });
+          used = K?.lista.length ? K.lista : HM.valaszhoz(mems, text, { nev: S.me.name, bov: nagy && !szuk, max: BOVMAX, ...(szuk ? { n: 3 } : {}) });
           g.kesz(K?.lista.length ? HM.klaszterUzenet(K) + ` – összesen ${K.lista.length} emlék` : used.length ? `${used.length} ide tartozó emléket találtam${used.length > 6 ? ' – sok kell ehhez, kötegekben dolgozom fel' : ''}` : 'Nem találtam ide tartozó emléket');
         }
         if (used.length > 8) g.info(`…és még ${used.length - 8} emlék`);
@@ -1463,7 +1469,7 @@ class Chat {
       if (lapP) try { const l = await Promise.race([ADL.kerdeshez(FB, db, text, used), new Promise(r => setTimeout(() => r([]), 4000))]);
         adl = ADL.blokk(l.filter(x => !tilt.length || !HM.tiltottSzoveg([x.nev, ...(x.nevek || [])].join(', '), tilt)), text, used, Csepp.mobil() ? 1000 : 2500);
         if (tilt.length) adl.blokk = HM.tiltMondatSzur(adl.blokk, tilt).text; if (adl.blokk) g.info(`Adatlap: ${adl.nevek.join(', ')}`); } catch (e) { console.warn('adatlapok:', e); }
-      const kitL0 = HM.lefedettseg(S.hydraMem || [], text), kitL = (lapBl || ossz || adl.kozvetlen) && kitL0?.szint !== 'kert' ? null : kitL0, kitU = HM.kitalalUtasitas(kitL, Csepp.kepzeletSzo()); if (kitU) g.info(HM.kitalalLepes(kitL, Csepp.KEPZ_SZINT[Csepp.kepzelet()]?.nev));   // kevés emlék / kért spekulálás: kitalálhat
+      const kitL0 = kellE ? HM.lefedettseg(S.hydraMem || [], text) : null, kitL = (lapBl || ossz || adl.kozvetlen) && kitL0?.szint !== 'kert' ? null : kitL0, kitU = HM.kitalalUtasitas(kitL, Csepp.kepzeletSzo()); if (kitU) g.info(HM.kitalalLepes(kitL, Csepp.KEPZ_SZINT[Csepp.kepzelet()]?.nev));   // kevés emlék / kért spekulálás: kitalálhat
       const system = (ki === 'harmat' ? HARMAT_PROMPT : szem ? szem + ' ' + Csepp.HOSSZ_SZABALY : Csepp.HYDRA_PROMPT) + tars + ' ' + HM.tudat((S.hydraMem || []).length) + (tilt.length ? ` A felhasználó kérésére ezekről SEMMIT ne írj, a nevüket se említsd, akkor sem, ha az előzményben szerepelnek: ${tilt.join(', ')}.` : '') + adl.blokk + lapBl
         + kitU;
       const stop = () => !!this.aiStop?.[ki];
