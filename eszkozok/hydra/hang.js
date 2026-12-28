@@ -24,13 +24,27 @@ export function darabol(s, max = 200) {   // mondatok; a nagyon rövideket össz
   }
   return ki;
 }
-/* halk dorombolás simogatás közben */
-let dor = null;
+/* 🐈 dorombolás simogatás közben: kb. 25 rövid gége-rezzenés másodpercenként, kilégzés (erősebb, mélyebb) és belégzés (halkabb, világosabb)
+   váltakozva. Egyszer számolja ki, utána körbe játssza. */
+export function dorombHang(sr = 22050) {
+  let mag = 11; const v = () => (mag = (mag * 16807) % 2147483647) / 2147483647 * 2 - 1;
+  const SZ = [[1.25, 25.5, 1, 1], [.16, 0, 0, 0], [.95, 28, .62, 1.22], [.2, 0, 0, 0], [1.35, 24.5, .96, .97], [.15, 0, 0, 0], [1, 27.3, .66, 1.18], [.22, 0, 0, 0]];   // [mp, rezzenés/mp, erő, hangszín]
+  const n = Math.round(SZ.reduce((a, x) => a + x[0], 0) * sr), a = new Float32Array(n); let t0 = 0;
+  for (const [h, f, e, k] of SZ) {
+    for (let t = .01; f && t < h - .03; t += (1 + v() * .07) / f) {
+      const u = t / h, b = Math.min(1, u / .22) ** .8 * Math.min(1, (1 - u) / .3) ** .8 * e * (.88 + v() * .12), i0 = Math.round((t0 + t) * sr), H = Math.round(.05 * sr), R = [[72, .75, 42], [148, .8, 60], [255, .8, 80], [430, .8, 105], [690, .58, 130], [1080, .32, 170]].map(([hz, g, d]) => [hz * k * (1 + v() * .05), g * (1 + v() * .2), d]);
+      let z = 0; for (let i = 0; i < H && i0 + i < n; i++) { const s = i / sr, be = Math.min(1, s / .0022); let x = 0; for (const [hz, g, d] of R) x += g * Math.exp(-d * s) * Math.sin(2 * Math.PI * hz * s); z += (v() - z) * .16 * k; a[i0 + i] += (x * .5 + z * 1.5 * Math.exp(-75 * s)) * b * be; }
+    }
+    let l = 0; for (let i = 0, m = Math.round(h * sr), o = Math.round(t0 * sr); f && i < m && o + i < n; i++) { const u = i / m; l += (v() - l) * .22 * k; a[o + i] += l * .10 * e * Math.sin(Math.PI * u); }   // lélegzet
+    t0 += h;
+  }
+  let cs = 0; for (const x of a) cs = Math.max(cs, Math.abs(x)); for (let i = 0; i < n; i++) a[i] = Math.tanh(a[i] / cs * 1.7) / Math.tanh(1.7) * .9; return a;
+}
+let dor = null, dorB = null;
 export function dorombol(be) {
-  if (!be) { if (dor) { const d = dor; dor = null; d.g.gain.setTargetAtTime(0, ctx.currentTime, .25); setTimeout(() => { for (const x of d.f) try { x.stop(); } catch (_) {} d.g.disconnect(); }, 1300); } return; }
-  if (dor) return; ebred(); const n = ctx.createBufferSource(), b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), a = b.getChannelData(0); for (let i = 0, s = 0; i < a.length; i++) { s = s * .97 + (Math.random() * 2 - 1) * .03; a[i] = s * 9; }
-  n.buffer = b; n.loop = true; const f = ctx.createBiquadFilter(), am = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain(); f.type = 'lowpass'; f.frequency.value = 420; am.gain.value = .5; l.type = 'sawtooth'; l.frequency.value = 25; lg.gain.value = .5; l.connect(lg); lg.connect(am.gain);
-  g.gain.value = 0; g.gain.setTargetAtTime(.32 * beall.ero, ctx.currentTime, .3); n.connect(f); f.connect(am); am.connect(g); g.connect(ctx.destination); n.start(); l.start(); dor = { g, f: [n, l] };
+  if (!be) { if (dor) { const d = dor; dor = null; d.g.gain.cancelScheduledValues(ctx.currentTime); d.g.gain.setTargetAtTime(0, ctx.currentTime, .3); setTimeout(() => { try { d.n.stop(); } catch (_) {} d.g.disconnect(); }, 1600); } return; }
+  if (dor) return; ebred(); if (!dorB) { const a = dorombHang(); dorB = ctx.createBuffer(1, a.length, 22050); dorB.copyToChannel(a, 0); }
+  const n = ctx.createBufferSource(), g = ctx.createGain(); n.buffer = dorB; n.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(.75 * beall.ero, ctx.currentTime, .12); n.connect(g); g.connect(ctx.destination); n.start(0, .12); dor = { g, n };
 }
 let w = null, ctx = null, ki = null, elemzo = null, idN = 0, most = null, figy = () => {}, puffer = null, idoA = null;
 export const figyel = fn => { figy = fn; };

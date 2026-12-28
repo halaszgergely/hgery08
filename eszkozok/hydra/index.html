@@ -103,7 +103,7 @@ main{position:relative}#mini{position:absolute;top:62px;right:14px;width:230px;h
 #mini canvas{width:100%;height:100%;display:block;pointer-events:none}
 @media (min-width:821px){main.minion #scroll{padding-right:250px}}
 @media (max-width:820px){#mini{width:128px;height:128px;top:58px;right:8px}.minikap{margin-left:0}}
-#alak{position:absolute;right:10px;bottom:0;width:310px;height:min(500px,calc(100dvh - 330px));min-height:300px;z-index:5;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#alak.fejen{cursor:grab}#alak.simi{cursor:grabbing}.sziv{position:absolute;font-size:19px;pointer-events:none;animation:sziv 1.5s ease-out forwards}@keyframes sziv{from{opacity:0;transform:translate(-50%,0) scale(.4)}20%{opacity:1}to{opacity:0;transform:translate(calc(-50% + var(--dx)),-85px) scale(1.15)}}#alak canvas{width:100%;height:100%;display:block}
+#alak{position:absolute;right:10px;bottom:0;width:310px;height:min(500px,calc(100dvh - 330px));min-height:300px;z-index:5;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#alak.fejen{cursor:grab}#alak.simi{cursor:grabbing}.sziv{position:absolute;font-size:19px;pointer-events:none;animation:sziv 1.5s ease-out forwards}.sziv.prr{font-size:15px;font-style:italic;font-weight:600;color:#d8efff;text-shadow:0 1px 6px rgba(0,0,0,.8);white-space:nowrap}@keyframes sziv{from{opacity:0;transform:translate(-50%,0) scale(.4)}20%{opacity:1}to{opacity:0;transform:translate(calc(-50% + var(--dx)),-85px) scale(1.15)}}#alak canvas{width:100%;height:100%;display:block}
 #alakGond{position:absolute;right:8px;bottom:100%;width:max-content;max-width:290px;min-width:110px;padding:10px 16px;border-radius:22px;background:rgba(238,247,255,.96);color:#14233f;font-size:13.5px;line-height:1.35;text-align:center;box-shadow:0 8px 26px rgba(0,0,0,.4);opacity:0;transform:translateY(8px) scale(.92);transform-origin:70% 100%;transition:opacity .25s,transform .25s;pointer-events:none}
 #alakGond.be{opacity:1;transform:none;animation:gondleb 3.4s ease-in-out .3s infinite}@keyframes gondleb{50%{transform:translateY(-4px)}}
 #alakGond span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;transition:opacity .16s}#alakGond.valt span{opacity:0}
@@ -563,5 +563,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612280321"></script>
+<script type="module" src="fo.js?v=202612280328"></script>
 </body></html>
