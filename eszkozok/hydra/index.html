@@ -107,6 +107,7 @@ main{position:relative}#mini{position:absolute;top:62px;right:14px;width:230px;h
 #alakGond{position:absolute;right:8px;bottom:100%;width:max-content;max-width:290px;min-width:110px;padding:10px 16px;border-radius:22px;background:rgba(238,247,255,.96);color:#14233f;font-size:13.5px;line-height:1.35;text-align:center;box-shadow:0 8px 26px rgba(0,0,0,.4);opacity:0;transform:translateY(8px) scale(.92);transform-origin:70% 100%;transition:opacity .25s,transform .25s;pointer-events:none}
 #alakGond.be{opacity:1;transform:none;animation:gondleb 3.4s ease-in-out .3s infinite}@keyframes gondleb{50%{transform:translateY(-4px)}}
 #alakGond span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;transition:opacity .16s}#alakGond.valt span{opacity:0}
+#alakSzo{position:absolute;right:8px;bottom:100%;width:max-content;max-width:230px;padding:8px 15px;border-radius:16px;background:#eef7ff;color:#14233f;font-size:15px;font-weight:600;line-height:1.3;box-shadow:0 8px 24px rgba(0,0,0,.4);opacity:0;transform:scale(.6);transform-origin:var(--ox,60%) 115%;pointer-events:none;transition:opacity .16s,transform .22s cubic-bezier(.3,1.7,.5,1)}#alakSzo.be{opacity:1;transform:none}#alakSzo::after{content:'';position:absolute;right:var(--gx,60px);bottom:-9px;border:6px solid transparent;border-top:10px solid #eef7ff;border-bottom:0}
 #alakGond i{position:absolute;border-radius:50%;background:inherit;width:13px;height:13px;bottom:-17px;right:var(--gx,140px)}#alakGond i+i{width:7px;height:7px;bottom:-28px;margin-right:-7px}
 #alakTolt{position:absolute;left:50%;bottom:46%;transform:translateX(-50%);font-size:13px;color:#bfe9ff;background:rgba(10,20,38,.8);border:1px solid rgba(95,216,255,.35);border-radius:999px;padding:4px 12px;white-space:nowrap}
 @media (min-width:821px){main.alakon #scroll,main.alakon .composer-wrap{padding-right:320px}}
@@ -115,7 +116,7 @@ main{position:relative}#mini{position:absolute;top:62px;right:14px;width:230px;h
 .akap{display:flex;gap:8px;flex-wrap:wrap}.akap .tool.mely{margin:0;font-size:14px;padding:7px 12px 7px 8px}
 .asor{display:flex;flex-wrap:wrap;gap:6px}.asor button{padding:5px 12px;border-radius:999px;border:1px solid var(--line);font-size:13.5px;color:#c8d3e4}.asor button:hover{background:var(--hover)}.asor button.on{color:#fff;border-color:rgba(58,167,255,.7);background:rgba(58,167,255,.18)}
 #alakMenu label{display:flex;align-items:center;gap:10px;font-size:13.5px;margin-top:9px;color:#c8d3e4}#alakMenu input{flex:1;min-width:0;margin-left:auto;flex:0 0 170px;height:24px;accent-color:var(--accent)}#alakMenu output{width:44px;text-align:right;font-size:12.5px;color:#9fb3cc;font-variant-numeric:tabular-nums}#alakMenu .asor:last-child{margin-top:12px}
-@media (max-width:820px){.afel{display:none}header .ownbar{white-space:nowrap}header{gap:5px;padding:10px 10px}#alak{width:132px;height:200px;min-height:0;right:0;bottom:var(--akalj,150px);opacity:.96}main.alakon .thread{padding-bottom:210px}#alakMenu{right:10px}#alakTolt{font-size:11px;padding:2px 8px}#alakGond{max-width:215px;font-size:12px;padding:7px 12px;border-radius:17px}#alakGond span{-webkit-line-clamp:2}}
+@media (max-width:820px){.afel{display:none}header .ownbar{white-space:nowrap}header{gap:5px;padding:10px 10px}#alak{width:132px;height:200px;min-height:0;right:0;bottom:var(--akalj,150px);opacity:.96}main.alakon .thread{padding-bottom:210px}#alakMenu{right:10px}#alakTolt{font-size:11px;padding:2px 8px}#alakSzo{font-size:13px;max-width:200px;padding:6px 12px}#alakGond{max-width:215px;font-size:12px;padding:7px 12px;border-radius:17px}#alakGond span{-webkit-line-clamp:2}}
 #scroll{flex:1;overflow-y:auto}
 .thread{max-width:760px;margin:0 auto;padding:12px 20px 30px}
 .welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56vh;text-align:center}
@@ -431,7 +432,7 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
       <button class="ownbar" id="toAdmin" hidden>👑 Vezérlőpult</button>
       <button class="mob navbtn" style="width:auto" id="newBtnM"><span class="plus">+</span></button>
     </header>
-    <div id="alak" hidden><canvas id="alakCv"></canvas><span id="alakTolt" hidden></span><div id="alakGond" aria-hidden="true"><span></span><i></i><i></i></div></div>
+    <div id="alak" hidden><canvas id="alakCv"></canvas><span id="alakTolt" hidden></span><div id="alakGond" aria-hidden="true"><span></span><i></i><i></i></div><div id="alakSzo" aria-live="polite"></div></div>
     <div id="alakMenu" hidden>
       <div class="akap"><button class="tool mely" id="alakKi"><span class="kap"></span>Karakter</button><button class="tool mely" id="hangKi"><span class="kap"></span>🔊 Felolvasás</button></div>
       <h5>Ruha</h5><div class="asor" id="alakRuha"></div>
@@ -563,5 +564,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612280333"></script>
+<script type="module" src="fo.js?v=202612280340"></script>
 </body></html>

@@ -15,13 +15,13 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612280333';
-import * as HM from '../../js/hydramem.js?v=202612280333';
-import * as ADL from '../../js/hydraadat.js?v=202612280333';
-import * as Kozos from '../../js/hydrakozos.js?v=202612280333';
-import { halo } from './halo.js?v=202612280333';
-import * as Hang from './hang.js?v=202612280333';
-import * as Alak from './karakter.js?v=202612280333';
+import * as Csepp from '../../js/csepp.js?v=202612280340';
+import * as HM from '../../js/hydramem.js?v=202612280340';
+import * as ADL from '../../js/hydraadat.js?v=202612280340';
+import * as Kozos from '../../js/hydrakozos.js?v=202612280340';
+import { halo } from './halo.js?v=202612280340';
+import * as Hang from './hang.js?v=202612280340';
+import * as Alak from './karakter.js?v=202612280340';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -169,7 +169,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612280333');
+  const core = await import('../../js/core.js?v=202612280340');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -624,19 +624,38 @@ $('#alakMenu').onclick = async e => {
 for (const [id, k] of CSUSZKA) { $(id).oninput = e => { Hang.allit(k, +e.target.value); csuszkaRajz(); }; $(id).onchange = () => { Hang.ebred(); if (!Hang.beszel()) probaMond(); else if (k === 'tempo' || k === 'magas') Hang.ujra(); }; }
 document.addEventListener('click', () => { $('#alakMenu').hidden = true; $('#alakBtn').setAttribute('aria-expanded', 'false'); });
 document.addEventListener('pointerdown', () => { if (hangOn()) Hang.ebred(); }, { once: true });
-/* koppintás: köszön · a fején húzva: simogatás */
-{ const el = $('#alak'); let le = null, simi = false, ut = 0, vegeT = 0, szivN = 0;
+/* 👉 bökdösés: helyenként más reakció; háromtól morcos, öttől megsértődik – simogatással kiengesztelhető */
+const BOK = {
+  fej: ['Bök!', 'Hé, az az orrom!', 'Mi az? Van valami az arcomon?'], ful: ['Nyá! A fülem!', 'Hihi, csikis a fülem!', 'Azzal hallgatlak ám!'], farok: ['NYÁ! A farkam!', 'A farkamat ne!', 'Nem játék a farkam!'],
+  sapka: { garma: ['Kopp-kopp! Ez páncélozott.', 'Vigyázz a tüskével!', 'A sisak szolgálati tulajdon!'], disz: ['Hé, a sapkám!', 'Lecsúszik a tányérsapkám!'], unnep: ['Az a mikulássapkám!', 'Ho-ho-hóha!'], locsolo: ['Ne nyomd be a kalapom!', 'Hé, ez szalmából van!'] },
+  test: ['Hé!', 'Igen? Hallgatlak!', 'Jelen!', 'Mi járatban?'], katona: ['Állj! Ki vagy?', 'Jelentkezem!', 'Hé! Szolgálatban vagyok!'],
+  morcos: ['Na! Elég legyen!', 'Ne bökdöss!', 'Mondom, hogy ne!', 'Grrr…'], dacos: ['Hmpf!', 'Most megsértődtem.', 'Nem szólok hozzád!', 'Ezt még visszakapod!'], bekul: ['Na jó… megbocsátok.', 'Hmm… így már jó.', 'Oké, béke. Prrr…'],
+};
+let szoT = 0, bokUt = '';
+function szolRovid(s) {
+  if (!ALAK || $('#thinking')) return; const el = $('#alakSzo'), h = ALAK.fejHely(), a = $('#alak'), W = a.clientWidth; el.textContent = s; const sz = el.offsetWidth;
+  el.style.bottom = Math.round(a.clientHeight * (1 - Math.max(0, h.y)) + 14) + 'px'; el.style.setProperty('--gx', Math.max(14, Math.min(sz - 28, W * (1 - h.x) - 14)) + 'px'); el.classList.remove('be'); void el.offsetWidth; el.classList.add('be');
+  clearTimeout(szoT); szoT = setTimeout(() => el.classList.remove('be'), 1900); if (hangOn() && !Hang.beszel() && !busyLocal) Hang.mond(s);
+}
+function bokdos(x, y) {
+  const b = ALAK?.bok(x, y); if (!b) return; try { navigator.vibrate?.(12); } catch (_) {}
+  const r = store.get('hgws_hydra_ruha') || 'garma'; if (b.n > 5 && b.n % 2) return;   // sorozatnál nem minden bökésre szól
+  let l = b.n >= 5 ? BOK.dacos : b.n >= 3 ? BOK.morcos : b.zona === 'sapka' ? BOK.sapka[r] || BOK.fej : b.zona === 'test' && (r === 'garma' || r === 'disz') ? BOK.katona.concat(BOK.test) : BOK[b.zona];
+  if (l.length > 1) l = l.filter(s => s !== bokUt); szolRovid(bokUt = l[Math.floor(Math.random() * l.length)]);
+}
+/* koppintás: megböki · a fején húzva: simogatás */
+{ const el = $('#alak'); let le = null, simi = false, ut = 0, vegeT = 0, szivN = 0, bekul = false;
   const hely = e => { const b = el.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height, W: b.width }; };
   const veg = () => { le = null; el.classList.remove('simi'); clearTimeout(vegeT); if (simi) vegeT = setTimeout(() => Hang.dorombol(false), 900); };
   el.addEventListener('pointerdown', e => { if (!ALAK) return; const h = hely(e); simi = false; ut = 0; le = { x: e.clientX, y: e.clientY, fej: ALAK.fejen(h.x, h.y) }; try { el.setPointerCapture(e.pointerId); } catch (_) {} });
   el.addEventListener('pointermove', e => {
     if (!ALAK) return; const h = hely(e), f = ALAK.fejen(h.x, h.y); if (!le) return el.classList.toggle('fejen', f); if (!le.fej && !f) return;
     const d = Math.hypot(e.clientX - le.x, e.clientY - le.y); if (d < 2) return; le.x = e.clientX; le.y = e.clientY; if (!f) return; le.fej = true; ut += d; if (ut < 9) return;
-    if (!simi) { simi = true; el.classList.add('simi'); } ALAK.simogat(d / h.W * 1.1, (h.x - ALAK.fejHely().x) * 5);
+    if (!simi) { simi = true; el.classList.add('simi'); } if (ALAK.morcos()) bekul = true; ALAK.simogat(d / h.W * 1.1, (h.x - ALAK.fejHely().x) * 5);
     Hang.dorombol(true); clearTimeout(vegeT); vegeT = setTimeout(() => Hang.dorombol(false), 1500);
     if (ut > 70) { ut = 10; const s = document.createElement('span'); const pr = ++szivN % 3 === 1; s.className = 'sziv' + (pr ? ' prr' : ''); s.textContent = pr ? ['prrr…', 'purrr~', 'mrrr…'][Math.floor(Math.random() * 3)] : ['💙', '💗', '✨'][Math.floor(Math.random() * 3)]; s.style.cssText = `left:${(h.x * 100 + Math.random() * 16 - 8).toFixed(1)}%;top:${Math.max(4, h.y * 100 - 6).toFixed(1)}%;--dx:${Math.round(Math.random() * 50 - 25)}px`; s.onanimationend = () => s.remove(); el.appendChild(s); }
   });
-  el.addEventListener('pointerup', () => { const kop = le && !simi && ut < 9; if (simi && ALAK?.simogatva() > 1.5) ALAK.erzes('happy', 1.6); veg(); if (kop) ALAK?.mozdul('koszon'); });
+  el.addEventListener('pointerup', () => { const kop = le && !simi && ut < 9; if (simi && ALAK?.simogatva() > 1) { ALAK.erzes('happy', 1.6); if (bekul) szolRovid(BOK.bekul[Math.floor(Math.random() * 3)]); bekul = false; } const p = le; veg(); if (kop && ALAK) { const b = el.getBoundingClientRect(); bokdos((p.x - b.left) / b.width, (p.y - b.top) / b.height); } });
   el.addEventListener('pointercancel', veg); }
 /* telefonon a beviteli doboz fölött áll */
 if (typeof ResizeObserver === 'function') new ResizeObserver(() => $('#alak').parentElement.style.setProperty('--akalj', ($('.composer-wrap').offsetHeight || 150) + 'px')).observe($('.composer-wrap'));
