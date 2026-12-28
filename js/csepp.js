@@ -508,6 +508,12 @@ export async function emlekekSzovegbol(szoveg, o = {}) {
   };
   try { return o.zar === false ? await fut() : await kizar(fut); } catch (e) { console.warn('Hydra – emlékek szövegből:', e); return []; }
 }
+/* sok emlék feldolgozása előtt egy rövid ellenőrzés: tényleg kellenek-e. Csak egyértelmű NEM esetén hamis. */
+export async function emlekKell(kerdes, temak, o = {}) {
+  const u = `Kérdés: „${String(kerdes).slice(0, 400)}”\nA közösség emlékei ezekről szólnak: ${temak.slice(0, 6).join('; ')}\n\nKellenek-e ezek az emlékek a kérdés megválaszolásához? Ha a kérdés általános, vagy semmi köze hozzájuk: NEM. Ha kapcsolódik hozzájuk, vagy nem vagy biztos benne: IGEN. Egyetlen szót írj.`;
+  const fut = async () => koztes(o.m || await modell(o.prog, o.tip || 'hydra'), 'Eldöntöd, hogy egy kérdéshez kellenek-e a közösség emlékei. Egy szóval válaszolsz: IGEN vagy NEM.', u, 8);
+  try { return !/^\W*nem(?!\p{L})/iu.test(await (o.zar === false ? fut() : kizar(fut))); } catch (_) { return true; }
+}
 /* note: egy hosszú emlék rövid kivonata (a közös gépek írják) */
 export async function noteIr(text, o = {}) {
   const u = `Emlék:\n${String(text).replace(/\s+/g, ' ')}\n\nÍrd le a lényegét 2–4 rövid mondatban, legfeljebb 60 szóban. A legfontosabb nevek, helyek, évszámok és események maradjanak benne, pontosan úgy, ahogy az emlékben szerepelnek. Csak a kivonatot írd, bevezető nélkül.`;

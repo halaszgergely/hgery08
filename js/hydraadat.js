@@ -5,7 +5,7 @@
    Menet (a közös gépek szabad idejében, magától): a neveket kód keresi ki az emlékekből (a ragozott alakokat egybe veszi), a Hydra besorolja
    őket (ember / karakter / más), majd megírja a hiányzó vagy elavult lapokat. A kézzel írt mező, név, álnév és fajta sosem íródik felül.
    A Neptun – mint a témalapoknál – csak olvassa, nem írhatja. */
-import { ekezet, STOP, kulcsok, fejezetek, lapSzur, lapFesul, lapHash, kivonat, aiSzoveg, gyorsIr, suly } from './hydramem.js?v=202612261743';
+import { ekezet, STOP, kulcsok, fejezetek, lapSzur, lapFesul, lapHash, kivonat, aiSzoveg, gyorsIr, suly, kerdesKulcs } from './hydramem.js?v=202612280141';
 const COLL = 'hydraadat', CFG = 'hydracfg', NEVDOC = 'adatnev';
 export const MEZOK = ['Kicsoda', 'Kapcsolatok', 'Jellemzők', 'Történet'];
 export const FAJTA = { ember: '👤 Ember', karakter: '🎭 Karakter' };
@@ -166,7 +166,7 @@ export async function ment(FB, db, id, d, uid, ai) { await gyorsIr(FB.setDoc(FB.
 export const torol = (FB, db, id) => gyorsIr(FB.deleteDoc(FB.doc(db, COLL, id)));
 /* csak az érintett lapok töltődnek le: a kérdés szavai + az előkerült emlékek nagybetűs szavai alapján; 2 percig gyorsítótárazva */
 export function kereses(kerdes, used = []) {
-  const k = new Set(kulcsok(kerdes).slice(0, 18));
+  const k = new Set(kerdesKulcs(kerdes).slice(0, 18));
   for (const m of used.slice(0, 12)) for (const w of aiSzoveg(m).match(/\p{Lu}[\p{L}\d-]{2,}/gu) || []) { if (k.size >= 30) break; for (const x of kulcsok(w)) k.add(x); }
   return [...k].slice(0, 30);
 }

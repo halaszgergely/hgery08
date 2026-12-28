@@ -1,7 +1,7 @@
 import {
 	Color
 } from 'three';
-import { Pass } from './Pass.js?v=202612261743';
+import { Pass } from './Pass.js?v=202612280141';
 
 class RenderPass extends Pass {
 
