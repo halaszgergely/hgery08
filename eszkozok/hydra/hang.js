@@ -13,6 +13,7 @@ export function tisztit(s) {
   s = String(s || '').replace(/```[\s\S]*?(```|$)/g, ' ').replace(/⏹ \*megállítva\*/g, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, ' ')
     .replace(/^\s*(?:#{1,6}|>|[-*+•])\s+/gm, '').replace(/^\s*[-*_=]{3,}\s*$/gm, '').replace(/[*_`~|#]+/g, ' ').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u200d\ufe0f\u20e3]/gu, ' ')
     .replace(/\s[–—]\s/g, ', ').replace(/(\d)\s*[–—-]\s*(\d)/g, '$1, $2').replace(/&/g, ' és ').replace(/(\d)\s*%/g, '$1 százalék').replace(/[„”"“»«()[\]{}<>\\^]/g, ' ');
+  s = s.replace(/([!?])\s*(?:\.{2,}|…)/g, '$1').replace(/\s*(?:\.(?:\s*\.)+|…)+\s*(?=\p{Ll})/gu, ', ').replace(/\s*(?:\.(?:\s*\.)+|…)+/g, '. ').replace(/^[\s.,;:]+/gm, '').replace(/([!?,;:])\s*\./g, '$1');   // „…”: szünet, nem kimondott pont
   for (const [a, b] of Object.entries(ROV)) s = s.replace(new RegExp(`(?<![\\p{L}\\d])${a.replace('.', '\\.')}(?![\\p{L}\\d])`, 'gu'), b);
   return s.split(/\n+/).map(x => x.replace(/\s+/g, ' ').replace(/\s+([,.!?:;])/g, '$1').trim()).filter(x => /[\p{L}\d]/u.test(x)).map(x => /[.!?…:;,]$/.test(x) ? x : x + '.').join('\n');
 }
@@ -31,6 +32,12 @@ export async function dorombol(be) {
   dorKell = be; if (!be) { if (dor) { const d = dor; dor = null; d.g.gain.cancelScheduledValues(ctx.currentTime); d.g.gain.setTargetAtTime(0, ctx.currentTime, .35); setTimeout(() => { try { d.n.stop(); } catch (_) {} d.g.disconnect(); }, 2000); } return; }
   if (dor) return; ebred(); const b = await dorTolt(); if (!b || !dorKell || dor) return;
   const n = ctx.createBufferSource(), g = ctx.createGain(); n.buffer = b; n.loop = true; n.loopStart = .3; n.loopEnd = .3 + DOR_L; g.gain.value = 0; g.gain.setTargetAtTime(beall.ero, ctx.currentTime, .2); n.connect(g); g.connect(ctx.destination); n.start(0, .3 + Math.random() * 25); dor = { g, n };
+}
+/* rövid hangeffektek (hmpf, grrr, fujas) a beszéd hangerejével */
+const HAT = new Map(); let hatMost = null;
+export async function hatas(n) {
+  ebred(); if (!HAT.has(n)) HAT.set(n, fetch(new URL(`hang/${n}.mp3` + V, import.meta.url)).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)).catch(e => { HAT.delete(n); console.warn('hang:', n, e); return null; }));
+  const b = await HAT.get(n); if (!b) return; try { hatMost?.stop(); } catch (_) {} const s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = beall.ero; s.buffer = b; s.connect(g); g.connect(ctx.destination); s.start(); hatMost = s;
 }
 let w = null, ctx = null, ki = null, elemzo = null, idN = 0, most = null, figy = () => {}, puffer = null, idoA = null;
 export const figyel = fn => { figy = fn; };

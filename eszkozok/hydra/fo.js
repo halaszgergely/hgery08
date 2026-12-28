@@ -15,13 +15,13 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612280346';
-import * as HM from '../../js/hydramem.js?v=202612280346';
-import * as ADL from '../../js/hydraadat.js?v=202612280346';
-import * as Kozos from '../../js/hydrakozos.js?v=202612280346';
-import { halo } from './halo.js?v=202612280346';
-import * as Hang from './hang.js?v=202612280346';
-import * as Alak from './karakter.js?v=202612280346';
+import * as Csepp from '../../js/csepp.js?v=202612280356';
+import * as HM from '../../js/hydramem.js?v=202612280356';
+import * as ADL from '../../js/hydraadat.js?v=202612280356';
+import * as Kozos from '../../js/hydrakozos.js?v=202612280356';
+import { halo } from './halo.js?v=202612280356';
+import * as Hang from './hang.js?v=202612280356';
+import * as Alak from './karakter.js?v=202612280356';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -169,7 +169,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612280346');
+  const core = await import('../../js/core.js?v=202612280356');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -634,13 +634,14 @@ const BOK = {
   fej: ['Bök!', 'Hé, az az orrom!', 'Mi az? Van valami az arcomon?'], ful: ['Nyá! A fülem!', 'Hihi, csikis a fülem!', 'Azzal hallgatlak ám!'], farok: ['NYÁ! A farkam!', 'A farkamat ne!', 'Nem játék a farkam!'],
   sapka: { garma: ['Kopp-kopp! Ez páncélozott.', 'Vigyázz a tüskével!', 'A sisak szolgálati tulajdon!'], disz: ['Hé, a sapkám!', 'Lecsúszik a tányérsapkám!'], unnep: ['Az a mikulássapkám!', 'Ho-ho-hóha!'], locsolo: ['Ne nyomd be a kalapom!', 'Hé, ez szalmából van!'] },
   test: ['Hé!', 'Igen? Hallgatlak!', 'Jelen!', 'Mi járatban?'], katona: ['Állj! Ki vagy?', 'Jelentkezem!', 'Hé! Szolgálatban vagyok!'],
-  morcos: ['Na! Elég legyen!', 'Ne bökdöss!', 'Mondom, hogy ne!', 'Grrr…'], dacos: ['Hmpf!', 'Most megsértődtem.', 'Nem szólok hozzád!', 'Ezt még visszakapod!'], bekul: ['Na jó… megbocsátok.', 'Hmm… így már jó.', 'Oké, béke. Prrr…'],
+  morcos: ['Na! Elég legyen!', 'Ne bökdöss!', 'Grrr…', 'Mondom, hogy ne!', 'Grrr…'], dacos: ['Hmpf!', 'Hmpf!', 'Hsssz!', 'Most megsértődtem.', 'Nem szólok hozzád!', 'Ezt még visszakapod!'], bekul: ['Na jó… megbocsátok.', 'Hmm… így már jó.', 'Oké, béke. Prrr…'],
 };
+const BOKHANG = { 'Hmpf!': 'hmpf', 'Grrr…': 'grrr', 'Hsssz!': 'fujas' };   // ezekhez hangeffekt szól, nem a felolvasó
 let szoT = 0, bokUt = '';
 function szolRovid(s) {
   if (!ALAK || $('#thinking')) return; const el = $('#alakSzo'), h = ALAK.fejHely(), a = $('#alak'), W = a.clientWidth; el.textContent = s; const sz = el.offsetWidth;
   el.style.bottom = Math.round(a.clientHeight * (1 - Math.max(0, h.y)) + 14) + 'px'; el.style.setProperty('--gx', Math.max(14, Math.min(sz - 28, W * (1 - h.x) - 14)) + 'px'); el.classList.remove('be'); void el.offsetWidth; el.classList.add('be');
-  clearTimeout(szoT); szoT = setTimeout(() => el.classList.remove('be'), 1900); if (hangOn() && !Hang.beszel() && !busyLocal) Hang.mond(s);
+  clearTimeout(szoT); szoT = setTimeout(() => el.classList.remove('be'), 1900); if (BOKHANG[s]) { if (Hang.beszel() && !busyLocal) Hang.allj(); Hang.hatas(BOKHANG[s]); } else if (hangOn() && !Hang.beszel() && !busyLocal) Hang.mond(s.replace(/\s*\p{L}?rrr…/gu, ''));
 }
 function bokdos(x, y) {
   const b = ALAK?.bok(x, y); if (!b) return; try { navigator.vibrate?.(12); } catch (_) {}
