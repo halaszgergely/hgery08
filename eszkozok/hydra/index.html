@@ -103,7 +103,7 @@ main{position:relative}#mini{position:absolute;top:62px;right:14px;width:230px;h
 #mini canvas{width:100%;height:100%;display:block;pointer-events:none}
 @media (min-width:821px){main.minion #scroll{padding-right:250px}}
 @media (max-width:820px){#mini{width:128px;height:128px;top:58px;right:8px}.minikap{margin-left:0}}
-#alak{position:absolute;right:10px;bottom:0;width:310px;height:min(500px,calc(100dvh - 330px));min-height:300px;z-index:5;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#alak.fejen{cursor:grab}#alak.simi{cursor:grabbing}.sziv{position:absolute;font-size:19px;pointer-events:none;animation:sziv 1.5s ease-out forwards}.sziv.prr{font-size:15px;font-style:italic;font-weight:600;color:#d8efff;text-shadow:0 1px 6px rgba(0,0,0,.8);white-space:nowrap}@keyframes sziv{from{opacity:0;transform:translate(-50%,0) scale(.4)}20%{opacity:1}to{opacity:0;transform:translate(calc(-50% + var(--dx)),-85px) scale(1.15)}}#alak canvas{width:100%;height:100%;display:block}
+#alak{position:absolute;right:10px;bottom:0;width:310px;height:min(500px,calc(100dvh - 330px));min-height:300px;z-index:5;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#alak.fejen{cursor:grab}#alak.simi{cursor:grabbing}.sziv{position:absolute;font-size:19px;pointer-events:none;animation:sziv 1.5s ease-out forwards}.sziv.jel{font-size:20px;font-weight:700;color:#bfe9ff;text-shadow:0 1px 6px rgba(0,0,0,.8);animation-duration:2s}.sziv.prr{font-size:15px;font-style:italic;font-weight:600;color:#d8efff;text-shadow:0 1px 6px rgba(0,0,0,.8);white-space:nowrap}@keyframes sziv{from{opacity:0;transform:translate(-50%,0) scale(.4)}20%{opacity:1}to{opacity:0;transform:translate(calc(-50% + var(--dx)),-85px) scale(1.15)}}#alak canvas{width:100%;height:100%;display:block}
 #alakGond{position:absolute;right:8px;bottom:100%;width:max-content;max-width:290px;min-width:110px;padding:10px 16px;border-radius:22px;background:rgba(238,247,255,.96);color:#14233f;font-size:13.5px;line-height:1.35;text-align:center;box-shadow:0 8px 26px rgba(0,0,0,.4);opacity:0;transform:translateY(8px) scale(.92);transform-origin:70% 100%;transition:opacity .25s,transform .25s;pointer-events:none}
 #alakGond.be{opacity:1;transform:none;animation:gondleb 3.4s ease-in-out .3s infinite}@keyframes gondleb{50%{transform:translateY(-4px)}}
 #alakGond span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;transition:opacity .16s}#alakGond.valt span{opacity:0}
@@ -437,7 +437,7 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
       <div class="akap"><button class="tool mely" id="alakKi"><span class="kap"></span>Karakter</button><button class="tool mely" id="hangKi"><span class="kap"></span>🔊 Felolvasás</button></div>
       <h5>Ruha</h5><div class="asor" id="alakRuha"></div>
       <h5>Nézet</h5><div class="asor" id="alakTav"><button data-t="arc">Arc</button><button data-t="fel">Félalak</button><button data-t="egesz">Egész alak</button></div>
-      <h5>Mozdulat</h5><div class="asor" id="alakMozd"><button data-g="tiszteleg">Tisztelgés</button><button data-g="integet">Integetés</button><button data-g="mogg">Moggolás</button></div>
+      <h5>Mozdulat</h5><div class="asor" id="alakMozd"></div>
       <h5>Hang <i id="hangAll"></i></h5><div class="asor" id="hangNev"></div>
       <label>Tempó<input type="range" id="hTempo" min="0.5" max="2" step="0.05"><output></output></label><label>Magasság<input type="range" id="hMagas" min="0.8" max="1.5" step="0.02"><output></output></label><label>Hangszín<input type="range" id="hSzin" min="-1" max="1" step="0.1"><output></output></label><label>Hangerő<input type="range" id="hEro" min="0" max="1" step="0.05"><output></output></label>
       <div class="asor"><button id="hangProba">▶ Próba</button><button id="hangAlap">↺ Alaphelyzet</button></div>
@@ -564,5 +564,5 @@ aside,.alist{background:rgba(8,16,30,.62);backdrop-filter:blur(18px);-webkit-bac
 </div>
 
 <div class="toast" id="toast"></div>
-<script type="module" src="fo.js?v=202612280340"></script>
+<script type="module" src="fo.js?v=202612280346"></script>
 </body></html>

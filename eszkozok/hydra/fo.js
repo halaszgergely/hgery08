@@ -15,13 +15,13 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612280340';
-import * as HM from '../../js/hydramem.js?v=202612280340';
-import * as ADL from '../../js/hydraadat.js?v=202612280340';
-import * as Kozos from '../../js/hydrakozos.js?v=202612280340';
-import { halo } from './halo.js?v=202612280340';
-import * as Hang from './hang.js?v=202612280340';
-import * as Alak from './karakter.js?v=202612280340';
+import * as Csepp from '../../js/csepp.js?v=202612280346';
+import * as HM from '../../js/hydramem.js?v=202612280346';
+import * as ADL from '../../js/hydraadat.js?v=202612280346';
+import * as Kozos from '../../js/hydrakozos.js?v=202612280346';
+import { halo } from './halo.js?v=202612280346';
+import * as Hang from './hang.js?v=202612280346';
+import * as Alak from './karakter.js?v=202612280346';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -169,7 +169,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612280340');
+  const core = await import('../../js/core.js?v=202612280346');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -590,11 +590,15 @@ function bubLep() {
   bubRajz(t);
 }
 function bubIndit() { if (!bubIv && bubLathato()) { bubLep(); bubIv = setInterval(bubLep, 1900); } }
+/* felszálló jel a feje mellől (z, ♪, 💙…) */
+function alakJel(c) {
+  if (!ALAK || document.hidden) return; const h = ALAK.fejHely(), s = document.createElement('span'); s.className = 'sziv jel'; s.textContent = c; s.style.cssText = `left:${(h.x * 100 + 13 + Math.random() * 8).toFixed(1)}%;top:${(h.y * 100 + 7).toFixed(1)}%;--dx:${Math.round(8 + Math.random() * 26)}px`; s.onanimationend = () => s.remove(); $('#alak').appendChild(s);
+}
 async function alakAllit(koszon) {
   const on = alakOn(), el = $('#alak'); el.hidden = !on; el.parentElement.classList.toggle('alakon', on);
   if (!on) { const a = ALAK; ALAK = null; alakP = null; bubRajz(''); if (a) { a.leall(); $('#alakCv').replaceWith(Object.assign(document.createElement('canvas'), { id: 'alakCv' })); } return; }
   if (alakP) return; const t = $('#alakTolt'); t.hidden = false; t.textContent = '🐱 …';
-  const p = alakP = Alak.indit($('#alakCv'), { ruha: store.get('hgws_hydra_ruha') || 'garma', tav: store.get('hgws_hydra_tav') || 'fel', prog: x => { t.textContent = `🐱 ${Math.round(x * 100)}%`; } });
+  const p = alakP = Alak.indit($('#alakCv'), { ruha: store.get('hgws_hydra_ruha') || 'garma', tav: store.get('hgws_hydra_tav') || 'fel', jel: alakJel, prog: x => { t.textContent = `🐱 ${Math.round(x * 100)}%`; } });
   try { const a = await p; if (alakP !== p) return a.leall(); ALAK = a; a.szaj(Hang.szaj); a.allapot(alakMost); t.hidden = true; bubIndit(); if (koszon) a.mozdul('koszon'); }
   catch (e) { if (alakP !== p) return; alakP = null; console.warn('karakter:', e); t.hidden = false; t.textContent = 'Nem sikerült betölteni'; }
 }
@@ -602,6 +606,7 @@ function alakMenuRajz() {
   const g = (s, on) => { const b = $(s); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }; g('#alakKi', alakOn()); g('#hangKi', hangOn()); $('#alakBtn').classList.toggle('on', alakOn() || hangOn());
   const r = store.get('hgws_hydra_ruha') || 'garma', tv = store.get('hgws_hydra_tav') || 'fel';
   $('#alakRuha').innerHTML = Alak.RUHAK.map(([k, n]) => `<button data-r="${k}" class="${k === r ? 'on' : ''}">${n}</button>`).join(''); for (const b of $('#alakTav').children) b.classList.toggle('on', b.dataset.t === tv);
+  $('#alakMozd').innerHTML = Alak.mozdulatok(r).map(([k, n]) => `<button data-g="${k}">${n}</button>`).join('');
   $('#hangNev').innerHTML = Hang.HANGOK.map(([k, n]) => `<button data-n="${k}" class="${k === Hang.beall.nev ? 'on' : ''}">${n}</button>`).join(''); csuszkaRajz();
 }
 const CSUSZKA = [['#hTempo', 'tempo', v => v.toFixed(2).replace('.', ',') + '×'], ['#hMagas', 'magas', v => Math.round(v * 100) + '%'], ['#hSzin', 'szin', v => v ? (v > 0 ? '+' : '−') + Math.round(Math.abs(v) * 10) : '0'], ['#hEro', 'ero', v => Math.round(v * 100) + '%']];
