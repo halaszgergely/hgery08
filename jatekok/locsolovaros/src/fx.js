@@ -1,6 +1,6 @@
 // Részecskék (víz, permet, füst, tűz, szikra, eső-csobbanás) egyetlen pontfelhőben pool-lal; lövedékek (vízcseppek) találatvizsgálattal.
 import * as THREE from 'three';
-import * as W from './world.js?v=202612280428';
+import * as W from './world.js?v=202612281834';
 
 const VS = `attribute float size; attribute vec4 rgba; varying vec4 vC; uniform float uScale;
 #include <common>

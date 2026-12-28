@@ -15,14 +15,14 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612280428';
-import * as HM from '../../js/hydramem.js?v=202612280428';
-import * as ADL from '../../js/hydraadat.js?v=202612280428';
-import * as Kozos from '../../js/hydrakozos.js?v=202612280428';
-import { halo } from './halo.js?v=202612280428';
-import * as Hang from './hang.js?v=202612280428';
-import * as Diktal from '../../js/diktal.js?v=202612280428';
-import * as Alak from './karakter.js?v=202612280428';
+import * as Csepp from '../../js/csepp.js?v=202612281834';
+import * as HM from '../../js/hydramem.js?v=202612281834';
+import * as ADL from '../../js/hydraadat.js?v=202612281834';
+import * as Kozos from '../../js/hydrakozos.js?v=202612281834';
+import { halo } from './halo.js?v=202612281834';
+import * as Hang from './hang.js?v=202612281834';
+import * as Diktal from '../../js/diktal.js?v=202612281834';
+import * as Alak from './karakter.js?v=202612281834';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -170,7 +170,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612280428');
+  const core = await import('../../js/core.js?v=202612281834');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -504,7 +504,7 @@ const SOR_RE = /^⏳(\d+) /;
 const sorSzoveg = () => `A Hydra éppen másnak válaszol – előtted ${sor} kérdés van a sorban…`;
 function drawSor() { const t = $('#thinkText'); if (t && (sor > 0 || t.textContent.startsWith('A Hydra éppen'))) t.textContent = sor > 0 ? sorSzoveg() : THOUGHTS[0]; }
 let waitTimer = null;
-function hideThinking() { if ($('#thinking')) { alakAll('alap'); setTimeout(() => bubIv && !bubLathato() && bubLep(), 50); } $('#thinking')?.remove(); $('#connerr')?.remove(); clearInterval(thinkTimer); clearTimeout(waitTimer); }
+function hideThinking() { if ($('#thinking')) { alakAll(busyLocal ? 'ir' : 'alap'); setTimeout(() => bubIv && !bubLathato() && bubLep(), 50); } $('#thinking')?.remove(); $('#connerr')?.remove(); clearInterval(thinkTimer); clearTimeout(waitTimer); }
 
 /* „Csatlakozási hiba”: a Hydra 8 Ultra gépe (Zero helyi modellje) most nem válaszol */
 function showConnErr() {
@@ -564,7 +564,7 @@ function magatolMond(d) {
 Hang.figyel(e => {
   const h = $('#hangAll'); if (e.tolt != null) h.textContent = e.tolt >= .985 ? 'indul…' : `letöltés: ${Math.round(e.tolt * 100)}%`; if (e.kesz) h.textContent = ''; if (e.hiba) { h.textContent = 'nem elérhető'; toast('A hangot most nem sikerült betölteni'); }
   const t = $('#alakTolt'); if (ALAK) { t.hidden = e.tolt == null; if (e.tolt != null) t.textContent = `🔊 ${Math.round(e.tolt * 100)}%`; }
-  if (e.keszul && e.cel) e.cel.textContent = '⏳'; if (e.indul) { Diktal.allj(); alakAll('beszel'); if (e.cel) e.cel.textContent = '⏹'; } if (e.vege) { if (e.cel) e.cel.textContent = '🔊'; if (alakMost === 'beszel') alakAll('alap'); }
+  if (e.keszul && e.cel) e.cel.textContent = '⏳'; if (e.indul) { Diktal.allj(); alakAll('beszel'); if (e.cel) e.cel.textContent = '⏹'; } if (e.mondat) ALAK?.mondat(e.mondat); if (e.vege) { if (e.cel) e.cel.textContent = '🔊'; if (alakMost === 'beszel') alakAll('alap'); }
 });
 /* 💭 gondolatbuborék a feje fölött: a gondolatmenet lépései és a közben átnézett emlékek váltakozva.
    Csak a már helyben lévő gondolatmenetből dolgozik – az adatbázisból nem olvas és nem ír. */
@@ -747,7 +747,7 @@ function szunetRajz(t) {
   d.querySelector('.szov').innerHTML = md(r.text || '') + '<div class="szunjel">⏸ Szünetel</div>';
   gondBlokk(d.querySelector('.gond'), r.gond || [], false); gombRajz(); toBottom();
 }
-const foglalt = b => { busyLocal = b; if (b) { kisStop = kisVegleg = false; kisAC = new AbortController(); } gombRajz(); };
+const foglalt = b => { busyLocal = b; if (!b && alakMost === 'ir') alakAll('alap'); if (b) { kisStop = kisVegleg = false; kisAC = new AbortController(); } gombRajz(); };
 const ELO_MS = 10 * 60e3;   // a vezérlőpult 4 percenként jelez (meta/hydra) – ennyi ideig számít élőnek
 const aiLive = () => !!(st && st.ai && Date.now() - ms(st.aiAt || st.at) < ELO_MS);
 // az AI menü főkapcsolója: 'ember' = mi válaszolunk kézzel (ilyenkor nincs csatlakozási hiba, a látogató türelmesen vár)
@@ -938,7 +938,7 @@ function gondBlokk(el, lista, fut) {
   el.open = nyit; el.classList.toggle('fut', !!fut);
 }
 function gondRajz() {
-  const g = kisGond; if (!g || g.t !== cur) return; bubIndit();
+  const g = kisGond; if (!g || g.t !== cur) return; bubIndit(); { const a = g.aktiv?.txt || ''; ALAK?.tema(/emlék|kiválogat|témalap|kötet|köteg/i.test(a) ? 'konyv' : /összegz|mérlegel|írom/i.test(a) ? 'ir' : ''); }
   if (gondCel?.isConnected) return gondBlokk(gondCel.querySelector('.gond'), g.lista, g.fut);
   const tt = $('#thinkText'), ol = $('#thinkLep');
   if (tt && g.aktiv) tt.textContent = Csepp.lepSzoveg(g.aktiv);
