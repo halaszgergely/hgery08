@@ -15,11 +15,13 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612280141';
-import * as HM from '../../js/hydramem.js?v=202612280141';
-import * as ADL from '../../js/hydraadat.js?v=202612280141';
-import * as Kozos from '../../js/hydrakozos.js?v=202612280141';
-import { halo } from './halo.js?v=202612280141';
+import * as Csepp from '../../js/csepp.js?v=202612280304';
+import * as HM from '../../js/hydramem.js?v=202612280304';
+import * as ADL from '../../js/hydraadat.js?v=202612280304';
+import * as Kozos from '../../js/hydrakozos.js?v=202612280304';
+import { halo } from './halo.js?v=202612280304';
+import * as Hang from './hang.js?v=202612280304';
+import * as Alak from './karakter.js?v=202612280304';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -167,7 +169,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612280141');
+  const core = await import('../../js/core.js?v=202612280304');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -385,8 +387,13 @@ async function tarRajz() {
   const van = new Set(l.filter(x => x.kesz).map(x => x.nev.replace(/ 📁$/, '')));
   const hianyzik = Csepp.LETOLTHETO().filter(([, , nev]) => !van.has(nev) && !(nev === 'Harmat' && van.has('Harmat (telefonos)')));
   if (hianyzik.length) el.innerHTML += `<h4 class="tarcim">Letölthető</h4>` + hianyzik.map(([k, M, nev]) => `<div class="tarsor"><div><b>${esc(nev)}</b><span>${esc(M.nev)} · kb. ${mb(M.mb * 1048576)}</span></div>${letoltes[k] != null ? `<span class="tarprog" data-p="${k}">${Math.round(letoltes[k] * 100)}%</span>` : `<button class="pill" data-le="${k}">⬇ Letöltés</button>`}</div>`).join('');
+  await hangTarRajz(el);
 }
-const letoltes = {};
+const letoltes = {}, HANGTAR = 'hgws-hydra-hang';
+/* a letöltött hangok is itt törölhetők */
+async function hangTarRajz(el) {
+  try { if (!await caches.has(HANGTAR)) return; const l = (await (await caches.open(HANGTAR)).keys()).map(r => r.url); if (l.length) el.insertAdjacentHTML('beforeend', `<div class="tarsor"><div><b>🔊 Hydra hangja</b><span>${l.length} hang · kb. ${l.length * 63} MB</span></div><button class="pill" data-hangdel>🗑 Törlés</button></div>`); } catch (_) {}
+}
 const tarProgRajz = () => { for (const s of document.querySelectorAll('#tarList [data-p]')) s.textContent = Math.round((letoltes[s.dataset.p] || 0) * 100) + '%'; };
 function eszkozRajz() {
   const e = Csepp.eszkoz(); for (const b of $('#eszkozSav').querySelectorAll('[data-e]')) b.classList.toggle('on', b.dataset.e === e);
@@ -424,6 +431,7 @@ function tarNyit() { $('#tar').hidden = false; eszkozRajz(); ctxRajz(); szalRajz
 $('#tarBezar').onclick = () => { $('#tar').hidden = true; };
 $('#tar').addEventListener('click', e => { if (e.target.id === 'tar') $('#tar').hidden = true; });
 $('#tarList').onclick = async e => {
+  if (e.target.closest('[data-hangdel]')) { Hang.allj(); await caches.delete(HANGTAR).catch(() => {}); toast('A hang törölve'); return tarRajz(); }
   const le = e.target.closest('[data-le]');
   if (le) {
     const k = le.dataset.le; if (letoltes[k] != null) return;
@@ -485,7 +493,7 @@ function showThinking() {
   if ($('#thinking')) return;
   const d = document.createElement('div'); d.className = 'thinking'; d.id = 'thinking';
   d.innerHTML = `<span class="tdrop"><span class="ring"></span><span class="ring"></span>${logo(24, 'bob')}</span><div class="tcol"><span class="shimmer" id="thinkText">${THOUGHTS[0]}</span><ol class="tlep" id="thinkLep"></ol></div>`;
-  thread.appendChild(d); let k = 0;
+  thread.appendChild(d); alakAll('gondol'); let k = 0;
   thinkTimer = setInterval(() => { if (kisGond?.fut && kisGond.t === cur) return; k = (k + 1) % THOUGHTS.length; const t = $('#thinkText'); if (t) t.textContent = sor > 0 ? sorSzoveg() : THOUGHTS[k]; }, 2600);
   drawSor(); gondRajz();
 }
@@ -495,7 +503,7 @@ const SOR_RE = /^⏳(\d+) /;
 const sorSzoveg = () => `A Hydra éppen másnak válaszol – előtted ${sor} kérdés van a sorban…`;
 function drawSor() { const t = $('#thinkText'); if (t && (sor > 0 || t.textContent.startsWith('A Hydra éppen'))) t.textContent = sor > 0 ? sorSzoveg() : THOUGHTS[0]; }
 let waitTimer = null;
-function hideThinking() { $('#thinking')?.remove(); $('#connerr')?.remove(); clearInterval(thinkTimer); clearTimeout(waitTimer); }
+function hideThinking() { if ($('#thinking')) alakAll('alap'); $('#thinking')?.remove(); $('#connerr')?.remove(); clearInterval(thinkTimer); clearTimeout(waitTimer); }
 
 /* „Csatlakozási hiba”: a Hydra 8 Ultra gépe (Zero helyi modellje) most nem válaszol */
 function showConnErr() {
@@ -508,6 +516,7 @@ function showConnErr() {
 }
 
 function addUser(text) {
+  Hang.allj();
   $('#welcome')?.remove();
   const d = document.createElement('div'); d.className = 'msg user';
   d.innerHTML = `<div class="bubble">${esc(text)}</div>`; thread.appendChild(d);
@@ -519,9 +528,10 @@ function aiEl() {
   return d;
 }
 function aiDone(d, text) {
-  const allt = /⏹ \*megállítva\*$/.test(String(text).trim());
-  d.querySelector('.szov').innerHTML = md(text) + `<div class="actions">${allt ? '<button data-a="ujra" class="ujrainditas">▶ Újraindítás</button>' : ''}<button data-a="copy">⧉ Másolás</button><button data-a="up" title="Jó válasz">👍</button><button data-a="down" title="Rossz válasz">👎</button></div>`;
+  const allt = /⏹ \*megállítva\*$/.test(String(text).trim()); d._szoveg = text;
+  d.querySelector('.szov').innerHTML = md(text) + `<div class="actions">${allt ? '<button data-a="ujra" class="ujrainditas">▶ Újraindítás</button>' : ''}<button data-a="copy">⧉ Másolás</button><button data-a="mond" title="Felolvasás">🔊</button><button data-a="up" title="Jó válasz">👍</button><button data-a="down" title="Rossz válasz">👎</button></div>`;
   for (const b of d.querySelectorAll('.actions button')) b.onclick = () => {
+    if (b.dataset.a === 'mond') { if (Hang.beszel() && Hang.cel() === b) Hang.allj(); else { Hang.ebred(); Hang.mond(text, b); } return; }
     if (b.dataset.a === 'copy') { navigator.clipboard?.writeText(text); toast('Kimásolva'); return; }
     if (b.dataset.a === 'ujra') {   // megállított válasz: a csonka válasz törlődik, és ugyanarra a kérdésre újra elindul
       if (busyLocal) return toast('Még fut egy válasz');
@@ -538,6 +548,56 @@ function aiDone(d, text) {
     const a = d._msg; if (a?.mem?.length && api.me.reg) { for (const id of a.mem) api.memVote(id, volt ? 0 : b.dataset.a === 'up' ? 1 : -1); if (!volt) HM.erosit(a.mem, b.dataset.a === 'up' ? 0.1 : -0.1); }
   };
 }
+/* ============================================================
+   🐱 KARAKTER és 🔊 HANG – karakter.js (VRM-alak), hang.js (magyar beszéd a böngészőben)
+   ============================================================ */
+let ALAK = null, alakP = null, alakMost = 'alap';
+const alakOn = () => store.get('hgws_hydra_alak') === '1', hangOn = () => store.get('hgws_hydra_hang') === '1';
+function alakAll(a) { alakMost = a; ALAK?.allapot(a); }
+/* új válasz: felolvassa (ha be van kapcsolva), és az arca a hangulathoz igazodik */
+function magatolMond(d) {
+  if (!d?.isConnected) return; const s = String(d._szoveg ?? '');
+  if (ALAK) { if (/sajn[aá]l|bocs[aá]n|szomor[uú]|nem siker[uü]lt|😢|😔/i.test(s)) ALAK.erzes('sad', 3); else if (/😊|😄|🎉|örül|szuper|remek|szívesen|gratul|haha/i.test(s)) ALAK.erzes('happy', 3); else if (/😮|hűha|hoppá|tényleg\?|wow/i.test(s)) ALAK.erzes('surprised', 2); }
+  if (hangOn() && !document.hidden && !/⏹ \*megállítva\*$/.test(s.trim())) Hang.mond(s, d.querySelector('[data-a="mond"]'));
+}
+Hang.figyel(e => {
+  const h = $('#hangAll'); if (e.tolt != null) h.textContent = `letöltés: ${Math.round(e.tolt * 100)}%`; if (e.kesz) h.textContent = ''; if (e.hiba) { h.textContent = 'nem elérhető'; toast('A hangot most nem sikerült betölteni'); }
+  const t = $('#alakTolt'); if (ALAK) { t.hidden = e.tolt == null; if (e.tolt != null) t.textContent = `🔊 ${Math.round(e.tolt * 100)}%`; }
+  if (e.keszul && e.cel) e.cel.textContent = '⏳'; if (e.indul) { alakAll('beszel'); if (e.cel) e.cel.textContent = '⏹'; } if (e.vege) { if (e.cel) e.cel.textContent = '🔊'; if (alakMost === 'beszel') alakAll('alap'); }
+});
+async function alakAllit(koszon) {
+  const on = alakOn(), el = $('#alak'); el.hidden = !on; el.parentElement.classList.toggle('alakon', on);
+  if (!on) { const a = ALAK; ALAK = null; alakP = null; if (a) { a.leall(); $('#alakCv').replaceWith(Object.assign(document.createElement('canvas'), { id: 'alakCv' })); } return; }
+  if (alakP) return; const t = $('#alakTolt'); t.hidden = false; t.textContent = '🐱 …';
+  const p = alakP = Alak.indit($('#alakCv'), { ruha: store.get('hgws_hydra_ruha') || 'garma', tav: store.get('hgws_hydra_tav') || 'fel', prog: x => { t.textContent = `🐱 ${Math.round(x * 100)}%`; } });
+  try { const a = await p; if (alakP !== p) return a.leall(); ALAK = a; a.szaj(Hang.szaj); a.allapot(alakMost); t.hidden = true; if (koszon) a.mozdul('koszon'); }
+  catch (e) { if (alakP !== p) return; alakP = null; console.warn('karakter:', e); t.hidden = false; t.textContent = 'Nem sikerült betölteni'; }
+}
+function alakMenuRajz() {
+  const g = (s, on) => { const b = $(s); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }; g('#alakKi', alakOn()); g('#hangKi', hangOn()); $('#alakBtn').classList.toggle('on', alakOn() || hangOn());
+  const r = store.get('hgws_hydra_ruha') || 'garma', tv = store.get('hgws_hydra_tav') || 'fel';
+  $('#alakRuha').innerHTML = Alak.RUHAK.map(([k, n]) => `<button data-r="${k}" class="${k === r ? 'on' : ''}">${n}</button>`).join(''); for (const b of $('#alakTav').children) b.classList.toggle('on', b.dataset.t === tv);
+  $('#hangNev').innerHTML = Hang.HANGOK.map(([k, n]) => `<button data-n="${k}" class="${k === Hang.beall.nev ? 'on' : ''}">${n}</button>`).join(''); $('#hEro').value = Hang.beall.ero; $('#hTempo').value = Hang.beall.tempo; $('#hMagas').value = Hang.beall.magas;
+}
+const probaMond = () => { Hang.ebred(); Hang.mond('Szia! Hydra vagyok, a Garma katonája. Miben segíthetek?'); };
+$('#alakBtn').onclick = e => { e.stopPropagation(); const m = $('#alakMenu'); m.hidden = !m.hidden; $('#alakBtn').setAttribute('aria-expanded', !m.hidden); alakMenuRajz(); };
+$('#alakMenu').onclick = async e => {
+  e.stopPropagation(); const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'alakKi') { store.set('hgws_hydra_alak', alakOn() ? '0' : '1'); alakAllit(true); }
+  else if (b.id === 'hangKi') { const be = !hangOn(); store.set('hgws_hydra_hang', be ? '1' : '0'); if (be) { Hang.ebred(); Hang.elotolt(); } else Hang.allj(); }
+  else if (b.dataset.r) { store.set('hgws_hydra_ruha', b.dataset.r); alakMenuRajz(); try { await ALAK?.ruha(b.dataset.r); } catch (err) { console.warn(err); toast('A ruhát most nem sikerült betölteni'); } return; }
+  else if (b.dataset.t) { store.set('hgws_hydra_tav', b.dataset.t); ALAK?.tav(b.dataset.t); }
+  else if (b.dataset.n) { Hang.allit('nev', b.dataset.n); probaMond(); }
+  else if (b.id === 'hangProba') { if (Hang.beszel()) Hang.allj(); else probaMond(); }
+  alakMenuRajz();
+};
+for (const [id, k] of [['#hEro', 'ero'], ['#hTempo', 'tempo'], ['#hMagas', 'magas']]) $(id).oninput = e => Hang.allit(k, +e.target.value);
+document.addEventListener('click', () => { $('#alakMenu').hidden = true; $('#alakBtn').setAttribute('aria-expanded', 'false'); });
+document.addEventListener('pointerdown', () => { if (hangOn()) Hang.ebred(); }, { once: true });
+$('#alak').onclick = () => ALAK?.mozdul('koszon');
+/* telefonon a beviteli doboz fölött áll */
+if (typeof ResizeObserver === 'function') new ResizeObserver(() => $('#alak').parentElement.style.setProperty('--akalj', ($('.composer-wrap').offsetHeight || 150) + 'px')).observe($('.composer-wrap'));
+setTimeout(alakAllit, 300); alakMenuRajz();
 /* 👍 egy kitalált válaszra: a lényegéből emlék lesz (onnantól mindenkinek ez a „hivatalos” lore) */
 async function kitalaltMent(a) {
   a.kitMent = true; saveHelyi();
@@ -561,7 +621,7 @@ function addAI(text, stream) {
       i = Math.min(text.length, i + 2 + Math.floor(Math.random() * 4));
       body.innerHTML = withCursor(text.slice(0, i));
       if (stick) toBottom();
-      if (i < text.length) setTimeout(tick, 14 + Math.random() * 30); else { finish(); if (stick) toBottom(); res(); }
+      if (i < text.length) setTimeout(tick, 14 + Math.random() * 30); else { finish(); if (stick) toBottom(); magatolMond(d); res(); }
     };
     setTimeout(tick, 250);
   });
@@ -1118,7 +1178,7 @@ async function kisVege(t, out, d, valasz = true) {
   if (cur === t) {
     if (d && d.isConnected) aiDone(d, out); else { await addAI(out, false); d = thread.querySelector('.msg.ai:last-of-type'); }
     if (d) { d._msg = a; if (a.gond) { gondCel = d; gondBlokk(d.querySelector('.gond'), g.lista, false); } }
-    lastRole = 'ai'; hideThinking(); toBottom();
+    lastRole = 'ai'; hideThinking(); toBottom(); magatolMond(d);
   }
   if (!valasz) return;
   const usedIds = kisUsed.map(m => m.id); HM.hasznalt(usedIds); kisUsed = []; miniVillant(usedIds);
@@ -1194,7 +1254,7 @@ async function kertValasz(t, q) {
   if (cur === t) {
     await addAI(out, false); const d = thread.querySelector('.msg.ai:last-of-type');
     if (d) { d._msg = a; gondCel = d; gondBlokk(d.querySelector('.gond'), g.lista, false); }
-    lastRole = 'ai'; hideThinking(); toBottom();
+    lastRole = 'ai'; hideThinking(); toBottom(); magatolMond(d);
   }
 }
 let kisTiltMegj = '';
@@ -1234,7 +1294,7 @@ async function alkossValasz(t, q, sajatId) {
   if (cur === t) {
     await addAI(out, false); const d = thread.querySelector('.msg.ai:last-of-type');
     if (d) { d._msg = a; gondCel = d; gondBlokk(d.querySelector('.gond'), g.lista, false); }
-    lastRole = 'ai'; hideThinking(); toBottom();
+    lastRole = 'ai'; hideThinking(); toBottom(); magatolMond(d);
   }
 }
 async function tiltValasz(t, v, tk) {
@@ -1246,7 +1306,7 @@ async function tiltValasz(t, v, tk) {
   if (cur === t) {
     await addAI(a.text, false); const d = thread.querySelector('.msg.ai:last-of-type');
     if (d) { d._msg = a; gondCel = d; gondBlokk(d.querySelector('.gond'), g.lista, false); }
-    lastRole = 'ai'; hideThinking(); toBottom();
+    lastRole = 'ai'; hideThinking(); toBottom(); magatolMond(d);
   }
 }
 /* „frissítsd az emlékem: …” – csak a saját maga által megadott emléket; ha a modell már fut, a régiből megtartja, ami még igaz */
@@ -1282,7 +1342,7 @@ Régi: „${regi}”
   if (cur === t) {
     await addAI(out, false); const d = thread.querySelector('.msg.ai:last-of-type');
     if (d) { d._msg = a; gondCel = d; gondBlokk(d.querySelector('.gond'), g.lista, false); }
-    lastRole = 'ai'; hideThinking(); toBottom();
+    lastRole = 'ai'; hideThinking(); toBottom(); magatolMond(d);
   }
 }
 async function kisUjra(t) {

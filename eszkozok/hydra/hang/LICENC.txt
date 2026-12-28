@@ -1,0 +1,3 @@
+kiejto.js / kiejto.wasm / kiejto.data: piper-phonemize + eSpeak NG (GPL-3.0), csak a magyar adatokkal.
+Forrás: https://github.com/wide-video/piper-phonemize · https://github.com/rhasspy/espeak-ng · csomag: @diffusionstudio/piper-wasm 1.0.0
+Hangok (futáskor töltődnek): rhasspy/piper-voices hu_HU anna és berta (medium), CC0 adatkészletből.
