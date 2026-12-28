@@ -70,7 +70,7 @@ function utemez() {
     const mehet = () => { x.vege = true; if (most !== m) return; if (m.sor.every(y => y.vege)) veg(m); else kerj(); };
     if (!x.pcm.length) { mehet(); continue; }
     const b = ctx.createBuffer(1, x.pcm.length, x.rate); b.copyToChannel(x.pcm, 0); x.pcm = null; const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = m.magas; s.connect(ki);
-    const t = Math.max(ctx.currentTime + .03, m.ido || 0); s.start(t); m.ido = t + b.duration / m.magas + .16; m.forr.push(s); s.onended = mehet; if (!m.szolt) { m.szolt = true; figy({ indul: true, cel: m.cel }); }
+    const t = Math.max(ctx.currentTime + .03, m.ido || 0); s.start(t); m.ido = t + b.duration / m.magas + .16; m.forr.push(s); s.onended = mehet; if (!m.szolt) { m.szolt = true; figy({ indul: true, cel: m.cel }); } setTimeout(() => { if (most === m) figy({ mondat: x.text }); }, Math.max(0, (t - ctx.currentTime) * 1000));
   }
 }
 function veg(m) { if (most === m) { most = null; figy({ vege: true, cel: m.cel }); } }
@@ -87,7 +87,7 @@ export function mond(text, cel = null) {
 function tartalek(m) {
   const S = window.speechSynthesis, h = S?.getVoices().filter(v => /^hu/i.test(v.lang)).sort((a, b) => /szabolcs|tam[aá]s|male/i.test(a.name) - /szabolcs|tam[aá]s|male/i.test(b.name))[0];
   w?.postMessage({ tipus: 'eldob', eddig: idN }); if (!h) { veg(m); figy({ hiba: true, kesz: true }); return; }
-  m.gepi = true; m.szolt = true; figy({ indul: true, kesz: true, cel: m.cel }); m.sor.forEach((x, i) => { const u = new SpeechSynthesisUtterance(x.text); u.voice = h; u.lang = h.lang; u.rate = m.tempo; u.pitch = m.magas * 1.1; u.volume = beall.ero; if (i === m.sor.length - 1) u.onend = u.onerror = () => veg(m); S.speak(u); });
+  m.gepi = true; m.szolt = true; figy({ indul: true, kesz: true, cel: m.cel }); m.sor.forEach((x, i) => { const u = new SpeechSynthesisUtterance(x.text); u.voice = h; u.lang = h.lang; u.rate = m.tempo; u.pitch = m.magas * 1.1; u.volume = beall.ero; u.onstart = () => { if (most === m) figy({ mondat: x.text }); }; if (i === m.sor.length - 1) u.onend = u.onerror = () => veg(m); S.speak(u); });
 }
 /* a száj állása a most szóló hangból (0..1): hangerő + a hangsávok aránya */
 const N0 = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
