@@ -15,13 +15,13 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612280304';
-import * as HM from '../../js/hydramem.js?v=202612280304';
-import * as ADL from '../../js/hydraadat.js?v=202612280304';
-import * as Kozos from '../../js/hydrakozos.js?v=202612280304';
-import { halo } from './halo.js?v=202612280304';
-import * as Hang from './hang.js?v=202612280304';
-import * as Alak from './karakter.js?v=202612280304';
+import * as Csepp from '../../js/csepp.js?v=202612280309';
+import * as HM from '../../js/hydramem.js?v=202612280309';
+import * as ADL from '../../js/hydraadat.js?v=202612280309';
+import * as Kozos from '../../js/hydrakozos.js?v=202612280309';
+import { halo } from './halo.js?v=202612280309';
+import * as Hang from './hang.js?v=202612280309';
+import * as Alak from './karakter.js?v=202612280309';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -169,7 +169,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612280304');
+  const core = await import('../../js/core.js?v=202612280309');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -577,8 +577,10 @@ function alakMenuRajz() {
   const g = (s, on) => { const b = $(s); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }; g('#alakKi', alakOn()); g('#hangKi', hangOn()); $('#alakBtn').classList.toggle('on', alakOn() || hangOn());
   const r = store.get('hgws_hydra_ruha') || 'garma', tv = store.get('hgws_hydra_tav') || 'fel';
   $('#alakRuha').innerHTML = Alak.RUHAK.map(([k, n]) => `<button data-r="${k}" class="${k === r ? 'on' : ''}">${n}</button>`).join(''); for (const b of $('#alakTav').children) b.classList.toggle('on', b.dataset.t === tv);
-  $('#hangNev').innerHTML = Hang.HANGOK.map(([k, n]) => `<button data-n="${k}" class="${k === Hang.beall.nev ? 'on' : ''}">${n}</button>`).join(''); $('#hEro').value = Hang.beall.ero; $('#hTempo').value = Hang.beall.tempo; $('#hMagas').value = Hang.beall.magas;
+  $('#hangNev').innerHTML = Hang.HANGOK.map(([k, n]) => `<button data-n="${k}" class="${k === Hang.beall.nev ? 'on' : ''}">${n}</button>`).join(''); csuszkaRajz();
 }
+const CSUSZKA = [['#hTempo', 'tempo', v => v.toFixed(2).replace('.', ',') + '×'], ['#hMagas', 'magas', v => Math.round(v * 100) + '%'], ['#hSzin', 'szin', v => v ? (v > 0 ? '+' : '−') + Math.round(Math.abs(v) * 10) : '0'], ['#hEro', 'ero', v => Math.round(v * 100) + '%']];
+function csuszkaRajz() { for (const [id, k, f] of CSUSZKA) { const s = $(id); s.value = Hang.beall[k]; s.nextElementSibling.textContent = f(Hang.beall[k]); } }
 const probaMond = () => { Hang.ebred(); Hang.mond('Szia! Hydra vagyok, a Garma katonája. Miben segíthetek?'); };
 $('#alakBtn').onclick = e => { e.stopPropagation(); const m = $('#alakMenu'); m.hidden = !m.hidden; $('#alakBtn').setAttribute('aria-expanded', !m.hidden); alakMenuRajz(); };
 $('#alakMenu').onclick = async e => {
@@ -588,10 +590,12 @@ $('#alakMenu').onclick = async e => {
   else if (b.dataset.r) { store.set('hgws_hydra_ruha', b.dataset.r); alakMenuRajz(); try { await ALAK?.ruha(b.dataset.r); } catch (err) { console.warn(err); toast('A ruhát most nem sikerült betölteni'); } return; }
   else if (b.dataset.t) { store.set('hgws_hydra_tav', b.dataset.t); ALAK?.tav(b.dataset.t); }
   else if (b.dataset.n) { Hang.allit('nev', b.dataset.n); probaMond(); }
+  else if (b.id === 'hangAlap') { for (const [k, v] of Object.entries(Hang.ALAP)) Hang.allit(k, v); if (!Hang.ujra()) probaMond(); }
   else if (b.id === 'hangProba') { if (Hang.beszel()) Hang.allj(); else probaMond(); }
   alakMenuRajz();
 };
-for (const [id, k] of [['#hEro', 'ero'], ['#hTempo', 'tempo'], ['#hMagas', 'magas']]) $(id).oninput = e => Hang.allit(k, +e.target.value);
+/* húzás közben a hangszín és a hangerő azonnal hat; elengedéskor a tempó / magasság is: újrakezdi a mostani mondatot, vagy ha csend van, mond egy próbát */
+for (const [id, k] of CSUSZKA) { $(id).oninput = e => { Hang.allit(k, +e.target.value); csuszkaRajz(); }; $(id).onchange = () => { Hang.ebred(); if (!Hang.beszel()) probaMond(); else if (k === 'tempo' || k === 'magas') Hang.ujra(); }; }
 document.addEventListener('click', () => { $('#alakMenu').hidden = true; $('#alakBtn').setAttribute('aria-expanded', 'false'); });
 document.addEventListener('pointerdown', () => { if (hangOn()) Hang.ebred(); }, { once: true });
 $('#alak').onclick = () => ALAK?.mozdul('koszon');
