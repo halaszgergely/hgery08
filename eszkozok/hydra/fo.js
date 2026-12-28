@@ -15,13 +15,13 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612280321';
-import * as HM from '../../js/hydramem.js?v=202612280321';
-import * as ADL from '../../js/hydraadat.js?v=202612280321';
-import * as Kozos from '../../js/hydrakozos.js?v=202612280321';
-import { halo } from './halo.js?v=202612280321';
-import * as Hang from './hang.js?v=202612280321';
-import * as Alak from './karakter.js?v=202612280321';
+import * as Csepp from '../../js/csepp.js?v=202612280328';
+import * as HM from '../../js/hydramem.js?v=202612280328';
+import * as ADL from '../../js/hydraadat.js?v=202612280328';
+import * as Kozos from '../../js/hydrakozos.js?v=202612280328';
+import { halo } from './halo.js?v=202612280328';
+import * as Hang from './hang.js?v=202612280328';
+import * as Alak from './karakter.js?v=202612280328';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -169,7 +169,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612280321');
+  const core = await import('../../js/core.js?v=202612280328');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -625,16 +625,16 @@ for (const [id, k] of CSUSZKA) { $(id).oninput = e => { Hang.allit(k, +e.target.
 document.addEventListener('click', () => { $('#alakMenu').hidden = true; $('#alakBtn').setAttribute('aria-expanded', 'false'); });
 document.addEventListener('pointerdown', () => { if (hangOn()) Hang.ebred(); }, { once: true });
 /* koppintás: köszön · a fején húzva: simogatás */
-{ const el = $('#alak'); let le = null, simi = false, ut = 0, vegeT = 0;
+{ const el = $('#alak'); let le = null, simi = false, ut = 0, vegeT = 0, szivN = 0;
   const hely = e => { const b = el.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height, W: b.width }; };
-  const veg = () => { le = null; el.classList.remove('simi'); Hang.dorombol(false); clearTimeout(vegeT); };
+  const veg = () => { le = null; el.classList.remove('simi'); clearTimeout(vegeT); if (simi) vegeT = setTimeout(() => Hang.dorombol(false), 900); };
   el.addEventListener('pointerdown', e => { if (!ALAK) return; const h = hely(e); simi = false; ut = 0; le = { x: e.clientX, y: e.clientY, fej: ALAK.fejen(h.x, h.y) }; try { el.setPointerCapture(e.pointerId); } catch (_) {} });
   el.addEventListener('pointermove', e => {
     if (!ALAK) return; const h = hely(e), f = ALAK.fejen(h.x, h.y); if (!le) return el.classList.toggle('fejen', f); if (!le.fej && !f) return;
     const d = Math.hypot(e.clientX - le.x, e.clientY - le.y); if (d < 2) return; le.x = e.clientX; le.y = e.clientY; if (!f) return; le.fej = true; ut += d; if (ut < 9) return;
     if (!simi) { simi = true; el.classList.add('simi'); } ALAK.simogat(d / h.W * 1.1, (h.x - ALAK.fejHely().x) * 5);
-    if (hangOn()) Hang.dorombol(true); clearTimeout(vegeT); vegeT = setTimeout(() => Hang.dorombol(false), 900);
-    if (ut > 70) { ut = 10; const s = document.createElement('span'); s.className = 'sziv'; s.textContent = ['💙', '💗', '✨'][Math.floor(Math.random() * 3)]; s.style.cssText = `left:${(h.x * 100 + Math.random() * 16 - 8).toFixed(1)}%;top:${Math.max(4, h.y * 100 - 6).toFixed(1)}%;--dx:${Math.round(Math.random() * 50 - 25)}px`; s.onanimationend = () => s.remove(); el.appendChild(s); }
+    Hang.dorombol(true); clearTimeout(vegeT); vegeT = setTimeout(() => Hang.dorombol(false), 1500);
+    if (ut > 70) { ut = 10; const s = document.createElement('span'); const pr = ++szivN % 3 === 1; s.className = 'sziv' + (pr ? ' prr' : ''); s.textContent = pr ? ['prrr…', 'purrr~', 'mrrr…'][Math.floor(Math.random() * 3)] : ['💙', '💗', '✨'][Math.floor(Math.random() * 3)]; s.style.cssText = `left:${(h.x * 100 + Math.random() * 16 - 8).toFixed(1)}%;top:${Math.max(4, h.y * 100 - 6).toFixed(1)}%;--dx:${Math.round(Math.random() * 50 - 25)}px`; s.onanimationend = () => s.remove(); el.appendChild(s); }
   });
   el.addEventListener('pointerup', () => { const kop = le && !simi && ut < 9; if (simi && ALAK?.simogatva() > 1.5) ALAK.erzes('happy', 1.6); veg(); if (kop) ALAK?.mozdul('koszon'); });
   el.addEventListener('pointercancel', veg); }
