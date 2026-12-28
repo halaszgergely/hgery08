@@ -15,13 +15,14 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612280356';
-import * as HM from '../../js/hydramem.js?v=202612280356';
-import * as ADL from '../../js/hydraadat.js?v=202612280356';
-import * as Kozos from '../../js/hydrakozos.js?v=202612280356';
-import { halo } from './halo.js?v=202612280356';
-import * as Hang from './hang.js?v=202612280356';
-import * as Alak from './karakter.js?v=202612280356';
+import * as Csepp from '../../js/csepp.js?v=202612280428';
+import * as HM from '../../js/hydramem.js?v=202612280428';
+import * as ADL from '../../js/hydraadat.js?v=202612280428';
+import * as Kozos from '../../js/hydrakozos.js?v=202612280428';
+import { halo } from './halo.js?v=202612280428';
+import * as Hang from './hang.js?v=202612280428';
+import * as Diktal from '../../js/diktal.js?v=202612280428';
+import * as Alak from './karakter.js?v=202612280428';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -169,7 +170,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612280356');
+  const core = await import('../../js/core.js?v=202612280428');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -563,7 +564,7 @@ function magatolMond(d) {
 Hang.figyel(e => {
   const h = $('#hangAll'); if (e.tolt != null) h.textContent = e.tolt >= .985 ? 'indul…' : `letöltés: ${Math.round(e.tolt * 100)}%`; if (e.kesz) h.textContent = ''; if (e.hiba) { h.textContent = 'nem elérhető'; toast('A hangot most nem sikerült betölteni'); }
   const t = $('#alakTolt'); if (ALAK) { t.hidden = e.tolt == null; if (e.tolt != null) t.textContent = `🔊 ${Math.round(e.tolt * 100)}%`; }
-  if (e.keszul && e.cel) e.cel.textContent = '⏳'; if (e.indul) { alakAll('beszel'); if (e.cel) e.cel.textContent = '⏹'; } if (e.vege) { if (e.cel) e.cel.textContent = '🔊'; if (alakMost === 'beszel') alakAll('alap'); }
+  if (e.keszul && e.cel) e.cel.textContent = '⏳'; if (e.indul) { Diktal.allj(); alakAll('beszel'); if (e.cel) e.cel.textContent = '⏹'; } if (e.vege) { if (e.cel) e.cel.textContent = '🔊'; if (alakMost === 'beszel') alakAll('alap'); }
 });
 /* 💭 gondolatbuborék a feje fölött: a gondolatmenet lépései és a közben átnézett emlékek váltakozva.
    Csak a már helyben lévő gondolatmenetből dolgozik – az adatbázisból nem olvas és nem ír. */
@@ -822,6 +823,8 @@ function onMine(list, doc) {
 
 function autosize() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 220) + 'px'; sendBtn.disabled = !input.value.trim(); gombRajz(); }
 input.addEventListener('input', autosize);
+/* 🎤 diktálás: közben a karakter figyel, és nem beszél bele */
+Diktal.gomb($('#mikBtn'), input, { hiba: toast, valt: be => { if (be) { Hang.allj(); Hang.dorombol(false); alakAll('figyel'); } else if (alakMost === 'figyel') alakAll($('#thinking') ? 'gondol' : 'alap'); } });
 /* a már letöltött modell gépelés közben betöltődik, így küldéskor nem kell rá várni (közös gépnél és engedélyre váró mappánál nem) */
 let eloTolt = false;
 input.addEventListener('input', async () => {
@@ -841,7 +844,7 @@ $('#folytBtn').onclick = () => felbeFolytat(cur);
 document.addEventListener('visibilitychange', () => { if (document.hidden) kisMentes?.(); }); addEventListener('pagehide', () => kisMentes?.());
 let sending = false;
 async function send() {
-  let text = input.value.trim(); if (!text || sending) return;
+  let text = input.value.trim(); if (!text || sending) return; Diktal.allj();
   if (Csepp.mappaTamogatott()) await Csepp.mappaEngedely().catch(() => {});   // 📁 saját mappa: az engedélykérés csak kattintásból / küldésből működik
   if (HM.jegyez()) text = HM.jegyezElo(text);   // 📝 Jegyezd meg
   if (busyLocal) { toast('Egy pillanat – a Hydra még az előző kérdésen dolgozik.'); return; }

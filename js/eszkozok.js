@@ -1,7 +1,7 @@
 // HGWS – Online eszközeink (#/eszkozok): a lista az eszkozok/lista.js-ből jön, az eszközök az eszkozok/<id>/ mappákban vannak.
 // Leírás és új eszköz felvétele: eszkozok/README.md
-import { $, esc } from './core.js?v=202612280356';
-import { ESZKOZOK } from '../eszkozok/lista.js?v=202612280356';
+import { $, esc } from './core.js?v=202612280428';
+import { ESZKOZOK } from '../eszkozok/lista.js?v=202612280428';
 
 const STATUSZ = { uj: 'ÚJ', frissitve: 'FRISSÍTVE', beta: 'BÉTA', hamarosan: 'HAMAROSAN' };
 const kulso = e => /^https?:/.test(e.link || '');
@@ -43,7 +43,7 @@ export function render(id, ctx = {}) {
   }
   if (e) {   // egy eszköz, az oldalba ágyazva
     document.title = e.cim + ' · HGWS';
-    $('#page').innerHTML = `<div class="eszfut"><div class="eszfej"><a href="#/eszkozok"><i class="ic ic-chevron-left"></i> Online eszközeink</a><b>${esc(e.cim)}</b></div><iframe src="${esc(cimOf(e) + (sub ? '#' + encodeURIComponent(sub) : ''))}" title="${esc(e.cim)}" allow="clipboard-write; fullscreen"></iframe></div>`;
+    $('#page').innerHTML = `<div class="eszfut"><div class="eszfej"><a href="#/eszkozok"><i class="ic ic-chevron-left"></i> Online eszközeink</a><b>${esc(e.cim)}</b></div><iframe src="${esc(cimOf(e) + (sub ? '#' + encodeURIComponent(sub) : ''))}" title="${esc(e.cim)}" allow="clipboard-write; fullscreen; microphone; autoplay"></iframe></div>`;
     return;
   }
   document.title = 'Online eszközeink · HGWS';

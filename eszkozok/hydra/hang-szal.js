@@ -17,7 +17,7 @@ async function tolt(nev) {
   if (ses && sesNev === nev) return;
   if (!ort) { ort = await import(ORT + 'ort.wasm.min.mjs'); ort.env.wasm.wasmPaths = ORT; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) >> 1)) : 1; }
   jelek ||= await (await fetch(new URL('hang/jelek.json' + V, import.meta.url))).json();
-  if (!kiejto) { const { default: f } = await import('./hang/kiejto.js?v=202612280356' + V), be = await Promise.all(['wasm', 'data'].map(async x => (await fetch(new URL(`hang/kiejto.${x}` + V, import.meta.url))).arrayBuffer()));
+  if (!kiejto) { const { default: f } = await import('./hang/kiejto.js?v=202612280428' + V), be = await Promise.all(['wasm', 'data'].map(async x => (await fetch(new URL(`hang/kiejto.${x}` + V, import.meta.url))).arrayBuffer()));
     kiejto = () => f({ noInitialRun: true, print: s => kiSor.push(s), printErr: s => { if (!/en_dict/.test(s)) console.warn('kiejtő:', s); }, locateFile: u => u, wasmBinary: be[0].slice(0), getPreloadedPackage: () => be[1].slice(0) }); }
   const b = await letolt(MODELL(nev)); try { await ses?.release?.(); } catch (_) {}
   ses = null; ses = await ort.InferenceSession.create(b, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }); sesNev = nev;
