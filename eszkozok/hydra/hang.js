@@ -4,7 +4,7 @@ export const HANGOK = [['anna', 'Anna'], ['berta', 'Berta']];
 export const beall = { nev: olv('nev', 'anna'), tempo: +olv('tempo', 1) || 1, magas: +olv('magas', 1.1) || 1.1, ero: +olv('ero', .9), szin: +olv('szin', 0) || 0 };
 export const ALAP = { tempo: 1, magas: 1.1, szin: 0 };
 if (!HANGOK.some(h => h[0] === beall.nev)) beall.nev = 'anna';
-export const allit = (k, v) => { beall[k] = v; try { localStorage.setItem(K + k, String(v)); } catch (_) {} if (k === 'ero' && ki) ki.gain.value = v; if (k === 'szin') szinez(); };
+export const allit = (k, v) => { beall[k] = v; try { localStorage.setItem(K + k, String(v)); } catch (_) {} if (k === 'ero' && ki) { ki.gain.value = v; dor?.g.gain.setTargetAtTime(v, ctx.currentTime, .05); } if (k === 'szin') szinez(); };
 /* hangszín: −1 meleg, teltebb … +1 világos, csilingelőbb */
 let melyS = null, magasS = null;
 function szinez() { if (melyS) { melyS.gain.value = -7 * beall.szin; magasS.gain.value = 8 * beall.szin; } }
@@ -24,7 +24,7 @@ export function darabol(s, max = 200) {   // mondatok; a nagyon rövideket össz
   }
   return ki;
 }
-/* 🐈 dorombolás simogatás közben: igazi macskafelvétel (CC0, Joseph SARDIN – BigSoundBank.com #1010), hézag nélkül körbejátszva */
+/* 🐈 dorombolás simogatás közben (a felvétel ugyanolyan hangos, mint a beszéd: −18 LUFS, közös hangerővel): igazi macskafelvétel (CC0, Joseph SARDIN – BigSoundBank.com #1010), hézag nélkül körbejátszva */
 const DOR_L = 29.96767; let dor = null, dorB = null, dorKell = false;
 const dorTolt = () => dorB ||= fetch(new URL('hang/dorombolas.mp3' + V, import.meta.url)).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)).catch(e => { dorB = null; console.warn('dorombolás:', e); return null; });
 export async function dorombol(be) {
