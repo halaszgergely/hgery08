@@ -15,13 +15,13 @@
      – a webhely csengőjébe: users/{tulaj}/notifs (type: 'hydra')
      – telefonra: ntfy.sh – az ntfy appban iratkozz fel erre a témára: NTFY_TEMA (ha üres, nincs telefonos értesítés)
    Helyi előnézet Firebase nélkül: ?demo (látogató) · ?demo&owner (vezérlőpult) */
-import * as Csepp from '../../js/csepp.js?v=202612280309';
-import * as HM from '../../js/hydramem.js?v=202612280309';
-import * as ADL from '../../js/hydraadat.js?v=202612280309';
-import * as Kozos from '../../js/hydrakozos.js?v=202612280309';
-import { halo } from './halo.js?v=202612280309';
-import * as Hang from './hang.js?v=202612280309';
-import * as Alak from './karakter.js?v=202612280309';
+import * as Csepp from '../../js/csepp.js?v=202612280321';
+import * as HM from '../../js/hydramem.js?v=202612280321';
+import * as ADL from '../../js/hydraadat.js?v=202612280321';
+import * as Kozos from '../../js/hydrakozos.js?v=202612280321';
+import { halo } from './halo.js?v=202612280321';
+import * as Hang from './hang.js?v=202612280321';
+import * as Alak from './karakter.js?v=202612280321';
 // akik a Hydra nevében válaszolhatnak (a tulaj + Zero) – a firestore.rules hydraAdmin() listájával egyezzen
 const ZERO_UID = 'JTOz7H2at9SYP6ARzMorWlaVhpw2';
 const NTFY_TEMA = 'hgws-hydra-ff1852c11ad2';
@@ -169,7 +169,7 @@ function demoApi() {
 }
 
 async function fireApi() {
-  const core = await import('../../js/core.js?v=202612280309');
+  const core = await import('../../js/core.js?v=202612280321');
   if (core.notConfigured || !core.auth) throw new Error('nincs Firebase');
   const { FB, db, auth } = core;
   const ADMINS = [core.OWNER_UID, ZERO_UID];
@@ -503,7 +503,7 @@ const SOR_RE = /^⏳(\d+) /;
 const sorSzoveg = () => `A Hydra éppen másnak válaszol – előtted ${sor} kérdés van a sorban…`;
 function drawSor() { const t = $('#thinkText'); if (t && (sor > 0 || t.textContent.startsWith('A Hydra éppen'))) t.textContent = sor > 0 ? sorSzoveg() : THOUGHTS[0]; }
 let waitTimer = null;
-function hideThinking() { if ($('#thinking')) alakAll('alap'); $('#thinking')?.remove(); $('#connerr')?.remove(); clearInterval(thinkTimer); clearTimeout(waitTimer); }
+function hideThinking() { if ($('#thinking')) { alakAll('alap'); setTimeout(() => bubIv && !bubLathato() && bubLep(), 50); } $('#thinking')?.remove(); $('#connerr')?.remove(); clearInterval(thinkTimer); clearTimeout(waitTimer); }
 
 /* „Csatlakozási hiba”: a Hydra 8 Ultra gépe (Zero helyi modellje) most nem válaszol */
 function showConnErr() {
@@ -561,16 +561,41 @@ function magatolMond(d) {
   if (hangOn() && !document.hidden && !/⏹ \*megállítva\*$/.test(s.trim())) Hang.mond(s, d.querySelector('[data-a="mond"]'));
 }
 Hang.figyel(e => {
-  const h = $('#hangAll'); if (e.tolt != null) h.textContent = `letöltés: ${Math.round(e.tolt * 100)}%`; if (e.kesz) h.textContent = ''; if (e.hiba) { h.textContent = 'nem elérhető'; toast('A hangot most nem sikerült betölteni'); }
+  const h = $('#hangAll'); if (e.tolt != null) h.textContent = e.tolt >= .985 ? 'indul…' : `letöltés: ${Math.round(e.tolt * 100)}%`; if (e.kesz) h.textContent = ''; if (e.hiba) { h.textContent = 'nem elérhető'; toast('A hangot most nem sikerült betölteni'); }
   const t = $('#alakTolt'); if (ALAK) { t.hidden = e.tolt == null; if (e.tolt != null) t.textContent = `🔊 ${Math.round(e.tolt * 100)}%`; }
   if (e.keszul && e.cel) e.cel.textContent = '⏳'; if (e.indul) { alakAll('beszel'); if (e.cel) e.cel.textContent = '⏹'; } if (e.vege) { if (e.cel) e.cel.textContent = '🔊'; if (alakMost === 'beszel') alakAll('alap'); }
 });
+/* 💭 gondolatbuborék a feje fölött: a gondolatmenet lépései és a közben átnézett emlékek váltakozva.
+   Csak a már helyben lévő gondolatmenetből dolgozik – az adatbázisból nem olvas és nem ír. */
+let bubIv = 0, bubG = null, bubI = 0, bubTxt = '', bubKor = 0;
+const bubSzep = s => { s = String(s).replace(/^[·↳\s]+/, '').replace(/\s*\(alig használt\)$/, '').trim(); return s.length > 95 ? s.slice(0, 93).trimEnd() + '…' : s; };
+const bubLathato = () => { const g = kisGond; return !!ALAK && !document.hidden && !Hang.beszel() && (!!$('#thinking') || (!!g?.fut && g.t === cur && !/írom|írok/i.test(g.aktiv?.txt || ''))); };
+function bubRajz(t) {
+  const el = $('#alakGond'); if (!t) { el.classList.remove('be'); bubTxt = ''; return; }
+  const h = ALAK.fejHely(), H = $('#alak').clientHeight, W = $('#alak').clientWidth, sz = el.offsetWidth || 160;
+  el.style.bottom = Math.round(H * (1 - Math.max(0, h.y)) + 34) + 'px'; el.style.setProperty('--gx', Math.max(18, Math.min(sz - 30, W * (1 - h.x) - 8)) + 'px');
+  if (t === bubTxt) return; const volt = el.classList.contains('be'); bubTxt = t; const ir = () => { el.firstElementChild.textContent = t; el.classList.remove('valt'); };
+  if (volt) { el.classList.add('valt'); setTimeout(ir, 160); } else ir(); el.classList.add('be');
+}
+function bubLep() {
+  if (!bubLathato()) { clearInterval(bubIv); bubIv = 0; return bubRajz(''); }
+  const g = kisGond?.t === cur ? kisGond : null, l = g?.lista || []; if (g !== bubG) { bubG = g; bubI = 0; bubKor = 0; }
+  if (l.length - bubI > 5) bubI = l.length - 5;   // ha gyorsan haladt, nem marad le: csak az utolsó néhányat mutatja
+  const akt = g?.aktiv ? Csepp.lepSzoveg(g.aktiv) : ''; let t = '';
+  while (bubI < l.length && !t) { const x = l[bubI++]; if (x.a !== 'fut' && !/^…/.test(x.txt)) t = bubSzep(x.txt); }
+  if (!t) {   // nincs új: a mostani lépés, közben az átnézett emlékek és a kérdés
+    const em = l.filter(x => x.a === 'info' && !/^(…|Kihagyva|Témalap|Adatlap)/.test(x.txt)).slice(-8).map(x => bubSzep(x.txt)), q = [...all].reverse().find(m => m.t === cur && m.role === 'user')?.text, V = em.length ? em : q ? [`„${bubSzep(q)}”`] : [];
+    t = bubKor % 2 && V.length ? V[(bubKor >> 1) % V.length] : akt || $('#thinkText')?.textContent || 'Hmm…'; bubKor++;
+  }
+  bubRajz(t);
+}
+function bubIndit() { if (!bubIv && bubLathato()) { bubLep(); bubIv = setInterval(bubLep, 1900); } }
 async function alakAllit(koszon) {
   const on = alakOn(), el = $('#alak'); el.hidden = !on; el.parentElement.classList.toggle('alakon', on);
-  if (!on) { const a = ALAK; ALAK = null; alakP = null; if (a) { a.leall(); $('#alakCv').replaceWith(Object.assign(document.createElement('canvas'), { id: 'alakCv' })); } return; }
+  if (!on) { const a = ALAK; ALAK = null; alakP = null; bubRajz(''); if (a) { a.leall(); $('#alakCv').replaceWith(Object.assign(document.createElement('canvas'), { id: 'alakCv' })); } return; }
   if (alakP) return; const t = $('#alakTolt'); t.hidden = false; t.textContent = '🐱 …';
   const p = alakP = Alak.indit($('#alakCv'), { ruha: store.get('hgws_hydra_ruha') || 'garma', tav: store.get('hgws_hydra_tav') || 'fel', prog: x => { t.textContent = `🐱 ${Math.round(x * 100)}%`; } });
-  try { const a = await p; if (alakP !== p) return a.leall(); ALAK = a; a.szaj(Hang.szaj); a.allapot(alakMost); t.hidden = true; if (koszon) a.mozdul('koszon'); }
+  try { const a = await p; if (alakP !== p) return a.leall(); ALAK = a; a.szaj(Hang.szaj); a.allapot(alakMost); t.hidden = true; bubIndit(); if (koszon) a.mozdul('koszon'); }
   catch (e) { if (alakP !== p) return; alakP = null; console.warn('karakter:', e); t.hidden = false; t.textContent = 'Nem sikerült betölteni'; }
 }
 function alakMenuRajz() {
@@ -589,6 +614,7 @@ $('#alakMenu').onclick = async e => {
   else if (b.id === 'hangKi') { const be = !hangOn(); store.set('hgws_hydra_hang', be ? '1' : '0'); if (be) { Hang.ebred(); Hang.elotolt(); } else Hang.allj(); }
   else if (b.dataset.r) { store.set('hgws_hydra_ruha', b.dataset.r); alakMenuRajz(); try { await ALAK?.ruha(b.dataset.r); } catch (err) { console.warn(err); toast('A ruhát most nem sikerült betölteni'); } return; }
   else if (b.dataset.t) { store.set('hgws_hydra_tav', b.dataset.t); ALAK?.tav(b.dataset.t); }
+  else if (b.dataset.g) { if (!alakOn()) { store.set('hgws_hydra_alak', '1'); await alakAllit(); } ALAK?.mozdul(b.dataset.g); if (innerWidth < 821) $('#alakMenu').hidden = true; }
   else if (b.dataset.n) { Hang.allit('nev', b.dataset.n); probaMond(); }
   else if (b.id === 'hangAlap') { for (const [k, v] of Object.entries(Hang.ALAP)) Hang.allit(k, v); if (!Hang.ujra()) probaMond(); }
   else if (b.id === 'hangProba') { if (Hang.beszel()) Hang.allj(); else probaMond(); }
@@ -598,7 +624,20 @@ $('#alakMenu').onclick = async e => {
 for (const [id, k] of CSUSZKA) { $(id).oninput = e => { Hang.allit(k, +e.target.value); csuszkaRajz(); }; $(id).onchange = () => { Hang.ebred(); if (!Hang.beszel()) probaMond(); else if (k === 'tempo' || k === 'magas') Hang.ujra(); }; }
 document.addEventListener('click', () => { $('#alakMenu').hidden = true; $('#alakBtn').setAttribute('aria-expanded', 'false'); });
 document.addEventListener('pointerdown', () => { if (hangOn()) Hang.ebred(); }, { once: true });
-$('#alak').onclick = () => ALAK?.mozdul('koszon');
+/* koppintás: köszön · a fején húzva: simogatás */
+{ const el = $('#alak'); let le = null, simi = false, ut = 0, vegeT = 0;
+  const hely = e => { const b = el.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height, W: b.width }; };
+  const veg = () => { le = null; el.classList.remove('simi'); Hang.dorombol(false); clearTimeout(vegeT); };
+  el.addEventListener('pointerdown', e => { if (!ALAK) return; const h = hely(e); simi = false; ut = 0; le = { x: e.clientX, y: e.clientY, fej: ALAK.fejen(h.x, h.y) }; try { el.setPointerCapture(e.pointerId); } catch (_) {} });
+  el.addEventListener('pointermove', e => {
+    if (!ALAK) return; const h = hely(e), f = ALAK.fejen(h.x, h.y); if (!le) return el.classList.toggle('fejen', f); if (!le.fej && !f) return;
+    const d = Math.hypot(e.clientX - le.x, e.clientY - le.y); if (d < 2) return; le.x = e.clientX; le.y = e.clientY; if (!f) return; le.fej = true; ut += d; if (ut < 9) return;
+    if (!simi) { simi = true; el.classList.add('simi'); } ALAK.simogat(d / h.W * 1.1, (h.x - ALAK.fejHely().x) * 5);
+    if (hangOn()) Hang.dorombol(true); clearTimeout(vegeT); vegeT = setTimeout(() => Hang.dorombol(false), 900);
+    if (ut > 70) { ut = 10; const s = document.createElement('span'); s.className = 'sziv'; s.textContent = ['💙', '💗', '✨'][Math.floor(Math.random() * 3)]; s.style.cssText = `left:${(h.x * 100 + Math.random() * 16 - 8).toFixed(1)}%;top:${Math.max(4, h.y * 100 - 6).toFixed(1)}%;--dx:${Math.round(Math.random() * 50 - 25)}px`; s.onanimationend = () => s.remove(); el.appendChild(s); }
+  });
+  el.addEventListener('pointerup', () => { const kop = le && !simi && ut < 9; if (simi && ALAK?.simogatva() > 1.5) ALAK.erzes('happy', 1.6); veg(); if (kop) ALAK?.mozdul('koszon'); });
+  el.addEventListener('pointercancel', veg); }
 /* telefonon a beviteli doboz fölött áll */
 if (typeof ResizeObserver === 'function') new ResizeObserver(() => $('#alak').parentElement.style.setProperty('--akalj', ($('.composer-wrap').offsetHeight || 150) + 'px')).observe($('.composer-wrap'));
 setTimeout(alakAllit, 300); alakMenuRajz();
@@ -871,7 +910,7 @@ function gondBlokk(el, lista, fut) {
   el.open = nyit; el.classList.toggle('fut', !!fut);
 }
 function gondRajz() {
-  const g = kisGond; if (!g || g.t !== cur) return;
+  const g = kisGond; if (!g || g.t !== cur) return; bubIndit();
   if (gondCel?.isConnected) return gondBlokk(gondCel.querySelector('.gond'), g.lista, g.fut);
   const tt = $('#thinkText'), ol = $('#thinkLep');
   if (tt && g.aktiv) tt.textContent = Csepp.lepSzoveg(g.aktiv);

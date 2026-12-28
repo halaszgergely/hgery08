@@ -86,34 +86,55 @@ export async function indit(vaszon, o = {}) {
     alap: { leftUpperArm: [.06, 0, 1.22], rightUpperArm: [.06, 0, -1.22], leftLowerArm: [0, -.25, 0], rightLowerArm: [0, .25, 0] },
     gondol: { leftUpperArm: [.06, 0, 1.22], leftLowerArm: [0, -.35, 0], rightUpperArm: [.3, .62, -1.05], rightLowerArm: [0, 2.28, .25], rightHand: [0, .25, .2], head: [.02, .12, .13], neck: [0, .06, .04] },
     beszel: { leftUpperArm: [.1, -.15, 1.12], rightUpperArm: [.1, .2, -1.1], leftLowerArm: [0, -.85, 0], rightLowerArm: [0, 1.05, 0], rightHand: [.2, 0, 0] },
-    tiszteleg: { leftUpperArm: [.05, 0, 1.3], leftLowerArm: [0, -.1, 0], rightUpperArm: [0, .42, -.18], rightLowerArm: [0, .5, 2.45], rightHand: [0, 0, .12], head: [-.03, 0, 0], chest: [-.05, 0, 0] },
+    tiszteleg: { leftUpperArm: [.05, 0, 1.3], leftLowerArm: [0, -.1, 0], rightUpperArm: [-.308, .253, .101], rightLowerArm: [-.593, .738, 2.375], rightHand: [.879, -.012, -.147], head: [.02, 0, 0], chest: [.04, 0, 0] },
     integet: { leftUpperArm: [.06, 0, 1.22], leftLowerArm: [0, -.25, 0], rightUpperArm: [0, .35, -.95], rightLowerArm: [0, .35, 2.3], head: [0, 0, -.1] },
   };
+  // moggolás: „pszt” ujj a szájon → végighúzza az állvonalán → felszegett állal, összeszűkített szemmel néz
+  const MA = { leftUpperArm: [.06, 0, 1.24], leftLowerArm: [0, -.2, 0], chest: [-.02, 0, 0] };
+  Object.assign(T, {
+    pszt: { ...MA, neck: [.05, 0, 0], head: [.1, 0, 0], rightUpperArm: [.172, 1.401, -.765], rightLowerArm: [.193, 2.306, .42], rightHand: [-.358, .113, .497] },
+    all1: { ...MA, neck: [.06, .12, 0], head: [.14, .38, .04], rightUpperArm: [-.121, 1.471, -.45], rightLowerArm: [.111, 2.594, .431], rightHand: [-.131, .341, .331] },
+    all2: { ...MA, neck: [.06, .12, 0], head: [.14, .38, .04], rightUpperArm: [-.212, 1.343, -.666], rightLowerArm: [-.108, 2.458, .514], rightHand: [.324, .235, -.217] },
+    hideg: { ...MA, neck: [.08, -.12, 0], head: [.16, -.3, -.05], rightUpperArm: [.06, 0, -1.24], rightLowerArm: [0, .2, 0] },
+  }); T.mogg = T.pszt;
+  const MOGG = 7.4, vegy = (a, b, u) => Object.fromEntries(Object.keys(a).map(k => [k, a[k].map((x, i) => x + ((b[k] || a[k])[i] - x) * u)]));
+  const moggT = m => m < 1.9 ? T.pszt : m < 2.7 ? T.all1 : m < 4.5 ? vegy(T.all1, T.all2, (m - 2.7) / 1.8) : m < 5 ? T.all2 : T.hideg;
+  const HUV = [cs('leftThumbMetacarpal') || cs('leftThumbProximal'), cs('rightThumbMetacarpal') || cs('rightThumbProximal')];
   const CSONT = ['head', 'neck', 'chest', 'spine', 'hips', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand'], most = Object.fromEntries(CSONT.map(c => [c, [...(T.alap[c] || [0, 0, 0])]]));
   const UJJ = []; for (const s of ['left', 'right']) for (const f of ['Index', 'Middle', 'Ring', 'Little']) for (const p of ['Proximal', 'Intermediate', 'Distal']) UJJ.push([cs(s + f + p), s === 'left' ? 1 : -1, f]);
   const fulL = vrm.scene.getObjectByName('Ful_L'), fulR = vrm.scene.getObjectByName('Ful_R'), fL0 = fulL?.quaternion.clone(), fR0 = fulR?.quaternion.clone(), qe = new THREE.Quaternion(), eu = new THREE.Euler();
-  const E = {}, em = vrm.expressionManager; let all = 'alap', mozd = null, mozdVeg = 0, erz = '', erzVeg = 0, pisl = 2, pislT = -1, rezz = 3, szajFn = null, mx = 0, my = 0, tx = 0, ty = 0;
+  const FL = .55, E = {}, em = vrm.expressionManager; let all = 'alap', mozd = null, mozdVeg = 0, mozdKezd = 0, kovMogg = 12, erz = '', erzVeg = 0, pisl = 2, pislT = -1, rezz = 3, sim = 0, simX = 0, simIdo = 0, ravasz = 0, szajFn = null, mx = 0, my = 0, tx = 0, ty = 0;
   const simit = (a, b, dt, s) => a + (b - a) * (1 - Math.exp(-dt * s));
   const kif = (n, v, dt, s = 12) => { E[n] = simit(E[n] || 0, v, dt, s); em.setValue(n, E[n]); };
+  /* pír az arcon (simogatásnál) */
+  const pirT = (() => { const n = 64, d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const x = (i % n) / (n - 1) * 2 - 1, y = Math.floor(i / n) / (n - 1) * 2 - 1, r = Math.max(0, 1 - Math.hypot(x, y)); d.set([255, 92, 128, 255 * Math.min(1, r * r * (3 - 2 * r) * 1.1)], i * 4); } const t = new THREE.DataTexture(d, n, n); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; })();
+  const pir = new THREE.MeshBasicMaterial({ map: pirT, transparent: true, depthWrite: false, opacity: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  for (const k of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.05, .03), pir); m.position.set(k * .049, .032, -.088); m.rotation.y = k * .52; m.renderOrder = 5; fej.add(m); }
   function lep(t, dt) {
+    sim = Math.max(0, sim - dt * .75); simIdo = sim > .15 ? simIdo + dt : Math.max(0, simIdo - dt * 2); const S = Math.min(1, sim * 1.6);
     if (mozd && t > mozdVeg) mozd = null; if (erz && t > erzVeg) erz = '';
-    const sz = all === 'beszel' && szajFn ? szajFn() : null, hang = sz ? Math.min(1, sz.aa + sz.ih + sz.ou + sz.ee + sz.oh) : 0, P = T[mozd || all] || T.alap;
-    for (const c of CSONT) { const cel = P[c] || [0, 0, 0], m = most[c]; for (let i = 0; i < 3; i++) m[i] = simit(m[i], cel[i], dt, mozd ? 9 : 5); }
+    if (all !== 'alap' || mozd || sim > 0 || erz) kovMogg = Math.max(kovMogg, t + 9); else if (t > kovMogg) { kovMogg = t + 28 + Math.random() * 30; api.mozdul('mogg'); }   // tétlenül néha moggol
+    const MG = mozd === 'mogg';
+    const sz = all === 'beszel' && szajFn ? szajFn() : null, hang = sz ? Math.min(1, sz.aa + sz.ih + sz.ou + sz.ee + sz.oh) : 0, P = MG ? moggT(t - mozdKezd) : T[mozd || all] || T.alap;
+    for (const c of CSONT) { const cel = P[c] || [0, 0, 0], m = most[c]; for (let i = 0; i < 3; i++) m[i] = simit(m[i], cel[i], dt, MG ? 8 : mozd ? 13 : 5); }
     const l = Math.sin(t * 1.55), b = cs('chest'), be = all === 'beszel' && !mozd ? 1 : 0; mx = simit(mx, tx, dt, 4); my = simit(my, ty, dt, 4);
     const R = (c, x = 0, y = 0, z = 0) => { const m = most[c]; cs(c)?.rotation.set(m[0] + x, m[1] + y, m[2] + z); };
     R('hips', 0, .03 * Math.sin(t * .5), .012 * Math.sin(t * .8)); R('spine', .012 * l, 0, -.012 * Math.sin(t * .8)); R('chest', .016 * l, .02 * Math.sin(t * .6 + 1));
-    R('neck', my * .12, -mx * .18); R('head', my * .16 + .02 * Math.sin(t * .9) + hang * .035 * be, -mx * .26 + .04 * Math.sin(t * .43), .035 * Math.sin(t * .67) + be * .05 * Math.sin(t * 1.3));
-    R('leftUpperArm', 0, 0, .015 * l); R('rightUpperArm', 0, 0, -.015 * l + be * .03 * Math.sin(t * 2.1)); R('leftLowerArm', 0, be * (-.14 * Math.sin(t * 1.9)), 0); R('rightLowerArm', 0, be * .2 * Math.sin(t * 2.3 + 1), mozd === 'integet' ? .32 * Math.sin(t * 9) : 0); R('leftHand'); R('rightHand', 0, 0, be * .12 * Math.sin(t * 2.6));
-    const okol = P === T.gondol ? 1.05 : P === T.tiszteleg || P === T.integet ? .04 : .32; for (const [n, s, f] of UJJ) if (n) n.rotation.z = simit(n.rotation.z, s * (P === T.gondol && s < 0 && f === 'Index' ? .2 : okol), dt, 6);
+    const TI = mozd === 'tiszteleg' ? .15 : MG ? .08 : 1;   // tisztelgésnél mozdulatlan, előre néz
+    R('neck', -my * .12 * TI, mx * .2 * TI); R('head', -my * .18 * TI + .02 * Math.sin(t * .9) + hang * .035 * be - S * (.13 + .02 * Math.sin(t * 5)), (mx * .32 + .04 * Math.sin(t * .43)) * (1 - S * .8) * TI, .035 * Math.sin(t * .67) + be * .05 * Math.sin(t * 1.3) + S * (simX * .2 + .035 * Math.sin(t * 3.2)));
+    kellek.position.y = -.006 * S * (1 + Math.sin(t * 9)); pir.opacity = simit(pir.opacity, S ? Math.min(.8, .25 + simIdo * .3) * S : 0, dt, 4);
+    R('leftUpperArm', 0, 0, .015 * l); R('rightUpperArm', 0, 0, -.015 * l * TI + be * .03 * Math.sin(t * 2.1)); R('leftLowerArm', 0, be * (-.14 * Math.sin(t * 1.9)), 0); R('rightLowerArm', 0, be * .2 * Math.sin(t * 2.3 + 1), mozd === 'integet' ? .32 * Math.sin(t * 9) : 0); R('leftHand'); R('rightHand', 0, 0, be * .12 * Math.sin(t * 2.6));
+    const okol = P === T.gondol ? 1.05 : P === T.integet ? .04 : .32; for (const [n, s, f] of UJJ) if (n) { const fesz = P === T.tiszteleg && s < 0; n.rotation.y = simit(n.rotation.y, fesz && n === cs('right' + f + 'Proximal') ? { Index: -.13, Middle: -.05, Ring: .05, Little: .14 }[f] : 0, dt, 8); n.rotation.z = simit(n.rotation.z, s * (MG && s < 0 && P !== T.hideg ? (f === 'Index' ? .06 : 1.25) : P === T.tiszteleg && s < 0 ? 0 : P === T.gondol && s < 0 && f === 'Index' ? .2 : okol), dt, MG ? 9 : 6); }
+    HUV.forEach((h, i) => { if (h) h.rotation.y = simit(h.rotation.y, i && P === T.tiszteleg ? -.62 : i && MG && P !== T.hideg ? -.5 : 0, dt, 8); });
     // fülrezzenés
     if (t > rezz) rezz = t + 2.5 + Math.random() * 5; const fr = rezz - t < .28 ? Math.sin((rezz - t) * 45) * .16 : 0, fg = all === 'gondol' ? .12 * Math.sin(t * 2.2) : 0;
-    if (fulL) { fulL.quaternion.copy(fL0).multiply(qe.setFromEuler(eu.set(0, 0, fr + fg))); fulR.quaternion.copy(fR0).multiply(qe.setFromEuler(eu.set(0, 0, fg))); }
+    if (fulL) { fulL.quaternion.copy(fL0).multiply(qe.setFromEuler(eu.set(.35 * S, 0, fr * (1 - S) + fg + FL * S))); fulR.quaternion.copy(fR0).multiply(qe.setFromEuler(eu.set(.35 * S, 0, fg - FL * S))); }
     // arc: pislogás, érzelem, száj
-    if (t > pisl) { pislT = t; pisl = t + 2 + Math.random() * 3.5; } const pp = t - pislT, cs2 = erz === 'happy' ? 0 : pp < .07 ? pp / .07 : pp < .17 ? 1 - (pp - .07) / .1 : 0; em.setValue('blink', Math.max(0, cs2));
-    kif('happy', erz === 'happy' ? .85 : 0, dt, 8); kif('relaxed', erz === 'happy' ? 0 : all === 'gondol' ? 0 : .22, dt, 5); kif('sad', erz === 'sad' ? .7 : 0, dt, 6); kif('Surprised', erz === 'surprised' ? .6 : 0, dt, 9);
+    if (t > pisl) { pislT = t; pisl = t + 2 + Math.random() * 3.5; } const pp = t - pislT, cs2 = erz === 'happy' ? 0 : pp < .07 ? pp / .07 : pp < .17 ? 1 - (pp - .07) / .1 : 0; ravasz = simit(ravasz, MG ? 1 : 0, dt, 5); em.setValue('blink', erz === 'happy' ? 0 : Math.min(1, Math.max(0, cs2, S, ravasz * .12))); em.setValue('angry', ravasz * .85);
+    kif('happy', erz === 'happy' ? .85 : MG ? .14 : 0, dt, 8); kif('relaxed', erz === 'happy' || MG ? 0 : S > .1 ? .75 : all === 'gondol' ? 0 : .22, dt, 5); kif('sad', erz === 'sad' ? .7 : 0, dt, 6); kif('Surprised', erz === 'surprised' ? .6 : 0, dt, 9);
     for (const n of ['aa', 'ih', 'ou', 'ee', 'oh']) kif(n, sz ? sz[n] * .85 : 0, dt, 28);
-    nez.position.set(mx * 1.6 + (all === 'gondol' && !mozd ? -1.3 : 0), 1.42 - my * 1.1 + (all === 'gondol' && !mozd ? .9 : 0), 2.6);
-    farokRajz(t, erz === 'happy' || mozd ? 1 : be ? .5 : 0); vrm.update(dt);
+    nez.position.set(mx * 1.6 * (MG ? .2 : 1) + (all === 'gondol' && !mozd ? -1.3 : 0), 1.42 - my * 1.1 + (all === 'gondol' && !mozd ? .9 : 0), 2.6);
+    farokRajz(t, S > .2 || erz === 'happy' || mozd ? 1 : be ? .5 : 0); vrm.update(dt);
   }
   /* ---------- kép ---------- */
   let kesz = false, fut = true, tav = o.tav || 'fel', t0 = performance.now(), ido = 0, kov = 0;
@@ -121,6 +142,7 @@ export async function indit(vaszon, o = {}) {
     const w = vaszon.clientWidth || 300, h = vaszon.clientHeight || 420; r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setSize(w, h, false); cam.aspect = w / h;
     const [y0, y1] = tav === 'arc' ? [1.2, 1.80] : tav === 'egesz' ? [-.03, 1.84] : [.76, 1.82], m = Math.max(y1 - y0, (tav === 'arc' ? .5 : .86) / cam.aspect), k = (y0 + y1) / 2 + (m - (y1 - y0)) * (tav === 'arc' ? 0 : -.5); cam.position.set(0, k + .04, m / 2 / Math.tan(cam.fov * Math.PI / 360)); cam.lookAt(0, k, 0); cam.updateProjectionMatrix();
   }
+  const fp = new THREE.Vector3(), fejHely = () => { fp.setFromMatrixPosition(fej.matrixWorld); fp.y += tav === 'arc' ? .33 : .38; fp.project(cam); return { x: (fp.x + 1) / 2, y: (1 - fp.y) / 2 }; };   // a feje teteje a képen (0..1)
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { meret(); if (kesz) r.render(szin, cam); }) : null; ro?.observe(vaszon);
   const eger = e => { const b = vaszon.getBoundingClientRect(); tx = Math.max(-1, Math.min(1, (e.clientX - b.left - b.width / 2) / (innerWidth * .5))); ty = Math.max(-1, Math.min(1, (e.clientY - b.top - b.height * .3) / (innerHeight * .5))); }; addEventListener('pointermove', eger, { passive: true });
   function kor(ms) {
@@ -130,10 +152,15 @@ export async function indit(vaszon, o = {}) {
   await ruha(o.ruha || 'garma'); meret(); lep(0, 0); szin.updateMatrixWorld(true); vrm.springBoneManager?.reset(); lep(0, 0); r.render(szin, cam); kesz = true; if (!o.teszt) requestAnimationFrame(kor);
   const api = {
     ruha: async id => { await ruha(id); if (kesz) api.mozdul('koszon'); },
-    allapot(a) { all = T[a] ? a : 'alap'; }, szaj(fn) { szajFn = fn; },
-    mozdul(m) { if (m === 'koszon') m = KATONA.has(ruhaMost) ? 'tiszteleg' : 'integet'; mozd = T[m] ? m : null; mozdVeg = ido + 1.9; api.erzes('happy', 2.2); },
+    fejHely,
+    /* a kép (x, y: 0..1) pontja a fején van-e */
+    fejen(x, y) { fp.setFromMatrixPosition(fej.matrixWorld); const a = fp.clone(), b = fp.clone(); a.y += .2; b.y += .2; b.x += .15; a.project(cam); b.project(cam); const R = Math.abs(b.x - a.x) / 2, k = cam.aspect; return Math.hypot(x - (a.x + 1) / 2, (y - (1 - a.y) / 2) / k) < R * 1.05; },
+    simogat(d, x = 0) { sim = Math.min(1.1, sim + d * 1.6); simX = simit(simX, Math.max(-1, Math.min(1, x)), 1 / 30, 5); if (mozd) mozd = null; if (erz) erz = ''; }, simogatva: () => simIdo,
+    allapot(a) { all = T[a] ? a : 'alap'; if (all !== 'alap' && mozd === 'mogg') mozd = null; }, szaj(fn) { szajFn = fn; },
+    mozdul(m) { if (m === 'koszon') m = KATONA.has(ruhaMost) ? 'tiszteleg' : 'integet'; mozd = T[m] ? m : null; mozdKezd = ido; mozdVeg = ido + (m === 'mogg' ? MOGG : m === 'tiszteleg' ? 2.6 : 1.9); if (m === 'tiszteleg' || m === 'mogg') erz = ''; else api.erzes('happy', 2.2); },
     erzes(e, mp = 2.5) { erz = e; erzVeg = ido + mp; }, tav(x) { tav = x; meret(); },
     leall() { fut = false; ro?.disconnect(); removeEventListener('pointermove', eger); VRMUtils.deepDispose(vrm.scene); r.dispose(); r.forceContextLoss?.(); },
+    nez(x, y) { tx = x; ty = y; },
     teszt(n, dt = 1 / 30) { for (let i = 0; i < n; i++) { ido += dt; lep(ido, dt); } meret(); r.render(szin, cam); },
   };
   return api;
