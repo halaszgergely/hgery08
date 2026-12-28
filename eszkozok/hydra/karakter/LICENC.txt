@@ -1,0 +1,2 @@
+hydra.vrm: a VRoid Project CC0 mintamodelljeiből (HairSample_Female, Sendagaya Shino) összeállítva és átfestve – tools/hydra/.
+vrm.js: three.js 0.170 (MIT) + @pixiv/three-vrm 3.4 (MIT), esbuilddel egybecsomagolva.

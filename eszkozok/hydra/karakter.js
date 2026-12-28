@@ -1,0 +1,140 @@
+/* 🐱 A Hydra megjelenített alakja: VRM (VTuber-féle) catgirl, váltható ruhákkal.
+   Modell: CC0-s VRoid-mintákból összerakva (tools/hydra/karakter.py), a ruhák: tools/hydra/ruhak.py.
+   A three.js + three-vrm (MIT) egy csomagban: karakter/vrm.js. Minden csak akkor töltődik le, amikor bekapcsolják. */
+const V = new URL(import.meta.url).search, UT = f => new URL('karakter/' + f, import.meta.url).href + V;
+export const RUHAK = [['garma', 'Garma katona'], ['disz', 'Díszegyenruha'], ['tenger', 'Tengeri ruha'], ['ej', 'Csillagos éj'], ['unnep', 'Ünnepi'], ['locsolo', 'HGWS locsolós']];
+const CIPO = { garma: '#2a2a30', disz: '#26262c', tenger: '#6db7ee', ej: '#2b3270', unnep: '#8f1622', locsolo: '#4f9f6c' };
+const KATONA = new Set(['garma', 'disz']);
+
+export async function indit(vaszon, o = {}) {
+  const { THREE, GLTFLoader, VRMLoaderPlugin, VRMUtils } = await import(UT('vrm.js'));
+  const l = new GLTFLoader(); l.register(p => new VRMLoaderPlugin(p));
+  const g = await l.loadAsync(UT('hydra.vrm'), e => o.prog?.(e.total ? e.loaded / e.total : 0)), vrm = g.userData.vrm;
+  VRMUtils.rotateVRM0(vrm);
+  const r = new THREE.WebGLRenderer({ canvas: vaszon, alpha: true, antialias: true, preserveDrawingBuffer: !!o.teszt }); r.setClearColor(0, 0);
+  const szin = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 20); szin.add(vrm.scene);
+  const fo = new THREE.DirectionalLight(0xfff4ea, 2.6); fo.position.set(.8, 1.6, 2); szin.add(fo, new THREE.AmbientLight(0xbfd4ff, .55));
+  const nyers = n => vrm.humanoid.getRawBoneNode(n), cs = n => vrm.humanoid.getNormalizedBoneNode(n), fej = nyers('head');
+  const nez = new THREE.Object3D(); szin.add(nez); nez.position.set(0, 1.4, 3); vrm.lookAt.target = nez;
+  const anyag = {}; vrm.scene.traverse(m => { if (!m.isMesh) return; m.frustumCulled = false; for (const a of [].concat(m.material)) { const n = a.name || ''; for (const [k, x] of [['ruha', 'Tops_01_CLOTH'], ['cipo', 'Shoes_01_CLOTH'], ['test', 'Body_00_SKIN']]) if (n.includes(x)) (anyag[k] ||= new Set()).add(a); } });
+
+  /* ---------- farok: a csípőről induló, hullámzó cső ---------- */
+  const FK = 26, FS = 10, farok = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshToonMaterial({ vertexColors: true }));
+  { const n = (FK + 1) * (FS + 1), ix = [], sz = new Float32Array(n * 3), a = new THREE.Color('#6fd3f8'), b = new THREE.Color('#3a63cf'), f = new THREE.Color('#eaf9ff'), t = new THREE.Color();
+    for (let i = 0; i <= FK; i++) for (let j = 0; j <= FS; j++) { const u = i / FK; t.copy(a).lerp(b, Math.min(1, u * 1.15)); if (u > .82) t.lerp(f, Math.min(1, (u - .82) * 14)); t.toArray(sz, (i * (FS + 1) + j) * 3); if (i < FK && j < FS) { const k = i * (FS + 1) + j; ix.push(k, k + FS + 1, k + 1, k + 1, k + FS + 1, k + FS + 2); } }
+    farok.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); farok.geometry.setAttribute('color', new THREE.BufferAttribute(sz, 3)); farok.geometry.setIndex(ix); farok.material.side = THREE.DoubleSide; farok.frustumCulled = false; nyers('hips').add(farok); }
+  const fP = [], fv = new THREE.Vector3(), fT = new THREE.Vector3(), fA = new THREE.Vector3(), fB = new THREE.Vector3(), UP = new THREE.Vector3(1, 0, .2).normalize();
+  function farokRajz(t, kedv) {
+    const p = farok.geometry.attributes.position, L = .74 / FK; let sz = -1.05, yaw = .55; fv.set(0, .055, .085); fP.length = 0; fP.push(fv.clone());
+    for (let i = 1; i <= FK; i++) { const u = i / FK; sz += (u < .4 ? .105 : u < .75 ? .07 : -.135) + .018 * Math.sin(t * 1.7 - u * 4); yaw += (u < .5 ? .035 : -.03) + (.02 + .035 * kedv) * Math.sin(t * (1.3 + kedv * 2.2) - u * 3.2) * u; fv.x += L * Math.cos(sz) * Math.sin(yaw); fv.y += L * Math.sin(sz); fv.z += L * Math.cos(sz) * Math.cos(yaw); fP.push(fv.clone()); }
+    for (let i = 0; i <= FK; i++) { fT.copy(fP[Math.min(FK, i + 1)]).sub(fP[Math.max(0, i - 1)]).normalize(); fA.crossVectors(fT, UP).normalize(); fB.crossVectors(fT, fA); const u = i / FK, R = (.013 + .015 * Math.sin(Math.PI * Math.min(1, u * .72 + .16))) * (u > .9 ? Math.sqrt(Math.max(0, 1 - ((u - .9) / .1) ** 2)) : 1);
+      for (let j = 0; j <= FS; j++) { const q = j / FS * Math.PI * 2, x = Math.cos(q) * R, y = Math.sin(q) * R; p.setXYZ(i * (FS + 1) + j, fP[i].x + fA.x * x + fB.x * y, fP[i].y + fA.y * x + fB.y * y, fP[i].z + fA.z * x + fB.z * y); } }
+    p.needsUpdate = true; farok.geometry.computeVertexNormals();
+  }
+
+  /* ---------- fejfedők (a fejcsonton; az arc a −z irányba néz) ---------- */
+  const kellek = new THREE.Group(); fej.add(kellek);
+  const M = (c, s = 40, sp = '#ffffff', e = 0) => new THREE.MeshPhongMaterial({ color: c, shininess: s, specular: sp, emissive: c, emissiveIntensity: e });
+  const hal = (geo, a, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, a); m.position.set(x, y, z); return m; };
+  const arany = () => M('#e2b04a', 90, '#fff2c0', .22), felgomb = (R, k = 1) => new THREE.SphereGeometry(R, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2 * k);
+  function cimer(R) {   // kitalált Garma-címer: vízcsepp három hidrafejjel
+    const c = new THREE.Group(), a = arany(); a.side = THREE.DoubleSide;
+    for (const [k, h] of [[-1, 0], [0, .2], [1, 0]]) { const u = new THREE.CatmullRomCurve3([[0, -.45], [k * .12, 0], [k * .62, .35], [k * .5, .75 + h], [k * .78, .8 + h]].map(([x, y]) => new THREE.Vector3(x * R, y * R, 0))); c.add(hal(new THREE.TubeGeometry(u, 18, R * .11, 8), a)); const f = hal(new THREE.SphereGeometry(R * .19, 10, 8), a, k * .8 * R, (.8 + h) * R); f.scale.set(1.35, .85, .8); c.add(f); }
+    const cs2 = new THREE.LatheGeometry([[0, -.95], [.34, -.72], [.42, -.45], [.28, -.12], [0, .32]].map(([x, y]) => new THREE.Vector2(x * R, y * R)), 16); const d = hal(cs2, M('#59c8ff', 120, '#ffffff', .35), 0, 0, -R * .12); d.scale.z = .5; c.add(d); return c;
+  }
+  const FEJ = {
+    garma() {   // tüskés sisak
+      const s = new THREE.Group(), f = M('#1d1f26', 110, '#c9d6ff'), a = arany(); s.add(Object.assign(hal(felgomb(1), f), {})); s.children[0].scale.set(.122, .118, .136);
+      const pe = hal(new THREE.TorusGeometry(1, .035, 8, 48), a); pe.rotation.x = Math.PI / 2; pe.scale.set(.123, .137, .1); s.add(pe);
+      const el = new THREE.Shape(); el.moveTo(-.108, -.01); el.bezierCurveTo(-.09, .135, .09, .135, .108, -.01); el.quadraticCurveTo(0, .075, -.108, -.01); const er = hal(new THREE.ExtrudeGeometry(el, { depth: .004, bevelEnabled: false }), f, 0, .004, -.085); er.rotation.x = -Math.PI / 2 - .28; er.scale.y = 1.05; s.add(er);
+      s.add(hal(new THREE.CylinderGeometry(.03, .036, .012, 24), a, 0, .119, 0), hal(new THREE.SphereGeometry(.0165, 16, 12), a, 0, .13, 0), hal(new THREE.ConeGeometry(.0105, .085, 20), a, 0, .178, 0));
+      const c = cimer(.034); c.position.set(0, .046, -.131); c.rotation.x = .42; c.rotation.y = Math.PI; s.add(c); s.position.set(0, .152, .012); s.rotation.x = .1; return s;
+    },
+    disz() {   // tányérsapka
+      const s = new THREE.Group(), k = M('#23407f', 18, '#7f9fe0', .12), p = M('#b3202b', 14, '#ff9090', .12);
+      s.add(hal(new THREE.LatheGeometry([[0, .066], [.09, .070], [.140, .060], [.148, .050], [.122, .030], [.116, .026]].map(([x, y]) => new THREE.Vector2(x, y)), 48), k), hal(new THREE.CylinderGeometry(.117, .119, .036, 48, 1, true), p, 0, .010, 0)); s.children[0].material.side = THREE.DoubleSide; p.side = THREE.DoubleSide;
+      for (const y of [.029, -.008]) { const t = hal(new THREE.TorusGeometry(.119, .0028, 8, 48), arany(), 0, y, 0); t.rotation.x = Math.PI / 2; s.add(t); }
+      const el = new THREE.Shape(); el.moveTo(-.104, -.01); el.bezierCurveTo(-.09, .135, .09, .135, .104, -.01); el.quadraticCurveTo(0, .075, -.104, -.01); const er = hal(new THREE.ExtrudeGeometry(el, { depth: .004, bevelEnabled: false }), M('#15161b', 120, '#dfe6ff'), 0, -.004, -.07); er.rotation.x = -Math.PI / 2 - .42; s.add(er);
+      const c = cimer(.026); c.position.set(0, .034, -.126); c.rotation.y = Math.PI; s.add(c); s.scale.setScalar(1.06); s.position.set(0, .160, .006); s.rotation.set(.12, 0, -.07); return s;
+    },
+    ej() {   // hold-csat csillaggal
+      const s = new THREE.Group(), a = arany(), h = new THREE.Shape(); h.absarc(0, 0, .026, .6, Math.PI * 2 - .6, false); h.absarc(.012, 0, .0185, Math.PI * 2 - .9, .9, true); s.add(hal(new THREE.ExtrudeGeometry(h, { depth: .004, bevelSize: .001, bevelThickness: .001 }), a)); const cs2 = new THREE.Shape(); for (let i = 0; i < 10; i++) { const q = i * Math.PI / 5 + Math.PI / 2, R = i % 2 ? .005 : .0115; cs2[i ? 'lineTo' : 'moveTo'](Math.cos(q) * R + .014, Math.sin(q) * R); } s.add(hal(new THREE.ExtrudeGeometry(cs2, { depth: .004, bevelEnabled: false }), M('#fff6d8', 60, '#ffffff', .5))); s.position.set(-.088, .165, -.088); s.rotation.set(0, Math.PI + .72, .2); return s;
+    },
+    unnep() {   // mikulássapka
+      const s = new THREE.Group(), p = M('#c4202f', 8, '#ff8080', .15), f = M('#fffdfa', 4, '#ffffff', .25), u = new THREE.CatmullRomCurve3([[0, 0, 0], [0, .075, .008], [.028, .135, .02], [.085, .158, .035], [.135, .115, .045]].map(x => new THREE.Vector3(...x))), geo = new THREE.TubeGeometry(u, 30, 1, 28), q = geo.attributes.position, n = geo.attributes.normal;
+      for (let i = 0; i <= 30; i++) { const c = u.getPointAt(i / 30), R = .118 * (1 - i / 30) ** .8 + .006; for (let j = 0; j <= 28; j++) { const k = i * 29 + j; q.setXYZ(k, c.x + n.getX(k) * R, c.y + n.getY(k) * R, c.z + n.getZ(k) * R); } } geo.computeVertexNormals(); p.side = THREE.DoubleSide; s.add(hal(geo, p));
+      const sz = hal(new THREE.TorusGeometry(.116, .021, 14, 48), f, 0, .002, 0); sz.rotation.x = Math.PI / 2; s.add(sz, hal(new THREE.SphereGeometry(.026, 20, 14), f, .142, .1, .046)); s.position.set(0, .172, .008); s.rotation.x = .12; return s;
+    },
+    locsolo() {   // szalmakalap
+      const s = new THREE.Group(), a = M('#e9c877', 8, '#fff0c0', .38); a.side = THREE.DoubleSide; s.add(hal(new THREE.LatheGeometry([[0, .078], [.06, .076], [.098, .058], [.114, .012], [.120, 0], [.165, -.010], [.215, -.004], [.219, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 56), a), hal(new THREE.CylinderGeometry(.1125, .119, .024, 48, 1, true), M('#3f86d8', 10, '#ffffff', .15), 0, .018, 0));
+      const cs2 = hal(new THREE.LatheGeometry([[0, -.02], [.012, -.015], [.0145, -.006], [.009, .008], [0, .024]].map(([x, y]) => new THREE.Vector2(x, y)), 18), M('#59c8ff', 120, '#ffffff', .4), .03, .02, -.114); s.add(cs2); s.position.set(0, .152, .012); s.rotation.x = .13; return s;
+    },
+  };
+  const tl = new THREE.TextureLoader(), tar = new Map();
+  const kep = n => { if (!tar.has(n)) tar.set(n, tl.loadAsync(UT(n + '.webp')).then(t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }).catch(e => { tar.delete(n); throw e; })); return tar.get(n); };
+  let ruhaMost = '';
+  async function ruha(id) {
+    if (!RUHAK.some(x => x[0] === id)) id = 'garma'; if (id === ruhaMost) return; ruhaMost = id;
+    const [a, b] = await Promise.all([kep('ruha-' + id), kep('test-' + id)]); if (ruhaMost !== id) return;
+    for (const [k, t] of [['ruha', a], ['test', b]]) for (const m of anyag[k] || []) { m.map = t; m.shadeMultiplyTexture = t; if (k === 'ruha') { m.alphaTest = .5; if (m.isMToonMaterial && m.color) m.color.set('#ffffff'); } m.needsUpdate = true; }
+    for (const m of anyag.cipo || []) { const c = new THREE.Color(CIPO[id]); m.color?.copy(c); m.shadeColorFactor?.copy(c).multiplyScalar(.6); m.needsUpdate = true; }
+    kellek.traverse(x => { x.geometry?.dispose(); x.material?.dispose?.(); }); kellek.clear(); const f = FEJ[id]?.(); if (f) kellek.add(f);
+  }
+
+  /* ---------- tartások ---------- */
+  const T = {   // csont: [x, y, z]; az itt nem szereplők alaphelyzetben
+    alap: { leftUpperArm: [.06, 0, 1.22], rightUpperArm: [.06, 0, -1.22], leftLowerArm: [0, -.25, 0], rightLowerArm: [0, .25, 0] },
+    gondol: { leftUpperArm: [.06, 0, 1.22], leftLowerArm: [0, -.35, 0], rightUpperArm: [.3, .62, -1.05], rightLowerArm: [0, 2.28, .25], rightHand: [0, .25, .2], head: [.02, .12, .13], neck: [0, .06, .04] },
+    beszel: { leftUpperArm: [.1, -.15, 1.12], rightUpperArm: [.1, .2, -1.1], leftLowerArm: [0, -.85, 0], rightLowerArm: [0, 1.05, 0], rightHand: [.2, 0, 0] },
+    tiszteleg: { leftUpperArm: [.05, 0, 1.3], leftLowerArm: [0, -.1, 0], rightUpperArm: [0, .42, -.18], rightLowerArm: [0, .5, 2.45], rightHand: [0, 0, .12], head: [-.03, 0, 0], chest: [-.05, 0, 0] },
+    integet: { leftUpperArm: [.06, 0, 1.22], leftLowerArm: [0, -.25, 0], rightUpperArm: [0, .35, -.95], rightLowerArm: [0, .35, 2.3], head: [0, 0, -.1] },
+  };
+  const CSONT = ['head', 'neck', 'chest', 'spine', 'hips', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand'], most = Object.fromEntries(CSONT.map(c => [c, [...(T.alap[c] || [0, 0, 0])]]));
+  const UJJ = []; for (const s of ['left', 'right']) for (const f of ['Index', 'Middle', 'Ring', 'Little']) for (const p of ['Proximal', 'Intermediate', 'Distal']) UJJ.push([cs(s + f + p), s === 'left' ? 1 : -1, f]);
+  const fulL = vrm.scene.getObjectByName('Ful_L'), fulR = vrm.scene.getObjectByName('Ful_R'), fL0 = fulL?.quaternion.clone(), fR0 = fulR?.quaternion.clone(), qe = new THREE.Quaternion(), eu = new THREE.Euler();
+  const E = {}, em = vrm.expressionManager; let all = 'alap', mozd = null, mozdVeg = 0, erz = '', erzVeg = 0, pisl = 2, pislT = -1, rezz = 3, szajFn = null, mx = 0, my = 0, tx = 0, ty = 0;
+  const simit = (a, b, dt, s) => a + (b - a) * (1 - Math.exp(-dt * s));
+  const kif = (n, v, dt, s = 12) => { E[n] = simit(E[n] || 0, v, dt, s); em.setValue(n, E[n]); };
+  function lep(t, dt) {
+    if (mozd && t > mozdVeg) mozd = null; if (erz && t > erzVeg) erz = '';
+    const sz = all === 'beszel' && szajFn ? szajFn() : null, hang = sz ? Math.min(1, sz.aa + sz.ih + sz.ou + sz.ee + sz.oh) : 0, P = T[mozd || all] || T.alap;
+    for (const c of CSONT) { const cel = P[c] || [0, 0, 0], m = most[c]; for (let i = 0; i < 3; i++) m[i] = simit(m[i], cel[i], dt, mozd ? 9 : 5); }
+    const l = Math.sin(t * 1.55), b = cs('chest'), be = all === 'beszel' && !mozd ? 1 : 0; mx = simit(mx, tx, dt, 4); my = simit(my, ty, dt, 4);
+    const R = (c, x = 0, y = 0, z = 0) => { const m = most[c]; cs(c)?.rotation.set(m[0] + x, m[1] + y, m[2] + z); };
+    R('hips', 0, .03 * Math.sin(t * .5), .012 * Math.sin(t * .8)); R('spine', .012 * l, 0, -.012 * Math.sin(t * .8)); R('chest', .016 * l, .02 * Math.sin(t * .6 + 1));
+    R('neck', my * .12, -mx * .18); R('head', my * .16 + .02 * Math.sin(t * .9) + hang * .035 * be, -mx * .26 + .04 * Math.sin(t * .43), .035 * Math.sin(t * .67) + be * .05 * Math.sin(t * 1.3));
+    R('leftUpperArm', 0, 0, .015 * l); R('rightUpperArm', 0, 0, -.015 * l + be * .03 * Math.sin(t * 2.1)); R('leftLowerArm', 0, be * (-.14 * Math.sin(t * 1.9)), 0); R('rightLowerArm', 0, be * .2 * Math.sin(t * 2.3 + 1), mozd === 'integet' ? .32 * Math.sin(t * 9) : 0); R('leftHand'); R('rightHand', 0, 0, be * .12 * Math.sin(t * 2.6));
+    const okol = P === T.gondol ? 1.05 : P === T.tiszteleg || P === T.integet ? .04 : .32; for (const [n, s, f] of UJJ) if (n) n.rotation.z = simit(n.rotation.z, s * (P === T.gondol && s < 0 && f === 'Index' ? .2 : okol), dt, 6);
+    // fülrezzenés
+    if (t > rezz) rezz = t + 2.5 + Math.random() * 5; const fr = rezz - t < .28 ? Math.sin((rezz - t) * 45) * .16 : 0, fg = all === 'gondol' ? .12 * Math.sin(t * 2.2) : 0;
+    if (fulL) { fulL.quaternion.copy(fL0).multiply(qe.setFromEuler(eu.set(0, 0, fr + fg))); fulR.quaternion.copy(fR0).multiply(qe.setFromEuler(eu.set(0, 0, fg))); }
+    // arc: pislogás, érzelem, száj
+    if (t > pisl) { pislT = t; pisl = t + 2 + Math.random() * 3.5; } const pp = t - pislT, cs2 = erz === 'happy' ? 0 : pp < .07 ? pp / .07 : pp < .17 ? 1 - (pp - .07) / .1 : 0; em.setValue('blink', Math.max(0, cs2));
+    kif('happy', erz === 'happy' ? .85 : 0, dt, 8); kif('relaxed', erz === 'happy' ? 0 : all === 'gondol' ? 0 : .22, dt, 5); kif('sad', erz === 'sad' ? .7 : 0, dt, 6); kif('Surprised', erz === 'surprised' ? .6 : 0, dt, 9);
+    for (const n of ['aa', 'ih', 'ou', 'ee', 'oh']) kif(n, sz ? sz[n] * .85 : 0, dt, 28);
+    nez.position.set(mx * 1.6 + (all === 'gondol' && !mozd ? -1.3 : 0), 1.42 - my * 1.1 + (all === 'gondol' && !mozd ? .9 : 0), 2.6);
+    farokRajz(t, erz === 'happy' || mozd ? 1 : be ? .5 : 0); vrm.update(dt);
+  }
+  /* ---------- kép ---------- */
+  let kesz = false, fut = true, tav = o.tav || 'fel', t0 = performance.now(), ido = 0, kov = 0;
+  function meret() {
+    const w = vaszon.clientWidth || 300, h = vaszon.clientHeight || 420; r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setSize(w, h, false); cam.aspect = w / h;
+    const [y0, y1] = tav === 'arc' ? [1.2, 1.80] : tav === 'egesz' ? [-.03, 1.84] : [.76, 1.82], m = Math.max(y1 - y0, (tav === 'arc' ? .5 : .86) / cam.aspect), k = (y0 + y1) / 2 + (m - (y1 - y0)) * (tav === 'arc' ? 0 : -.5); cam.position.set(0, k + .04, m / 2 / Math.tan(cam.fov * Math.PI / 360)); cam.lookAt(0, k, 0); cam.updateProjectionMatrix();
+  }
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { meret(); if (kesz) r.render(szin, cam); }) : null; ro?.observe(vaszon);
+  const eger = e => { const b = vaszon.getBoundingClientRect(); tx = Math.max(-1, Math.min(1, (e.clientX - b.left - b.width / 2) / (innerWidth * .5))); ty = Math.max(-1, Math.min(1, (e.clientY - b.top - b.height * .3) / (innerHeight * .5))); }; addEventListener('pointermove', eger, { passive: true });
+  function kor(ms) {
+    if (!fut) return; requestAnimationFrame(kor); if (document.hidden || !vaszon.clientWidth || ms < kov) return; kov = ms + (all === 'gondol' ? 45 : 28);   // gondolkodás közben ritkábban rajzol (a videókártya a modellé)
+    const dt = Math.min(.05, (ms - t0) / 1000); t0 = ms; ido += dt; lep(ido, dt); r.render(szin, cam);
+  }
+  await ruha(o.ruha || 'garma'); meret(); lep(0, 0); szin.updateMatrixWorld(true); vrm.springBoneManager?.reset(); lep(0, 0); r.render(szin, cam); kesz = true; if (!o.teszt) requestAnimationFrame(kor);
+  const api = {
+    ruha: async id => { await ruha(id); if (kesz) api.mozdul('koszon'); },
+    allapot(a) { all = T[a] ? a : 'alap'; }, szaj(fn) { szajFn = fn; },
+    mozdul(m) { if (m === 'koszon') m = KATONA.has(ruhaMost) ? 'tiszteleg' : 'integet'; mozd = T[m] ? m : null; mozdVeg = ido + 1.9; api.erzes('happy', 2.2); },
+    erzes(e, mp = 2.5) { erz = e; erzVeg = ido + mp; }, tav(x) { tav = x; meret(); },
+    leall() { fut = false; ro?.disconnect(); removeEventListener('pointermove', eger); VRMUtils.deepDispose(vrm.scene); r.dispose(); r.forceContextLoss?.(); },
+    teszt(n, dt = 1 / 30) { for (let i = 0; i < n; i++) { ido += dt; lep(ido, dt); } meret(); r.render(szin, cam); },
+  };
+  return api;
+}
