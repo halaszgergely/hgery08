@@ -39,8 +39,10 @@ def nav(w,S,rgb,sun,arr,tv,tf,cv,cf,b0,QS):
     # falátlövés-vizsgálat derékmagasságban
     P=np.stack([xs[ix],ys[iy],z],1).astype(np.float32)
     for d in range(4):
-        i=np.where(nb[:,d]>=0)[0]; j=nb[i,d]; bad=np.zeros(len(i),bool)
-        for h in(.75,1.35): o=P[i]+[0,0,h]; e=P[j]+[0,0,h]; dv=e-o; L=np.linalg.norm(dv,axis=1); r=sc.run(o.astype(np.float32),(dv/L[:,None]).astype(np.float32),(L+.18).astype(np.float32),output=1); bad|=r['primID']>=0
+        i=np.where(nb[:,d]>=0)[0]; j=nb[i,d]; bad=np.zeros(len(i),bool); sv=np.array([[0,1,0],[0,1,0],[1,0,0],[1,0,0]][d],np.float32)
+        for h,of in((.36,0),(.36,.27),(.36,-.27),(.9,0),(.9,.27),(.9,-.27),(1.4,0)):
+            o=P[i]+[0,0,h]+sv*of; e=P[j]+[0,0,h]+sv*of; dv=e-o; L=np.linalg.norm(dv,axis=1); r=sc.run(o.astype(np.float32),(dv/L[:,None]).astype(np.float32),(L+.16).astype(np.float32),output=1); bad|=r['primID']>=0
+        mp=(P[i]+P[j])/2; top=np.maximum(P[i,2],P[j,2])+.45; o=np.c_[mp[:,:2],top].astype(np.float32); r=sc.run(o,np.tile(np.array([[0,0,-1]],np.float32),(len(o),1)),np.full(len(o),3,np.float32),output=1); zm=np.where(r['primID']>=0,top-r['tfar'],-99); dz=np.abs(P[i,2]-P[j,2]); bad|=(dz>.24)&(np.abs(zm-mp[:,2])>.13); bad|=zm<mp[:,2]-.6
         nb[i[bad],d]=-1
     s0=[e for e in w.ents if e['t']=='kezdo']; from scipy.spatial import cKDTree; kd=cKDTree(P); 
     def leej(e):
@@ -86,16 +88,17 @@ def build(w,out,region=None,rays=40,red=.62,bounce=2):
     ij=[tv[:,0]-terep.B['x0'],tv[:,1]-terep.B['y0']]; mg=lambda k:map_coordinates(m.g[k],ij,order=1,mode='nearest'); hh=map_coordinates(m.H,ij,order=1,mode='nearest'); und=(tv[:,2]<hh-2.5)|(cs<1.2)&(tv[:,2]<hh-1.0)
     so=np.clip(1-(np.hypot(tv[:,0]+80,tv[:,1]+112)-62)/14,0,1)*und*(tv[:,2]<17); sp=np.stack([np.maximum(mg('ut'),mg('ko'))*(1-und*1),mg('avar')*(1-und*1),mg('hamu')*(1-und*1),so],1)
     # összes geometria egyben
-    G=[('terep',tv,tn,np.zeros((len(tv),2)),tf,np.ones(len(tf),bool))]
+    G=[('terep',tv,tn,np.zeros((len(tv),2)),tf,np.ones(len(tf),bool))]; PID=[np.zeros(len(tv),int)]
     by={}
     for p in w.parts: by.setdefault(p[0],[]).append(p)
     for mt,L in by.items():
         o=0;V=[];N=[];U=[];F=[];Z=[]
-        for _,v,n,u,f,z in L: V.append(v);N.append(n);U.append(u);F.append(f+o);Z.append(np.full(len(f),z));o+=len(v)
+        for _,v,n,u,f,z in L: PID.append(np.full(len(v),len(PID))); V.append(v);N.append(n);U.append(u);F.append(f+o);Z.append(np.full(len(f),z));o+=len(v)
         G.append((mt,np.concatenate(V),np.concatenate(N),np.concatenate(U),np.concatenate(F),np.concatenate(Z)))
     V=np.concatenate([g[1] for g in G]);N=np.concatenate([g[2] for g in G]); off=np.cumsum([0]+[len(g[1]) for g in G]); F=np.concatenate([g[4]+o for g,o in zip(G,off)]); alb=np.concatenate([np.full(len(g[4]),sut.ALB.get(g[0],.16)) for g in G]); print('össz csúcs',len(V),'három',len(F),{g[0]:len(g[4]) for g in G},flush=True)
     occ=np.concatenate([g[5] for g in G]); S=sut.Sut(V,F[occ],alb[occ],N); rgb,sun=S.run(V,N,w.lights,rays,bounce); enc=np.clip(np.sqrt(np.maximum(rgb,0)/2),0,1); Lq=np.c_[enc,sun]; Lq=np.round(Lq*255).astype(np.uint8)
     b0=np.array([-240.,-240.,-80.]); QS=65535/480.; cells={}; tot=0
+    PIDS=np.concatenate(PID); vag_n=0
     chunks=[];BUF={k:[] for k in('pos','nor','uv','li','sp','idx')}; cnt=dict(v=0,i=0,s=0)
     for g,o in zip(G,off):
         mt,v,n,u,f=g[:5]; c=v[f].mean(1); big=mt in('tavol',); ck=np.floor(c[:,:2]/CEL).astype(int); zk=(c[:,2]<-3).astype(int); key=(ck[:,0]+50)*1000+(ck[:,1]+50)*10+zk; order=np.argsort(key,kind='stable'); ks,st=np.unique(key[order],return_index=True); st=list(st)+[len(order)]
@@ -103,7 +106,7 @@ def build(w,out,region=None,rays=40,red=.62,bounce=2):
             ff=f[order[a:b]]; vs,inv=np.unique(ff,return_inverse=True); ff=inv.reshape(-1,3); vv=v[vs]
             uu=u[vs].copy(); 
             if mt!='terep': # uv-eltolás: a számábrázolás miatt a cella közepéhez
-                uu-=np.floor(uu.mean(0)); uu=np.clip(uu,-31.9,31.9)
+                pi=np.unique(PIDS[o+vs],return_inverse=True)[1].ravel(); cn=np.bincount(pi); mu=np.stack([np.bincount(pi,uu[:,k])/cn for k in(0,1)],1); uu-=np.floor(mu)[pi]; vag_n+=int((np.abs(uu)>31.9).any(1).sum()); uu=np.clip(uu,-31.9,31.9) # laponként külön
             q=np.round((vv-b0)*QS).clip(0,65535).astype(np.uint16)[:,[0,2,1]]; q[:,2]=65535-q[:,2]
             nn=oct(n[vs]@YUP.T); BUF['pos'].append(q); BUF['nor'].append(nn); BUF['uv'].append(np.round(uu*1024).astype(np.int16)); BUF['li'].append(Lq[o+vs]); 
             if mt=='terep': BUF['sp'].append(np.round(sp[vs]*255).astype(np.uint8))
@@ -117,6 +120,11 @@ def build(w,out,region=None,rays=40,red=.62,bounce=2):
         cv=np.concatenate(cv);cf=np.concatenate(cf); q=np.round(cv*50).astype(np.int64); _,fi,inv=np.unique(q,axis=0,return_index=True,return_inverse=True); cv=cv[fi]; cf=inv.ravel()[cf]; cf=cf[(cf[:,0]!=cf[:,1])&(cf[:,1]!=cf[:,2])&(cf[:,0]!=cf[:,2])]
         arr['cp']=(np.round((cv-b0)*QS).clip(0,65535).astype(np.uint16)[:,[0,2,1]]); arr['cp'][:,2]=65535-arr['cp'][:,2]; arr['ci']=cf.astype(np.uint32).ravel()
     nav(w,S,rgb,sun,arr,tv,tf,cv if len(cv) else np.zeros((0,3)),cf if len(cv) else np.zeros((0,3),int),b0,QS)
+    if w.props: # fedett helyről a szórt növényzet és kő eltávolítása
+        sz={'fern_02','shrub_03','boulder_01','namaqualand_boulder_04','rock_moss_set_01','tree_stump_01','dead_tree_trunk_02','root_cluster_01','fa1','fa2','fa3','fa4','fa5','sir0','sir1','sir2','sir3','sir4'}
+        def fedett(P): r=S.sc.run((P+[0,0,3.2]).astype(np.float32),np.tile(np.array([[0,0,-1]],np.float32),(len(P),1)),np.full(len(P),9.,np.float32),output=1); return (r['primID']>=0)&(r['primID']>=len(tf))&(r['tfar']<3.6)
+        bad=fedett(np.array([p[1] for p in w.props])); w.props=[p for p,b in zip(w.props,bad) if not(b and p[0] in sz)]
+        if getattr(w,'fu',None) is not None: b=fedett(w.fu[:,:3]+[0,0,.06]); print('fedett fű',int(b.sum()),'tárgy',int(bad.sum())); w.fu=w.fu[~b]
     # tárgyak: megvilágítás a helyükön
     pr=[]
     if w.props:
@@ -136,11 +144,11 @@ def build(w,out,region=None,rays=40,red=.62,bounce=2):
     pn=sorted({p[0] for p in pr}); arr['tg']=np.array([[pn.index(p[0])]+p[1:] for p in pr],np.float32) if pr else np.zeros((0,12),np.float32)
     tops=lambda p:[round(float(p[0]),3),round(float(p[2]),3),round(float(-p[1]),3)]
     head=dict(nav=[-208,-200,NC,len(np.arange(-208,208,NC)),len(np.arange(-200,200,NC))],chunks=chunks,props=pn,b0=[-240,-80,-240],q=480/65535,lights=[dict(p=tops(l['p']),c=[round(x,3) for x in l['c']],i=l['i'],r=l['r'],k=l['k'],fl=l['fl']) for l in w.lights],ents=[{**e,'p':tops(e['p'])} for e in w.ents])
-    pack(out,head,{k:v.reshape(-1) for k,v in arr.items()}); print('KÉSZ',out,os.path.getsize(out)//1024,'KB darab',len(chunks),'csúcs',cnt['v'],'három',cnt['i']//3,'ütk',len(cf) if len(cv) else 0,round(time.time()-t0),'s',flush=True)
+    pack(out,head,{k:v.reshape(-1) for k,v in arr.items()}); print('uv-vágás',vag_n); print('KÉSZ',out,os.path.getsize(out)//1024,'KB darab',len(chunks),'csúcs',cnt['v'],'három',cnt['i']//3,'ütk',len(cf) if len(cv) else 0,round(time.time()-t0),'s',flush=True)
     return S,rgb,sun,V,F,N
 def utdiag(w):
     P,lab=w.nav['P'],w.nav['lab']; import terep
-    pol={n:[(p[0],p[1],p[2]) for p in L] for n,L in terep.BAR}; pol['felfele']=[(100,142,18),(84,142,22),(66,136,30),(50,128,41),(42,117,53),(36,108,64),(28,104,78)]; pol['varlepcso']=[(-60,70,60),(-60,92,72)]; pol['csarnok']=[(-34,110,72),(-10,108,78),(2,92,78),(2,84,78),(0,40,80),(0,30,80),(0,20,80)]; pol['gyh']=[(-40,40,60),(-40,30,59.6),(-39,16,54.8),(-31,-6,47.6),(-10,-24,41),(12,-35.5,35),(29,-44.6,30.8),(35,-47.5,30.1)]
+    pol={n:[(p[0],p[1],p[2]) for p in L] for n,L in terep.BAR}; pol['felfele']=[(102,142,18),(84,146,24),(66,150,31),(48,150,38),(33,145,44.5),(44,136,50.5),(60,128,57.5),(52,117,63.5),(41,109,70),(33,104,76.5),(28,104,78)]; pol['spir']=[(7.2*math.cos(-.7+.5*k)*1.3,20+9.4*math.sin(-.7+.5*k),80+32*.5*k/18.2) for k in range(37)]; pol['varlepcso']=[(-60,70,60),(-60,92,72)]; pol['csarnok']=[(-34,110,72),(-10,108,78),(2,92,78),(2,84,78),(0,40,80),(0,30,80),(0,20,80)]; pol['gyh']=[(-40,40,60),(-40,30,59.6),(-39,16,54.8),(-31,-6,47.6),(-10,-24,41),(12,-35.5,35),(29,-44.6,30.8),(35,-47.5,30.1)]
     for n,L in pol.items():
         o=[]
         for a,b in zip(L,L[1:]):

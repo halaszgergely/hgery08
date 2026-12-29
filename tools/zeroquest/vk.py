@@ -58,6 +58,16 @@ class Vil:
         s.quad(mat,p+a[0],p+a[1],p+a[2],p+a[3],flip=False,**k); s.quad(mat,q+a[1],q+a[0],q+a[3],q+a[2],**k)
     def lathe(s,mat,c,prof,n=12,a0=0,a1=TAU,flip=False,squash=(1,1),**k):
         """prof: (r,z) alulról fel"""
+        if len(prof)>1 and a1-a0>6.2 and squash==(1,1): # nagy vízszintes lapok külön, síkvetített uv-val
+            sp=[i for i in range(len(prof)-1) if abs(prof[i][1]-prof[i+1][1])<.03 and abs(prof[i][0]-prof[i+1][0])>.55]
+            if sp:
+                c_=np.asarray(c,float); last=0
+                for i in sp:
+                    if i>last: s.lathe(mat,c,prof[last:i+1],n,a0,a1,flip,squash,**k)
+                    r0,r1=prof[i][0],prof[i+1][0]; m=max(2,int(abs(r1-r0)/1.2)+1); t=lin(a0,a1,n+1); P=np.zeros((n+1,m,3)); q=lin(r0,r1,m); z=lin(prof[i][1],prof[i+1][1],m)
+                    P[:,:,0]=c_[0]+np.cos(t)[:,None]*q; P[:,:,1]=c_[1]+np.sin(t)[:,None]*q; P[:,:,2]=c_[2]+z; s.patch(mat,P,P[:,:,:2].copy(),flip=flip,**k); last=i+1
+                if last<len(prof)-1: s.lathe(mat,c,prof[last:],n,a0,a1,flip,squash,**k)
+                return
         c=np.asarray(c,float); t=lin(a0,a1,n+1); P=np.zeros((n+1,len(prof),3)); uv=np.zeros((n+1,len(prof),2)); rm=max(r for r,z in prof); d=0
         for j,(r,z) in enumerate(prof):
             if j: d+=math.hypot(r-prof[j-1][0],z-prof[j-1][1])

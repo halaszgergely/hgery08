@@ -57,17 +57,17 @@ def eletfa(w):
     w.ent('boss',(cx,cy-6,112.1),math.pi/2,id='elod',r=21,c=[cx,112,-cy]); w.ent('zona',(cx,cy,118),id='korona',s=[56,22,56])
 def temeto(w):
     # kripta (kezdőhely): sziklába vájt kamra a domb alatt
-    w.ent('kezdo',(161.5,-176.2,5.1),2.2); w.ent('zona',(158,-172,8),id='sir',s=[24,10,24])
+    w.ent('zona',(152,-166,9),id='sir',s=[20.6,9,13.6])
     with w.at(152,-166,6):
         W,D,H=20,13,5.2; q=[(-W/2,-D/2),(W/2,-D/2),(W/2,D/2),(-W/2,D/2)]
-        w.wall('ko',q[0],q[1],0,H,1.2,[dict(x=16,w=2.6,h=3.2,k='r')],found=2); w.wall('ko',q[1],q[2],0,H,1.2,found=2); w.wall('ko',q[2],q[3],0,H,1.2,found=2); w.wall('ko',q[3],q[0],0,H,1.2,[dict(x=6.5,w=2.6,h=3.6,k='p',trim=('ko',.35,.2))],found=2)
+        w.wall('ko',q[0],q[1],0,H,1.2,found=2); w.ent('kezdo',(6.6,-2.6,.1),math.radians(150)); w.box('ko',(7.4,-4.6,.3),(1.15,2.3,.6),.1); w.box('ko',(5.4,-5.2,.1),(1.2,2.4,.16),1.1); w.wall('ko',q[1],q[2],0,H,1.2,found=2); w.wall('ko',q[2],q[3],0,H,1.2,found=2); w.wall('ko',q[3],q[0],0,H,1.2,[dict(x=6.5,w=2.6,h=3.6,k='p',trim=('ko',.35,.2))],found=2)
         w.floor('padlo',-W/2-.6,W/2+.6,-D/2-.6,D/2+.6,.08,0)
         for i in range(3): w.vault('ko',-W/2+i*W/3,-W/2+(i+1)*W/3,-D/2,0,2.7,2.3,'ko',5); w.vault('ko',-W/2+i*W/3,-W/2+(i+1)*W/3,0,D/2,2.7,2.3,'ko',5)
         [w.column('ko',(-W/2+i*W/3,0,0),2.75,.36) for i in(1,2)]; w.quad('ko',(-W/2,-D/2,H),(W/2,-D/2,H),(W/2,D/2,H),(-W/2,D/2,H)); w.gable('pala',-W/2,W/2,-D/2,D/2,H,4.5,.5)
-        for i in range(6): x=-7.2+i*2.9; (abs(x-6)>1.8) and (w.box('ko',(x,-D/2+1.5,.45),(1.15,2.3,.9)),w.box('ko',(x+.15*(i%2),-D/2+1.55,.98),(1.3,2.45,.18),.06*(i%3)))
+        for i in range(6): x=-7.2+i*2.9; (x<4.2) and (w.box('ko',(x,-D/2+1.5,.45),(1.15,2.3,.9)),w.box('ko',(x+.15*(i%2),-D/2+1.55,.98),(1.3,2.45,.18),.06*(i%3)))
         for i in range(5): x=-5.6+i*2.9; w.box('ko',(x,D/2-1.6,.45),(1.15,2.3,.9)); (i!=2) and w.box('ko',(x,D/2-1.6,.98),(1.3,2.45,.18),.03*i)
-        gyertyak(w,(-3,-4.2,1.08),9,.4,1); gyertyak(w,(3.2,4.8,1.08),8,.4,2); gyertyak(w,(8.6,0,.08),12,.7,3,i=4)
-        w.ent('uzenet',(5.6,2.4,.1),0,id='kezdet'); w.ent('targy',(8.4,-.4,.15),id='kezdo_fegyver'); w.ent('el',(-5.5,1.6,.1),0,k='elf0',ul=1); w.ent('el',(1.5,-1.6,.1),math.pi,k='elf0')
+        gyertyak(w,(-3,-4.2,1.08),9,.4,1); gyertyak(w,(3.2,4.8,1.08),8,.4,2); gyertyak(w,(8.8,3.2,.08),12,.6,3,i=4)
+        w.ent('uzenet',(3.4,-1.2,.1),0,id='kezdet'); w.ent('targy',(-1.5,-.4,.15),id='kezdo_fegyver'); w.ent('el',(-7,1.2,.1),0,k='elf0',ul=1); w.ent('el',(-4.2,-2.6,.1),.4,k='elf0')
     # út menti sírok
     g=R(4); P=[]
     U=[(141,-166),(136,-152),(126,-140),(116,-128),(110,-116)]
@@ -135,7 +135,7 @@ def hamuszallas(w):
         w.box('palakofal',(-3.4,-1.7,.55),(2.2,1.7,1.1)); w.box('palakofal',(-3.4,-2.2,2.4),(1.7,.9,2.8),tx=.35); w.lathe('parazs',(-3.4,-1.5,1.12),[(.55,0),(.02,.18)],9,flip=False,col=False); w.light((-3.4,-.9,1.7),(1,.5,.18),11,13,'kosar')
         w.prop('ullo',(-.9,-.3,0),.3); w.prop('wine_barrel_01',(3.6,-2.0,0),0,1,col=(.4,1)); w.prop('Barrel_01',(4.5,-1.5,0),1,1,col=(.35,1)); w.prop('wooden_table_02',(1.6,-2.0,0),0,1.1,col=(.7,.9)); w.ent('npc',(-1.9,-.4,0),math.radians(70),id='emod')
     # árus kunyhója
-    with w.at(64.5,-51.6,z+.05,math.pi): haz(w,(0,0,0),0,6.4,5,11,1,2.9,be=False,teto='zsindely',mat0='palakofal',kemeny=True); w.box('gerenda',(0,-3.5,.5),(2.6,.7,1.0)); w.prop('wooden_crate_02',(-2.2,-3.4,0),.4,1,col=(.4,.7)); w.ent('npc',(0,-5.2,0),-math.pi/2,id='arus'); w.torch((1.9,-2.8,2.0),-math.pi/2)
+    with w.at(64.5,-50.6,z+.05,0): haz(w,(0,0,0),0,6.4,5,11,1,2.9,be=False,teto='zsindely',mat0='palakofal',kemeny=True); w.box('gerenda',(0,-3.5,.5),(2.6,.7,1.0)); w.prop('wooden_crate_02',(-2.2,-3.4,0),.4,1,col=(.4,.7)); w.ent('npc',(0,-5.2,0),-math.pi/2,id='arus'); w.torch((1.9,-2.8,2.0),-math.pi/2)
     # kút – felvonó az Alvilágból
     w.lathe('ko',(38,-50,z),[(2.9,-29),(2.9,1.0),(2.45,1.0),(2.45,-29)],18); w.lathe('nyers',(38,-50,2),[(2.45,0),(2.45,29)],18,flip=True) if 0 else None
     [w.beam('gerenda',(38+sg*2.7,-50,z+1),(38+sg*2.7,-50,z+4.6),.3) for sg in(-1,1)]; w.beam('gerenda',(34.6,-50,z+4.6),(41.4,-50,z+4.6),.32); w.gable('zsindely',35.2,40.8,-51.8,-48.2,z+4.6,1.7,.4)

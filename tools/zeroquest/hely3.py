@@ -69,18 +69,18 @@ def alvilag(w):
     w.lathe('lap',(38,-50,2.0),[(.01,0),(4.6,0)],20,flip=True) if 0 else None
 def erdo(w):
     m=terep.build(); H=lambda x,y: float(m.H[int(round(x-terep.B['x0'])),int(round(y-terep.B['y0']))])
-    E=lambda x,y,k,a=0,**o: w.ent('el',(x,y,60),a,k=k,esik=1,**o)
+    E=lambda x,y,k,a=0,**o: w.ent('el',(x,y,92),a,k=k,esik=1,**o)
     # romkápolna
     with w.at(148,62,14.05,.3):
         o=[ablak(x,1.6,1.3,3.8) for x in(3.5,8,12.5)]; M='nyers'; W_,D=16,9.5
         w.wall(M,(-8,-D/2),(8,-D/2),0,7,.9,[*o[:1],dict(x=8,w=2,h=3.2,k='p',trim=('ko',.25,.1)),o[2]],top=rom(16,7,61,.55,.6),found=4); w.wall(M,(8,-D/2),(8,D/2),0,9,.9,[ablak(D/2,1.8,2.2,5)],top=rom(D,9.5,62,.7,.45),found=4); w.wall(M,(8,D/2),(-8,D/2),0,7,.9,o,top=rom(16,7,63,.4,.7),found=4); w.wall(M,(-8,D/2),(-8,-D/2),0,8,.9,[dict(x=D/2,w=2.4,h=3.8,k='p',trim=('ko',.3,.15))],top=rom(D,8,64,.6,.5),found=4)
         w.floor('padlo',-8,8,-D/2,D/2,.06,0); [w.column('ko',(x,y,0),[4.6,2.2,4.6,1.4][i],.38,cap=i%2==0) for i,(x,y) in enumerate(((-3,-2.6),(-3,2.6),(3,-2.6),(3,2.6)))]; torm(w,(1,1,.05),18,4,6,'nyers'); w.box('ko',(6.2,0,.6),(1.1,2.4,1.1)); gyertyak(w,(6.2,0,1.15),8,.4,9); w.ent('tuz',(-.4,0,.06),0,id='erdo')
-    [E(x,y,k,a) for x,y,k,a in((74,-22,'farkas',2),(80,-17,'farkas',2.4),(94,-3,'elfij',2),(104,10,'farkas',2.6),(110,18,'farkas',2.6),(116,20,'elf',2),(133,46,'vadasz_e',2.4),(160,84,'farkas',-1.6),(153,90,'farkas',-1.8),(152,104,'vadasz_e',-1.6),(142,116,'elfkat',-1),(109,58,'farkas',.8),(98,96,'farkas',1),(108,103,'vadasz_e',1.4),(80,146,'orzo',0),(56,133,'orzo',-.4),(43,119,'elfij',-.8))]
+    [E(x,y,k,a) for x,y,k,a in((74,-22,'farkas',2),(80,-17,'farkas',2.4),(94,-3,'elfij',2),(104,10,'farkas',2.6),(110,18,'farkas',2.6),(116,20,'elf',2),(133,46,'vadasz_e',2.4),(160,84,'farkas',-1.6),(153,90,'farkas',-1.8),(152,104,'vadasz_e',-1.6),(142,116,'elfkat',-1),(109,58,'farkas',.8),(98,96,'farkas',1),(108,103,'vadasz_e',1.4),(57,150,'orzo',0),(53,132,'orzo',2.6),(43,112.6,'elfij',.6))]
     w.ent('mini',(98,80,20),-1.2,k='fanyuvo',id='fanyuvo',esik=1); w.ent('targy',(90,84,40),id='nagyfejsze',esik=1); w.ent('targy',(160,56,40),id='vadasz',esik=1); w.ent('targy',(127,40,40),id='nev_kis4',esik=1); w.ent('targy',(168,96,40),id='ij_',esik=1); w.ent('targy',(86,16,40),id='landzsa',esik=1)
     # szarvas tisztása: kőkör
     for k in range(18):
         a=TAU*k/18; x,y=120+math.cos(a)*29,135+math.sin(a)*29; h=2.6+1.8*math.sin(k*1.7)**2; w.box('ko',(x,y,H(x,y)+h/2-.4),(1.3,.8,h+.8),a+.2*math.sin(k),tx=.25,jit=.08)
-    w.ent('boss',(120,142,18.2),-math.pi/2,id='szarvas',r=26,c=[120,18,-135],esik=1); w.ent('kodkor',(120,135,18),id='szarvas',r=28.5,esik=1); w.ent('tuz',(99,140.6,30),0,id='szarvas',esik=1)
+    w.ent('boss',(120,142,18.2),-math.pi/2,id='szarvas',r=26,c=[120,18,-135],esik=1); w.ent('kodkor',(120,135,18),id='szarvas',r=28.5,esik=1); w.ent('tuz',(105.5,95,30),0,id='szarvas',esik=1)
     w.ent('zona',(122,60,26),id='erdo',s=[150,70,220])
     w.lathe('ko',(120,135,18.0),[(3.4,-.6),(3.4,.22),(.02,.22)],14)
 def var(w):
@@ -95,19 +95,19 @@ def var(w):
     for (x,y,h,r_,t) in((-90,32,17,4.2,'crenel'),(-31,32,17,4.2,'cone'),(-90,86,22,4.6,'cone')): w.tower(M,(x,y,z0-3),r_,h,1.0,14,[dict(i=k,w=.5,h=1.8,z=9+3*(k%2),k='f') for k in range(0,14,3)],top=t,roofmat='pala',rh=13,found=12)
     [w.tower(M,(-91,y,z0-3),3.0,15.5,.9,12,[dict(i=k,w=.45,h=1.6,z=9,k='f') for k in(4,6,8)],top='crenel',found=12) for y in(44.6,55)]; w.wall(M,(-86.8,45),(-86.8,54.6),z0+5.6,z0+11,1.2,found=0) if 0 else None
     w.ent('ajto',(-90,49.8,z0),math.pi/2,id='var_nagykapu',st='pecset',w=3.9,h=5.2)
-    w.stairs(M,(-60,73.0,z0),(-60,88.0,z1),4.8,M,rail=M,under=z0-1)
+    w.stairs(M,(-60,72.4,z0),(-60,87.5,z1),4.8,M,rail=M,under=z0-1)
     w.ent('ajto',(-40,32,z0),0,id='gyokerhid',st='fa',w=3.6,h=4.6,ny=[0,1])
     w.ent('tuz',(-83,49.8,z0),0,id='var')
     # istálló, raktár, ágyús szekér
     haz(w,(-41,76,z0),0,14,8,201,2,4,3,mat0=M,be=False,teto='pala',jet=.4); haz(w,(-80,76,z0),math.pi/2,10,8,203,2,3.6,3,mat0=M,be=False,teto='pala',jet=.4); szobor(w,(-60,56,z0),-math.pi/2,1.9,'horse_statue_01',2.2)
     w.lathe(M,(-60,56,z0),[(4.6,0),(4.6,.3),(4.0,.3),(4.0,.6),(.01,.6)],8); [w.brazier((x,y,z0),12) for x,y in((-84,43),(-84,56.6),(-64,71.5),(-56,71.5),(-43.4,36),(-36.6,36))]
     w.wall(M,(-74,33),(-74,42),z0-1,z0+4,1.0,top=rom(9,5,71),found=1); w.wall(M,(-46,44),(-46,62),z0-1,z0+3.6,1.0,top=rom(18,4.6,72),found=1); torm(w,(-48,50,z0),14,4,11)
-    E(-78,46,z0,'orzo',math.pi); E(-76,56,z0,'orzoij',math.pi); E(-64,49,z0,'orzo',math.pi); E(-55,63,z0,'orzo',math.pi); E(-52,39,z0,'orzoij',2.8); E(-38,60,z0,'lovag_e',math.pi); E(-61,69,z0,'orzo',-math.pi/2)
+    E(-78,46,z0,'orzo',math.pi); E(-76,56,z0,'orzoij',math.pi); E(-64,49,z0,'orzo',math.pi); E(-55,63,z0,'orzo',math.pi); E(-52,39,z0,'orzoij',2.8); E(-38,60,z0,'lovag_e',math.pi); E(-62,68,z0,'orzo',-math.pi/2)
     w.ent('targy',(-34,79,z0+.1),id='nev_nagy5'); w.ent('targy',(-71,36,z0+.1),id='kapupajzs')
     # felső udvar
     fal((-72,136),(-72,87),z1,7.5); fal((-21,136),(-72,136),z1,7.5); w.tower(M,(-72,136,z1-3),4.4,24,1.0,14,[dict(i=k,w=.5,h=1.8,z=9+3*(k%2),k='f') for k in range(0,14,3)],top='cone',rh=14,found=14)
     w.wall(M,(-21.4,136),(-21.4,84),z1-2,z2+.9,1.2,found=4) if 0 else None
-    w.wall(M,(-21.4,112.6),(-21.4,136),z1-1,z2+1.0,1.1,found=3); w.wall(M,(-21.4,84),(-21.4,107.4),z1-1,z2+1.0,1.1,found=3); w.stairs(M,(-30.0,110,z1),(-20.8,110,z2),5.0,M,rail=M)
+    w.wall(M,(-21.4,112.6),(-21.4,136),z1-1,z2+1.0,1.1,found=3); w.wall(M,(-21.4,84),(-21.4,107.4),z1-1,z2+1.0,1.1,found=3); w.stairs(M,(-31.0,110,z1),(-21.3,110,z2),5.0,M,rail=M)
     szo=[(-52,124),(-34,124),(-52,98),(-34,98)]; [szobor(w,(x,y,z1),-math.pi/2 if y>110 else math.pi/2,1.5,'gothic_statue',2.0) for x,y in szo]; w.lathe(M,(-43,111,z1),[(3.6,0),(3.6,.7),(3.2,.7),(3.2,.25),(.01,.25)],16); w.lathe(M,(-43,111,z1),[(.5,0),(.4,2.2),(1.4,2.5),(1.5,2.7),(.02,2.6)],12)
     # vízköpők: ülő szobroknak látszanak
     for x,y,a in((-66,130,-.8),(-66,94,.8),(-26,131,-2.4),(-27,92,2.4)): w.box(M,(x,y,z1+.6),(2,2,1.2)); w.ent('el',(x,y,z1+1.25),a,k='vizkopo',les=1)

@@ -20,7 +20,7 @@ def ph(n):
         t=np.empty(len(me.loop_triangles)*3,int); me.loop_triangles.foreach_get('loops',t); k=np.c_[vi,np.round(nn*40).astype(int),np.round(uv*4096).astype(int)]; _,fi,inv=np.unique(k,axis=0,return_index=True,return_inverse=True); v=co[vi[fi]]
         if n in('shrub_03',): v=v-[v[:,0].mean(),v[:,1].mean(),v[:,2].min()]+[.09*math.cos(q*2.4),.09*math.sin(q*2.4),0]
         V.append(v);N.append(nn[fi]);U.append(uv[fi]);F.append(inv.ravel()[t].reshape(-1,3)+o0);o0+=len(fi)
-    V=np.concatenate(V)*sc; V-=[(V[:,0].min()+V[:,0].max())/2,(V[:,1].min()+V[:,1].max())/2,V[:,2].min()]; M[n]=[('ph_'+n,V,np.concatenate(N),np.concatenate(U),np.concatenate(F))]
+    N=[np.where(np.linalg.norm(q,axis=1,keepdims=True)<.5,[[0,0,1.]],q) for q in N]; V=np.concatenate(V)*sc; V-=[(V[:,0].min()+V[:,0].max())/2,(V[:,1].min()+V[:,1].max())/2,V[:,2].min()]; M[n]=[('ph_'+n,V,np.concatenate(N),np.concatenate(U),np.concatenate(F))]
     # textúra
     T=glob.glob(SRC+n+'/textures/*'); pk=lambda *k:next((f for q in k for f in T if q in os.path.basename(f).lower()),None); c=pk('_diff','_col'); al=pk('alpha','opacity','mask'); s=512 if tri<2000 else 768; im=Image.open(c); a=None
     if im.mode=='RGBA': a=np.asarray(im.resize((s,s)),np.float32)[:,:,3]/255
@@ -36,7 +36,7 @@ def kit(n,f):
     out=[]
     for mt,L in by.items():
         o=0;V=[];N=[];U=[];F=[]
-        for _,v,nn,u,ff,_z in L: V.append(v);N.append(nn);U.append(u);F.append(ff+o);o+=len(v)
+        for _,v,nn,u,ff,_z in L: V.append(v);N.append(np.where(np.linalg.norm(nn,axis=1,keepdims=True)<.5,[[0,0,1.]],nn));U.append(u);F.append(ff+o);o+=len(v)
         out.append((mt,np.concatenate(V),np.concatenate(N),np.concatenate(U),np.concatenate(F)))
     M[n]=out; print(n,sum(len(x[4]) for x in out),end='  ')
 def harang(w): w.lathe('arany',(0,0,-1.5),[(.78,0),(.76,.06),(.60,.25),(.46,.65),(.42,1.0),(.33,1.2),(.1,1.28)],18); w.lathe('vas',(0,0,-1.5),[(.74,.02),(.55,.28),(.40,.9)],14,flip=True); w.lathe('vas',(0,0,-1.65),[(.02,0),(.13,.08),(.13,.18),(.03,.28),(.03,1.2)],8); w.beam('gerenda',(-2.3,0,-.1),(2.3,0,-.1),.26); w.box('vas',(0,0,-.16),(.4,.32,.2))
