@@ -17,7 +17,7 @@ const ZeroChip = { id: 'zerochip', name: 'ZERO CHIP', ext: 'jatekok/zerochip/ind
   desc: 'Építs áramköröket a tranzisztortól a processzor számlálójáig. 61 küldetés: szilícium, logikai kapuk, összeadók, memória, majd haladó chiptervezés.' };
 /* zárt béta: csak adminok és „Béta-tesztelő” taggel rendelkezők látják és indíthatják (a jogosultságot a főoldal küldi) */
 const ZeroQuest = { id: 'zeroquest', name: 'ZERO QUEST', ext: 'jatekok/zeroquest/index.html', tag: '',
-  desc: 'Felülnézetes akció-szerepjáték Hajnalrév völgyében: küldetések, szintlépés, felszerelés és egy ébredő őr a romok alatt.' };
+  desc: 'Heten ittak a halhatatlanság kelyhéből, és a neveddel fizettek érte. Sötét fantasy akció-szerepjáték egyetlen, összefüggő világban.' };
 const Olomtel = { id: 'olomtel', name: 'ÓLOMTÉL', ext: 'jatekok/olomtel/index.html', tag: '', icon: '☢️',
   desc: 'Nehézipar a nukleáris télben: sérült reaktor, olajfinomító és kohászat csövekkel összekötve, fagyó vezetékek, rendeletek és egyre mélyebb hideg.' };
 const Melynyomas = { id: 'melynyomas', name: 'DEEP PRESSURE', ext: 'jatekok/melynyomas/index.html', tag: '', icon: '⚓',
