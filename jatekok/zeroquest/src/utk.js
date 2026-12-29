@@ -1,0 +1,42 @@
+// ZERO QUEST – ütközés, sugárvetés, járórács és útkeresés
+import { T, clamp } from './motor.js';
+import { MeshBVH } from './lib/three.js';
+const V3 = T.Vector3;
+const ray = new T.Ray(), box = new T.Box3(), seg = new T.Line3(), a1 = new V3(), a2 = new V3();
+export class Utk {
+  constructor() { this.b = []; this.din = []; }
+  geo(P, I) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(new T.BufferAttribute(I, 1)); const b = new MeshBVH(g, { maxLeafSize: 8, indirect: false }); this.b.push(b); return b; }
+  vilag(h, a, ut) {
+    const Q = h.q, b0 = h.b0; let nv = 0, ni = 0; for (const u of ut) { nv += u[3]; ni += u[2].length; } const P = new Float32Array(nv * 3), I = new Uint32Array(ni); let v = 0, q = 0; for (const [S, v0, ix, vn] of ut) { P.set(S.subarray(v0 * 3, (v0 + vn) * 3), v * 3); for (let k = 0; k < ix.length; k++) I[q++] = ix[k] + v; v += vn; } this.geo(P, I);
+    const n = a.cp.length / 3, C = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) C[i] = b0[i % 3] + a.cp[i] * Q; this.geo(C, new Uint32Array(a.ci)); this.racs(h, a);
+  }
+  /* mozgó akadály: tengelyekhez igazított vagy forgatott doboz */
+  doboz(c, sx, sy, sz, ry = 0) { const d = { c: c.clone(), h: new V3(sx / 2, sy / 2, sz / 2), co: Math.cos(ry), si: Math.sin(ry), ki: false }; this.din.push(d); return d; }
+  /* kapszula kitolása; visszaadja, hogy talajon áll-e */
+  kapsz(p, r, h, ki) { // p: talppont
+    let talaj = false, ny = 0; seg.start.set(p.x, p.y + r, p.z); seg.end.set(p.x, p.y + h - r, p.z); box.makeEmpty(); box.expandByPoint(seg.start); box.expandByPoint(seg.end); box.min.addScalar(-r - .1); box.max.addScalar(r + .1);
+    for (const b of this.b) b.shapecast({ intersectsBounds: q => q.intersectsBox(box), intersectsTriangle: tri => { const d = tri.closestPointToSegment(seg, a1, a2); if (d < r) { const m = a2.sub(a1); let l = m.length(); if (l < 1e-6) { tri.getNormal(m); l = 1; } m.divideScalar(l); const dep = r - d; if (m.y > .55 && !ki) { const up = dep / m.y; seg.start.y += up; seg.end.y += up; talaj = true; if (m.y > ny) ny = m.y; } else { if (m.y < -.3 && ki !== 2) { m.y = 0; const q = Math.hypot(m.x, m.z); if (q > .05) { m.x /= q; m.z /= q; } } seg.start.addScaledVector(m, dep); seg.end.addScaledVector(m, dep); if (m.y > .55) { talaj = true; ny = Math.max(ny, m.y); } } } } });
+    for (const d of this.din) { if (d.ki) continue; const x = seg.start.x - d.c.x, z = seg.start.z - d.c.z, u = x * d.co - z * d.si, w = x * d.si + z * d.co; const y0 = seg.start.y - r, y1 = seg.end.y + r; if (Math.abs(u) < d.h.x + r && Math.abs(w) < d.h.z + r && y1 > d.c.y - d.h.y && y0 < d.c.y + d.h.y) { const t = d.c.y + d.h.y; if (d.lift && y0 > t - .7) { const k = t - y0; seg.start.y += k; seg.end.y += k; talaj = true; ny = 1; continue; } const px = d.h.x + r - Math.abs(u), pz = d.h.z + r - Math.abs(w); let mu = 0, mw = 0; if (px < pz) mu = Math.sign(u) * px; else mw = Math.sign(w) * pz; const dx = mu * d.co + mw * d.si, dz = -mu * d.si + mw * d.co; seg.start.x += dx; seg.end.x += dx; seg.start.z += dz; seg.end.z += dz; } }
+    p.set(seg.start.x, seg.start.y - r, seg.start.z); this.ny = ny; return talaj;
+  }
+  sugar(o, d, tav = 100, din = true) { ray.origin.copy(o); ray.direction.copy(d); let m = tav, H = null; for (const b of this.b) { const h = b.raycastFirst(ray, T.DoubleSide, 0, m); if (h && h.distance < m) { m = h.distance; H = h; } }
+    if (din) for (const q of this.din) { if (q.ki) continue; const ox = o.x - q.c.x, oz = o.z - q.c.z, oy = o.y - q.c.y, lx = ox * q.co - oz * q.si, lz = ox * q.si + oz * q.co, dx = d.x * q.co - d.z * q.si, dz = d.x * q.si + d.z * q.co; let t0 = 0, t1 = m; for (const [p, v, e] of [[lx, dx, q.h.x], [oy, d.y, q.h.y], [lz, dz, q.h.z]]) { if (Math.abs(v) < 1e-6) { if (Math.abs(p) > e) { t0 = 1; t1 = 0; } continue; } let a = (-e - p) / v, b = (e - p) / v; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); } if (t0 <= t1 && t0 < m) { m = t0; H = { distance: t0, din: q, point: o.clone().addScaledVector(d, t0) }; } }
+    return H; }
+  talaj(x, y, z, le = 60) { const h = this.sugar(new V3(x, y, z), new V3(0, -1, 0), le); return h ? h.point.y : null; }
+  lat(a, b) { const d = a2.subVectors(b, a).clone(), l = d.length(); if (l < .01) return true; d.divideScalar(l); return !this.sugar(a, d, l - .05); }
+  /* járórács */
+  racs(h, a) { const [x0, y0, c, nx, ny] = h.nav; this.R = { x0, y0, c, nx, ny }; const n = a.nz.length; this.nx = a.nx; this.ny_ = a.ny; this.nh = new Float32Array(n); for (let i = 0; i < n; i++) this.nh[i] = a.nz[i] / 250 - 80; this.nk = a.nk; this.nl = a.nl; const st = this.st = new Uint32Array(nx * ny + 1); for (let i = 0; i < n; i++) st[a.nx[i] * ny + a.ny[i] + 1]++; for (let i = 0; i < nx * ny; i++) st[i + 1] += st[i]; const ord = this.ord = new Uint32Array(n), f = st.slice(); for (let i = 0; i < n; i++) ord[f[a.nx[i] * ny + a.ny[i]]++] = i; this.gs = new Float32Array(n); this.jel = new Uint32Array(n); this.szul = new Int32Array(n); this.kor = 0; }
+  cella(x, y, z, tur = 1.6) { const R = this.R; let best = -1, bd = 1e9; const cx = Math.round((x - R.x0) / R.c), cy = Math.round((-z - R.y0) / R.c); for (let q = 0; q < 9; q++) { const ix = cx + [0, 1, -1, 0, 0, 1, 1, -1, -1][q], iy = cy + [0, 0, 0, 1, -1, 1, -1, 1, -1][q]; if (ix < 0 || iy < 0 || ix >= R.nx || iy >= R.ny) continue; const k = ix * R.ny + iy; for (let i = this.st[k]; i < this.st[k + 1]; i++) { const c = this.ord[i], d = Math.abs(this.nh[c] - y) + (q ? .5 : 0); if (d < bd) { bd = d; best = c; } } if (q === 0 && bd < .5) break; } return bd < tur + .5 ? best : -1; }
+  cp(c, o = new V3()) { const R = this.R; return o.set(R.x0 + this.nx[c] * R.c, this.nh[c], -(R.y0 + this.ny_[c] * R.c)); }
+  szom(c, d) { if (!(this.nk[c] & (1 << d))) return -1; const R = this.R, ix = this.nx[c] + [1, -1, 0, 0][d], iy = this.ny_[c] + [0, 0, 1, -1][d], k = ix * R.ny + iy; let b = -1, bd = .8; for (let i = this.st[k]; i < this.st[k + 1]; i++) { const q = this.ord[i], e = Math.abs(this.nh[q] - this.nh[c]); if (e < bd) { bd = e; b = q; } } return b; }
+  /* A* a rácson, korlátozott mélységgel; simított útpontokat ad */
+  ut(a, b, max = 2600) {
+    const s = this.cella(a.x, a.y, a.z, 2.5), t = this.cella(b.x, b.y, b.z, 2.5); if (s < 0 || t < 0) return null; if (s === t) return [b.clone()]; const K = ++this.kor, G = this.gs, J = this.jel, S = this.szul, H = []; const tx = this.nx[t], ty = this.ny_[t], hh = c => { const x = Math.abs(this.nx[c] - tx), y = Math.abs(this.ny_[c] - ty); return Math.max(x, y) + .41 * Math.min(x, y) + Math.abs(this.nh[c] - this.nh[t]) * .3; };
+    const push = (c, f) => { let i = H.length; H.push([f, c]); while (i) { const p = (i - 1) >> 1; if (H[p][0] <= f) break; H[i] = H[p]; i = p; } H[i] = [f, c]; }, pop = () => { const r = H[0], l = H.pop(); if (H.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= H.length) break; if (c + 1 < H.length && H[c + 1][0] < H[c][0]) c++; if (H[c][0] >= l[0]) break; H[i] = H[c]; i = c; } H[i] = l; } return r[1]; };
+    G[s] = 0; J[s] = K; S[s] = -1; push(s, hh(s)); let n = 0, best = s, bh = hh(s); const zar = this.zar || (this.zar = new Uint32Array(this.gs.length));
+    while (H.length && n++ < max) { const c = pop(); if (zar[c] === K) continue; zar[c] = K; if (c === t) { best = t; break; } const h = hh(c); if (h < bh) { bh = h; best = c; } const N = [this.szom(c, 0), this.szom(c, 1), this.szom(c, 2), this.szom(c, 3)]; const go = (q, w) => { if (q < 0) return; let fal = 0; if (this.nk[q] !== 15) fal = .8; const g = G[c] + w + fal; if (J[q] !== K || g < G[q]) { J[q] = K; G[q] = g; S[q] = c; push(q, g + hh(q)); } }; for (const q of N) go(q, 1); for (const [i, j] of [[0, 2], [0, 3], [1, 2], [1, 3]]) if (N[i] >= 0 && N[j] >= 0) { const q = this.szom(N[i], j), r = this.szom(N[j], i); if (q >= 0 && q === r) go(q, 1.41); } }
+    const P = []; for (let c = best; c >= 0; c = S[c]) P.push(c); P.reverse(); if (P.length < 2) return best === t ? [b.clone()] : null; const L = []; for (let i = 2; i < P.length; i += 2) L.push(this.cp(P[i])); L.push(best === t ? b.clone() : this.cp(best)); L.teljes = best === t; return L;
+  }
+  /* környező sütött fény a járórácsból */
+  feny(p, o) { const c = this.cella(p.x, p.y, p.z, 3); if (c < 0) return null; const l = this.nl, i = c * 4, f = v => (v / 255) ** 2 * 2; o.r = f(l[i]); o.g = f(l[i + 1]); o.b = f(l[i + 2]); return l[i + 3] / 255; }
+}
